@@ -50,6 +50,7 @@ import { moduleIsActive } from '../platform/api';
 import { usePwaIdentity } from '../services/pwaIdentity';
 import { getInstallPrompt, installPwa, subscribeInstallPrompt } from '../services/pwaInstall';
 import { PwaAccessCard } from '../components/PwaAccessCard';
+import { useCounterSalesMode } from '../hooks/useCounterSalesMode';
 import '../components/admin/admin-navigation.css';
 import './operational-navigation.css';
 import './fitness-mobile-navigation.css';
@@ -67,6 +68,7 @@ const navSections: Array<{ label: string; items: Array<{ to: string; label: stri
     label: 'Operação',
     items: [
       { to: '/admin/pedidos', label: 'Pedidos', icon: ShoppingBag },
+      { to: '/admin/vendas-presenciais', label: 'Vendas presenciais', icon: WalletCards },
       { to: '/admin/financeiro', label: 'Financeiro', icon: Landmark, requiresFeature: 'finance' },
       { to: '/admin/analytics', label: 'Análises', icon: BarChart3, requiresFeature: 'analytics' },
     ],
@@ -103,6 +105,7 @@ export default function AdminLayout() {
   const { settings, planUsage, dataMode, products } = useStore();
   const { user, signOut, platformAdmin, membership, memberships, selectStore } = useAuth();
   const {state:business}=useBusinessStatus(membership?.storeId||'');
+  const { enabled: counterSalesEnabled } = useCounterSalesMode(dataMode === 'demo' || !['owner','admin','manager'].includes(membership?.role || '') ? '' : membership?.storeId || '');
   const navigate = useNavigate();
   const location = useLocation();
   usePwaIdentity(settings.id&&settings.slug?{kind:'admin',slug:settings.slug,storeId:settings.id,name:settings.name,iconUrl:settings.logoUrl}:null);
@@ -206,6 +209,7 @@ export default function AdminLayout() {
             const preparationNavAllowed = new Set(['/admin','/admin/primeiros-passos','/admin/produtos','/admin/estoque','/admin/categorias','/admin/entregas','/admin/configuracoes','/admin/negocio']);
             const deliverySegments = ['food', 'confectionery', 'retail', 'printing3d', 'rentals', 'florist'];
             const items = section.items.filter((item) => (!item.requiresFeature || planHasFeature(planUsage.plan, item.requiresFeature))
+              && (item.to !== '/admin/vendas-presenciais' || counterSalesEnabled)
               && (item.to !== '/admin/ia' || membership?.role === 'owner' || membership?.role === 'admin')
               && (!membership?.limitedAccess || preparationNavAllowed.has(item.to.split('#')[0]))
               && (item.to !== '/admin/entregas' || deliverySegments.includes(segment.id))

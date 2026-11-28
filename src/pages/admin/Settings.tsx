@@ -5,6 +5,7 @@ import { assertStoreNameAvailable } from '../../services/storeIdentityApi';
 import { cleanStoreName, storeNameValidation } from '../../utils/storeName';
 import StoreAppearanceEditor from '../../components/admin/StoreAppearanceEditor';
 import ReceiptContactsSettings from '../../components/admin/ReceiptContactsSettings';
+import CounterSalesSettings from '../../components/admin/CounterSalesSettings';
 import { MercadoPagoTestConnection } from '../../components/admin/MercadoPagoTestConnection';
 import { clearMercadoPagoCallback, readMercadoPagoCallback, showMercadoPagoPilot } from '../../services/mercadoPagoTestApi';
 import { ArrowDown, ArrowUp, Banknote, ChevronDown, Clock3, CreditCard, ImagePlus, Info, QrCode, RotateCcw, Store, Truck, Bell, MessageCircle, Sparkles } from 'lucide-react';
@@ -79,7 +80,7 @@ export default function SettingsAdmin() {
   };
   const settingsGroups = [
     { label: 'Loja e atendimento', items: [{ id: 'identity', label: 'Dados e visual', icon: Store, terms: 'logo nome endereço funcionamento horário aparência cores' }, { id: 'service', label: 'Pedidos e entregas', icon: Truck, terms: 'retirada agendamento preparo delivery' }, { id: 'stock', label: 'Estoque', icon: Store, terms: 'locais depósitos' }] },
-    { label: 'Recebimento das vendas', items: [{ id: 'confirm', label: 'Confirmação manual', icon: Banknote, terms: 'pagamento' }, { id: 'pix', label: canSeeMercadoPago ? 'Pix e Mercado Pago' : 'Pix', icon: QrCode, terms: 'pagamento chave copia e cola conta' }, { id: 'card', label: 'Cartão', icon: CreditCard, terms: 'pagamento maquininha' }, { id: 'cash', label: 'Dinheiro', icon: Banknote, terms: 'pagamento troco' }, { id: 'order', label: 'Ordem no checkout', icon: CreditCard, terms: 'sequência pagamento' }] },
+    { label: 'Recebimento das vendas', items: [{ id: 'counter', label: 'Venda presencial', icon: Store, terms: 'evento ponto conferencia contagem sobras dinheiro pix sem pedido' }, { id: 'confirm', label: 'Confirmação manual', icon: Banknote, terms: 'pagamento' }, { id: 'pix', label: canSeeMercadoPago ? 'Pix e Mercado Pago' : 'Pix', icon: QrCode, terms: 'pagamento chave copia e cola conta' }, { id: 'card', label: 'Cartão', icon: CreditCard, terms: 'pagamento maquininha' }, { id: 'cash', label: 'Dinheiro', icon: Banknote, terms: 'pagamento troco' }, { id: 'order', label: 'Ordem no checkout', icon: CreditCard, terms: 'sequência pagamento' }] },
     { label: 'Comunicação e conta', items: [{ id: 'contacts', label: 'WhatsApp da loja', icon: MessageCircle, terms: 'telefone contato' }, { id: 'receipts', label: 'Destinos de comprovantes', icon: MessageCircle, terms: 'whatsapp telefone contato ponto retirada' }, { id: 'alerts', label: 'Notificações', icon: Bell, terms: 'alertas push' }, { id: 'messages', label: 'Mensagens', icon: MessageCircle, terms: 'modelos conversa' }, { id: 'growth', label: 'Vendas e relacionamento', icon: Sparkles, terms: 'marketing' }, { id: 'password', label: 'Senha da conta', icon: Store, terms: 'segurança alterar acesso' }] },
   ];
   const searchTerms = normalizeSearch(settingsQuery).split(/\s+/).filter(Boolean);
@@ -97,7 +98,7 @@ export default function SettingsAdmin() {
   useEffect(() => {
     if (loading || error) return;
     const sections: Array<[string, string]> = [
-      ['identity', 'Dados do estabelecimento'], ['service', 'Pedido e recebimento'], ['stock', 'Estoque'],
+      ['counter', 'Venda presencial'], ['identity', 'Dados do estabelecimento'], ['service', 'Pedido e recebimento'], ['stock', 'Estoque'],
       ['contacts', 'Telefones para contato e comprovantes'], ['receipts', 'Destinos dos comprovantes'],
       ['alerts', 'Notificações do painel'], ['messages', 'Mensagens programadas'], ['growth', 'Vendas e relacionamento'],
       ['confirm', 'Confirmação manual'], ['pix', 'PIX'], ['card', 'Cartão'], ['cash', 'Dinheiro'],
@@ -371,6 +372,7 @@ export default function SettingsAdmin() {
         </nav>}
       </div>
       {['food','confectionery','retail','florist','rentals','printing3d'].includes(businessProfile.id)&&<section id="settings-stock" className={`admin-card settings-stock-mode settings-collapsible ${collapsedSections.stock ? 'is-collapsed' : ''}`} aria-label="Preferência de estoque">{sectionToggle('stock', 'Estoque')}<h2>Estoque</h2><p>{multiLocation === true ? 'Seu estoque está separado por local. Consulte cada ponto em Gerenciar locais; o saldo geral é a soma dos locais.' : 'Um único saldo é suficiente para começar. Seu estoque físico e reservado continuam disponíveis na tela Estoque.'}</p>{stockModeLoading?<p role="status">Consultando configuração...</p>:stockModeError?<p role="alert">Configuração de múltiplos locais indisponível neste ambiente. {stockModeError}</p>:<><label className="switch-row"><span><strong>Ativar múltiplos locais</strong><small>Para depósitos, pontos de retirada e transferências; dados existentes são preservados.</small></span><input type="checkbox" checked={multiLocation===true} disabled={changingStockMode} onChange={event=>void (async()=>{const target=event.target.checked;if(!target&&!window.confirm('Usar estoque simples? Saldos em locais secundários precisam ter sido transferidos para o principal.'))return;setChangingStockMode(true);try{await stockModeApi.set(settings.id,target);await reloadStockMode();showToast(target?'Múltiplos locais ativados.':'Estoque simples ativado.','success');}catch(cause){showToast(cause instanceof Error?cause.message:'Não foi possível alterar o modo.','error');}finally{setChangingStockMode(false);}})()}/></label>{multiLocation===true&&<a className="secondary-button" href="/admin/estoque-locais">Gerenciar locais</a>}</>}</section>}
+      <CounterSalesSettings key={`counter:${membership?.storeId}`} storeId={membership?.storeId === settings.id ? settings.id : ''} demo={dataMode === 'demo'}/>
       <section id="settings-contacts" className={`admin-card form-section settings-collapsible ${collapsedSections.contacts ? 'is-collapsed' : ''}`} aria-labelledby="payment-contacts-title">
         {sectionToggle('contacts', 'Telefones para contato e comprovantes')}
         <div className="admin-card__header"><div><span className="eyebrow">ATENDIMENTO E PAGAMENTO</span><h2 id="payment-contacts-title">Telefones para contato e comprovantes</h2></div></div>

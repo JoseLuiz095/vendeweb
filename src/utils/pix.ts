@@ -87,6 +87,13 @@ export const buildPixCopyPasteWithAmount = (raw: string, amount: number) => {
   return withoutCrc + crc16CcittFalse(withoutCrc);
 };
 
+/** Pix estático para uma tabela de preços: o comprador informa o total no banco. */
+export const buildPixCopyPasteWithoutAmount = (raw: string) => {
+  const fields = parseTlv(validatePixCopyPasteBase(raw)).filter(field => field.id !== '63' && field.id !== '54');
+  const withoutCrc = fields.map(serializeField).join('') + '6304';
+  return withoutCrc + crc16CcittFalse(withoutCrc);
+};
+
 const pixSafeText = (value: string, max: number) => value
   .normalize('NFD')
   .replace(/[\u0300-\u036f]/g, '')
