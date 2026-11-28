@@ -24,6 +24,7 @@ const ProductsAdmin=lazy(()=>import('./pages/admin/Products'));
 const InventoryWorkspace=lazy(()=>import('./pages/admin/InventoryWorkspace'));
 const LegacyStockLocations=lazy(()=>import('./pages/admin/InventoryWorkspace').then(module=>({default:module.LegacyStockLocations})));
 const SettingsAdmin=lazy(()=>import('./pages/admin/Settings'));
+const CounterSales=lazy(()=>import('./pages/admin/CounterSales'));
 const DeliveryZonesAdmin=lazy(()=>import('./pages/admin/DeliveryZones'));
 const AdminPlan=lazy(()=>import('./pages/admin/Plan'));
 const MasterLogin=lazy(()=>import('./pages/master/Login'));
@@ -142,6 +143,7 @@ export default function App() {
       <Route path="/admin/pedidos" element={<OrdersAdmin />} />
       <Route path="/admin/entregas" element={<DeliveryZonesAdmin />} />
       <Route path="/admin/configuracoes" element={<SettingsAdmin />} />
+      <Route path="/admin/vendas-presenciais" element={<CounterSales />} />
       <Route path="/admin/plano" element={<AdminPlan />} />
       <Route path="/admin/modulos" element={<ModulesPage />} />
       <Route path="/admin/negocio" element={<BusinessModules />} />
