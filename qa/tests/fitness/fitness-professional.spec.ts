@@ -17,7 +17,7 @@ for(const width of [390,1366])test(`personal opera com conta própria e áreas s
  await page.setViewportSize({width,height:900});await professional(page,'training');await page.goto('/profissional');
  const navigation=page.getByRole('navigation',{name:'Atendimento profissional'});await expect(navigation).toBeVisible();
  await navigation.getByRole('button',{name:'Fichas de treino',exact:true}).click();
- await expect(page.getByRole('heading',{name:'Ficha aprovada de teste · Básico'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Básico · Ficha aprovada de teste'})).toBeVisible();
  await expect(page.getByRole('link',{name:'Criar oferta para venda',exact:true})).toHaveCount(0);
  await expect(page.getByRole('link',{name:'Cadastrar aluno',exact:true})).toHaveCount(0);
  await page.getByRole('button',{name:'Criar ficha de treino',exact:true}).click();
