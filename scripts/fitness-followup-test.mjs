@@ -1,12 +1,18 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 export async function testFollowup({db,rpc,session,store,other,owner,nutritionist,student,student2,manager}){
+ await db.exec('reset role');
+ await db.query('update auth.users set email_confirmed_at=now() where id in ($1,$2)',[owner,nutritionist]);
  await session(student);
  await rpc('food_fitness_student_authorize_professional',[store,owner,'training',true]);
  await rpc('food_fitness_student_authorize_professional',[store,nutritionist,'nutrition',true]);
  await session(owner);
  assert.equal((await rpc('food_fitness_professional_areas_v1',[store])).training,true);
  assert.equal((await rpc('food_fitness_professional_areas_v1',[store])).nutrition,false);
+ const factor=randomUUID();await db.exec('reset role');await db.query("insert into auth.mfa_factors(id,user_id,status,factor_type) values($1,$2,'verified','totp')",[factor,owner]);
+ await session(owner);assert.equal((await rpc('food_fitness_professional_areas_v1',[store])).needs_mfa,true);assert.equal((await rpc('food_fitness_professional_areas_v1',[store])).training,false);
+ await session(owner,'authenticated','aal2');assert.equal((await rpc('food_fitness_professional_areas_v1',[store])).training,true);
+ await db.exec('reset role');await db.query('delete from auth.mfa_factors where id=$1',[factor]);await session(owner);
  const draft=await rpc('food_fitness_save_workout',[store,null,'basic','Ficha do histórico','Teste',JSON.stringify([{name:'Exercício do histórico',sets:2,repetitions:'10',rest_seconds:30,load_or_effort:'Orientação profissional',instructions:'Instruções revisadas.',alternative:'Alternativa revisada',day:'B',professional_notes:'NUNCA EXPOR'}]),'custom']);
  await rpc('food_fitness_approve_workout',[store,draft.id]);
  await db.exec('reset role');

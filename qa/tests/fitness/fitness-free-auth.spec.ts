@@ -27,7 +27,9 @@ async function mockFreeAccess(page:Page, options:{mfa?:boolean;rejectPassword?:b
     const authorization=request.headers()['authorization']||'';
     if(body)calls.push({path,body,authorization});
     let result:any=[];
-    if(path==='/auth/v1/settings') {
+    if(path.endsWith('/food_fitness_student_modules_v1'))result={training:true,nutrition:false,appointments:true};
+    else if(path.endsWith('/food_fitness_training_session_v1'))result=null;
+    else if(path==='/auth/v1/settings') {
       settingsRequests++;
       if(options.settingsFailure&&settingsRequests===1)return route.fulfill({status:503,contentType:'application/json',body:'{}'});
       result={external:{email:!options.phoneOnly,phone:Boolean(options.phoneOnly)}};
@@ -68,6 +70,7 @@ for(const width of [320,390,768,1280])test(`Fitness free access: email, recupera
   await expect(page.getByRole('textbox',{name:'Seu nome',exact:true})).toBeVisible();
   await page.getByRole('textbox',{name:'Seu nome',exact:true}).fill('Aluno QA');
   await page.getByRole('button',{name:'Continuar',exact:true}).click();
+  await page.getByRole('link',{name:'Início',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Olá, Aluno QA'})).toBeVisible();
   const login=calls.find(c=>c.path==='/auth/v1/token');
   expect(login?.body.email).toBe('student@example.invalid');

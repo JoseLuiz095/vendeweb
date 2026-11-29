@@ -9,6 +9,7 @@ Proposta visual aprovada e produção autorizada pelo usuário em 29/11/2026. Cl
 - Séries e sessões persistidas no schema privado: início/retomada, carga opcional, repetições, percepção, desfazer e conclusão. Snapshot da prescrição sem notas privadas. Uma sessão ativa por aluno/loja/ficha/dia; retry não duplica série e payload divergente exige desfazer antes de corrigir. Cronômetros continuam locais.
 - Evolução a partir dos registros reais, gráfico de carga com valores e histórico de séries; revisão pelo responsável sem alterar prescrição.
 - Avaliações personalizadas por profissional, sem fórmulas presumidas. Rascunho privado; resultado liberado preservado. Para corrigir uma versão já liberada, criar nova avaliação.
+- Acesso profissional por e-mail e senha confirmados, com CAPTCHA e segundo fator quando configurado; mantém entrada por link caso haja serviço de e-mail configurado.
 - Portal profissional reutiliza editores de treino e alimentação, acompanhamento e agenda própria. Verifica segmento e capacidade antes de montar o atendimento Fitness; outros ramos preservam o portal anterior.
 - Nutrição: edição por refeição e prévia do aluno. CRN e consentimento permanecem exigidos. Sem concessão clínica por papel administrativo.
 - Biblioteca: os 105 nomes revisados em português aparecem primeiro; 596 nomes em espanhol continuam disponíveis em opção identificada. Não foi declarada tradução ou revisão biomecânica integral desses 596 exercícios.

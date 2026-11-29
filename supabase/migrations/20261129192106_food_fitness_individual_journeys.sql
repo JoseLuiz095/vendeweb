@@ -48,6 +48,11 @@ alter table food_fitness_private.training_results enable row level security;
 alter table food_fitness_private.assessments enable row level security;
 revoke all on food_fitness_private.training_sessions,food_fitness_private.training_results,food_fitness_private.assessments from public,anon,authenticated;
 
+create function food_fitness_private.followup_actor(p_store uuid,p_kind text)
+returns boolean language sql stable security definer set search_path='' as $$
+ select food_fitness_private.active_identity(p_store,p_kind) and food_fitness_private.identity_verified(auth.uid());
+$$;
+revoke all on function food_fitness_private.followup_actor(uuid,text) from public,anon,authenticated;
 create function food_fitness_private.followup_consent(p_store uuid,p_student uuid,p_professional uuid,p_kind text)
 returns boolean language sql stable security definer set search_path='' as $$
  select food_fitness_private.is_fitness(p_store) and food_business_private.module_enabled(p_store,p_kind)
@@ -126,7 +131,7 @@ create function public.food_fitness_training_history_v1(p_store uuid,p_student u
 returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare student uuid:=coalesce(p_student,auth.uid()); professional boolean;
 begin
- professional:=student<>auth.uid() and food_fitness_private.active_identity(p_store,'training');
+ professional:=student<>auth.uid() and food_fitness_private.followup_actor(p_store,'training');
  if student=auth.uid() then perform food_fitness_private.require_student_session(p_store);
  elsif not professional or not food_fitness_private.followup_consent(p_store,student,auth.uid(),'training') then raise exception 'Aluno não autorizado.' using errcode='42501'; end if;
  return (select coalesce(jsonb_agg(food_fitness_private.session_payload(x.id) order by x.started_at desc),'[]'::jsonb) from
@@ -138,7 +143,7 @@ create function public.food_fitness_training_review_v1(p_store uuid,p_session uu
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare s food_fitness_private.training_sessions%rowtype;
 begin
- if not food_fitness_private.active_identity(p_store,'training') or p_review is null or length(trim(p_review)) not between 1 and 2000 then raise exception 'Revisão profissional inválida.' using errcode='42501'; end if;
+ if not food_fitness_private.followup_actor(p_store,'training') or p_review is null or length(trim(p_review)) not between 1 and 2000 then raise exception 'Revisão profissional inválida.' using errcode='42501'; end if;
  select * into s from food_fitness_private.training_sessions where id=p_session and store_id=p_store and professional_user_id=auth.uid() for update;
  if s.id is null or not food_fitness_private.followup_consent(p_store,s.student_user_id,auth.uid(),'training') or not food_fitness_private.training_assignment(p_store,s.student_user_id,s.workout_id) then raise exception 'Aluno não autorizado.' using errcode='42501'; end if;
  update food_fitness_private.training_sessions set review=trim(p_review),reviewed_at=now() where id=s.id;
@@ -149,7 +154,7 @@ create function public.food_fitness_assessment_save_v1(p_store uuid,p_id uuid,p_
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare target uuid:=p_id; m jsonb;
 begin
- if target is null or p_kind is null or p_kind not in ('training','nutrition') or not food_fitness_private.active_identity(p_store,p_kind) or not food_fitness_private.followup_consent(p_store,p_student,auth.uid(),p_kind) then raise exception 'Profissional e autorização específica obrigatórios.' using errcode='42501'; end if;
+ if target is null or p_kind is null or p_kind not in ('training','nutrition') or not food_fitness_private.followup_actor(p_store,p_kind) or not food_fitness_private.followup_consent(p_store,p_student,auth.uid(),p_kind) then raise exception 'Profissional e autorização específica obrigatórios.' using errcode='42501'; end if;
  if p_date is null or p_date>current_date or p_title is null or length(trim(p_title)) not between 3 and 120 or p_interpretation is null or length(p_interpretation)>3000
  or jsonb_typeof(p_measurements) is distinct from 'array' or jsonb_array_length(p_measurements) not between 1 and 30 or octet_length(p_measurements::text)>20000 or p_release is null then raise exception 'Dados da avaliação inválidos.' using errcode='22023'; end if;
  if p_release and length(trim(p_interpretation))<3 then raise exception 'Revise a interpretação antes de liberar.' using errcode='22023'; end if;
@@ -172,12 +177,12 @@ create function public.food_fitness_assessments_v1(p_store uuid,p_student uuid d
 returns jsonb language plpgsql stable security definer set search_path='' as $$
 begin
  if p_student is null then perform food_fitness_private.require_student_session(p_store);
- elsif not (food_fitness_private.active_identity(p_store,'training') or food_fitness_private.active_identity(p_store,'nutrition')) then raise exception 'Perfil profissional obrigatório.' using errcode='42501'; end if;
+ elsif not (food_fitness_private.followup_actor(p_store,'training') or food_fitness_private.followup_actor(p_store,'nutrition')) then raise exception 'Perfil profissional obrigatório.' using errcode='42501'; end if;
  return (select coalesce(jsonb_agg(to_jsonb(x) order by x.measured_on desc,x.created_at desc),'[]'::jsonb) from
  (select a.*,p.name professional_name,p.registration from food_fitness_private.assessments a join public.food_service_professionals p on p.store_id=a.store_id and p.user_id=a.professional_user_id
  where a.store_id=p_store and a.student_user_id=coalesce(p_student,auth.uid())
  and food_fitness_private.followup_consent(p_store,a.student_user_id,a.professional_user_id,a.kind)
- and ((p_student is null and a.released) or (p_student is not null and a.professional_user_id=auth.uid() and food_fitness_private.active_identity(p_store,a.kind))) order by a.measured_on desc,a.created_at desc limit 100) x);
+ and ((p_student is null and a.released) or (p_student is not null and a.professional_user_id=auth.uid() and food_fitness_private.followup_actor(p_store,a.kind))) order by a.measured_on desc,a.created_at desc limit 100) x);
 end; $$;
 revoke all on function food_fitness_private.followup_consent(uuid,uuid,uuid,text),food_fitness_private.training_assignment(uuid,uuid,uuid),food_fitness_private.session_payload(uuid) from public,anon,authenticated;
 revoke all on function public.food_fitness_training_session_v1(uuid,uuid,text,uuid,text),public.food_fitness_training_set_v1(uuid,uuid,uuid,integer,numeric,integer,text,text),public.food_fitness_training_history_v1(uuid,uuid),public.food_fitness_training_review_v1(uuid,uuid,text),public.food_fitness_assessment_save_v1(uuid,uuid,uuid,text,text,date,jsonb,text,boolean),public.food_fitness_assessments_v1(uuid,uuid) from public,anon,authenticated;
@@ -191,7 +196,7 @@ end; $$;
 create function public.food_fitness_professional_agenda_v1(p_store uuid)
 returns jsonb language plpgsql stable security definer set search_path='' as $$
 begin
- if not food_fitness_private.is_fitness(p_store) or not (food_fitness_private.active_identity(p_store,'training') or food_fitness_private.active_identity(p_store,'nutrition')) then raise exception 'Perfil profissional obrigatório.' using errcode='42501'; end if;
+ if not food_fitness_private.is_fitness(p_store) or not (food_fitness_private.followup_actor(p_store,'training') or food_fitness_private.followup_actor(p_store,'nutrition')) then raise exception 'Perfil profissional obrigatório.' using errcode='42501'; end if;
  return (select coalesce(jsonb_agg(to_jsonb(x) order by x.starts_at),'[]'::jsonb) from
  (select a.id,a.starts_at,a.ends_at,a.status,s.name service_name from public.food_business_appointments a
  join public.food_business_services s on s.id=a.service_id and s.store_id=a.store_id
@@ -204,7 +209,7 @@ create function public.food_fitness_professional_areas_v1(p_store uuid)
 returns jsonb language plpgsql stable security definer set search_path='' as $$
 begin
  if not exists(select 1 from public.food_store_users where store_id=p_store and user_id=auth.uid() and active) then raise exception 'Vínculo profissional obrigatório.' using errcode='42501'; end if;
- return jsonb_build_object('fitness',food_fitness_private.is_fitness(p_store),'training',food_fitness_private.is_fitness(p_store) and food_fitness_private.active_identity(p_store,'training'),'nutrition',food_fitness_private.is_fitness(p_store) and food_fitness_private.active_identity(p_store,'nutrition'));
+ return jsonb_build_object('needs_mfa',coalesce(auth.jwt()->>'aal','')<>'aal2' and exists(select 1 from auth.mfa_factors where user_id=auth.uid() and status='verified'),'fitness',food_fitness_private.is_fitness(p_store),'training',food_fitness_private.is_fitness(p_store) and food_fitness_private.followup_actor(p_store,'training'),'nutrition',food_fitness_private.is_fitness(p_store) and food_fitness_private.followup_actor(p_store,'nutrition'));
 end; $$;
 revoke all on function public.food_fitness_professional_areas_v1(uuid) from public,anon,authenticated;
 grant execute on function public.food_fitness_professional_areas_v1(uuid) to authenticated;

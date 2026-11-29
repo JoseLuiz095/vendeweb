@@ -117,7 +117,7 @@ function ExistingMovement({ movement }: { movement: FitnessMovementMedia }) {
       <strong>{movement.label}</strong>
       <span>{movement.credit}. Demonstração visual geral, sem carga e sem substituir a orientação do profissional.</span>
     </figcaption>
-    <div className="fitness-movement-controls">
+    <div className="fitness-movement-controls"><button type="button" className="secondary-button" onClick={()=>setPlayIntent(value=>!value)}>{playIntent?'Pausar demonstração':'Reproduzir demonstração'}</button>
       <button type="button" className="secondary-button" aria-label="Rever demonstração do exercício" title="Rever demonstração" onClick={() => { setReplay(value => value + 1); setPlayIntent(true); }}>↻</button>
       <span>Demonstração breve · sem áudio</span>
     </div>
@@ -141,11 +141,13 @@ function ExercisePose({src,alt,label}:{src:string;alt:string;label:string}) {
 
 function AnimatedPoses({ base, label }: { base: string; label: string }) {
   const [run, setRun] = useState(0);
+  const [failed,setFailed]=useState<Record<string,boolean>>({});
   return <div className="fitness-pose-demo">
-    <div key={run} className="fitness-pose-animation" role="img" aria-label={`${label}: duas posições ilustrativas. Consulte as instruções da ficha.`}>
-      <img src={`${base}-start.webp`} alt="" loading="lazy" />
-      <img src={`${base}-peak.webp`} alt="" loading="lazy" />
+    <div key={run} className={`fitness-pose-animation${failed.start||failed.peak?' has-failed-pose':''}`} role="group" aria-label={`${label}: duas posições ilustrativas. Consulte as instruções da ficha.`}>
+      {!failed.start&&<img src={`${base}-start.webp`} alt={`${label} · posição inicial`} loading="lazy" onError={()=>setFailed(previous=>({...previous,start:true}))}/>}
+      {!failed.peak&&<img src={`${base}-peak.webp`} alt={`${label} · posição principal do movimento`} loading="lazy" onError={()=>setFailed(previous=>({...previous,peak:true}))}/>}
     </div>
+    {(failed.start||failed.peak)&&<p role="status">Imagem indisponível. Consulte as instruções do profissional.</p>}
     <button type="button" className="secondary-button fitness-pose-replay" onClick={() => setRun(value => value + 1)} aria-label="Rever demonstração do exercício" title="Rever demonstração">↻</button>
     <span className="business-muted">Demonstração ilustrativa. As posições não substituem as instruções do profissional.</span>
   </div>;
