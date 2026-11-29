@@ -16,7 +16,7 @@ export function FitnessWorkoutSession({ workout, store, token }: { workout: Fitn
   const [day, setDay] = useState('');
   const [saved,setSaved]=useState<TrainingSession|null>(null),[syncing,setSyncing]=useState(false),[syncError,setSyncError]=useState(''),[syncRevision,setSyncRevision]=useState(0);
   const [load,setLoad]=useState(''),[repetitions,setRepetitions]=useState(''),[perception,setPerception]=useState<SetResult['perception']>('expected');
-  const requestId=useRef(crypto.randomUUID());
+  const requestId=useRef<string>(crypto.randomUUID());
   const requestContext=useRef('');
   const activeContext=useRef('');
   const persistent=Boolean(store&&token);
