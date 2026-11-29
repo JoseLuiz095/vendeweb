@@ -16,7 +16,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
-      - run: node --test scripts/printing3d-import-test.mjs scripts/printing3d-public-handler-test.mjs
+      - run: node --test scripts/printing3d-planning-test.mjs scripts/printing3d-import-test.mjs scripts/printing3d-public-handler-test.mjs
       - run: node scripts/printing3d-workflow-db-test.mjs
       - run: npm run test:cart && npm run test:critical
       - run: npm run build
