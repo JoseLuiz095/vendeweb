@@ -1,6 +1,7 @@
 // Engine: Fabric.js 7.4 (MIT). See docs/VENDA_PRESENCIAL_VISUAL_20261129.md.
 import { FabricImage, FabricObject, Rect, StaticCanvas, Textbox } from 'fabric';
 import QRCode from 'qrcode';
+import { drawModernPoster } from './counterPosterLayouts';
 import type { Product, StoreSettings } from '../../types';
 import type { CounterItem } from '../../services/counterSalesApi';
 import { buildPixCopyPasteWithoutAmount, buildPixPayloadWithAmount } from '../../utils/pix';
@@ -10,14 +11,14 @@ declare module 'fabric' {
   interface SerializedObjectProps { name?: string; }
 }
 FabricObject.customProperties = [...new Set([...FabricObject.customProperties, 'name'])];
-export type PosterOptions = { template: 'showcase' | 'list' | 'economy'; orientation: 'portrait' | 'landscape'; columns: 1 | 2; color: string; title: string; subtitle: string; footer: string; photos: boolean; logo: boolean; fit: 'contain' | 'cover' };
+export type PosterOptions = { template: 'editorial' | 'blocks' | 'showcase' | 'list' | 'economy'; textSize: 'regular' | 'large'; orientation: 'portrait' | 'landscape'; columns: 1 | 2; color: string; title: string; subtitle: string; footer: string; photos: boolean; logo: boolean; fit: 'contain' | 'cover' };
 export type PosterOverride = { left?: number; top?: number; scaleX?: number; scaleY?: number; angle?: number; fontSize?: number; width?: number; text?: string; fill?: string };
 export type PosterOverrides = Record<string, PosterOverride>;
 export type PosterPage = { json: Record<string, unknown>; data: string; width: number; height: number };
-export const defaultPosterOptions = (settings: StoreSettings): PosterOptions => ({ template: 'showcase', orientation: 'portrait', columns: 2, color: /^#[a-f\d]{6}$/i.test(settings.visualTheme.primaryColor) ? settings.visualTheme.primaryColor : '#56382f', title: 'Escolha seu favorito', subtitle: 'Pegue seu produto e pague aqui.', footer: settings.cashPaymentEnabled ? 'Dinheiro? Deixe o valor exato no local indicado pela loja.' : 'Obrigado pela preferência!', photos: true, logo: true, fit: 'contain' });
+export const defaultPosterOptions = (settings: StoreSettings): PosterOptions => ({ template: 'editorial', textSize: 'regular', orientation: 'portrait', columns: 2, color: /^#[a-f\d]{6}$/i.test(settings.visualTheme.primaryColor) ? settings.visualTheme.primaryColor : '#56382f', title: 'Escolha seu favorito', subtitle: 'Pegue seu produto e pague aqui.', footer: settings.cashPaymentEnabled ? 'Dinheiro? Deixe o valor exato no local indicado pela loja.' : 'Obrigado pela preferência!', photos: true, logo: true, fit: 'contain' });
 export function cleanPosterOptions(raw: Partial<PosterOptions>, settings: StoreSettings): PosterOptions {
   const d = defaultPosterOptions(settings);
-  return { template: ['showcase','list','economy'].includes(raw.template || '') ? raw.template! : d.template, orientation: raw.orientation === 'landscape' ? 'landscape' : 'portrait', columns: raw.columns === 1 ? 1 : 2, color: /^#[a-f\d]{6}$/i.test(raw.color || '') ? raw.color! : d.color, title: typeof raw.title === 'string' ? raw.title.slice(0,65) : d.title, subtitle: typeof raw.subtitle === 'string' ? raw.subtitle.slice(0,130) : d.subtitle, footer: typeof raw.footer === 'string' ? raw.footer.slice(0,150) : d.footer, photos: typeof raw.photos === 'boolean' ? raw.photos : true, logo: typeof raw.logo === 'boolean' ? raw.logo : true, fit: raw.fit === 'cover' ? 'cover' : 'contain' };
+  return { template: ['editorial','blocks','showcase','list','economy'].includes(raw.template || '') ? raw.template! : d.template, textSize: raw.textSize === 'large' ? 'large' : 'regular', orientation: raw.orientation === 'landscape' ? 'landscape' : 'portrait', columns: raw.columns === 1 ? 1 : 2, color: /^#[a-f\d]{6}$/i.test(raw.color || '') ? raw.color! : d.color, title: typeof raw.title === 'string' ? raw.title.slice(0,65) : d.title, subtitle: typeof raw.subtitle === 'string' ? raw.subtitle.slice(0,130) : d.subtitle, footer: typeof raw.footer === 'string' ? raw.footer.slice(0,150) : d.footer, photos: typeof raw.photos === 'boolean' ? raw.photos : true, logo: typeof raw.logo === 'boolean' ? raw.logo : true, fit: raw.fit === 'cover' ? 'cover' : 'contain' };
 }
 const money = (n: number | string) => Number(n).toLocaleString('pt-BR',{ style:'currency',currency:'BRL' });
 export function applyPosterOverride(object: FabricObject, raw?: PosterOverride) {
@@ -55,16 +56,17 @@ export async function buildPosterPages(settings: StoreSettings, name: string, it
     if (!images.has(url)) images.set(url,(async()=>{try { const img = await FabricImage.fromURL(url,{crossOrigin:'anonymous',signal:AbortSignal.any([signal,AbortSignal.timeout(8000)])}); return img.getElement() as HTMLImageElement; } catch { if(signal.aborted) throw new DOMException('Aborted','AbortError'); warnings.push(label); return null; }})());
     return images.get(url)!;
   };
-  const cols = options.template === 'showcase' ? options.columns : 1;
-  const perPage = options.template === 'showcase' ? cols * (options.orientation === 'portrait' ? 2 : 1) : options.orientation === 'portrait' ? (perProduct ? 4 : 6) : (perProduct ? 3 : 4);
+  const modern = options.template === 'editorial' || options.template === 'blocks';
+  const cols = modern || options.template === 'showcase' ? options.columns : 1;
+  const perPage = modern && perProduct ? cols : modern || options.template === 'showcase' ? cols * (options.orientation === 'portrait' ? 2 : 1) : options.orientation === 'portrait' ? (perProduct ? 4 : 6) : (perProduct ? 3 : 4);
   for (let offset = 0; offset < items.length; offset += perPage) {
     signal.throwIfAborted();
     const canvas = new StaticCanvas(undefined,{width:W,height:H,backgroundColor:options.template === 'economy' ? '#ffffff' : '#faf8f3',enableRetinaScaling:false,renderOnAddRemove:false});
     try {
       const fixed: FabricObject[] = [];
       const rect = (x:number,y:number,w:number,h:number,fill:string,r=0) => canvas.add(new Rect({left:x,top:y,width:w,height:h,fill,rx:r,ry:r,originX:'left',originY:'top',selectable:false,evented:false}));
-      const label = (value:string,x:number,y:number,width:number,size:number,fill='#202c25',id?:string) => {
-        const t = new Textbox(value,{left:x,top:y,width,fontSize:size,fontFamily:'Arial',fontWeight:'bold',fill,originX:'left',originY:'top',selectable:!!id,evented:!!id,editable:!!id,name:id||'protected:label',lineHeight:1.12,lockScalingFlip:true});
+      const label = (value:string,x:number,y:number,width:number,size:number,fill='#202c25',id?:string,style:Partial<Textbox>={}) => {
+        const t = new Textbox(value,{left:x,top:y,width,fontSize:size,fontFamily:'Arial',fontWeight:'bold',fill,originX:'left',originY:'top',selectable:!!id,evented:!!id,editable:!!id,name:id||'protected:label',lineHeight:1.12,lockScalingFlip:true,...style});
         const heightLimit = id==='headline'?80:id==='store-name'?54:id?.startsWith('product:')?88:undefined;
         if(heightLimit)while(t.height>heightLimit&&t.fontSize>18){t.set({fontSize:t.fontSize-2});t.initDimensions();}
         if(!id) fixed.push(t); else applyPosterOverride(t,overrides[t.name!]); canvas.add(t); return t;
@@ -82,6 +84,12 @@ export async function buildPosterPages(settings: StoreSettings, name: string, it
         const data = await QRCode.toDataURL(code,{width:Math.max(250,size),margin:4,errorCorrectionLevel:'M'});
         const image = await FabricImage.fromURL(data,{signal}); image.set({left:x,top:y,originX:'left',originY:'top',scaleX:size/image.width,scaleY:size/image.height,selectable:false,evented:false,name:'protected:qr'}); fixed.push(image); canvas.add(image);
       };
+      if(modern) {
+        await drawModernPoster({W,H,options,settings,name,items:items.slice(offset,offset+perPage),page:pages.length+1,perProduct,color,onColor,rect,label,
+          photo: async(id,x,y,w,h)=>{const url=products.find(p=>p.id===id&&p.storeId===settings.id)?.imageUrl||'';await photo(url.includes('/placeholder-')?'':url,x,y,w,h,`photo:${id}`,items.find(i=>i.product_id===id)?.product_name||'Produto');},
+          logo:async(x,y,size)=>{rect(x,y,size,size,'#ffffff',6);await photo(settings.logoUrl,x+4,y+4,size-8,size-8,'logo','Logo da loja');},
+          qr:async(x,y,size,amount)=>qr(amount===undefined?general:payload(amount),x,y,size)});
+      } else {
       const bandH = options.orientation === 'portrait' ? 310 : 245;
       rect(0,0,W,bandH,ink?'#ffffff':color);
       if(ink)rect(60,bandH-1,W-120,1,'#b6c0b5');
@@ -127,6 +135,7 @@ export async function buildPosterPages(settings: StoreSettings, name: string, it
       } else label('Pix com valor de 1 unidade. Para várias, confira o total no banco.',60,footY+6,W-120,27);
       label(options.footer,60,H-66,W-120,22,'#404c43','footer');
       label(`${name} · Página ${pages.length+1}`,60,bandH+17,W-120,20,'#56635a');
+      }
       // Keep machine-readable payment and immutable amounts above editable decoration.
       fixed.forEach(object=>canvas.bringObjectToFront(object));
       canvas.renderAll();

@@ -185,13 +185,17 @@ for(const width of [390,1366])test(`arte editável responsiva, modelos e orienta
   await page.setViewportSize({width,height:900});const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
   await setup(page);await page.goto('/admin/vendas-presenciais');await openPeriod(page);
   await page.getByText('2. Gerar material para o ponto',{exact:true}).click();const poster=page.getByRole('region',{name:'Material para o ponto'});
+  if(width<768)await poster.getByRole('button',{name:'Prévia',exact:true}).click();
   await expect(poster.locator('.counter-sheet-preview')).toBeVisible({timeout:15000});
-  for(const template of ['Lista','Econômico','Vitrine']){
+  for(const template of ['Lista','Econômico','Vitrine','Editorial','Blocos de cor']){
+    if(width<768)await poster.getByRole('button',{name:'Modelos',exact:true}).click();
     await poster.getByRole('button',{name:new RegExp(template)}).click();
+    if(width<768)await poster.getByRole('button',{name:'Prévia',exact:true}).click();
     await expect(poster.locator('.counter-sheet-preview')).toBeVisible();
   }
-  await poster.getByText('Conteúdo e aparência',{exact:true}).click();
-  await poster.getByLabel('Orientação da folha').selectOption('landscape');await expect(poster.locator('.counter-sheet-preview')).toBeVisible();
+  if(width<768)await poster.getByRole('button',{name:'Ajustes',exact:true}).click();
+  else await poster.getByText('Conteúdo e aparência',{exact:true}).click();
+  await poster.getByLabel('Orientação da folha').selectOption('landscape');if(width<768)await poster.getByRole('button',{name:'Prévia',exact:true}).click();await expect(poster.locator('.counter-sheet-preview')).toBeVisible();
   const dimensions=await poster.locator('.counter-sheet-preview').evaluate((img:HTMLImageElement)=>({w:img.naturalWidth,h:img.naturalHeight}));
   expect(dimensions.w).toBeGreaterThan(dimensions.h);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
@@ -222,4 +226,80 @@ test('mais produtos geram páginas adicionais e a impressão inclui todas',async
   await expect(poster.getByLabel('Página da prévia').locator('option')).toHaveCount(2);
   const popupPromise=page.waitForEvent('popup');await poster.getByRole('button',{name:'Imprimir / salvar PDF'}).click();const popup=await popupPromise;
   await expect(popup.locator('img')).toHaveCount(2);await popup.close();
+});
+
+for(const width of [320,390])test(`edição rápida por toque e modelo persistido em ${width}px`,async({page},info)=>{
+  await page.setViewportSize({width,height:844});const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+  const state=await setup(page);await page.goto('/admin/vendas-presenciais');await openPeriod(page);
+  await page.getByText('2. Gerar material para o ponto',{exact:true}).click();const poster=page.getByRole('region',{name:'Material para o ponto'});
+  await expect(poster.getByRole('button',{name:/Editorial/})).toHaveAttribute('aria-pressed','true');
+  await poster.getByRole('button',{name:/Blocos de cor/}).click();
+  await poster.getByRole('button',{name:'Ajustes',exact:true}).click();
+  await poster.getByLabel('Título da arte',{exact:true}).fill('Escolha sua pipoca');
+  await poster.getByRole('button',{name:'Foto inteira',exact:true}).click();
+  await poster.getByRole('button',{name:'Letra maior',exact:true}).click();
+  await poster.getByRole('button',{name:'Vinho',exact:true}).click();
+  await poster.getByRole('button',{name:'Produtos',exact:true}).click();
+  await poster.getByRole('button',{name:'Subir Chaveiro teste',exact:true}).click();
+  await poster.getByRole('button',{name:'Ver prévia e imprimir',exact:true}).click();
+  await expect(poster.locator('.counter-sheet-preview')).toBeVisible({timeout:15000});
+  const touchTargets=await poster.locator('button:visible,a:visible,select:visible').evaluateAll(nodes=>nodes.filter(el=>el.getBoundingClientRect().height<44).map(el=>el.textContent));
+  expect(touchTargets).toEqual([]);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await poster.getByRole('button',{name:'Salvar modelo',exact:true}).click();await expect(poster.getByRole('status').filter({hasText:'Modelo salvo'})).toBeVisible();
+  await poster.scrollIntoViewIfNeeded();await page.screenshot({path:info.outputPath(`quick-mobile-${width}.png`),fullPage:true});
+  await poster.locator('.counter-sheet-preview').screenshot({path:info.outputPath(`blocks-print-${width}.png`)});
+  await poster.getByRole('button',{name:'Edição livre (avançada)',exact:true}).click();
+  await poster.getByLabel('Elemento para ajustar').selectOption('headline');
+  const left=Number(await poster.getByLabel('Posição horizontal',{exact:true}).inputValue());
+  await poster.getByRole('button',{name:'Mover à direita',exact:true}).click();await expect(poster.getByLabel('Posição horizontal',{exact:true})).toHaveValue(String(left+12));
+  await page.reload();await page.getByRole('button',{name:/Ponto Sicoob — teste/}).click();await page.getByText('2. Gerar material para o ponto',{exact:true}).click();
+  await expect(poster.getByRole('button',{name:/Blocos de cor/})).toHaveAttribute('aria-pressed','true');
+  await poster.getByRole('button',{name:'Ajustes',exact:true}).click();await expect(poster.getByLabel('Título da arte',{exact:true})).toHaveValue('Escolha sua pipoca');
+  await expect(poster.getByRole('button',{name:'Letra maior',exact:true})).toHaveAttribute('aria-pressed','true');
+  expect(state.writes.filter(w=>w.p_action!=='open')).toHaveLength(0);expect(errors).toEqual([]);
+});
+
+test('modelos modernos: fotos, duas orientações, QR por unidade e impressão A4',async({page},info)=>{
+  await setup(page);await page.goto('/admin/vendas-presenciais');await openPeriod(page);await page.getByText('2. Gerar material para o ponto',{exact:true}).click();
+  const poster=page.getByRole('region',{name:'Material para o ponto'});
+  for(const template of ['Editorial','Blocos de cor']){
+    await poster.getByRole('button',{name:new RegExp(template)}).click();
+    await expect(poster.locator('.counter-sheet-preview')).toBeVisible({timeout:15000});
+    await poster.locator('.counter-sheet-preview').screenshot({path:info.outputPath(`${template}-portrait.png`)});
+  }
+  await poster.getByText('Conteúdo e aparência',{exact:true}).click();
+  await poster.getByLabel('Orientação da folha').selectOption('landscape');await poster.getByLabel('Tipo de QR Code').selectOption('product');
+  await expect(poster.locator('.counter-sheet-preview')).toBeVisible();
+  const dims=await poster.locator('.counter-sheet-preview').evaluate((img:HTMLImageElement)=>[img.naturalWidth,img.naturalHeight]);expect(dims).toEqual([1754,1240]);
+  const popupPromise=page.waitForEvent('popup');await poster.getByRole('button',{name:'Imprimir / salvar PDF'}).click();const popup=await popupPromise;
+  await expect(popup.locator('img')).toHaveCount(1);expect(await popup.locator('style').textContent()).toContain('A4 landscape');await popup.close();
+  await poster.locator('.counter-sheet-preview').screenshot({path:info.outputPath('modern-unit-landscape.png')});
+});
+
+test('nomes longos não invadem preço ou QR nos modelos prontos',async({page})=>{
+  await setup(page);await page.goto('/admin/vendas-presenciais');
+  const failures=await page.evaluate(async()=>{
+    const modulePath='/src/components/admin/counterPosterScene.ts';const m=await import(modulePath);
+    const settings={id:'test',name:'Loja de teste',visualTheme:{primaryColor:'#5E1A28'},cashPaymentEnabled:true,pixEnabled:true,pixReceiptMode:'key',pixKey:'test@example.invalid',pixReceiver:'LOJA TESTE',city:'Linhares',logoUrl:''};
+    const items=Array.from({length:4},(_,i)=>({product_id:String(i),product_name:'Pipoca gourmet de leite em pó com chocolate e embalagem especial para presente',unit_price:1234.56}));
+    const failures:string[]=[];
+    for(const template of ['editorial','blocks'])for(const orientation of ['portrait','landscape'])for(const perProduct of [false,true]){
+      const options={...m.defaultPosterOptions(settings),template,orientation,textSize:'large'};
+      const result=await m.buildPosterPages(settings,'Ponto teste',items,[],perProduct,options,{},new AbortController().signal);
+      for(const page of result.pages){
+        const objects=page.json.objects;
+        for(const name of objects.filter((o:any)=>o.name?.startsWith('product:'))){
+          const next=objects.filter((o:any)=>(o.name==='protected:qr'||o.text?.startsWith('R$'))&&o.top>name.top&&o.left<name.left+name.width&&o.left+(o.width*o.scaleX)>name.left);
+          if(next.some((o:any)=>name.top+name.height*name.scaleY>o.top))failures.push(`${template}/${orientation}/${perProduct}: nome sobreposto`);
+        }
+        for(const qr of objects.filter((o:any)=>o.name==='protected:qr')){
+          if(qr.left<0||qr.top<0||qr.left+qr.width*qr.scaleX>page.width||qr.top+qr.height*qr.scaleY>page.height)failures.push('QR fora da página');
+          const unit=objects.find((o:any)=>o.text==='1 unidade'&&Math.abs(o.left-qr.left)<30&&o.top>qr.top);
+          if(unit&&unit.top<qr.top+qr.height*qr.scaleY)failures.push('Legenda sobre o QR');
+        }
+      }
+    }
+    return failures;
+  });expect(failures).toEqual([]);
 });
