@@ -1,0 +1,41 @@
+name: Fitness individual journeys
+on:
+  pull_request:
+    paths:
+      - 'src/platform/Fitness*'
+      - 'src/platform/fitnessJourneys.css'
+      - 'src/platform/ProfessionalPortal.tsx'
+      - 'src/pages/fitness/**'
+      - 'src/services/fitnessFollowupApi.ts'
+      - 'supabase/migrations/*fitness_individual_journeys.sql'
+      - 'scripts/fitness-followup-test.mjs'
+      - 'scripts/fitness-db-test.mjs'
+      - 'qa/tests/fitness/**'
+      - '.github/workflows/fitness-journeys.yml'
+  workflow_dispatch:
+jobs:
+  journeys:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18.0'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test:fitness-reconcile
+      - run: npm run test:segments
+      - run: npm ci --prefix qa
+      - run: npm exec --prefix qa -- playwright install --with-deps chromium
+      - run: npm exec --prefix qa -- playwright test --config qa/fitness.config.ts
+      - run: npm exec --prefix qa -- playwright test --config qa/fitness-editor.config.ts
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: fitness-journeys-failure
+          path: qa/test-results
+          retention-days: 7

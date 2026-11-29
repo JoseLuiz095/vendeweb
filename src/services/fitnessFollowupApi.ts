@@ -1,0 +1,12 @@
+import { restFetch } from '../lib/supabaseRest';
+export type SetResult = {exercise_id:string;set_number:number;load_kg:number|null;repetitions:number;perception:'expected'|'easy'|'hard'|'guidance';recorded_at:string};
+export type TrainingSession = {id:string;workout_id:string;day:string;status:'active'|'completed';started_at:string;completed_at:string|null;review:string;reviewed_at:string|null;prescription:{title:string;exercises:{id:string;name:string;sets:number;repetitions:string;rest_seconds:number;load_or_effort:string}[]};results:SetResult[]};
+export type Assessment = {id:string;student_user_id:string;kind:'training'|'nutrition';title:string;measured_on:string;measurements:{name:string;value:string;unit:string}[];interpretation:string;released:boolean;professional_name?:string;registration?:string};
+export const fitnessFollowupApi = {
+ session:(store:string,workout:string,day:string,id:string,action:'open'|'status'|'finish',token:string)=>restFetch<TrainingSession|null>('rpc/food_fitness_training_session_v1',{method:'POST',token,body:{p_store:store,p_workout:workout,p_day:day,p_session:id,p_action:action}}),
+ set:(store:string,session:string,item:SetResult,action:'save'|'undo',token:string)=>restFetch<TrainingSession>('rpc/food_fitness_training_set_v1',{method:'POST',token,body:{p_store:store,p_session:session,p_exercise:item.exercise_id,p_set:item.set_number,p_load:item.load_kg,p_repetitions:item.repetitions,p_perception:item.perception,p_action:action}}),
+ history:(store:string,student?:string,token?:string)=>restFetch<TrainingSession[]>('rpc/food_fitness_training_history_v1',{method:'POST',token,body:{p_store:store,p_student:student||null}}),
+ review:(store:string,id:string,review:string)=>restFetch<TrainingSession>('rpc/food_fitness_training_review_v1',{method:'POST',body:{p_store:store,p_session:id,p_review:review}}),
+ assessments:(store:string,student?:string,token?:string)=>restFetch<Assessment[]>('rpc/food_fitness_assessments_v1',{method:'POST',token,body:{p_store:store,p_student:student||null}}),
+ saveAssessment:(store:string,item:Assessment)=>restFetch<{id:string;released:boolean}>('rpc/food_fitness_assessment_save_v1',{method:'POST',body:{p_store:store,p_id:item.id,p_student:item.student_user_id,p_kind:item.kind,p_title:item.title,p_date:item.measured_on,p_measurements:item.measurements,p_interpretation:item.interpretation,p_release:item.released}}),
+};

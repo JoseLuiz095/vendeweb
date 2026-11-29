@@ -1,0 +1,30 @@
+import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import { CalendarDays, ChartNoAxesCombined, Dumbbell, Home, Salad, ShoppingBag, UserRound } from 'lucide-react';
+import { restFetch } from '../../lib/supabaseRest';
+import { FitnessStudentWorkouts } from '../../platform/FitnessWorkouts';
+import { FitnessNutrition } from '../../platform/FitnessNutrition';
+import { FitnessStudentAgenda } from '../../platform/FitnessStudentAgenda';
+import { FitnessStudentPreferences } from '../../platform/FitnessStudentPreferences';
+import { FitnessOfferCheckout } from '../../platform/FitnessOfferCheckout';
+import { FitnessAssessments, FitnessEvolution } from '../../platform/FitnessFollowup';
+import '../../platform/fitnessJourneys.css';
+type Modules={training:boolean;nutrition:boolean;appointments:boolean};
+type Props={store:string;token:string;userId:string;name:string;identity:string;offer:string|null;onSignOut:()=>void;busy:boolean};
+export function FitnessStudentWorkspace({store,token,userId,name,identity,offer,onSignOut,busy}:Props){
+ const location=useLocation();const [modules,setModules]=useState<Modules|null>(null),[error,setError]=useState(''),[retry,setRetry]=useState(0),[revision,setRevision]=useState(0);
+ useEffect(()=>{let live=true;setModules(null);setError('');void restFetch<Modules>('rpc/food_fitness_student_modules_v1',{method:'POST',token,body:{p_store:store}}).then(value=>{if(typeof value.training!=='boolean'||typeof value.nutrition!=='boolean'||typeof value.appointments!=='boolean')throw new Error('Não foi possível consultar as áreas desta loja.');if(live)setModules(value)}).catch(e=>{if(live)setError(e.message)});return()=>{live=false}},[store,token,retry]);
+ const links=[{id:'home',label:'Início',icon:Home},...(modules?.training?[{id:'workouts',label:'Meu treino',icon:Dumbbell}]:[]),...(modules?.nutrition?[{id:'nutrition',label:'Alimentação',icon:Salad}]:[]),{id:'evolution',label:'Evolução',icon:ChartNoAxesCombined},...(modules?.appointments?[{id:'agenda',label:'Agenda',icon:CalendarDays}]:[]),{id:'purchases',label:'Compras',icon:ShoppingBag},{id:'profile',label:'Perfil e avisos',icon:UserRound}];
+ const requested=location.hash.replace('#fitness-portal-','');const area=links.some(l=>l.id===requested)?requested:offer?'purchases':modules?.training?'workouts':'home';
+ if(error)return <p role="alert">{error} <button type="button" className="secondary-button" onClick={()=>setRetry(v=>v+1)}>Tentar novamente</button></p>;
+ if(!modules)return <p role="status">Preparando suas áreas…</p>;
+ return <div className="fitness-student-workspace"><nav className="fitness-area-nav fitness-area-nav--student" aria-label="Áreas do aluno">{links.map(({id,label,icon:Icon})=><a key={id} href={`#fitness-portal-${id}`} aria-current={area===id?'page':undefined}><Icon aria-hidden="true"/>{label}</a>)}</nav>
+ {area==='home'&&<section id="fitness-portal-home"><h2>Olá, {name}</h2><p>Seu próximo passo, sem procurar em uma página longa.</p><div className="fitness-journey-start">{links.filter(l=>!['home','profile'].includes(l.id)).map(({id,label,icon:Icon})=><a key={id} href={`#fitness-portal-${id}`}><Icon aria-hidden="true"/><strong>{label}</strong><span>{id==='workouts'?'Escolha seu dia e continue a ficha':id==='evolution'?'Consulte séries e avaliações revisadas':id==='nutrition'?'Refeições aprovadas pela nutricionista':id==='agenda'?'Confira atendimentos e horários':'Consulte pedidos e próximas etapas'}</span></a>)}</div></section>}
+ <div hidden={area!=='workouts'} id="fitness-portal-workouts">{modules.training&&<FitnessStudentWorkouts key={`workouts:${revision}`} store={store} accessToken={token}/>}</div>
+ {area==='nutrition'&&modules.nutrition&&<section className="business-card" id="fitness-portal-nutrition"><h2>Minha alimentação</h2><FitnessNutrition key={revision} store={store} token={token}/></section>}
+ {area==='evolution'&&<><FitnessEvolution store={store} token={token}/><FitnessAssessments store={store} token={token}/></>}
+ {area==='agenda'&&modules.appointments&&<FitnessStudentAgenda store={store} token={token}/>}
+ {area==='purchases'&&<FitnessOfferCheckout store={store} token={token} selected={offer}/>}
+ {area==='profile'&&<><section id="fitness-portal-profile" className="business-card"><h2>Perfil e segurança</h2><p>Conta confirmada: <strong>{identity}</strong></p><p>O acesso vale para esta conta e esta loja. A troca de aparelho pode exigir liberação da sessão.</p><button type="button" className="secondary-button" disabled={busy} onClick={onSignOut}>Sair do Fitness</button></section><section className="business-card" id="fitness-portal-messages"><h2>Autorizações, avisos e mensagens</h2><FitnessStudentPreferences store={store} userId={userId} token={token} onAuthorizationChange={()=>setRevision(v=>v+1)}/></section></>}
+ </div>;
+}

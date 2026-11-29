@@ -1,3 +1,4 @@
+import { testFollowup } from './fitness-followup-test.mjs';
 import { testEmailAccess } from './fitness-email-access-test.mjs';
 import { testOwnerTraining } from './fitness-owner-training-test.mjs';
 import { fitnessReconcileSql } from './fitness-reconcile-sql.mjs';
@@ -94,6 +95,7 @@ try {
 
   await db.exec(readFileSync('supabase/migrations/20261126150208_food_fitness_owner_training_profile.sql','utf8'));
   await db.exec(readFileSync('supabase/migrations/20261126194316_food_fitness_verified_email_access.sql','utf8'));
+  await db.exec(readFileSync('supabase/migrations/20261129194134_food_fitness_individual_journeys.sql','utf8'));
 
   const owner=randomUUID(), nutritionist=randomUUID(), student=randomUUID(), student2=randomUUID(), stranger=randomUUID(), unverified=randomUUID(), master=randomUUID(), manager=randomUUID(), store=randomUUID(), other=randomUUID(), plan=randomUUID();
   await db.query(`insert into auth.users(id,email,phone,phone_confirmed_at) values
@@ -418,6 +420,7 @@ try {
   await testPaidBooking({db,rpc,session,store,other,owner,student,student2});
   await testContent({db,rpc,session,store,other,owner,nutritionist,student,student2,manager});
   await testEmailAccess({db,rpc,session,store,other,owner,manager});
+  await testFollowup({db,rpc,session,store,other,owner,nutritionist,student,student2,manager});
   console.log('OK Fitness: sessão por aluno/loja, MFA de Admin e isolamento entre alunos e lojas.');
 } finally {
   await db.close();

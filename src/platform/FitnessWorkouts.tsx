@@ -89,8 +89,8 @@ export function FitnessWorkouts({store,professional}:{store:string;professional:
         {students.length===0?<p className="business-muted">Nenhum aluno cadastrado nesta loja.</p>:<div className="fitness-workout-list">{students.map(student=><article className="fitness-workout-card" key={student.client_id}>
           <div className="business-card-heading"><h4>{student.name}</h4><span className="business-badge">{student.session_active?'Sessão ativa':'Sem sessão ativa'}</span></div>
           {student.session_active&&<button type="button" className="secondary-button" disabled={busy} onClick={()=>{
-            if(!window.confirm('Revogar a sessão Fitness de '+student.name+' e liberar uma nova entrada por SMS?'))return;
-            void run(()=>fitnessApi.releaseStudentSession(store,student.client_id,'lost_device'),'Sessão revogada. O aluno precisa entrar novamente por SMS.');
+            if(!window.confirm('Revogar a sessão Fitness de '+student.name+' e liberar uma nova entrada no portal?'))return;
+            void run(()=>fitnessApi.releaseStudentSession(store,student.client_id,'lost_device'),'Sessão revogada. O aluno precisa entrar novamente no portal.');
           }}>Revogar e liberar troca de sessão</button>}
         </article>)}</div>}
       </section></details>
@@ -133,7 +133,7 @@ export function FitnessStudentWorkouts({store,accessToken}:{store:string;accessT
       <article className="fitness-workout-card" key={workout.id}>
       <h3>{levels[workout.level]} · {workout.title}</h3>
       {workout.professional&&<p className="business-provider">Responsável: <strong>{workout.professional.name}</strong>{professionalCredential(workout.professional.council, workout.professional.registration)}</p>}
-      <FitnessWorkoutSession workout={workout}/>
+      <FitnessWorkoutSession workout={workout} store={store} token={accessToken}/>
       {workout.description&&<details><summary>Sobre esta ficha</summary><p>{workout.description}</p></details>}
       </article>
     </div>}
