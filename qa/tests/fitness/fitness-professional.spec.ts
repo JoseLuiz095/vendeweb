@@ -7,6 +7,7 @@ async function professional(page:Page,kind:'training'|'nutrition',mfa=false){
  if(path==='/auth/v1/user')result={id:user,email:'professional@example.invalid',aud:'authenticated',app_metadata:{},user_metadata:{},factors:[]};
  else if(path.endsWith('/food_service_professional_mine'))result=[{store_id:store,store_name:'Loja de teste',name:'Profissional de teste',kind,council:kind==='training'?'CREF':'CRN',registration:kind==='training'?'':'000001/ES',services:[]}];
  else if(path.endsWith('/food_fitness_professional_areas_v1'))result={fitness:true,training:kind==='training'&&!mfa,nutrition:kind==='nutrition'&&!mfa,needs_mfa:mfa};
+ else if(path.endsWith('/food_fitness_list_workouts'))result=[{id:'50000000-0000-4000-8000-000000000001',title:'Ficha aprovada de teste',level:'basic',status:'approved',source:'custom',description:'',exercises:[]}];
  else if(path.endsWith('/food_fitness_list_students'))result={students:[]};
  else if(path.endsWith('/food_professional_authorized_students'))result=[{student_user_id:student,client_id:student,name:'Aluno autorizado de teste',purpose:kind,authorized_at:'2026-11-01T00:00:00Z'}];
  return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(result)});
@@ -16,6 +17,9 @@ for(const width of [390,1366])test(`personal opera com conta própria e áreas s
  await page.setViewportSize({width,height:900});await professional(page,'training');await page.goto('/profissional');
  const navigation=page.getByRole('navigation',{name:'Atendimento profissional'});await expect(navigation).toBeVisible();
  await navigation.getByRole('button',{name:'Fichas de treino',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Básico · Ficha aprovada de teste'})).toBeVisible();
+ await expect(page.getByRole('link',{name:'Criar oferta para venda',exact:true})).toHaveCount(0);
+ await expect(page.getByRole('link',{name:'Cadastrar aluno',exact:true})).toHaveCount(0);
  await page.getByRole('button',{name:'Criar ficha de treino',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Criar ficha de treino',exact:true})).toBeVisible();
  await navigation.getByRole('button',{name:'Alunos e evolução',exact:true}).click();
