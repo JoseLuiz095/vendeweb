@@ -144,8 +144,9 @@ for (const width of [320,390,768,1366]) test(`student can configure and disable 
   const calls:{path:string;body:any}[]=[];
   await page.addInitScript(({user})=>{
     const payload={sub:user,role:'authenticated',aal:'aal1',session_id:'70000000-0000-4000-8000-000000000001',exp:Math.floor(Date.now()/1000)+3600};
-    const token=btoa(JSON.stringify({alg:'HS256',typ:'JWT'}))+'.'+btoa(JSON.stringify(payload))+'.signature';
-    localStorage.setItem('foodservice.fitness.student.auth.v1',JSON.stringify({access_token:token,refresh_token:'test-only-refresh',expires_at:payload.exp,expires_in:3600,token_type:'bearer',user:{id:user,email:'student@example.invalid',aud:'authenticated',app_metadata:{},user_metadata:{}}}));
+    const encode=(value:unknown)=>btoa(JSON.stringify(value)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+    const token=encode({alg:'HS256',typ:'JWT'})+'.'+encode(payload)+'.synthetic-signature';
+    localStorage.setItem('foodservice.fitness.student.auth.v1',JSON.stringify({access_token:token,refresh_token:'test-only-refresh',expires_at:payload.exp,expires_in:3600,token_type:'bearer',user:{id:user,email:'student@example.invalid',email_confirmed_at:'2026-11-01T00:00:00Z',factors:[],aud:'authenticated',app_metadata:{},user_metadata:{}}}));
   },{user});
   await page.route('https://*.supabase.co/**',async route=>{
     const request=route.request();const path=new URL(request.url()).pathname;const body=request.postData()?JSON.parse(request.postData()!):null;
@@ -154,7 +155,7 @@ for (const width of [320,390,768,1366]) test(`student can configure and disable 
     else if(path.endsWith('/food_fitness_student_modules_v1'))result={training:true,nutrition:true,appointments:true};
     else if(path.endsWith('/food_fitness_student_status_v1'))result={registered:true,client_id:'80000000-0000-4000-8000-000000000001',name:'Aluno de teste'};
     else if(path.endsWith('/food_fitness_student_session_v1'))result={authorized:true};
-    else if(path==='/auth/v1/user')result={id:user,email:'student@example.invalid',app_metadata:{},user_metadata:{}};
+    else if(path==='/auth/v1/user')result={id:user,email:'student@example.invalid',email_confirmed_at:'2026-11-01T00:00:00Z',factors:[],app_metadata:{},user_metadata:{}};
     else if(path.endsWith('/food_get_public_storefront_v1'))result={found:true,status:'online',store:{...storeRow},categories:[categoryRow],products:[productRow],product_images:[],option_groups:[],option_items:[],product_option_groups:[],product_variants:[],addons:[],product_addons:[],delivery_zones:[]};
     else if(path.endsWith('/food_resolve_storefront_status'))result={found:true,id:store,name:storeRow.name,status:'online'};
     else if(path.endsWith('/food_business_public'))result={services:[],links:[],publications:[],primary_segment:'fitness'};
