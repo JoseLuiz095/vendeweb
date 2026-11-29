@@ -13,6 +13,7 @@ async function setup(page: Page, enabled = true, segment = 'food') {
   const balances = [PRODUCT, SECOND].map(id => ({ store_id: STORE, product_id: id, location_id: LOCATION, stock_quantity: 50, stock_reserved_quantity: 2 }));
   const operations = new Map<string, any>();
   await page.route('**/rest/v1/food_products?**', r => r.fulfill({ json: products }));
+  await page.route('**/rest/v1/food_product_images?**', r => r.fulfill({ json: [PRODUCT,SECOND].map((id,index)=>({id:'img-'+index,product_id:id,url:'/assets/doce-lua/hero.jpeg',sort_order:0,is_primary:true})) }));
   await page.route('**/rest/v1/rpc/food_business_status', r => r.fulfill({ json: { profile: { store_id: STORE, primary_segment: segment }, modules: [], legacy: false } }));
   await page.route('**/rest/v1/rpc/food_counter_sale_mode_v1', r => r.fulfill({ json: { enabled: active } }));
   await page.route('**/rest/v1/food_stock_locations?**', r => r.fulfill({ json: [{ id: LOCATION, store_id: STORE, name: 'Estoque principal', active: true, is_default: true }] }));
@@ -45,7 +46,7 @@ async function setup(page: Page, enabled = true, segment = 'food') {
     }
     await r.fulfill({ json: result });
   });
-  return { writes, sessions, products, failNextClose: () => { failCloseOnce = true; } };
+  return { writes, sessions, products, lines, failNextClose: () => { failCloseOnce = true; } };
 }
 async function openPeriod(page: Page) {
   await page.getByRole('button', { name: 'Separar produtos para um novo período' }).click();
@@ -118,6 +119,7 @@ test('material com seleção independente do catálogo e dois modos de Pix', asy
   const state = await setup(page); await page.goto('/admin/vendas-presenciais'); await openPeriod(page);
   await page.getByText('2. Gerar material para o ponto', { exact: true }).click();
   const poster = page.getByRole('region', { name: 'Material para o ponto' });
+  await poster.getByText('Produtos e ordem de exibição (2)', { exact: true }).click();
   await poster.getByRole('checkbox', { name: /Chaveiro teste/ }).uncheck();
   await poster.getByRole('button', { name: 'Gerar material' }).click();
   await expect(poster.getByRole('img', { name: /Prévia da tabela/ })).toHaveCount(1);
@@ -128,7 +130,7 @@ test('material com seleção independente do catálogo e dois modos de Pix', asy
   await poster.getByRole('button', { name: 'Gerar material' }).click();
   await expect(poster.getByRole('img', { name: /Prévia da tabela/ })).toHaveCount(1);
   const second = await poster.getByRole('img', { name: /Prévia da tabela/ }).getAttribute('src'); expect(second).not.toBe(first);
-  await poster.getByRole('img').screenshot({ path: info.outputPath('counter-poster-product.png') });
+  await poster.getByRole('img', { name: /Prévia da tabela/ }).screenshot({ path: info.outputPath('counter-poster-product.png') });
   const download = page.waitForEvent('download'); await poster.getByRole('link', { name: 'Baixar imagem 1' }).click();
   expect((await download).suggestedFilename()).toBe('venda-presencial-1.png');
   const popupPromise = page.waitForEvent('popup'); await poster.getByRole('button', { name: 'Imprimir / salvar PDF' }).click(); const popup = await popupPromise;
@@ -143,4 +145,81 @@ test('banco indisponível não vira histórico vazio ou recurso ativado', async 
   await page.goto('/admin/vendas-presenciais');
   await expect(page.getByRole('alert')).toContainText('Recurso ainda não instalado');
   await expect(page.getByRole('button', { name: 'Separar produtos para um novo período' })).toHaveCount(0);
+});
+
+
+test('editor reaproveita Fabric: textos, foto, transformações, rascunho e preços protegidos', async ({ page }, info) => {
+  const state=await setup(page);await page.goto('/admin/vendas-presenciais');await openPeriod(page);
+  await page.getByText('2. Gerar material para o ponto',{exact:true}).click();
+  const poster=page.getByRole('region',{name:'Material para o ponto'});
+  await expect(poster.locator('.counter-sheet-preview')).toBeVisible({timeout:15000});
+  await poster.getByText('Conteúdo e aparência',{exact:true}).click();
+  await poster.getByLabel('Título da arte',{exact:true}).fill('Escolha sua pipoca favorita');
+  await poster.getByRole('button',{name:'Ajustar posição e tamanho',exact:true}).click();
+  await poster.getByLabel('Elemento para ajustar').selectOption('headline');
+  await expect(poster.getByLabel('Texto do elemento')).toHaveValue('Escolha sua pipoca favorita');
+  await poster.getByLabel('Texto do elemento').fill('Leve um doce para o seu dia');
+  await poster.getByLabel('Posição horizontal',{exact:true}).fill('78');
+  await expect(poster.getByLabel('Posição horizontal',{exact:true})).toHaveValue('78');
+  const options=await poster.getByLabel('Elemento para ajustar').locator('option').allTextContents();
+  expect(options.some(text=>text.includes('Foto'))).toBe(true);
+  expect(options.some(text=>text.includes('Preço')||text.includes('QR Code'))).toBe(false);
+  const values=await poster.getByLabel('Elemento para ajustar').locator('option').evaluateAll(nodes=>nodes.map(n=>(n as HTMLOptionElement).value));
+  expect(values.some(value=>value.startsWith('protected:'))).toBe(false);
+  await poster.getByRole('button',{name:'Ver arte final',exact:true}).click();
+  await poster.getByRole('button',{name:'Salvar modelo',exact:true}).click();
+  await expect(poster.getByRole('status').filter({hasText:'Modelo salvo'})).toBeVisible();
+  await page.screenshot({path:info.outputPath('counter-studio-desktop.png'),fullPage:true});
+  await page.reload();await page.getByRole('button',{name:/Ponto Sicoob — teste/}).click();
+  await page.getByText('2. Gerar material para o ponto',{exact:true}).click();
+  await expect(poster.getByLabel('Título da arte',{exact:true})).toHaveValue('Escolha sua pipoca favorita');
+  await expect(poster.locator('.counter-sheet-preview')).toBeVisible();
+  await poster.getByRole('button',{name:'Ajustar posição e tamanho',exact:true}).click();
+  await poster.getByLabel('Elemento para ajustar').selectOption('headline');
+  await expect(poster.getByLabel('Texto do elemento')).toHaveValue('Leve um doce para o seu dia');
+  await expect(poster.getByLabel('Posição horizontal',{exact:true})).toHaveValue('78');
+  expect(state.writes.filter(w=>w.p_action!=='open')).toHaveLength(0);
+});
+
+for(const width of [390,1366])test(`arte editável responsiva, modelos e orientação ${width}px`,async({page},info)=>{
+  await page.setViewportSize({width,height:900});const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+  await setup(page);await page.goto('/admin/vendas-presenciais');await openPeriod(page);
+  await page.getByText('2. Gerar material para o ponto',{exact:true}).click();const poster=page.getByRole('region',{name:'Material para o ponto'});
+  await expect(poster.locator('.counter-sheet-preview')).toBeVisible({timeout:15000});
+  for(const template of ['Lista','Econômico','Vitrine']){
+    await poster.getByRole('button',{name:new RegExp(template)}).click();
+    await expect(poster.locator('.counter-sheet-preview')).toBeVisible();
+  }
+  await poster.getByText('Conteúdo e aparência',{exact:true}).click();
+  await poster.getByLabel('Orientação da folha').selectOption('landscape');await expect(poster.locator('.counter-sheet-preview')).toBeVisible();
+  const dimensions=await poster.locator('.counter-sheet-preview').evaluate((img:HTMLImageElement)=>({w:img.naturalWidth,h:img.naturalHeight}));
+  expect(dimensions.w).toBeGreaterThan(dimensions.h);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await page.screenshot({path:info.outputPath(`counter-studio-${width}.png`),fullPage:true});expect(errors).toEqual([]);
+});
+
+test('foto indisponível informa o problema e ainda permite imprimir',async({page})=>{
+  await setup(page);await page.route('**/assets/doce-lua/hero.jpeg',r=>r.fulfill({status:404,body:'not found'}));
+  await page.goto('/admin/vendas-presenciais');await openPeriod(page);await page.getByText('2. Gerar material para o ponto',{exact:true}).click();
+  const poster=page.getByRole('region',{name:'Material para o ponto'});
+  await expect(poster.getByText(/Não foi possível carregar:/)).toBeVisible({timeout:15000});
+  await expect(poster.getByRole('button',{name:'Imprimir / salvar PDF'})).toBeEnabled();
+});
+
+
+test('mais produtos geram páginas adicionais e a impressão inclui todas',async({page})=>{
+  const state=await setup(page);await page.goto('/admin/vendas-presenciais');await openPeriod(page);
+  const session=state.sessions[0];
+  for(let index=4;index<=8;index++){
+    const id='20000000-0000-4000-8000-'+String(index).padStart(12,'0');
+    state.products.push({...product,id,name:'Produto de teste '+index,active:true});
+    state.lines.push({session_id:session.id,product_id:id,product_name:'Produto de teste '+index,unit_price:10,allocated:1,withdrawn:0,remaining:null,losses:0,gifts:0,sold:null});
+  }
+  await page.getByRole('button',{name:'Atualizar',exact:true}).click();
+  await page.getByText('2. Gerar material para o ponto',{exact:true}).click();
+  const poster=page.getByRole('region',{name:'Material para o ponto'});
+  await expect(poster.getByLabel('Página da prévia')).toBeVisible({timeout:15000});
+  await expect(poster.getByLabel('Página da prévia').locator('option')).toHaveCount(2);
+  const popupPromise=page.waitForEvent('popup');await poster.getByRole('button',{name:'Imprimir / salvar PDF'}).click();const popup=await popupPromise;
+  await expect(popup.locator('img')).toHaveCount(2);await popup.close();
 });

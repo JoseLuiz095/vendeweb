@@ -1,99 +1,60 @@
-import QRCode from 'qrcode';
-import { useEffect, useState } from 'react';
-import type { StoreSettings } from '../../types';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowDown, ArrowUp, Check, Download, Image, LayoutTemplate, Printer, RotateCcw, Save, SlidersHorizontal } from 'lucide-react';
+import type { Product, StoreSettings } from '../../types';
 import type { CounterItem } from '../../services/counterSalesApi';
-import { buildPixCopyPasteWithoutAmount, buildPixPayloadWithAmount } from '../../utils/pix';
+import { ImageWithFallback } from '../ui/ImageWithFallback';
+import { buildPosterPages, cleanPosterOptions, defaultPosterOptions, type PosterOptions, type PosterOverrides, type PosterPage } from './counterPosterScene';
+import CounterPosterCanvas from './CounterPosterCanvas';
+import './counter-poster-editor.css';
 
-const money = (n: number | string) => Number(n).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const loadImage = (src: string, cors = false) => new Promise<HTMLImageElement>((resolve, reject) => {
-  const image = new Image(); if (cors) image.crossOrigin = 'anonymous';
-  image.onload = () => resolve(image); image.onerror = reject; image.src = src;
-});
-function text(c: CanvasRenderingContext2D, value: string, x: number, y: number, width: number, size: number) {
-  c.font = `700 ${size}px Arial, sans-serif`;
-  while (size > 22 && c.measureText(value).width > width) c.font = `700 ${--size}px Arial, sans-serif`;
-  while (value.length > 1 && c.measureText(value).width > width) value = value.slice(0, -2) + '…';
-  c.fillText(value, x, y);
-}
-export async function makeCounterSalePosters(settings: StoreSettings, name: string, items: CounterItem[], perProduct: boolean) {
-  if (!settings.pixEnabled) throw new Error('Ative e configure o Pix da loja antes de gerar o material.');
-  if (!items.length) throw new Error('Selecione pelo menos um produto para a impressão.');
-  const payload = (amount: number) => buildPixPayloadWithAmount({ receiptMode: settings.pixReceiptMode, key: settings.pixKey, copyPaste: settings.pixCopyPaste, receiver: settings.pixReceiver, city: settings.city, amount });
-  const general = perProduct ? '' : buildPixCopyPasteWithoutAmount(payload(1));
-  const pages: string[] = [];
-  let logo: HTMLImageElement | null = null;
-  if (settings.logoUrl) { try { logo = await loadImage(settings.logoUrl, true); } catch { /* Nome da loja permanece no material. */ } }
-  const pageSize = perProduct ? 5 : 9;
-  for (let offset = 0; offset < items.length; offset += pageSize) {
-    const canvas = document.createElement('canvas'); canvas.width = 1240; canvas.height = 1754;
-    const c = canvas.getContext('2d'); if (!c) throw new Error('Seu navegador não conseguiu criar o material.');
-    c.fillStyle = '#fff'; c.fillRect(0, 0, 1240, 1754);
-    const primary = /^#[a-f0-9]{6}$/i.test(settings.visualTheme.primaryColor) ? settings.visualTheme.primaryColor : '#56382f';
-    c.fillStyle = primary; c.fillRect(40, 40, 1160, 16); c.fillStyle = '#222';
-    if (logo) c.drawImage(logo, 70, 85, 110, 110);
-    text(c, settings.name, logo ? 210 : 70, 145, logo ? 950 : 1100, 58);
-    text(c, name, 70, 225, 1100, 36);
-    text(c, 'Pegue seu produto e pague aqui', 70, 310, 1100, 48);
-    text(c, perProduct ? 'Pix com o valor de 1 unidade por produto.' : 'Some os produtos e informe o total no seu banco.', 70, 367, 1100, 30);
-    const slice = items.slice(offset, offset + pageSize);
-    for (const [index, item] of slice.entries()) {
-      const y = 450 + index * (perProduct ? 210 : 75);
-      c.fillStyle = '#222'; text(c, item.product_name, 75, y + 40, 810, 36);
-      text(c, money(item.unit_price), perProduct ? 75 : 940, y + (perProduct ? 105 : 40), 260, 40);
-      if (perProduct && Number(item.unit_price) > 0) {
-        const qr = await QRCode.toDataURL(payload(Number(item.unit_price)), { width: 200, margin: 4, errorCorrectionLevel: 'M' });
-        c.drawImage(await loadImage(qr), 955, y - 25, 205, 205);
-      }
-      c.strokeStyle = '#ddd'; c.beginPath(); c.moveTo(70, y + (perProduct ? 185 : 65)); c.lineTo(1170, y + (perProduct ? 185 : 65)); c.stroke();
-    }
-    if (!perProduct) {
-      const qr = await QRCode.toDataURL(general, { width: 390, margin: 4, errorCorrectionLevel: 'M' });
-      c.drawImage(await loadImage(qr), 425, 1180, 390, 390);
-    }
-    c.fillStyle = '#222';
-    text(c, perProduct ? 'Mais de uma unidade? Confira o total antes de pagar.' : 'Confira o total e o recebedor no banco antes de confirmar.', 70, 1595, 1100, 29);
-    text(c, settings.cashPaymentEnabled ? 'Dinheiro: deixe o valor exato no local indicado pela loja.' : 'Pagamento direto por Pix, sem abrir pedido.', 70, 1645, 1100, 28);
-    text(c, `Preços deste período · Página ${pages.length + 1} · ${new Date().toLocaleDateString('pt-BR')}`, 70, 1700, 1100, 24);
-    pages.push(canvas.toDataURL('image/png'));
-  }
-  return { pages, logoMissing: Boolean(settings.logoUrl && !logo) };
-}
-
-export default function CounterSalePoster({ settings, name, items }: { settings: StoreSettings; name: string; items: CounterItem[] }) {
-  const [selected, setSelected] = useState(() => items.map(i => i.product_id));
-  const [mode, setMode] = useState('general');
-  const [pages, setPages] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [logoMissing, setLogoMissing] = useState(false);
-  useEffect(() => { setPages([]); }, [selected, mode, settings, items]);
-  const generate = async () => {
-    setBusy(true); setError(''); setPages([]);
-    try { const result = await makeCounterSalePosters(settings, name, items.filter(i => selected.includes(i.product_id)), mode === 'product'); setPages(result.pages); setLogoMissing(result.logoMissing); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível gerar a arte.'); }
-    finally { setBusy(false); }
+type Draft={options:PosterOptions;selected:string[];overrides:PosterOverrides};
+const money=(n:number|string)=>Number(n).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+export default function CounterSalePoster({settings,name,items,products,sessionId}:{settings:StoreSettings;name:string;items:CounterItem[];products:Product[];sessionId:string}){
+  const key=`vendeweb:poster:2:${settings.id}:${sessionId}`;
+  const defaultsKey=`vendeweb:poster:2:${settings.id}:defaults`;
+  const restore=():Draft=>{try{const saved=JSON.parse(localStorage.getItem(key)||'null');if(saved&&Array.isArray(saved.selected))return{options:cleanPosterOptions(saved.options||{},settings),selected:saved.selected.filter((id:unknown)=>typeof id==='string'&&items.some(i=>i.product_id===id)),overrides:saved.overrides&&typeof saved.overrides==='object'?saved.overrides:{}};}catch{/* A edição funciona mesmo sem armazenamento local. */}try{const defaults=JSON.parse(localStorage.getItem(defaultsKey)||'null');if(defaults)return{options:cleanPosterOptions(defaults.options||{},settings),selected:items.map(i=>i.product_id),overrides:defaults.overrides||{}};}catch{/* Padrão local indisponível. */}return{options:defaultPosterOptions(settings),selected:items.map(i=>i.product_id),overrides:{}};};
+  const [draft,setDraft]=useState<Draft>(restore),[mode,setMode]=useState(()=>{try{return JSON.parse(localStorage.getItem(key)||localStorage.getItem(defaultsKey)||'null')?.mode==='product'?'product':'general';}catch{return 'general';}});
+  const [pages,setPages]=useState<PosterPage[]>([]),[pageIndex,setPageIndex]=useState(0),[busy,setBusy]=useState(true),[error,setError]=useState('');
+  const [warnings,setWarnings]=useState<string[]>([]),[saved,setSaved]=useState(''),[free,setFree]=useState(false),[revision,setRevision]=useState(0);
+  const currentDraft=useRef(draft);currentDraft.current=draft;
+  const selection=draft.selected.map(id=>items.find(i=>i.product_id===id)).filter((i):i is CounterItem=>!!i);
+  // Overrides update the active Fabric canvas directly; rebuild only on template/content changes.
+  const signature=JSON.stringify({options:draft.options,ids:selection.map(i=>i.product_id),mode,revision,items:selection.map(i=>[i.product_id,i.product_name,i.unit_price]),photos:products.map(p=>[p.id,p.imageUrl]),pix:[settings.pixEnabled,settings.pixReceiptMode,settings.pixKey,settings.pixCopyPaste,settings.pixReceiver,settings.city],brand:[settings.name,settings.logoUrl],name});
+  useEffect(()=>{
+    const abort=new AbortController();setBusy(true);setError('');setPages([]);setFree(false);
+    const timer=window.setTimeout(()=>{
+      void buildPosterPages(settings,name,selection,products,mode==='product',draft.options,currentDraft.current.overrides,abort.signal).then(result=>{if(abort.signal.aborted)return;setPages(result.pages);setWarnings(result.warnings);setPageIndex(i=>Math.min(i,Math.max(0,result.pages.length-1)));}).catch(cause=>{if(!abort.signal.aborted)setError(cause instanceof Error?cause.message:'Não foi possível gerar a arte.');}).finally(()=>{if(!abort.signal.aborted)setBusy(false);});
+    },180);
+    return()=>{abort.abort();window.clearTimeout(timer);};
+  // signature includes the values used to build a page, without unstable array identities.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[signature]);
+  const option=<K extends keyof PosterOptions>(field:K,value:PosterOptions[K])=>{setSaved('');setDraft(current=>{const overrides={...current.overrides};if(['template','orientation','columns','photos','fit'].includes(field))return{...current,options:{...current.options,[field]:value},overrides:{}};if(field==='title')delete overrides.headline;if(field==='subtitle')delete overrides.subtitle;if(field==='footer')delete overrides.footer;return{...current,options:{...current.options,[field]:value},overrides};});};
+  const reorder=(id:string,delta:number)=>setDraft(current=>{const ids=[...current.selected],from=ids.indexOf(id),to=from+delta;if(to<0||to>=ids.length)return current;[ids[from],ids[to]]=[ids[to],ids[from]];return{...current,selected:ids,overrides:{}};});
+  const save=()=>{try{localStorage.setItem(key,JSON.stringify({...draft,mode}));localStorage.setItem(defaultsKey,JSON.stringify({options:draft.options,mode,overrides:Object.fromEntries(Object.entries(draft.overrides).filter(([id])=>['headline','subtitle','footer','store-name','logo'].includes(id)))}));setSaved('Modelo salvo neste navegador. Novos períodos desta loja usam esta aparência.');}catch{setSaved('Seu navegador não permitiu salvar. Você pode imprimir ou baixar a arte normalmente.');}};
+  const print=()=>{
+    const win=window.open('','_blank');if(!win){setError('Permita abrir uma janela para imprimir ou salvar PDF.');return;}
+    win.document.title='Venda presencial — tabela e Pix';const style=win.document.createElement('style');
+    const landscape=draft.options.orientation==='landscape';style.textContent=`@page{size:A4 ${landscape?'landscape':'portrait'};margin:0}body{margin:0}img{display:block;width:${landscape?297:210}mm;height:${landscape?210:297}mm;break-after:page}img:last-child{break-after:auto}`;win.document.head.appendChild(style);
+    let loaded=0;for(const page of pages){const img=win.document.createElement('img');img.alt=`Material de ${settings.name}`;img.onload=()=>{if(++loaded===pages.length){win.focus();win.print();}};img.src=page.data;win.document.body.appendChild(img);}
   };
-  const print = () => {
-    const win = window.open('', '_blank');
-    if (!win) { setError('Permita abrir uma janela para imprimir ou salvar em PDF.'); return; }
-    win.document.title = 'Venda presencial — tabela e Pix';
-    const style = win.document.createElement('style');
-    style.textContent = '@page{size:A4 portrait;margin:0}body{margin:0}img{display:block;width:210mm;height:297mm;break-after:page}img:last-child{break-after:auto}';
-    win.document.head.appendChild(style);
-    let loaded = 0;
-    for (const page of pages) {
-      const img = win.document.createElement('img'); img.alt = `Tabela de ${settings.name}`;
-      img.onload = () => { if (++loaded === pages.length) { win.focus(); win.print(); } }; img.src = page; win.document.body.appendChild(img);
-    }
-  };
-  return <section className="admin-card counter-poster" aria-labelledby="counter-poster-title">
-    <h2 id="counter-poster-title">Material para o ponto</h2>
-    <p>Escolha o que vai aparecer. Desmarcar aqui não inativa nem exclui o produto da loja. Os preços são os registrados na abertura deste período.</p>
-    <fieldset disabled={busy}><legend>Produtos na impressão</legend>{items.map(item => <label className="counter-check" key={item.product_id}><input type="checkbox" checked={selected.includes(item.product_id)} onChange={e => setSelected(current => e.target.checked ? [...current, item.product_id] : current.filter(id => id !== item.product_id))}/><span>{item.product_name} · {money(item.unit_price)}</span></label>)}
-    {!items.length && <p>Nenhum produto ativo deste período para imprimir.</p>}
-    <label>Tipo de QR Code<select value={mode} onChange={e => setMode(e.target.value)}><option value="general">Tabela de preços + Pix para informar o total</option><option value="product">QR Code com valor unitário por produto</option></select></label></fieldset>
-    <button type="button" className="primary-button" disabled={busy || !selected.length} onClick={() => void generate()}>{busy ? 'Preparando material…' : 'Gerar material'}</button>
-    {error && <p role="alert">{error}</p>}{logoMissing && <p role="status">A logo não pôde ser incluída. O nome da loja aparece na arte.</p>}
-    {!!pages.length && <><p>Confira os preços e teste o Pix no aplicativo do banco, incluindo o recebedor, antes de distribuir.</p><div className="counter-actions"><button type="button" className="primary-button" onClick={print}>Imprimir / salvar PDF</button>{pages.map((page, index) => <a key={index} className="secondary-button" href={page} download={`venda-presencial-${index + 1}.png`}>Baixar imagem {index + 1}</a>)}</div><div className="counter-poster-pages">{pages.map((page, index) => <img key={index} src={page} alt={`Prévia da tabela de preços e Pix, página ${index + 1}`}/>)}</div></>}
+  const ready=!busy&&!!pages.length&&!error;
+  return <section className="counter-poster-studio" aria-labelledby="counter-poster-title">
+    <header className="counter-studio-heading"><div><h2 id="counter-poster-title">Material para o ponto</h2><p>As fotos da sua loja, uma arte pronta e os ajustes do seu jeito.</p></div><span className="counter-paper-label">A4 · {draft.options.orientation==='portrait'?'Vertical':'Horizontal'}</span></header>
+    <div className="counter-studio-layout"><div className="counter-studio-controls">
+      <fieldset><legend><LayoutTemplate size={18}/> Escolha um modelo</legend><div className="counter-template-options">{([{id:'showcase',title:'Vitrine',detail:'Fotos em destaque'},{id:'list',title:'Lista',detail:'Mais produtos por folha'},{id:'economy',title:'Econômico',detail:'Fundo branco e menos tinta'}] as const).map(t=><button type="button" key={t.id} className={`counter-template ${draft.options.template===t.id?'is-selected':''}`} aria-pressed={draft.options.template===t.id} onClick={()=>option('template',t.id)}><span className={`counter-template-thumb ${t.id}`} aria-hidden="true"><i/><i/><i/><i/></span><strong>{t.title}</strong><small>{t.detail}</small></button>)}</div></fieldset>
+      <details className="counter-editor-section"><summary>Conteúdo e aparência</summary><label>Título da arte<input maxLength={65} value={draft.options.title} onChange={e=>option('title',e.target.value)}/></label><label>Instrução abaixo do título<input maxLength={130} value={draft.options.subtitle} onChange={e=>option('subtitle',e.target.value)}/></label><div className="counter-editor-grid"><label>Cor da arte<input type="color" value={draft.options.color} onChange={e=>option('color',e.target.value)}/></label><label>Orientação da folha<select value={draft.options.orientation} onChange={e=>option('orientation',e.target.value as PosterOptions['orientation'])}><option value="portrait">A4 vertical</option><option value="landscape">A4 horizontal</option></select></label><label>Colunas na vitrine<select value={draft.options.columns} onChange={e=>option('columns',Number(e.target.value) as 1|2)} disabled={draft.options.template!=='showcase'}><option value={1}>Uma coluna</option><option value={2}>Duas colunas</option></select></label><label>Ajuste das fotos<select value={draft.options.fit} onChange={e=>option('fit',e.target.value as PosterOptions['fit'])}><option value="contain">Mostrar a foto inteira</option><option value="cover">Preencher o espaço</option></select></label></div><label className="counter-check"><input type="checkbox" checked={draft.options.photos} onChange={e=>option('photos',e.target.checked)}/>Usar fotos dos produtos</label><label className="counter-check"><input type="checkbox" checked={draft.options.logo} onChange={e=>option('logo',e.target.checked)}/>Mostrar logo da loja</label><label>Texto no rodapé<textarea maxLength={150} rows={2} value={draft.options.footer} onChange={e=>option('footer',e.target.value)}/></label></details>
+      <details className="counter-editor-section"><summary>Produtos e ordem de exibição ({selection.length})</summary><p>Escolha o que aparece. O catálogo e os preços do período são preservados.</p>{[...selection,...items.filter(i=>!draft.selected.includes(i.product_id))].map(item=>{const index=draft.selected.indexOf(item.product_id),product=products.find(p=>p.id===item.product_id&&p.storeId===settings.id);return <div className="counter-art-product" key={item.product_id}><label className="counter-check"><input type="checkbox" checked={index>=0} onChange={e=>{setSaved('');setDraft(current=>({...current,selected:e.target.checked?[...current.selected,item.product_id]:current.selected.filter(id=>id!==item.product_id),overrides:{}}));}}/><ImageWithFallback src={product?.imageUrl} alt="" fallbackSrc="/assets/placeholder-catalog.svg"/><span>{item.product_name}<small>{money(item.unit_price)}</small></span></label><div><button type="button" aria-label={`Subir ${item.product_name}`} disabled={index<=0} onClick={()=>reorder(item.product_id,-1)}><ArrowUp size={16}/></button><button type="button" aria-label={`Descer ${item.product_name}`} disabled={index<0||index===selection.length-1} onClick={()=>reorder(item.product_id,1)}><ArrowDown size={16}/></button></div></div>;})}</details>
+      <label>Tipo de QR Code<select value={mode} onChange={e=>{setMode(e.target.value);setDraft(current=>({...current,overrides:{}}));}}><option value="general">Tabela de preços + Pix para informar o total</option><option value="product">QR Code com valor unitário por produto</option></select></label>
+      <div className="counter-editor-actions"><button type="button" className="secondary-button" disabled={busy||!selection.length} onClick={()=>setRevision(n=>n+1)}><Image size={17}/>Gerar material</button><button type="button" className="secondary-button" onClick={save}><Save size={17}/>Salvar modelo</button><button type="button" className="counter-reset" onClick={()=>{setDraft({options:defaultPosterOptions(settings),selected:items.map(i=>i.product_id),overrides:{}});setSaved('Modelo inicial restaurado. Salve para substituir o rascunho anterior.');}}><RotateCcw size={15}/>Restaurar modelo inicial</button></div>
+      {saved&&<p role="status">{saved}</p>}<small className="counter-editor-help">Mudar o modelo ou os produtos reorganiza a arte. O modelo salvo é reaproveitado nos próximos períodos desta loja, neste navegador.</small>
+    </div><div className="counter-studio-preview">
+      <div className="counter-preview-toolbar"><strong>Prévia da impressão</strong><span role="status">{busy?'Atualizando prévia…':ready?`${pages.length} ${pages.length===1?'página pronta':'páginas prontas'}`:'Escolha os produtos'}</span></div>
+      {error&&<p role="alert" className="counter-error">{error}</p>}{!selection.length&&<p className="counter-preview-empty">Selecione pelo menos um produto para montar a arte.</p>}
+      {!!warnings.length&&<p role="status" className="counter-image-warning">Não foi possível carregar: {warnings.join(', ')}. Confira as fotos no catálogo ou tente gerar novamente.</p>}
+      {ready&&<><div className="counter-page-navigation">{pages.length>1&&<label>Página da prévia<select value={pageIndex} onChange={e=>{setPageIndex(Number(e.target.value));setFree(false);}}>{pages.map((_,i)=><option key={i} value={i}>Página {i+1} de {pages.length}</option>)}</select></label>}<button className="secondary-button" type="button" aria-pressed={free} onClick={()=>setFree(v=>!v)}><SlidersHorizontal size={17}/>{free?'Ver arte final':'Ajustar posição e tamanho'}</button></div>
+        {free?<CounterPosterCanvas key={`${signature}:${pageIndex}`} page={pages[pageIndex]} overrides={draft.overrides} onChange={(overrides,png)=>{setSaved('');setDraft(current=>({...current,overrides:{...current.overrides,...overrides}}));setPages(current=>current.map((p,i)=>i===pageIndex?{...p,data:png}:p));}}/>:<img className="counter-sheet-preview" src={pages[pageIndex].data} alt={`Prévia da tabela de preços e Pix, página ${pageIndex+1}`}/>}
+        <div className="counter-export-actions"><button type="button" className="primary-button" onClick={print}><Printer size={18}/>Imprimir / salvar PDF</button><a className="secondary-button" href={pages[pageIndex].data} download={`venda-presencial-${pageIndex+1}.png`}><Download size={18}/>Baixar imagem {pageIndex+1}</a></div><p className="counter-print-check"><Check size={17}/>Confira fotos, valores e recebedor. Teste o QR Code no banco antes de imprimir.</p></>}
+    </div></div>
   </section>;
 }
