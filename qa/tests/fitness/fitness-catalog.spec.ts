@@ -87,7 +87,7 @@ test('draft products and missing products never display a purchasable detail', a
 test('confirmed general service is consultable without offering a reservation', async ({page}) => {
   await mockStore(page, [], [{id:'service-1',name:'Avaliação física',description:'Descrição aprovada',price_cents:10000,duration_minutes:60,kind:'general',professional:trainer}]);
   await page.goto('/fabriciofitness');
-  await expect(page.getByText('Avaliação física',{exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Avaliação física'})).toBeVisible();
   await expect(page.getByText(/Profissional de Educação Física.*CREF 000001-G\/ES/)).toBeVisible();
   await expect(page.getByText('Agendamento online ainda não disponível para este serviço.')).toBeVisible();
   await expect(page.getByRole('button',{name:'Ver horários'})).toHaveCount(0);
@@ -97,10 +97,10 @@ test('type filters keep product, service and content interactions distinct', asy
   await mockStore(page, [productRow], [{id:'service-1',name:'Avaliação física',description:'Consulta presencial',price_cents:10000,duration_minutes:60,kind:'general',professional:trainer}]);
   await page.goto('/fabriciofitness');
   await page.getByLabel('Tipo').selectOption('services');
-  await expect(page.getByText('Avaliação física',{exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Avaliação física'})).toBeVisible();
   await expect(page.getByRole('link',{name:/Produto publicado/})).toHaveCount(0);
   await page.getByLabel('Tipo').selectOption('products');
-  await expect(page.getByText('Avaliação física',{exact:true})).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'Avaliação física'})).toHaveCount(0);
   await expect(page.getByRole('link',{name:/Produto publicado/})).toBeVisible();
 });
 
