@@ -27,7 +27,10 @@ export function FitnessNutrition({store,token,editor=false}:{store:string;token?
   },[store,token,editor]);
   const act=async(fn:()=>Promise<unknown>,success:string)=>{if(busy)return;setBusy(true);setError('');setNotice('');try{await fn();await reload();setDraft(null);setNotice(success);}catch(cause){setError((cause as Error).message);}finally{setBusy(false);}};
   useEffect(()=>{if(!draft)return;const warn=(e:BeforeUnloadEvent)=>e.preventDefault();window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn)},[draft]);
-  const save=(event:FormEvent)=>{event.preventDefault();if(draft)void act(()=>nutritionApi.save(store,draft),'Rascunho salvo. A aprovação continua sendo uma ação separada.');};
+  const save=(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();
+    const invalid=Array.from(event.currentTarget.elements).find((el):el is HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement=>(el instanceof HTMLInputElement||el instanceof HTMLSelectElement||el instanceof HTMLTextAreaElement)&&el.willValidate&&!el.checkValidity());
+    if(invalid){const field=invalid.closest<HTMLElement>('[data-meal-index]');if(field)setSelectedMeal(Number(field.dataset.mealIndex));setError('Confira os campos obrigatórios da refeição indicada.');requestAnimationFrame(()=>{invalid.focus();invalid.reportValidity()});return;}
+    if(draft)void act(()=>nutritionApi.save(store,draft),'Rascunho salvo. A aprovação continua sendo uma ação separada.');};
   const updateMeal=(index:number,patch:Partial<Meal>)=>setDraft(current=>current&&({...current,meals:current.meals.map((m,i)=>i===index?{...m,...patch}:m)}));
   const updateItem=(mi:number,ii:number,patch:Partial<MealItem>)=>{if(draft)updateMeal(mi,{items:draft.meals[mi].items.map((item,i)=>i===ii?{...item,...patch}:item)});};
   return <section className="fitness-nutrition" aria-label={editor?'Editor de planos alimentares':'Planos alimentares autorizados'}>
@@ -35,13 +38,13 @@ export function FitnessNutrition({store,token,editor=false}:{store:string;token?
     {error&&<p role="alert">{error} <button type="button" onClick={()=>void reload().catch(cause=>setError((cause as Error).message))}>Tentar novamente</button></p>}
     {notice&&<p role="status">{notice}</p>}
     {loading?<p role="status">Consultando planos autorizados…</p>:!error&&!plans.length&&<p>Nenhum plano alimentar individual está disponível. A publicação exige nutricionista habilitada, sua autorização específica e revisão profissional.</p>}
-    {draft&&<form className="fitness-workout-edit" onSubmit={save}>
+    {draft&&<form className="fitness-workout-edit" noValidate onSubmit={save}>
       <label>Aluno autorizado<select required disabled={Boolean(draft.id)} value={draft.student_user_id} onChange={e=>setDraft({...draft,student_user_id:e.target.value})}><option value="">Selecione</option>{students.map(s=><option key={s.student_user_id} value={s.student_user_id}>{s.name}</option>)}</select></label>
       <label>Título do plano<input required minLength={3} maxLength={120} value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/></label>
       <label>Validade<input required type="date" value={draft.valid_until} onChange={e=>setDraft({...draft,valid_until:e.target.value})}/></label>
       <label>Alergias/intolerâncias informadas<textarea maxLength={2000} value={draft.reported_restrictions} onChange={e=>setDraft({...draft,reported_restrictions:e.target.value})}/></label>
       <nav className="fitness-meal-picker" aria-label="Editar refeição">{draft.meals.map((meal,i)=><button key={i} type="button" aria-pressed={Math.min(selectedMeal,draft.meals.length-1)===i} onClick={()=>setSelectedMeal(i)}>{meal.name||`Refeição ${i+1}`}</button>)}</nav>
-      {draft.meals.map((meal,mi)=><fieldset hidden={mi!==Math.min(selectedMeal,draft.meals.length-1)} key={mi}><legend>Refeição {mi+1}</legend>
+      {draft.meals.map((meal,mi)=><fieldset data-meal-index={mi} hidden={mi!==Math.min(selectedMeal,draft.meals.length-1)} key={mi}><legend>Refeição {mi+1}</legend>
         <label>Dia<input required maxLength={30} value={meal.day} onChange={e=>updateMeal(mi,{day:e.target.value})}/></label>
         <label>Refeição<input required minLength={2} maxLength={120} value={meal.name} onChange={e=>updateMeal(mi,{name:e.target.value})}/></label>
         <label>Horário<input type="time" value={meal.time} onChange={e=>updateMeal(mi,{time:e.target.value})}/></label>

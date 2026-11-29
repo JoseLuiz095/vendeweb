@@ -7,7 +7,7 @@ import { fitnessIllustrationByKey } from './fitnessExerciseIllustrationLibrary';
 import type { FitnessWorkout } from '../services/fitnessApi';
 import './fitnessStudentSession.css';
 
-/** Volatile session controls; the saved day and exercise order remain authoritative. */
+/** Timers are local; authenticated student results are confirmed by the scoped server API. */
 export function FitnessWorkoutSession({ workout, store, token }: { workout: FitnessWorkout; store?:string; token?:string }) {
   const [current, setCurrent] = useState(0);
   const [completed, setCompleted] = useState<Record<string, number>>({});

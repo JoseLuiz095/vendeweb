@@ -184,9 +184,9 @@ export default function FitnessAdminPage() {
     </section>}
     <section hidden={area!=='alunos-fitness'} className="business-card"><div className="business-card-heading"><h2>Perfil profissional</h2><span className={`business-badge ${professional?'is-active':''}`}>{professional?'Ativo':'Pendente'}</span></div><p>{professional?'Sua conta é responsável pelos atendimentos desta loja. O registro profissional pode ser atualizado em Gerenciar serviços.':'Ative sua conta como Personal Trainer desta loja antes de oferecer horários.'}</p>{!professional&&<button className="primary-button" disabled={busy||!user} onClick={()=>void run(()=>fitnessApi.setProfessional(store,user!.id,true),'Perfil profissional ativado no servidor.')}>Ativar meu perfil profissional</button>}</section>
 
-    {moduleIsActive(business,'training')&&<div id="treinos" hidden={area!=='treinos'}><FitnessWorkouts store={store} professional={professional}/></div>}
+    {moduleIsActive(business,'training')&&<div id="treinos" hidden={area!=='treinos'}><FitnessWorkouts key={store} store={store} professional={professional}/></div>}
     {moduleIsActive(business,'training')&&<div hidden={area!=='ofertas-fitness'} id="ofertas-fitness"><FitnessOffersAdmin store={store}/></div>}
-    {moduleIsActive(business,'nutrition')&&<div id="nutricao" hidden={area!=='nutricao'}><FitnessNutrition store={store} editor/></div>}
+    {moduleIsActive(business,'nutrition')&&<div id="nutricao" hidden={area!=='nutricao'}><FitnessNutrition key={store} store={store} editor/></div>}
     <details hidden={area!=='agenda-fitness'} id="configuracoes-agenda" className="business-card" open={agendaSettingsOpen} onToggle={event=>setAgendaSettingsOpen(event.currentTarget.open)}><summary>Configurar disponibilidade e bloqueios</summary><div className="fitness-admin-grid">
       <section className="business-card">
         <h2>Disponibilidade semanal</h2><InfoHint label="Sobre Disponibilidade semanal">Defina o fuso local. O intervalo entre sessões é aplicado pelo servidor.</InfoHint>
@@ -220,7 +220,7 @@ export default function FitnessAdminPage() {
       :studentSessions.length===0?<p className="business-muted">Nenhum aluno cadastrado nesta loja.</p>
       :<ul className="fitness-records">{studentSessions.map(student=><li key={student.client_id}><strong>{student.name}</strong><span>{student.session_active?'Sessão autorizada':'Sem sessão ativa'}</span>{student.session_active&&<button type="button" className="secondary-button" disabled={busy} onClick={()=>releaseStudentSession(student)}>Liberar troca de sessão</button>}</li>)}</ul>}
     </section>}
-    {moduleIsActive(business,'training')&&<div hidden={area!=='evolucao'}><FitnessProfessionalFollowup store={store}/></div>}
+    {moduleIsActive(business,'training')&&<div hidden={area!=='evolucao'}><FitnessProfessionalFollowup key={store} store={store}/></div>}
     {area==='alunos-fitness'&&<section className="business-card"><h2>Equipe e permissões</h2><p>O proprietário usa a própria conta para Treinamento, com CREF informativo e opcional. Nutrição exige perfil próprio, CRN e autorização do aluno.</p><Link className="secondary-button" to="/admin/operacao?tab=services">Conferir profissionais e serviços</Link></section>}
   </div>;
 }
