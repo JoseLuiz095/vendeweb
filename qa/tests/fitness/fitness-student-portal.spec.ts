@@ -18,10 +18,22 @@ async function mockStudent(page: Page, mediaKey = '', exercises?: Array<{
       token_type: 'bearer', user: { id: user, phone: '+5527999991234', phone_confirmed_at:'2026-11-01T00:00:00Z', factors:[], aud: 'authenticated', app_metadata: {}, user_metadata: {} },
     }));
   }, {user});
+  const sessions: Record<string, {id:string;workout_id:string;day:string;status:string;started_at:string;prescription:{title:string;exercises:unknown[]};results:Record<string,unknown>[]}> = {};
   await page.route('https://*.supabase.co/**', route => {
     const path = new URL(route.request().url()).pathname;
     let result: unknown = [];
-    if (path === '/auth/v1/user') result = { id: user, phone: '+5527999991234', phone_confirmed_at:'2026-11-01T00:00:00Z', factors:[], aud: 'authenticated', app_metadata: {}, user_metadata: {} };
+    if(path.endsWith('/food_fitness_student_modules_v1')) result={training:true,nutrition:false,appointments:true};
+    else if(path.endsWith('/food_fitness_training_session_v1')){
+      const body=route.request().postDataJSON();const day=body.p_day;
+      if(body.p_action==='open'&&!sessions[day]) sessions[day]={id:body.p_session,workout_id:body.p_workout,day,status:'active',started_at:'2026-11-29T12:00:00Z',prescription:{title:'Ficha aprovada de teste',exercises:[]},results:[]};
+      if(body.p_action==='finish'&&sessions[day])sessions[day].status='completed';
+      result=sessions[day]||null;
+    }else if(path.endsWith('/food_fitness_training_set_v1')){
+      const body=route.request().postDataJSON();const current=Object.values(sessions).find(x=>x.id===body.p_session)!;
+      if(body.p_action==='undo')current.results=current.results.filter(x=>x.exercise_id!==body.p_exercise||x.set_number!==body.p_set);
+      else if(!current.results.some(x=>x.exercise_id===body.p_exercise&&x.set_number===body.p_set))current.results.push({exercise_id:body.p_exercise,set_number:body.p_set,load_kg:body.p_load,repetitions:body.p_repetitions,perception:body.p_perception,recorded_at:'2026-11-29T12:00:00Z'});
+      result=current;
+    }else if (path === '/auth/v1/user') result = { id: user, phone: '+5527999991234', phone_confirmed_at:'2026-11-01T00:00:00Z', factors:[], aud: 'authenticated', app_metadata: {}, user_metadata: {} };
     else if (path.endsWith('/food_fitness_student_status_v1')) result = { registered: true, store_id: store, client_id: client, name: 'Aluno fictício' };
     else if (path.endsWith('/food_fitness_student_session_v1')) result = { authorized: true };
     else if (path.endsWith('/food_fitness_offers_v1') || path.endsWith('/food_fitness_my_orders_v1')) result = [];
@@ -42,18 +54,29 @@ async function mockStudent(page: Page, mediaKey = '', exercises?: Array<{
   }));
 }
 
-for (const width of [320, 390, 768, 1280]) test(`student portal keeps a volatile workout sequence at ${width}px`, async ({page}) => {
+async function recordSeries(page:Page,number:number){
+ const start=page.getByRole('button',{name:'Iniciar treino com histórico',exact:true});
+ if(await start.isVisible())await start.click();
+ await expect(page.getByText('Treino em andamento · séries confirmadas no servidor',{exact:true})).toBeVisible();
+ await page.getByLabel('Repetições feitas',{exact:true}).fill('8');
+ await page.getByRole('button',{name:`Registrar série ${number}`,exact:true}).click();
+ await expect(page.getByRole('button',{name:`Registrar série ${Math.min(number+1,2)}`,exact:true})).toBeVisible();
+}
+
+for (const width of [320, 390, 768, 1280]) test(`student portal restores a saved workout sequence at ${width}px`, async ({page}) => {
   await page.setViewportSize({width,height:900});
   await mockStudent(page);
   await page.goto(`/fitness/${store}/treinos`);
   await expect(page.getByRole('navigation',{name:'Áreas do aluno'})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Ficha aprovada de teste'})).toBeVisible();
+  await page.getByRole('link',{name:'Agenda',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Minha agenda'})).toBeVisible();
   await expect(page.getByText(/quinta-feira, 5 de novembro de 2026.*10:00/)).toBeVisible();
-  await page.getByRole('button',{name:'Marcar série 1 concluída'}).click();
+  await page.getByRole('link',{name:'Meu treino',exact:true}).click();
+  await recordSeries(page,1);
   await expect(page.getByText('1 de 2 séries marcadas nesta sessão')).toBeVisible();
   await page.reload();
-  await expect(page.getByText('0 de 2 séries marcadas nesta sessão')).toBeVisible();
+  await expect(page.getByText('1 de 2 séries marcadas nesta sessão · Dia A',{exact:true})).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBeTruthy();
 });
 
@@ -148,7 +171,7 @@ test('Fitness timers: execução independente, pausa e aviso único de descanso'
   await page.clock.fastForward(4000);
   await expect(execution).toHaveText(paused!);
   await expect(page.getByRole('timer',{name:'Descanso: 0 segundos restantes',exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'Marcar série 1 concluída'}).click();
+  await recordSeries(page,1);
   await expect(page.getByRole('timer',{name:'Descanso: 2 segundos restantes',exact:true})).toBeVisible();
   await page.clock.fastForward(2100);
   await expect(page.getByText('✓ Descanso concluído',{exact:true})).toBeVisible();
@@ -167,7 +190,7 @@ test('Fitness timers: preserva dias intercalados, ordem e séries sem alertas an
   await mockStudent(page,'',[exercise('A1','A',1),exercise('B1','B',2),exercise('A2','A',3),exercise('B2','B',4)]);
   await page.goto(`/fitness/${store}/treinos`);
   await expect(page.getByRole('heading',{name:'Movimento A1'})).toBeVisible();
-  await page.getByRole('button',{name:'Marcar série 1 concluída'}).click();
+  await recordSeries(page,1);
   await page.getByRole('button',{name:'Iniciar execução',exact:true}).click();
   await page.clock.fastForward(1000);
   await page.getByRole('button',{name:'Próximo exercício'}).click();
@@ -190,7 +213,7 @@ test('Fitness timers: aviso funciona sem vibração e descanso cancelado não al
   await mockStudent(page);
   await page.goto(`/fitness/${store}/treinos`);
   await expect(page.getByLabel(/Vibrar ao terminar o descanso/)).toBeDisabled();
-  await page.getByRole('button',{name:'Marcar série 1 concluída'}).click();
+  await recordSeries(page,1);
   await page.getByRole('button',{name:'Pausar descanso',exact:true}).click();
   await page.clock.fastForward(4000);
   await expect(page.getByText('✓ Descanso concluído',{exact:true})).toHaveCount(0);
@@ -198,7 +221,7 @@ test('Fitness timers: aviso funciona sem vibração e descanso cancelado não al
   await page.getByRole('button',{name:'Encerrar descanso',exact:true}).click();
   await page.clock.fastForward(4000);
   await expect(page.getByText('✓ Descanso concluído',{exact:true})).toHaveCount(0);
-  await page.getByRole('button',{name:'Marcar série 2 concluída'}).click();
+  await recordSeries(page,2);
   await page.clock.fastForward(2100);
   await expect(page.getByText('✓ Descanso concluído',{exact:true})).toBeVisible();
 });
