@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 import { zipSync, strToU8 } from 'three/examples/jsm/libs/fflate.module.js';
-const compile=async(file)=>{const source=readFileSync(file,'utf8').replace("'three/examples/jsm/libs/fflate.module.js'",JSON.stringify(pathToFileURL(new URL('../node_modules/three/examples/jsm/libs/fflate.module.js',import.meta.url).pathname.replace(/^\/([A-Za-z]:)/,'$1')).href));return import('data:text/javascript;base64,'+Buffer.from(ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText).toString('base64'));};
+const compile=async(file)=>{const source=readFileSync(file,'utf8').replace("'three/examples/jsm/libs/fflate.module.js'",JSON.stringify(new URL('../node_modules/three/examples/jsm/libs/fflate.module.js',import.meta.url).href));return import('data:text/javascript;base64,'+Buffer.from(ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText).toString('base64'));};
 const parser=await compile('src/modules/printImport.ts');
 const {calculatePrintPrice,printProfit,defaultPrintCosts}=await compile('src/modules/calculator.ts');
 const xml='<config><plate><metadata key="index" value="1"/><metadata key="prediction" value="7200"/><metadata key="weight" value="30"/><metadata key="printer_model_id" value="A1"/><object name="Peça &amp; suporte"/><filament id="1" type="PLA" color="#FFFFFF" used_g="20"/><filament id="2" type="PETG" color="#112233" used_g="10"/></plate><plate><metadata key="index" value="2"/><metadata key="prediction" value="1800"/></plate></config>';
