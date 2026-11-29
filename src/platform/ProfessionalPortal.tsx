@@ -51,7 +51,7 @@ export default function ProfessionalPortal(){
     return()=>{active=false;};
   },[selectedAssignment?.store_id]);
   const changeStore=(storeId:string)=>{
-    if((postTitle||postBody||aiPrompt||aiAnswer)&&!window.confirm('Ao trocar de loja, o conteúdo não salvo será descartado. Deseja continuar?'))return;
+    if((postTitle||postBody||aiPrompt||aiAnswer||document.querySelector('.fitness-professional-workspace .fitness-builder,.fitness-professional-workspace .fitness-workout-edit,.fitness-professional-workspace .fitness-assessment-form'))&&!window.confirm('Ao trocar de loja, o conteúdo não salvo será descartado. Deseja continuar?'))return;
     setSelectedStore(storeId);setActivePublication('');setPostTitle('');setPostBody('');setPostCategory('commercial');
     setPostChannel('storefront');setPostRecipient('');setPostSchedule('');setApproved(false);setAiPrompt('');setAiAnswer('');setError('');setNotice('');
   };
