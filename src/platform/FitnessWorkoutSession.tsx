@@ -17,6 +17,7 @@ export function FitnessWorkoutSession({ workout, store, token }: { workout: Fitn
   const [saved,setSaved]=useState<TrainingSession|null>(null),[syncing,setSyncing]=useState(false),[syncError,setSyncError]=useState(''),[syncRevision,setSyncRevision]=useState(0);
   const [load,setLoad]=useState(''),[repetitions,setRepetitions]=useState(''),[perception,setPerception]=useState<SetResult['perception']>('expected');
   const requestId=useRef(crypto.randomUUID());
+  const requestContext=useRef('');
   const activeContext=useRef('');
   const persistent=Boolean(store&&token);
 
@@ -27,18 +28,19 @@ export function FitnessWorkoutSession({ workout, store, token }: { workout: Fitn
   useEffect(() => { setCurrent(0); setCompleted({}); setRestTrigger(0); setDay(''); }, [workout.id]);
   const syncContext=`${store}:${workout.id}:${selectedDay}:${token}`; activeContext.current=syncContext;
   useEffect(()=>{
-    setLoad('');setRepetitions('');setPerception('expected');setSaved(null);setSyncError('');requestId.current=crypto.randomUUID();
+    setLoad('');setRepetitions('');setPerception('expected');setSaved(null);setSyncError('');
+    const requestScope=`${store}:${workout.id}:${selectedDay}`;if(requestContext.current!==requestScope){requestContext.current=requestScope;requestId.current=crypto.randomUUID();}
     if(!store||!token)return;
     let live=true;setSyncing(true);
     fitnessFollowupApi.session(store,workout.id,selectedDay,requestId.current,'status',token).then(value=>{
       if(value!==null&&(!value.id||!Array.isArray(value.results)))throw new Error('Não foi possível verificar o registro do treino.');
-      if(live)setSaved(value);
+      if(live){setSaved(value);if(value)requestId.current=value.id;}
     }).catch(e=>{if(live)setSyncError(e.message)}).finally(()=>{if(live)setSyncing(false)});
     return()=>{live=false};
   },[store,token,workout.id,selectedDay,syncRevision]);
   const synchronize=async(action:()=>Promise<TrainingSession|null>,rest=false)=>{
     if(syncing)return;const context=activeContext.current;setSyncing(true);setSyncError('');
-    try{const result=await action();if(!result?.id||!Array.isArray(result.results))throw new Error('O servidor não confirmou o registro. Tente novamente.');if(activeContext.current===context){setSaved(result);if(rest)setRestTrigger(v=>v+1);}}
+    try{const result=await action();if(!result?.id||!Array.isArray(result.results))throw new Error('O servidor não confirmou o registro. Tente novamente.');if(activeContext.current===context){setSaved(result);requestId.current=result.id;if(rest)setRestTrigger(v=>v+1);}}
     catch(e){if(activeContext.current===context)setSyncError((e as Error).message);}
     finally{if(activeContext.current===context)setSyncing(false)}
   };

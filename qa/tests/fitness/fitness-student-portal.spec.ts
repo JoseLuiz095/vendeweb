@@ -122,6 +122,7 @@ test('student sees a looping exercise animation and reduced motion starts paused
   await expect(page.getByRole('button',{name:'Reproduzir demonstração'})).toBeVisible();
   expect(await page.evaluate(() => ((window as Window & {__fitnessAnimationCalls?:unknown[]}).__fitnessAnimationCalls || []).some(call => typeof call === 'object'))).toBeFalsy();
   await page.getByRole('button',{name:'Reproduzir demonstração'}).click();
+  await viewer.scrollIntoViewIfNeeded();
   await expect.poll(() => page.evaluate(() => ((window as Window & {__fitnessAnimationCalls?:unknown[]}).__fitnessAnimationCalls || []).some(call => typeof call === 'object' && (call as {repetitions?:number}).repetitions === Infinity))).toBeTruthy();
   await page.getByRole('button',{name:'Pausar demonstração'}).click();
   await expect.poll(() => page.evaluate(() => (window as Window & {__fitnessAnimationCalls?:unknown[]}).__fitnessAnimationCalls?.at(-1))).toBe('paused');

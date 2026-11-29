@@ -16,7 +16,7 @@ Proposta visual aprovada e produção autorizada pelo usuário em 29/11/2026. Cl
 
 ## Banco e segurança
 
-Migração incremental `20261129192106_food_fitness_individual_journeys.sql`: três tabelas privadas com RLS e sem acesso direto de `anon`/`authenticated`; funções públicas validam sessão viva, módulo, ramo, atribuição e consentimento. Funções auxiliares privadas sem EXECUTE público. Sem substituição de funções antigas, reativação da Academia ou alterações de dados reais preexistentes.
+Migração incremental `20261129194134_food_fitness_individual_journeys.sql`: três tabelas privadas com RLS e sem acesso direto de `anon`/`authenticated`; funções públicas validam sessão viva, módulo, ramo, atribuição e consentimento. Funções auxiliares privadas sem EXECUTE público. Sem substituição de funções antigas, reativação da Academia ou alterações de dados reais preexistentes.
 
 O histórico de migrations remoto não corresponde integralmente aos nomes locais. A inspeção confirmou os contratos necessários no banco VendeWeb. Não executar `db push` nem reaplicar reconciliação antiga. Alterações novas exigem revisão do diff e homologação antes de publicar a interface.
 
@@ -27,3 +27,7 @@ Verificações locais executadas: TypeScript, build, suites Fitness de reconcili
 E2E local limitado pelo Chromium/sockets do executor; a CI de jornadas executa o portal completo e o editor em navegador. Produção, SHA do merge, migration aplicada e verificações reais devem ser registrados abaixo após confirmação. Não tratar build local como publicação.
 
 Pendente no início deste registro: CI, revisão final, migration em produção, merge/deploy e conferência das telas reais. Não foram criadas contas, compras, agendamentos ou consentimentos reais para fingir homologação financeira ou clínica. Vibração física, tela bloqueada e primeiro acesso de aluno dependem de validação com identidade/aparelho adequados.
+
+## Banco publicado
+
+Migração aplicada em 29/11/2026, registro remoto `20261129194134 / food_fitness_individual_journeys`. Arquivo local alinhado ao registro, sem alteração de SQL. Conferência: três tabelas privadas com RLS, sem SELECT direto para anon/authenticated; nove RPCs novas negam execução anônima; os quatro helpers privados não permitem EXECUTE de anon/authenticated. Tabelas novas vazias, sem registros de alunos ou avaliações criados. Advisors: avisos informativos esperados para tabelas privadas sem políticas (acesso direto revogado) e RPC SECURITY DEFINER intencional, com guardas testados; sem alteração dos avisos legados. Interface ainda depende da CI e publicação do PR.
