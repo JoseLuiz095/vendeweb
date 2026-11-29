@@ -4,7 +4,16 @@ for(const segment of ['food','confectionery','florist','retail','services','rent
  await mockBackend(page,{auth:true});await page.setViewportSize({width:390,height:850});
  const codes=segment==='creator'?['creator']:['personal','fitness','nutrition','services'].includes(segment)?['clients','appointments']:[];
  await page.route('**/rpc/food_business_status',r=>r.fulfill({json:{profile:{store_id:STORE,primary_segment:segment},legacy:false,can_initialize:false,modules:codes.map(code=>({code,effective:true}))}}));
- await page.goto('/admin');if(segment==='fitness')await page.getByText('Mais ferramentas e informações da loja').click();const hub=page.getByRole('region',{name:'Rotinas e ferramentas'});
+ await page.goto('/admin');
+ if(segment==='printing3d'){
+  await expect(page.getByRole('heading',{name:'Sua oficina, pronta para o dia',exact:true})).toBeVisible();
+  await expect(page.getByRole('link',{name:'Revisar projetos',exact:true})).toHaveAttribute('href','/admin/impressao-3d/orcamentos');
+  await expect(page.getByRole('link',{name:'Abrir fila de impressão',exact:true})).toHaveAttribute('href','/admin/impressao-3d/producao');
+  await expect(page.getByRole('link',{name:/Recebido hoje/})).toHaveAttribute('href','/admin/financeiro');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  return;
+ }
+ if(segment==='fitness')await page.getByText('Mais ferramentas e informações da loja').click();const hub=page.getByRole('region',{name:'Rotinas e ferramentas'});
  if(codes.includes('appointments'))await expect(hub.getByRole('link',{name:'Agenda Organizar atendimentos'})).toBeVisible();
  const expand=hub.getByRole('button',{name:/Ver todas as ferramentas/});if(await expand.count())await expand.click();
  await expect(hub.getByRole('link',{name:/Conferir pagamentos/})).toHaveAttribute('href','/admin/pedidos?queue=payment');
