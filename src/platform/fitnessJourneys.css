@@ -3,3 +3,7 @@
 .fitness-admin [hidden],.fitness-student-workspace [hidden],.fitness-professional-workspace [hidden]{display:none!important}
 
 .fitness-nutrition [hidden]{display:none!important}
+
+.fitness-journey-portal .primary-button{background:#245b41;color:#fff}.fitness-journey-portal .primary-button:hover{background:#1b4833}
+
+.fitness-student-workspace,.fitness-journey-portal .auth-recovery-card,.fitness-journey-portal .fitness-student-preferences{min-width:0;overflow-wrap:anywhere}.fitness-journey-portal .fitness-student-preferences>p{background:#fff;color:#52675a}
