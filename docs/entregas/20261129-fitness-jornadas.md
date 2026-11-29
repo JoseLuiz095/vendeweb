@@ -26,7 +26,7 @@ Verificações locais executadas: TypeScript, build, suites Fitness de reconcili
 
 E2E local limitado pelo Chromium/sockets do executor; a CI de jornadas executa o portal completo e o editor em navegador. Produção, SHA do merge, migration aplicada e verificações reais devem ser registrados abaixo após confirmação. Não tratar build local como publicação.
 
-Pendente no início deste registro: CI, revisão final, migration em produção, merge/deploy e conferência das telas reais. Não foram criadas contas, compras, agendamentos ou consentimentos reais para fingir homologação financeira ou clínica. Vibração física, tela bloqueada e primeiro acesso de aluno dependem de validação com identidade/aparelho adequados.
+Checkpoint após publicação do banco: CI em revisão no PR #283, merge/deploy e conferência final da interface pendentes. O resultado final será registrado no corpo do PR https://github.com/JoseLuiz095/vendeweb/pull/283. Não foram criadas contas, compras, agendamentos ou consentimentos reais para fingir homologação financeira ou clínica. Vibração física, tela bloqueada e primeiro acesso de aluno dependem de validação com identidade/aparelho adequados.
 
 ## Banco publicado
 

@@ -30,7 +30,7 @@ jobs:
       - run: npm run test:segments
       - run: npm ci --prefix qa
       - run: npm exec --prefix qa -- playwright install --with-deps chromium
-      - run: npm exec --prefix qa -- playwright test --config qa/fitness.config.ts --max-failures=2
+      - run: npm exec --prefix qa -- playwright test --config qa/fitness.config.ts
       - run: npm exec --prefix qa -- playwright test --config qa/fitness-editor.config.ts
       - run: npm run build
       - uses: actions/upload-artifact@v4
