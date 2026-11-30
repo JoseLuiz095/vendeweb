@@ -4,6 +4,7 @@ const CLIENT='a1000000-0000-4000-8000-000000000001',CONTRACT='b1000000-0000-4000
 async function office(page:Page,segment='fitness'){
  await mockBackend(page,{auth:true});
  const calls:{action:string;body:any}[]=[];let docs:any[]=[],failExpense=false;
+ await page.route('**/rest/v1/food_business_clients?*',route=>route.fulfill({json:[{id:CLIENT,store_id:STORE,name:'Ana de teste',email:'ana@example.invalid',active:true}]}));
  await page.route('**/rpc/food_business_status',route=>route.fulfill({json:{profile:{store_id:STORE,primary_segment:segment},legacy:false,modules:['clients','training','appointments'].map(code=>({code,effective:true}))}}));
  await page.route('**/rpc/food_business_operate',route=>{const b=route.request().postDataJSON();calls.push({action:b.p_action,body:b});return route.fulfill({json:{items:b.p_action==='clients.list'?[{id:CLIENT,name:'Ana de teste',email:'ana@example.invalid',active:true}]:[]}})});
  for(const [path,json] of Object.entries({food_fitness_ensure_owner_training:{available:true,created:false},food_fitness_professional_areas_v1:{fitness:true,training:true,nutrition:false,needs_mfa:false},food_professional_authorized_students:[],food_fitness_list_workouts:[],food_fitness_list_students:{students:[]},food_fitness_status:{professionals:[],windows:[],blocks:[],terms:[],appointments:[]},food_fitness_admin_orders_v1:[{id:CONTRACT,client_id:CLIENT,student_name:'Ana de teste',offer_name:'Acompanhamento individual',state:'pending',fulfillment_state:'awaiting_payment',price_cents:15000,created_at:'2026-11-28T12:00:00Z'}],food_fitness_offers_catalog_v1:[],food_service_professional_staff:[],food_fitness_student_session_admin_list_v1:{students:[]}}))await page.route(`**/rpc/${path}`,route=>route.fulfill({json}));
@@ -34,4 +35,10 @@ test('expense failure keeps draft and never claims success',async({page})=>{
 });
 test('products retain their own flow and non-Fitness has no Fitness office',async({page})=>{
  await office(page);await page.goto('/admin/pedidos?workspace=products');await expect(page.getByTestId('fitness-office')).toHaveCount(0);await expect(page.locator('body')).toContainText('Pedidos');await office(page,'food');await page.goto('/admin');await expect(page.getByTestId('fitness-office')).toHaveCount(0);await expect(page.getByRole('navigation',{name:'Navegação do negócio'})).not.toContainText('Alunos e pacientes');
+});
+
+test('people older than the first 200 records remain reachable',async({page})=>{
+ await office(page);const seen:number[]=[];
+ await page.route('**/rest/v1/food_business_clients?*',route=>{const offset=Number(new URL(route.request().url()).searchParams.get('offset'));seen.push(offset);return route.fulfill({json:offset===0?Array.from({length:200},(_,i)=>({id:`person-${i}`,store_id:STORE,name:`Pessoa recente ${i}`,active:true})):[{id:CLIENT,store_id:STORE,name:'Pessoa antiga de teste',active:true}]});});
+ await page.goto('/admin/fitness/pessoas');await page.getByRole('searchbox',{name:'Buscar pessoa'}).fill('Pessoa antiga');await expect(page.getByText('Pessoa antiga de teste',{exact:true})).toBeVisible();expect(seen).toEqual([0,200]);
 });

@@ -8,6 +8,15 @@ import { restFetch } from '../lib/supabaseRest';
 export type ProfessionalAreas={fitness:boolean;training:boolean;nutrition:boolean;needs_mfa:boolean};
 type Snapshot={clients:BusinessRecord[];services:BusinessRecord[];orders:FitnessOfferOrder[];workouts:FitnessWorkout[];agenda:FitnessStatus|null;authorized:AuthorizedStudent[];areas:ProfessionalAreas|null};
 const empty=():Snapshot=>({clients:[],services:[],orders:[],workouts:[],agenda:null,authorized:[],areas:null});
+async function loadOfficeClients(store:string){
+ const clients=new Map<string,BusinessRecord>();let offset=0;
+ for(;;){const page=await restFetch<BusinessRecord[]>(`food_business_clients?select=id,store_id,name,email,phone,active,created_at,updated_at&store_id=eq.${encodeURIComponent(store)}&order=created_at.desc,id.asc&limit=200&offset=${offset}`);
+  if(!Array.isArray(page))throw new Error('Resposta de pessoas inválida.');
+  const before=clients.size;for(const row of page)clients.set(row.id,row);
+  if(page.length<200)return [...clients.values()];
+  if(clients.size===before)throw new Error('A consulta de pessoas não avançou. Atualize antes de continuar.');offset+=page.length;
+ }
+}
 export function useFitnessOffice(store:string,user:string,role:string,business:BusinessStatus){
  const [data,setData]=useState<Snapshot>(empty),[ready,setReady]=useState(false),[loading,setLoading]=useState(true),[errors,setErrors]=useState<Record<string,string>>({});
  const version=useRef(0);const active=useRef(store);active.current=store;
@@ -17,7 +26,7 @@ export function useFitnessOffice(store:string,user:string,role:string,business:B
   const current=++version.current;setLoading(true);const next=empty(),failed:Record<string,string>={};
   if(role==='owner'&&training){try{await fitnessApi.ensureOwnerTraining(store);}catch(e){failed.profile=e instanceof Error?e.message:'Não foi possível conferir seu perfil de treinamento.';}}
   const tasks:[keyof Snapshot,()=>Promise<unknown>][]=[['areas',()=>restFetch<ProfessionalAreas>('rpc/food_fitness_professional_areas_v1',{method:'POST',body:{p_store:store}})]];
-  if(clients)tasks.push(['clients',async()=>{const r=await businessApi.operate(store,'clients.list',{limit:500});if(!Array.isArray(r.items))throw new Error('Resposta de pessoas inválida.');return r.items;}]);
+  if(clients)tasks.push(['clients',()=>loadOfficeClients(store)]);
   if(appointments)tasks.push(['services',async()=>{const r=await businessApi.operate(store,'services.list',{limit:500});if(!Array.isArray(r.items))throw new Error('Resposta de serviços inválida.');return r.items;}],['agenda',()=>fitnessApi.status(store)]);
   if(commercial&&(training||nutrition))tasks.push(['orders',()=>fitnessOffersApi.adminOrders(store)]);
   const results=await Promise.allSettled(tasks.map(([,task])=>task()));
