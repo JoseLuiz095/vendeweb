@@ -18,6 +18,7 @@ function buildIdentity() {
 }
 
 export default defineConfig({
+  worker: { format: 'es' },
   plugins: [react(), buildIdentity()],
   build: {
     // Keep the shell and the most stable third-party dependencies cacheable
