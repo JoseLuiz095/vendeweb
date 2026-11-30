@@ -1,3 +1,4 @@
+import {startDiagnostic,completeDiagnostic} from './diagnostic.ts';
 import {beginTestOAuth,buildTestTokenExchange,hashTestOAuthState,openTestSecret,sealTestSecret} from '../_shared/mercadoPagoOAuthTest.ts';
 
 /** Integration contract, deliberately NOT wired to a deployed function.
@@ -22,6 +23,7 @@ type Deps={
  disconnect:(store:string,actor:string)=>Promise<void>;
  exchange:(url:string,body:Record<string,unknown>)=>Promise<unknown>;
  verifyTestSeller:(token:string,sellerId:string)=>Promise<boolean>;
+ diagnostic?:{save:(data:{store:string;actor:string;hash:string;sealed:string;expiresAt:number})=>Promise<boolean>;consume:(data:{store:string;actor:string;hash:string})=>Promise<string|null>;compare:(token:string,seller:string,stateHash:string,store:string,actor:string)=>Promise<unknown>};
  now?:()=>number;
 };
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -53,6 +55,16 @@ export const createTestOAuthHandler=(deps:Deps)=>async(req:Request):Promise<Resp
   const actor=jwt?await deps.authenticate(jwt):null;
   if(!actor)return reply(401,{error:'Entre novamente na conta da loja.'});
   if(!await deps.authorize(actor,store))return reply(403,{error:'Sem acesso à configuração desta loja.'});
+  if(body.action==='diagnostic_start'||body.action==='diagnostic_complete'){
+   if(!deps.diagnostic)return reply(503,{error:'Diagnóstico indisponível.'});
+   const diagnostic={...deps.diagnostic,clientId:deps.clientId,clientSecret:deps.clientSecret,redirectUri:deps.redirectUri,key:deps.key,now:deps.now??Date.now,authorize:deps.authorize,exchange:deps.exchange,verify:deps.verifyTestSeller};
+   if(body.action==='diagnostic_start'){
+    if(Object.keys(body).some(k=>!['action','storeId'].includes(k)))return reply(400,{error:'Solicitação inválida.'});
+    return reply(200,await startDiagnostic(diagnostic,store,actor));
+   }
+   if(Object.keys(body).some(k=>!['action','storeId','state','code'].includes(k))||typeof body.state!=='string'||typeof body.code!=='string')return reply(400,{error:'Solicitação inválida.'});
+   return reply(200,await completeDiagnostic(diagnostic,store,actor,body.state,body.code));
+  }
   if(body.action==='status'){
    // Report only fixed configuration categories, never the configured values.
    if(!/^\d{1,32}$/.test(deps.clientId)) console.error('mp_test_oauth_config','client_id_format');
