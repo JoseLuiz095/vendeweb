@@ -40,5 +40,12 @@ test('products retain their own flow and non-Fitness has no Fitness office',asyn
 test('people older than the first 200 records remain reachable',async({page})=>{
  await office(page);const seen:number[]=[];
  await page.route('**/rest/v1/food_business_clients?*',route=>{const offset=Number(new URL(route.request().url()).searchParams.get('offset'));seen.push(offset);return route.fulfill({json:offset===0?Array.from({length:200},(_,i)=>({id:`person-${i}`,store_id:STORE,name:`Pessoa recente ${i}`,active:true})):[{id:CLIENT,store_id:STORE,name:'Pessoa antiga de teste',active:true}]});});
- await page.goto('/admin/fitness/pessoas');await page.getByRole('searchbox',{name:'Buscar pessoa'}).fill('Pessoa antiga');await expect(page.getByText('Pessoa antiga de teste',{exact:true})).toBeVisible();expect(seen).toEqual([0,200]);
+ await page.goto('/admin/fitness/pessoas');await page.getByRole('searchbox',{name:'Buscar pessoa'}).fill('Pessoa antiga');await expect(page.getByText('Pessoa antiga de teste',{exact:true})).toBeVisible();// Development StrictMode may replay the first load; both pages must be queried.
+ expect([...new Set(seen)].sort((a,b)=>a-b)).toEqual([0,200]);
+});
+
+test('team session security has a usable MFA confirmation without relaxing the server guard',async({page})=>{
+ await office(page);await page.route('**/rpc/food_fitness_student_session_admin_list_v1',route=>route.fulfill({status:403,json:{message:'FITNESS_ADMIN_MFA_REQUIRED'}}));
+ await page.goto('/admin/fitness/equipe');await expect(page.getByRole('heading',{name:'Confirmação de segurança da conta',exact:true})).toBeVisible();
+ await expect(page.getByText(/Valide o MFA/)).toBeVisible();
 });
