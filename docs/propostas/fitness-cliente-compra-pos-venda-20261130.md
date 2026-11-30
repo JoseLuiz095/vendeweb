@@ -2,7 +2,7 @@
 
 ## Estado desta proposta
 
-Data: 30/11/2026. **Nova prévia apresentada para aprovação; nenhuma alteração funcional desta proposta foi implementada ou publicada.** A aprovação da remodelação anterior está preservada. O novo pedido amplia a jornada pública, o uso diário do aluno e a condução das vendas pelo lojista.
+Data: 30/11/2026. **Prévia aprovada pelo usuário; implementação autorizada.** O andamento e a validação desta entrega constam em `docs/entregas/20261130-fitness-compra-entrega.md`. A aprovação da remodelação anterior está preservada. O novo pedido amplia a jornada pública, o uso diário do aluno e a condução das vendas pelo lojista.
 
 Base consultada: `origin/main` em `3b17505` (PR #288), com PRs #287 e #289 já incorporados. Nenhum PR aberto foi retornado na consulta desta rodada. O trabalho anterior foi preservado. Branch da proposta: `codex/proposta-fitness-cliente-pos-venda-20261130`.
 
@@ -106,4 +106,4 @@ Prévia interativa com dados fictícios, três perspectivas e fluxo compartilhad
 
 O layout foi escrito para reordenar componentes em celular e computador, com áreas opacas e tema claro/escuro. Não foi possível comprovar renderização real nesta rodada; há verificações de CSS/estrutura e interações locais, sem alegação de homologação visual em navegador. Após aprovação, validar 320/390/768/1366 px, navegação por teclado e movimento reduzido, além dos testes de contratos e loja piloto.
 
-Próximo passo: obter aprovação desta nova prévia; depois implementar o conjunto aprovado em branch própria, executar os testes pertinentes, abrir PR e comprovar a versão implantada na loja piloto. Não confundir essa proposta com a remodelação anterior já entregue.
+Aprovação recebida. Próximo passo: concluir a validação e a publicação do conjunto aprovado em branch própria, executar os testes pertinentes, abrir PR e comprovar a versão implantada na loja piloto. Não confundir essa proposta com a remodelação anterior já entregue.

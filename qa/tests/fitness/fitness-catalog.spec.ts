@@ -13,7 +13,7 @@ for (const width of [320, 390, 768, 1280]) test(`Fitness examples separate ficti
   await page.setViewportSize({width,height:900});
   await mockStore(page, []);
   await page.goto('/fabriciofitness');
-  await expect(page.getByRole('heading',{name:'Ofertas publicadas'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Escolha seu acompanhamento'})).toBeVisible();
   await expect(page.getByRole('link',{name:'Área do aluno',exact:true})).toBeVisible();
   await expect(page.getByRole('link',{name:'Área do aluno',exact:true})).toHaveAttribute('href',`/fitness/${store}/treinos`);
   await page.getByText('Conheça os exemplos',{exact:true}).click();

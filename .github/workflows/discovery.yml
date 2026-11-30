@@ -1,0 +1,27 @@
+name: Cliente e rotina de vendas
+on:
+  pull_request:
+    paths: ['src/discovery/**', 'src/workbench/SalesNextSteps.tsx', 'src/workbench/sales-next-steps.css', 'src/components/ProductCard.tsx', 'src/pages/store/Home.tsx', 'src/components/admin/AdminRoutineActions.tsx', 'src/printing/PrintingOffice.tsx', 'src/printing/PrintingOrders.tsx', 'src/modules/components/PrintCalculator.tsx', 'qa/tests/modules/discovery-next-steps.spec.ts', 'qa/discovery.config.ts', 'qa/tsconfig.discovery.json', '.github/workflows/discovery.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  discovery:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm --prefix qa ci
+      - run: node node_modules/typescript/bin/tsc --project qa/tsconfig.discovery.json
+      - run: npm exec --prefix qa -- playwright install --with-deps chromium
+      - run: npm exec --prefix qa -- playwright test --config qa/discovery.config.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: discovery-evidence
+          path: qa/test-results
