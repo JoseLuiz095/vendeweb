@@ -18,6 +18,7 @@ on:
       - 'scripts/fitness-followup-test.mjs'
       - 'scripts/fitness-db-test.mjs'
       - 'qa/tests/fitness/**'
+      - 'qa/tests/modules/admin-routine.spec.ts'
       - '.github/workflows/fitness-journeys.yml'
   workflow_dispatch:
 jobs:

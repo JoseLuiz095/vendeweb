@@ -31,6 +31,21 @@ export async function testNutritionDocuments({db,rpc,session,store,other,owner,s
  await rpc('food_fitness_nutrition_document_action_v1',[store,id,'decline']);
  assert.equal((await db.query('select * from storage.objects where name=$1',[prepared.object_path])).rows.length,0,'withdrawing consent removes file access');
  await rpc('food_fitness_nutrition_document_action_v1',[store,id,'accept']);
+ // Revoked identity/session, archived destination and suspended store cannot open.
+ await db.exec('reset role');
+ await db.query('update public.food_business_clients set active=false where id=$1',[client]);
+ await session(student);await assert.rejects(()=>rpc('food_fitness_nutrition_document_action_v1',[store,id,'open']));
+ assert.equal((await db.query('select * from storage.objects where name=$1',[prepared.object_path])).rows.length,0);
+ await db.exec('reset role');await db.query('update public.food_business_clients set active=true where id=$1',[client]);
+ await db.query("update public.food_stores set access_status='suspended' where id=$1",[store]);
+ await session(owner,'authenticated','aal2');await assert.rejects(()=>rpc('food_fitness_nutrition_documents_v1',[store,null]));
+ assert.equal((await db.query('select * from storage.objects where name=$1',[prepared.object_path])).rows.length,0);
+ await db.exec('reset role');await db.query("update public.food_stores set access_status='online' where id=$1",[store]);
+ await session(student);await db.exec('reset role');
+ await db.exec("update auth.sessions set not_after=now()-interval '1 hour' where id=(auth.jwt()->>'session_id')::uuid");
+ await db.exec('set role authenticated');await assert.rejects(()=>rpc('food_fitness_nutrition_document_action_v1',[store,id,'open']));
+ assert.equal((await db.query('select * from storage.objects where name=$1',[prepared.object_path])).rows.length,0);
+ await session(student);
  await session(student2);
  const client2=(await rpc('food_fitness_student_status_v1',[store])).client_id;assert.equal((await rpc('food_fitness_student_session_v1',[store,client2,'claim'])).authorized,true,'second student session must be claimed');
  assert.equal((await rpc('food_fitness_nutrition_documents_v1',[store,null])).length,0);

@@ -5,8 +5,9 @@ import type { BusinessStatus } from '../platform/api';
 import { isFitnessOffice,officeArea } from './officeModel';
 const FitnessOffice=lazy(()=>import('./FitnessOffice'));
 
-export default function FitnessOfficeGate({business,children}:{business:BusinessStatus|null;children:ReactNode}){
+export default function FitnessOfficeGate({business,children,loading=false}:{business:BusinessStatus|null;children:ReactNode;loading?:boolean}){
  const {membership}=useAuth();const location=useLocation();
+ if(loading&&officeArea(location.pathname,location.search,location.hash))return <p role="status">Conferindo o ramo e os acessos da loja…</p>;
  if(!business||!isFitnessOffice(business,membership?.role,Boolean(membership?.limitedAccess)))return children;
  const area=officeArea(location.pathname,location.search,location.hash);
  if(!area)return children;

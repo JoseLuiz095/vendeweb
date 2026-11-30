@@ -121,7 +121,7 @@ const BILLING_WARNING_DAYS = 7;
 export default function AdminLayout() {
   const { settings, planUsage, dataMode, products } = useStore();
   const { user, signOut, platformAdmin, membership, memberships, selectStore } = useAuth();
-  const {state:business}=useBusinessStatus(membership?.storeId||'');
+  const {state:business,loading:businessLoading}=useBusinessStatus(membership?.storeId||'');
   const { enabled: counterSalesEnabled } = useCounterSalesMode(dataMode === 'demo' || !['owner','admin','manager'].includes(membership?.role || '') ? '' : membership?.storeId || '');
   const navigate = useNavigate();
   const location = useLocation();
@@ -292,7 +292,7 @@ export default function AdminLayout() {
           </div>
         </header>
         {membership?.approvalStatus === 'pending' && <div className={`self-service-approval-banner ${membership.limitedAccess?'is-limited':'is-trial'}`}><ShieldCheck size={18}/><div><strong>{membership.limitedAccess?'Cadastro em preparação':'Cadastro em análise'}</strong><span>{membership.limitedAccess?'Você pode configurar cardápio, identidade, entregas e configurações. Pedidos, Analytics, Financeiro, cobrança e a vitrine ficam bloqueados até a aprovação do Admin Master.':'Seu Demo está disponível enquanto o Admin Master revisa o cadastro.'}</span></div></div>}
-        <main id="admin-main" tabIndex={-1} className="admin-page"><div hidden={fitnessOffice}><PwaAccessCard role="admin" scope={`${user?.id||''}:${membership?.storeId||''}`} name={settings.name||'VendeWeb Admin'} notifications={settings.notificationsDesktopEnabled}/></div><FitnessOfficeGate business={business}><div key={`${location.pathname}:${membership?.storeId || 'none'}`}><Outlet /></div></FitnessOfficeGate></main>
+        <main id="admin-main" tabIndex={-1} className="admin-page"><div hidden={fitnessOffice}><PwaAccessCard role="admin" scope={`${user?.id||''}:${membership?.storeId||''}`} name={settings.name||'VendeWeb Admin'} notifications={settings.notificationsDesktopEnabled}/></div><FitnessOfficeGate business={business} loading={businessLoading}><div key={`${location.pathname}:${membership?.storeId || 'none'}`}><Outlet /></div></FitnessOfficeGate></main>
       </section>
       {isPrintingOffice&&<nav className="p3-mobile-dock" aria-label="Acesso rápido da oficina"><Link to="/admin" aria-current={location.pathname==='/admin'?'page':undefined}><LayoutDashboard size={20}/><span>Oficina</span></Link><Link to="/admin/pedidos" aria-current={location.pathname==='/admin/pedidos'?'page':undefined}><ShoppingBag size={20}/><span>Pedidos</span></Link><Link to="/admin/impressao-3d/producao" aria-current={location.pathname.includes('/producao')?'page':undefined}><Printer size={20}/><span>Produção</span></Link><Link to="/admin/estoque" aria-current={location.pathname==='/admin/estoque'?'page':undefined}><Layers3 size={20}/><span>Materiais</span></Link><button onClick={()=>setOpen(true)} aria-label="Menu completo da oficina" aria-expanded={open}><Menu size={20}/><span>Menu</span></button></nav>}
       {showFitnessDock && <nav className="fitness-mobile-dock" aria-label="Atalhos Fitness">
