@@ -1,5 +1,26 @@
 import { test, expect, type Page } from '@playwright/test';
-import { mockBackend, STORE } from './fixtures';
+import { mockBackend, STORE, settings as moduleSettings } from './fixtures';
+
+test('prévia STL local não grava orçamento, pagamento ou consumo',async({page})=>{
+ await page.setViewportSize({width:390,height:850});const {writes}=await setup(page);
+ await page.route('**/rest/v1/food_module_settings?**',route=>route.fulfill({json:[{...moduleSettings,custom_enabled:true,print_cost_defaults:null}]}));
+ await page.reload();
+ await page.getByRole('button',{name:'Preparar arquivo e materiais',exact:true}).click();
+ await page.getByText('Conferir a forma de um modelo STL',{exact:true}).click();
+ const preview=page.getByRole('region',{name:'Prévia local do modelo STL'});
+ const stl='solid sample\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 10 0 0\nvertex 0 10 0\nendloop\nendfacet\nendsolid sample';
+ await preview.getByLabel('Modelo STL para visualizar').setInputFiles({name:'teste.stl',mimeType:'application/octet-stream',buffer:Buffer.from(stl)});
+ await expect(preview.getByText('teste.stl',{exact:true})).toBeVisible();
+ await expect(preview.getByLabel('Dimensões do modelo')).toContainText('10 × 10 × 0 mm');
+ await expect(preview.getByText(/Esta prévia não calcula gramas/)).toBeVisible();
+ expect(writes).toHaveLength(0);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ await preview.getByRole('button',{name:'Remover modelo da prévia'}).click();
+ await expect(preview.getByLabel('Dimensões do modelo')).toHaveCount(0);
+ await preview.getByLabel('Modelo STL para visualizar').setInputFiles({name:'invalido.stl',mimeType:'application/octet-stream',buffer:Buffer.from('invalid')});
+ await expect(preview.getByRole('alert')).toContainText('STL inválido');
+ expect(writes).toHaveLength(0);
+});
 
 const material='d0000000-0000-4000-8000-000000000001',second='d0000000-0000-4000-8000-000000000002';
 const id='e0000000-0000-4000-8000-000000000001';

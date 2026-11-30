@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.app.json",
+  "include": ["src/vite-env.d.ts", "src/workbench", "src/printing", "src/components/admin/AdminRoutineActions.tsx", "src/modules/components/PrintImportPanel.tsx"]
+}
