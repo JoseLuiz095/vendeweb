@@ -47,6 +47,7 @@ export type FitnessBlockInput = {
 };
 
 export const fitnessApi = {
+  listStudentWorkouts:(store:string,token?:string)=>restFetch<FitnessWorkout[]>('rpc/food_fitness_student_workouts_v1',{method:'POST',token,body:{p_store:store}}),
   ensureOwnerTraining: (store:string) => restFetch<{created:boolean;available:boolean}>('rpc/food_fitness_ensure_owner_training', {method:'POST',body:{p_store:store}}),
   status: (store:string) => restFetch<FitnessStatus>('rpc/food_fitness_status', {
     method: 'POST', body: {p_store:store},

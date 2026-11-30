@@ -1,78 +1,30 @@
 import { professionalCredential } from '../utils/professionalCredential';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback,useEffect,useRef,useState } from 'react';
+import { ClipboardCheck,ShoppingBag } from 'lucide-react';
 import { FitnessPaidBooking } from './FitnessPaidBooking';
+import { FitnessOrderProgress } from '../fitness/FitnessOrderProgress';
 import { restFetch } from '../lib/supabaseRest';
-import { fitnessOffersApi, type FitnessOffer, type FitnessOfferOrder, type FitnessOrderNotification } from '../services/fitnessOffersApi';
-
-type Pix = { pix_key?: string | null; pix_copy_paste?: string | null; holder_name?: string | null };
-const money = (cents: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(cents / 100);
-
-export function FitnessOfferCheckout({ store, token, selected }: { store: string; token: string; selected?: string | null }) {
-  const [offers, setOffers] = useState<FitnessOffer[]>([]);
-  const [orders, setOrders] = useState<FitnessOfferOrder[]>([]);
-  const [notifications, setNotifications] = useState<FitnessOrderNotification[]>([]);
-  const [pix, setPix] = useState<Pix>({});
-  const [consent, setConsent] = useState<Record<string, boolean>>({});
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-  const request = useRef<{offer: string; key: string} | null>(null);
-  useEffect(() => {
-    let active = true;
-    setOffers([]); setOrders([]); setNotifications([]); setPix({}); setError('');
-    void Promise.all([
-      fitnessOffersApi.list(store), fitnessOffersApi.mine(store, token), fitnessOffersApi.notifications(store, token),
-      restFetch<Pix>('rpc/food_fitness_pix_v1', { method: 'POST', body: { p_store: store } }),
-    ]).then(([nextOffers, nextOrders, nextNotifications, nextPix]) => {
-      if (active) { setOffers(nextOffers); setOrders(nextOrders); setNotifications(nextNotifications); setPix(nextPix || {}); }
-    }).catch(cause => { if (active) setError((cause as Error).message); });
-    return () => { active = false; };
-  }, [store, token]);
-  const refresh=async()=>{const [nextOrders,nextNotifications]=await Promise.all([fitnessOffersApi.mine(store,token),fitnessOffersApi.notifications(store,token)]);setOrders(nextOrders);setNotifications(nextNotifications);};
-  useEffect(()=>{const timer=window.setInterval(()=>{void refresh().catch(cause=>setError((cause as Error).message));},15000);return()=>window.clearInterval(timer);},[store,token]);
-  const buy = async (offer: FitnessOffer) => {
-    if (!consent[offer.id] || busy) return;
-    setBusy(true); setError(''); setNotice('');
-    try {
-      const purpose = offer.kind.startsWith('nutrition') ? 'nutrition' : 'training';
-      await fitnessOffersApi.authorize(store, offer.professional_user_id, purpose, token);
-      const idempotencyKey = request.current?.offer === offer.id ? request.current.key : crypto.randomUUID();
-      request.current = { offer: offer.id, key: idempotencyKey };
-      const order = await fitnessOffersApi.buy(store, offer.id, idempotencyKey, token);
-      setOrders(await fitnessOffersApi.mine(store, token));
-      request.current = null;
-      setNotice(`Pedido ${order.id} criado por ${money(order.price_cents)}. Pague ao titular indicado e informe a referência ao profissional. O acesso será liberado somente após a conferência do crédito.`);
-    } catch (cause) { setError((cause as Error).message); }
-    finally { setBusy(false); }
-  };
-  return <section className="business-card fitness-workouts" aria-label="Comprar fichas e serviços">
-    <h2>Fichas e serviços da loja</h2>
-    {selected && !offers.some(offer => offer.id === selected) && <p role="status">Oferta indisponível. Confira as opções da loja.</p>}
-    {error && <p role="alert" className="business-message business-message--error">{error}</p>}
-    {notice && <p role="status" className="business-message">{notice}</p>}
-    {offers.length === 0 ? <p className="business-muted">Ainda não há ofertas publicadas nesta loja.</p>
-      : <div className="fitness-workout-list">{offers.filter(offer => !selected || offer.id === selected).map(offer => <article className="fitness-workout-card" key={offer.id}>
-        <div className="business-card-heading"><h3>{offer.name}</h3><strong>{money(offer.price_cents)}</strong></div>
-        <p>{offer.description}</p><p>{offer.delivery_terms}</p>{offer.location_label&&<p>{offer.modality==='online'?'Online':'Local'}: {offer.location_label}</p>}<small>Responsável: {offer.professional_name}{professionalCredential(offer.professional_council, offer.professional_registration)}</small>
-        <label className="fitness-check"><input type="checkbox" checked={Boolean(consent[offer.id])} onChange={e => setConsent(previous => ({ ...previous, [offer.id]: e.target.checked }))}/><span>Autorizo {offer.professional_name} a acompanhar esta compra e a ficha ou atendimento nesta loja. Posso revogar essa autorização nas preferências do aluno.</span></label>
-        <button className="primary-button" disabled={busy || !consent[offer.id] || (!pix.pix_key && !pix.pix_copy_paste)} onClick={() => void buy(offer)}>{busy ? 'Aguarde…' : 'Gerar pedido Pix'}</button>
-      </article>)}</div>}
-    {orders.some(order => order.state === 'pending') && (pix.pix_key || pix.pix_copy_paste) && <div className="fitness-workout-card">
-      <h3>Pix dos pedidos pendentes</h3><p>Titular: <strong>{pix.holder_name || 'Confira no aplicativo do banco'}</strong></p>
-      <p>Copie o código e confira no banco o titular e o valor exato do pedido. Informe a referência à loja. O envio de comprovante e o retorno da tela não confirmam o pagamento. A loja precisa conferir o crédito antes de liberar o conteúdo correspondente.</p>
-      <code>{pix.pix_copy_paste || pix.pix_key}</code>
-      <button type="button" className="secondary-button" onClick={() => void (async () => { try { await navigator.clipboard.writeText((pix.pix_copy_paste || pix.pix_key)!); setNotice('Pix copiado. Confira o valor e o recebedor antes de pagar.'); } catch { setError('Não foi possível copiar automaticamente. Selecione o código para copiar.'); } })()}>Copiar Pix</button>
-    </div>}
-    {!pix.pix_key && !pix.pix_copy_paste && <p className="business-muted">A loja ainda precisa configurar o Pix para receber pedidos.</p>}
-    <h3>Minhas compras</h3><button type="button" className="secondary-button" onClick={()=>void refresh().catch(cause=>setError((cause as Error).message))}>Atualizar pagamento e entrega</button>
-    {orders.length === 0 ? <p className="business-muted">Nenhuma compra registrada.</p> : <ul className="fitness-records">{orders.map(order => <li key={order.id}>
-      <strong>{order.offer_name} · {money(order.price_cents)}</strong><span>{order.state === 'paid' ? 'Pagamento confirmado'  : order.state === 'pending' ? 'Aguardando conferência do crédito pela loja; ainda sem acesso' : order.state === 'refunded' ? 'Reembolsado' : 'Cancelado'}</span>
-      <small>Referência: {order.id}</small><FitnessPaidBooking store={store} token={token} order={order} onChange={refresh}/>
-    </li>)}</ul>}
-    <h3>Avisos da loja</h3>
-    {notifications.length === 0 ? <p className="business-muted">Nenhum aviso de compra.</p> : <ul className="fitness-records">{notifications.map(item => <li key={item.id}>
-      <strong>{item.offer_name}</strong><span>{({paid:'Pagamento confirmado. Confira o próximo passo em Minhas compras.',refunded:'Reembolso registrado. O acesso desta compra foi revisto.',scheduled:'Horário confirmado. Confira os detalhes em Minhas compras.',delivered:'Conteúdo revisado e liberado pelo profissional.'})[item.event_kind]}</span>
-      <small>{new Date(item.created_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</small>
-    </li>)}</ul>}
-  </section>;
+import { fitnessOffersApi,type FitnessOffer,type FitnessOfferOrder,type FitnessOrderNotification } from '../services/fitnessOffersApi';
+import './fitnessCommerce.css';
+type Pix={pix_key?:string|null;pix_copy_paste?:string|null;holder_name?:string|null};
+const money=(cents:number)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(cents/100);
+export function FitnessOfferCheckout({store,token,selected}:{store:string;token:string;selected?:string|null}){
+ const [offers,setOffers]=useState<FitnessOffer[]>([]),[orders,setOrders]=useState<FitnessOfferOrder[]>([]),[notifications,setNotifications]=useState<FitnessOrderNotification[]>([]),[pix,setPix]=useState<Pix>({}),[consent,setConsent]=useState<Record<string,boolean>>({}),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState(''),[created,setCreated]=useState(''),[browsing,setBrowsing]=useState(Boolean(selected));
+ const request=useRef<{offer:string;key:string}|null>(null),inFlight=useRef(false),scope=useRef(''),mounted=useRef(false);scope.current=`${store}:${token}`;
+ const refresh=useCallback(async()=>{const started=`${store}:${token}`;const [o,n]=await Promise.all([fitnessOffersApi.mine(store,token),fitnessOffersApi.notifications(store,token)]);if(!Array.isArray(o)||!Array.isArray(n))throw new Error('Resposta das compras inválida.');if(mounted.current&&scope.current===started){setOrders(o);setNotifications(n)}},[store,token]);
+ useEffect(()=>{let live=true;mounted.current=true;setOffers([]);setOrders([]);setNotifications([]);setPix({});setError('');setNotice('');setConsent({});setCreated('');setLoading(true);request.current=null;void Promise.all([fitnessOffersApi.list(store),fitnessOffersApi.mine(store,token),fitnessOffersApi.notifications(store,token),restFetch<Pix>('rpc/food_fitness_pix_v1',{method:'POST',body:{p_store:store}})]).then(([o,p,n,x])=>{if(!Array.isArray(o)||!Array.isArray(p)||!Array.isArray(n))throw new Error('Resposta das compras inválida.');if(live){setOffers(o);setOrders(p);setNotifications(n);setPix(x||{})}}).catch(e=>{if(live)setError(e.message)}).finally(()=>{if(live)setLoading(false)});return()=>{live=false;mounted.current=false}},[store,token]);
+ useEffect(()=>{setBrowsing(Boolean(selected));},[selected,store,token]);
+ useEffect(()=>{const timer=window.setInterval(()=>{if(document.visibilityState==='visible')void refresh().catch(e=>{if(mounted.current)setError(e.message)})},15000);return()=>window.clearInterval(timer)},[refresh]);
+ const buy=async(offer:FitnessOffer)=>{if(!consent[offer.id]||inFlight.current)return;const started=scope.current;inFlight.current=true;setBusy(true);setError('');setNotice('');
+  try{const key=request.current?.offer===offer.id?request.current.key:crypto.randomUUID();request.current={offer:offer.id,key};await fitnessOffersApi.authorize(store,offer.professional_user_id,offer.kind.startsWith('nutrition')?'nutrition':'training',token);if(scope.current!==started||!mounted.current)return;const order=await fitnessOffersApi.buy(store,offer.id,key,token);if(scope.current!==started||!mounted.current)return;setCreated(order.id);setBrowsing(false);request.current=null;setNotice('Pedido registrado. Confira abaixo o Pix, o valor e as próximas etapas. O pagamento ainda não foi confirmado.');await refresh();}
+  catch(e){if(mounted.current&&scope.current===started)setError((e as Error).message)}finally{inFlight.current=false;if(mounted.current&&scope.current===started)setBusy(false)}
+ };
+ const copyPix=async()=>{try{await navigator.clipboard.writeText((pix.pix_copy_paste||pix.pix_key)!);setNotice('Pix copiado. Confira o valor e o recebedor antes de pagar.')}catch{setError('Não foi possível copiar automaticamente. Selecione o código para copiar.')}};
+ const available=offers.filter(o=>!selected||o.id===selected);
+ const sorted=[...orders].sort((a,b)=>a.id===created?-1:b.id===created?1:(b.created_at||'').localeCompare(a.created_at||''));
+ return <section className="business-card fitness-commerce-checkout" aria-label="Comprar fichas e serviços"><header className="fitness-commerce-heading"><div><span className="fitness-commerce-eyebrow">COMPRA E ACOMPANHAMENTO</span><h2>Suas compras e próximos passos</h2></div><button type="button" className="secondary-button" disabled={loading} onClick={()=>void refresh().catch(e=>setError(e.message))}>Atualizar pagamento e entrega</button></header>{error&&<p role="alert" className="business-message business-message--error">{error}</p>}{notice&&<p role="status" className="business-message">{notice}</p>}{loading&&<p role="status">Conferindo ofertas e compras…</p>}
+ <section className="fitness-commerce-offers-entry"><button type="button" className="secondary-button" aria-expanded={browsing} onClick={()=>setBrowsing(v=>!v)}>{browsing?'Recolher ofertas':'Contratar ficha ou atendimento'}</button>{browsing&&<><h3>Confira antes de continuar</h3>{selected&&!offers.some(o=>o.id===selected)&&!loading&&<p role="status">Oferta indisponível. Consulte a loja antes de comprar.</p>}{!offers.length&&!loading&&<p>Ainda não há ofertas publicadas nesta loja.</p>}<div className="fitness-commerce-offers">{available.map(offer=><article className="fitness-workout-card" key={offer.id}><div className="business-card-heading"><h3>{offer.name}</h3><strong>{money(offer.price_cents)}</strong></div><p>{offer.description}</p><p className="fitness-commerce-entry-help">{offer.kind==='workout'?(offer.delivery_mode==='personalized'?'Após a conferência do recebimento, o personal prepara, revisa e disponibiliza a ficha para você.':'A ficha pronta vinculada a esta oferta é entregue após a conferência do recebimento e dos requisitos de acesso.'):'Pagamento, agendamento e entrega mantêm as etapas deste atendimento.'}</p>{offer.delivery_terms&&<p>{offer.delivery_terms}</p>}{offer.location_label&&<p>{offer.modality==='online'?'Online':'Local'}: {offer.location_label}</p>}<small>Responsável: {offer.professional_name}{professionalCredential(offer.professional_council,offer.professional_registration)}</small><label className="fitness-check"><input type="checkbox" disabled={busy} checked={Boolean(consent[offer.id])} onChange={e=>setConsent(v=>({...v,[offer.id]:e.target.checked}))}/><span>Autorizo {offer.professional_name} a acompanhar esta compra e a ficha ou atendimento nesta loja. Posso revogar essa autorização nas preferências do aluno.</span></label><button type="button" className="primary-button" disabled={busy||!consent[offer.id]||(!pix.pix_key&&!pix.pix_copy_paste)} onClick={()=>void buy(offer)}>{busy?'Aguarde…':'Criar pedido e ver o Pix'}</button></article>)}</div>{!pix.pix_key&&!pix.pix_copy_paste&&!loading&&<p>A loja ainda precisa configurar o Pix para receber pedidos pelo site.</p>}</>}</section>
+ <section className="fo-stack" aria-label="Minhas compras"><h3>Minhas compras</h3>{!orders.length&&!loading?<p>Nenhuma compra registrada.</p>:sorted.map(order=><article className="fitness-order-card" key={order.id}><header><ShoppingBag aria-hidden="true"/><h3>{order.offer_name}</h3><strong>{money(order.price_cents)}</strong></header><small className="fitness-order-reference">Referência: {order.id} · {order.origin==='assisted'?'Registrada pela loja':'Compra pelo site'}</small><FitnessOrderProgress order={order}/>{order.state==='pending'&&(pix.pix_key||pix.pix_copy_paste)&&<div><h4>Pagamento direto à loja</h4><p>Titular: <strong>{pix.holder_name||'Confira no aplicativo do banco'}</strong></p><p>Confira o titular e o valor exato deste pedido no banco. Informe esta referência à loja.</p><code>{pix.pix_copy_paste||pix.pix_key}</code><button type="button" className="secondary-button" onClick={()=>void copyPix()}>Copiar Pix</button></div>}{order.state==='paid'&&order.fulfillment_state==='delivered'&&<a className="primary-button" href={order.snapshot?.kind==='nutrition_plan'?'#fitness-portal-nutrition':order.snapshot?.kind==='workout'||order.snapshot?.kind==='combo'?'#fitness-portal-workouts':'#fitness-portal-agenda'}><ClipboardCheck size={18} aria-hidden="true"/>Abrir meu acompanhamento</a>}<FitnessPaidBooking store={store} token={token} order={order} onChange={refresh}/></article>)}</section>
+ <details><summary>Avisos da loja · {notifications.length}</summary>{!notifications.length?<p>Nenhum aviso de compra.</p>:<ul className="fitness-records">{notifications.map(item=><li key={item.id}><strong>{item.offer_name}</strong><span>{({paid:'Pagamento confirmado. Confira as próximas etapas da compra.',refunded:'Reembolso registrado. O acesso desta compra foi revisto.',scheduled:'Horário confirmado. Confira sua compra.',delivered:'Conteúdo revisado e disponibilizado pelo profissional.'})[item.event_kind]}</span><small>{new Date(item.created_at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})}</small></li>)}</ul>}</details>
+ </section>;
 }

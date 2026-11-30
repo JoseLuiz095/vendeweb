@@ -70,7 +70,7 @@ for(const width of [320,390,768,1280])test(`Fitness free access: email, recupera
   await expect(page.getByRole('textbox',{name:'Seu nome',exact:true})).toBeVisible();
   await page.getByRole('textbox',{name:'Seu nome',exact:true}).fill('Aluno QA');
   await page.getByRole('button',{name:'Continuar',exact:true}).click();
-  await page.getByRole('link',{name:'Início',exact:true}).click();
+  await page.getByRole('link',{name:'Hoje',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Olá, Aluno QA'})).toBeVisible();
   const login=calls.find(c=>c.path==='/auth/v1/token');
   expect(login?.body.email).toBe('student@example.invalid');
