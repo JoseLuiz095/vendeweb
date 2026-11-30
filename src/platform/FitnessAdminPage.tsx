@@ -20,7 +20,7 @@ const toLocal = (value:string) => {const date=new Date(value);return new Date(da
 const money = (cents: unknown) => new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(Number(cents || 0)/100);
 const appointmentStatus:Record<string,string>={scheduled:'Agendado',confirmed:'Confirmado',completed:'Concluído',cancelled:'Cancelado'};
 
-export default function FitnessAdminPage() {
+export default function FitnessAdminPage({embeddedArea}:{embeddedArea?:'agenda-fitness'|'alunos-fitness'}) {
   const {membership,user}=useAuth();
   const location=useLocation();
   const store=membership?.storeId || '';
@@ -98,7 +98,7 @@ export default function FitnessAdminPage() {
   useEffect(()=>{
     let current=true;
     setStudentSessions([]);setStudentSessionsError('');
-    if(!store||loading)return;
+    if(!store||loading||embeddedArea==='agenda-fitness')return;
     void fitnessApi.listStudentSessions(store).then(result=>{
       if(current){
         if(!Array.isArray(result.students))throw new Error('O servidor não retornou os alunos Fitness esperados.');
@@ -106,7 +106,7 @@ export default function FitnessAdminPage() {
       }
     }).catch(cause=>{if(current)setStudentSessionsError((cause as Error).message);});
     return()=>{current=false;};
-  },[store,user?.id,loading]);
+  },[store,user?.id,loading,embeddedArea]);
 
   const run=async(action:()=>Promise<unknown>,message:string):Promise<boolean>=>{
     if(busy)return false;
@@ -154,7 +154,7 @@ export default function FitnessAdminPage() {
   useEffect(()=>{if (!businessLoading && !loading && location.hash) { if(location.hash==='#configuracoes-agenda')setAgendaSettingsOpen(true); document.getElementById(location.hash.slice(1))?.scrollIntoView(); }},[businessLoading,loading,location.hash]);
 
   const areaHash=location.hash.slice(1);
-  const area=['treinos','ofertas-fitness','agenda-fitness','nutricao','evolucao','alunos-fitness'].includes(areaHash)?areaHash:areaHash==='configuracoes-agenda'?'agenda-fitness':'inicio';
+  const area=embeddedArea||(['treinos','ofertas-fitness','agenda-fitness','nutricao','evolucao','alunos-fitness'].includes(areaHash)?areaHash:areaHash==='configuracoes-agenda'?'agenda-fitness':'inicio');
   const isFitness=business?.profile?.primary_segment==='fitness';
   if(businessLoading||loading)return <div className="business-workspace"><p role="status">Carregando agenda da academia…</p></div>;
   if(businessError||error&&!status)return <div className="business-workspace"><div className="business-message business-message--error" role="alert"><strong>Agenda indisponível</strong><p>{businessError||error}</p><button type="button" onClick={()=>{setLoading(true);void reload().catch(cause=>setError((cause as Error).message)).finally(()=>setLoading(false));}}>Tentar novamente</button></div></div>;
@@ -164,10 +164,10 @@ export default function FitnessAdminPage() {
   const nextAppointment=appointments.find(item=>Date.parse(item.starts_at)>=Date.now()&&!['cancelled','completed'].includes(item.status));
   const visibleAppointments=agendaDate?appointments.filter(item=>localDate(item.starts_at)===agendaDate):appointments.filter(item=>Date.parse(item.starts_at)>=Date.now()&&!['cancelled','completed'].includes(item.status));
   return <div className="business-workspace fitness-admin">
-    <header className="business-heading"><div><span className="eyebrow">FITNESS/ACADEMIA</span><h1>Fitness da loja</h1><InfoHint label="Sobre Agenda do Personal Trainer">Defina a disponibilidade real e publique serviços somente depois de confirmar as condições.</InfoHint></div><Link className="secondary-button" to="/admin/operacao?tab=services">Gerenciar serviços</Link></header>
+    <header hidden={Boolean(embeddedArea)} className="business-heading"><div><span className="eyebrow">FITNESS/ACADEMIA</span><h1>Fitness da loja</h1><InfoHint label="Sobre Agenda do Personal Trainer">Defina a disponibilidade real e publique serviços somente depois de confirmar as condições.</InfoHint></div><Link className="secondary-button" to="/admin/operacao?tab=services">Gerenciar serviços</Link></header>
     {error&&<div className="business-message business-message--error" role="alert"><strong>Não foi possível concluir</strong><p>{error}</p></div>}
     {notice&&<div className="business-message" role="status">{notice}</div>}
-    <nav className="fitness-area-nav" aria-label="Áreas do Fitness">{[['inicio','Início'],['treinos','Treinos'],['evolucao','Alunos e evolução'],['agenda-fitness','Agenda'],['ofertas-fitness','Vendas e ofertas'],...(moduleIsActive(business,'nutrition')?[['nutricao','Nutrição']]:[]),['alunos-fitness','Equipe e acesso']].filter(([id])=>!['treinos','evolucao','ofertas-fitness'].includes(id)||moduleIsActive(business,'training')).map(([id,label])=><a key={id} href={`#${id}`} aria-current={area===id?'page':undefined}>{label}</a>)}</nav>
+    <nav hidden={Boolean(embeddedArea)} className="fitness-area-nav" aria-label="Áreas do Fitness">{[['inicio','Início'],['treinos','Treinos'],['evolucao','Alunos e evolução'],['agenda-fitness','Agenda'],['ofertas-fitness','Vendas e ofertas'],...(moduleIsActive(business,'nutrition')?[['nutricao','Nutrição']]:[]),['alunos-fitness','Equipe e acesso']].filter(([id])=>!['treinos','evolucao','ofertas-fitness'].includes(id)||moduleIsActive(business,'training')).map(([id,label])=><a key={id} href={`#${id}`} aria-current={area===id?'page':undefined}>{label}</a>)}</nav>
     {area==='inicio'&&<section className="business-card"><h2>Sua rotina, por próximo passo</h2><p>Prepare a ficha, aprove a versão e escolha entre atribuir ao aluno ou criar uma oferta.</p><div className="fitness-journey-start"><a href="#treinos"><strong>Criar e atribuir treinos</strong><span>Modelos, dias A–G e revisão profissional.</span></a><a href="/admin/operacao?tab=clients"><strong>Cadastrar alunos</strong><span>Cadastro e vínculo de acesso são etapas distintas.</span></a><a href="#ofertas-fitness"><strong>Ofertas e pagamentos</strong><span>Pedido, confirmação e entrega separados.</span></a><a href="#agenda-fitness"><strong>Agenda individual</strong><span>Próximos atendimentos e disponibilidade.</span></a></div></section>}
     {moduleIsActive(business,'appointments')&&<section hidden={area!=='agenda-fitness'} id="agenda-fitness" className="business-card fitness-agenda" aria-labelledby="fitness-agenda-title">
       <div className="business-card-heading"><div><h2 id="fitness-agenda-title">Agenda</h2><p className="business-muted">Horários exibidos no fuso deste aparelho.</p></div><a href="#configuracoes-agenda" className="secondary-button" onClick={()=>setAgendaSettingsOpen(true)}>Disponibilidade e bloqueios</a></div>
@@ -184,9 +184,9 @@ export default function FitnessAdminPage() {
     </section>}
     <section hidden={area!=='alunos-fitness'} className="business-card"><div className="business-card-heading"><h2>Perfil profissional</h2><span className={`business-badge ${professional?'is-active':''}`}>{professional?'Ativo':'Pendente'}</span></div><p>{professional?'Sua conta é responsável pelos atendimentos desta loja. O registro profissional pode ser atualizado em Gerenciar serviços.':'Ative sua conta como Personal Trainer desta loja antes de oferecer horários.'}</p>{!professional&&<button className="primary-button" disabled={busy||!user} onClick={()=>void run(()=>fitnessApi.setProfessional(store,user!.id,true),'Perfil profissional ativado no servidor.')}>Ativar meu perfil profissional</button>}</section>
 
-    {moduleIsActive(business,'training')&&<div id="treinos" hidden={area!=='treinos'}><FitnessWorkouts key={store} store={store} professional={professional}/></div>}
-    {moduleIsActive(business,'training')&&<div hidden={area!=='ofertas-fitness'} id="ofertas-fitness"><FitnessOffersAdmin store={store}/></div>}
-    {moduleIsActive(business,'nutrition')&&<div id="nutricao" hidden={area!=='nutricao'}><FitnessNutrition key={store} store={store} editor/></div>}
+    {!embeddedArea&&moduleIsActive(business,'training')&&<div id="treinos" hidden={area!=='treinos'}><FitnessWorkouts key={store} store={store} professional={professional}/></div>}
+    {!embeddedArea&&moduleIsActive(business,'training')&&<div hidden={area!=='ofertas-fitness'} id="ofertas-fitness"><FitnessOffersAdmin store={store}/></div>}
+    {!embeddedArea&&moduleIsActive(business,'nutrition')&&<div id="nutricao" hidden={area!=='nutricao'}><FitnessNutrition key={store} store={store} editor/></div>}
     <details hidden={area!=='agenda-fitness'} id="configuracoes-agenda" className="business-card" open={agendaSettingsOpen} onToggle={event=>setAgendaSettingsOpen(event.currentTarget.open)}><summary>Configurar disponibilidade e bloqueios</summary><div className="fitness-admin-grid">
       <section className="business-card">
         <h2>Disponibilidade semanal</h2><InfoHint label="Sobre Disponibilidade semanal">Defina o fuso local. O intervalo entre sessões é aplicado pelo servidor.</InfoHint>
@@ -220,7 +220,7 @@ export default function FitnessAdminPage() {
       :studentSessions.length===0?<p className="business-muted">Nenhum aluno cadastrado nesta loja.</p>
       :<ul className="fitness-records">{studentSessions.map(student=><li key={student.client_id}><strong>{student.name}</strong><span>{student.session_active?'Sessão autorizada':'Sem sessão ativa'}</span>{student.session_active&&<button type="button" className="secondary-button" disabled={busy} onClick={()=>releaseStudentSession(student)}>Liberar troca de sessão</button>}</li>)}</ul>}
     </section>}
-    {moduleIsActive(business,'training')&&<div hidden={area!=='evolucao'}><FitnessProfessionalFollowup key={store} store={store}/></div>}
+    {!embeddedArea&&moduleIsActive(business,'training')&&<div hidden={area!=='evolucao'}><FitnessProfessionalFollowup key={store} store={store}/></div>}
     {area==='alunos-fitness'&&<section className="business-card"><h2>Equipe e permissões</h2><p>O proprietário usa a própria conta para Treinamento, com CREF informativo e opcional. Nutrição exige perfil próprio, CRN e autorização do aluno.</p><Link className="secondary-button" to="/admin/operacao?tab=services">Conferir profissionais e serviços</Link></section>}
   </div>;
 }
