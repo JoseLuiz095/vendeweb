@@ -1,8 +1,10 @@
 import { FitnessNutritionDocuments } from '../../fitness/FitnessNutritionDocuments';
 import { nutritionDocumentsApi } from '../../services/fitnessNutritionDocumentsApi';
 import { useEffect, useState } from 'react';
-import { useLocation } from 'react-router-dom';
-import { CalendarDays, ChartNoAxesCombined, Dumbbell, Home, Salad, ShoppingBag, UserRound } from 'lucide-react';
+import { Link,useLocation } from 'react-router-dom';
+import { FitnessStudentToday } from './FitnessStudentToday';
+import '../../platform/fitnessCommerce.css';
+import { Ellipsis, CalendarDays, ChartNoAxesCombined, Dumbbell, Home, Salad, ShoppingBag, UserRound } from 'lucide-react';
 import { restFetch } from '../../lib/supabaseRest';
 import { FitnessStudentWorkouts } from '../../platform/FitnessWorkouts';
 import { FitnessNutrition } from '../../platform/FitnessNutrition';
@@ -12,19 +14,24 @@ import { FitnessOfferCheckout } from '../../platform/FitnessOfferCheckout';
 import { FitnessAssessments, FitnessEvolution } from '../../platform/FitnessFollowup';
 import '../../platform/fitnessJourneys.css';
 type Modules={training:boolean;nutrition:boolean;appointments:boolean};
-type Props={store:string;token:string;userId:string;name:string;identity:string;offer:string|null;onSignOut:()=>void;busy:boolean};
-export function FitnessStudentWorkspace({store,token,userId,name,identity,offer,onSignOut,busy}:Props){
+type Props={store:string;token:string;userId:string;name:string;identity:string;offer:string|null;onSignOut:()=>void;busy:boolean;storePath?:string};
+export function FitnessStudentWorkspace({store,token,userId,name,identity,offer,onSignOut,busy,storePath}:Props){
+ const [visitedWorkouts,setVisitedWorkouts]=useState(false);
  const [external,setExternal]=useState(false);const [documentError,setDocumentError]=useState('');
  useEffect(()=>{let live=true;setExternal(false);setDocumentError('');void nutritionDocumentsApi.list(store,undefined,token).then(items=>{if(!Array.isArray(items))throw new Error('Resposta das fichas inválida.');if(live)setExternal(items.length>0)}).catch(()=>{if(live)setDocumentError('Não foi possível conferir as fichas fornecidas pela nutricionista. Abra Alimentação para tentar novamente.')});return()=>{live=false}},[store,token]);
  const location=useLocation();const [modules,setModules]=useState<Modules|null>(null),[error,setError]=useState(''),[retry,setRetry]=useState(0),[revision,setRevision]=useState(0);
  useEffect(()=>{let live=true;setModules(null);setError('');void restFetch<Modules>('rpc/food_fitness_student_modules_v1',{method:'POST',token,body:{p_store:store}}).then(value=>{if(typeof value.training!=='boolean'||typeof value.nutrition!=='boolean'||typeof value.appointments!=='boolean')throw new Error('Não foi possível consultar as áreas desta loja.');if(live)setModules(value)}).catch(e=>{if(live)setError(e.message)});return()=>{live=false}},[store,token,retry]);
  const links=[{id:'home',label:'Início',icon:Home},...(modules?.training?[{id:'workouts',label:'Meu treino',icon:Dumbbell}]:[]),...((modules?.nutrition||external||documentError)?[{id:'nutrition',label:'Alimentação',icon:Salad}]:[]),{id:'evolution',label:'Evolução',icon:ChartNoAxesCombined},...(modules?.appointments?[{id:'agenda',label:'Agenda',icon:CalendarDays}]:[]),{id:'purchases',label:'Compras',icon:ShoppingBag},{id:'profile',label:'Perfil e avisos',icon:UserRound}];
- const requested=location.hash.replace('#fitness-portal-','');const area=links.some(l=>l.id===requested)?requested:offer?'purchases':modules?.training?'workouts':'home';
+ const requested=location.hash.replace('#fitness-portal-','');const area=links.some(l=>l.id===requested)?requested:requested==='more'?'more':offer?'purchases':'home';
+ useEffect(()=>{if(area==='workouts')setVisitedWorkouts(true);},[area]);
+ useEffect(()=>{setVisitedWorkouts(false);},[store,token]);
  if(error)return <p role="alert">{error} <button type="button" className="secondary-button" onClick={()=>setRetry(v=>v+1)}>Tentar novamente</button></p>;
  if(!modules)return <p role="status">Preparando suas áreas…</p>;
- return <div className="fitness-student-workspace"><nav className="fitness-area-nav fitness-area-nav--student" aria-label="Áreas do aluno">{links.map(({id,label,icon:Icon})=><a key={id} href={`#fitness-portal-${id}`} aria-current={area===id?'page':undefined}><Icon aria-hidden="true"/>{label}</a>)}</nav>
- {area==='home'&&<section id="fitness-portal-home"><h2>Olá, {name}</h2><p>Seu próximo passo, sem procurar em uma página longa.</p><div className="fitness-journey-start">{links.filter(l=>!['home','profile'].includes(l.id)).map(({id,label,icon:Icon})=><a key={id} href={`#fitness-portal-${id}`}><Icon aria-hidden="true"/><strong>{label}</strong><span>{id==='workouts'?'Escolha seu dia e continue a ficha':id==='evolution'?'Consulte séries e avaliações revisadas':id==='nutrition'?'Fichas fornecidas e refeições disponíveis':id==='agenda'?'Confira atendimentos e horários':'Consulte pedidos e próximas etapas'}</span></a>)}</div></section>}
- <div hidden={area!=='workouts'} id="fitness-portal-workouts">{modules.training&&<FitnessStudentWorkouts key={`workouts:${revision}`} store={store} accessToken={token}/>}</div>
+ return <div className="fitness-student-workspace"><nav className="fitness-student-dock" aria-label="Áreas do aluno">{[{id:'home',label:'Hoje',icon:Home},...links.filter(l=>['workouts','nutrition','evolution'].includes(l.id)).map(l=>({...l,label:l.id==='workouts'?'Treino':l.id==='nutrition'?'Nutrição':l.label})),{id:'more',label:'Mais',icon:Ellipsis}].map(({id,label,icon:Icon})=><a key={id} href={`#fitness-portal-${id}`} aria-current={area===id||id==='more'&&['purchases','agenda','profile'].includes(area)?'page':undefined}><Icon aria-hidden="true"/>{label}</a>)}</nav>
+ {area==='home'&&<FitnessStudentToday key={`${store}:${revision}`} store={store} token={token} name={name} training={modules.training} nutrition={Boolean(modules.nutrition||external||documentError)}/>}
+ {storePath&&<Link className="fitness-back" to={storePath}>← Voltar à minha loja</Link>}
+ {area==='more'&&<section className="business-card"><h2>Meu espaço</h2><div className="fitness-more-links">{links.filter(l=>['purchases','agenda','profile'].includes(l.id)).map(({id,label,icon:Icon})=><a key={id} href={`#fitness-portal-${id}`}><Icon aria-hidden="true"/>{label}</a>)}</div></section>}
+ <div hidden={area!=='workouts'} id="fitness-portal-workouts">{modules.training&&(visitedWorkouts||area==='workouts')&&<FitnessStudentWorkouts key={`workouts:${revision}`} store={store} accessToken={token}/>}</div>
  {area==='nutrition'&&<section className="business-card" id="fitness-portal-nutrition"><h2>Minha alimentação</h2>{modules.nutrition&&<FitnessNutrition key={revision} store={store} token={token}/>}<FitnessNutritionDocuments key={`${store}:${revision}`} store={store} token={token}/></section>}
  {area==='evolution'&&<><FitnessEvolution store={store} token={token}/><FitnessAssessments store={store} token={token}/></>}
  {area==='agenda'&&modules.appointments&&<FitnessStudentAgenda store={store} token={token}/>}

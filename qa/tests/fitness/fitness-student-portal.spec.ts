@@ -39,7 +39,7 @@ async function mockStudent(page: Page, mediaKey = '', exercises?: Array<{
     else if (path.endsWith('/food_fitness_offers_v1') || path.endsWith('/food_fitness_my_orders_v1')) result = [];
     else if (path.endsWith('/food_fitness_pix_v1')) result = {};
     else if (path.endsWith('/food_fitness_my_appointments')) result = { appointments: [{ id: 'appointment-1', starts_at: '2026-11-05T13:00:00Z', status: 'scheduled' }] };
-    else if (path.endsWith('/food_fitness_list_workouts')) result = [{
+    else if (path.endsWith('/food_fitness_student_workouts_v1')) result = [{
       id: 'workout-1', level: 'basic', title: 'Ficha aprovada de teste', description: 'Conteúdo fictício',
       status: 'approved', source: 'custom', professional: {user_id:'professional-1',name:'Profissional fictício',council:'CREF',registration:'000001-G/ES'},
       exercises: exercises ?? [{ id:'exercise-1',position:1,name:'Movimento de teste',sets:2,repetitions:'8',rest_seconds:2,load_or_effort:'Conforme ficha',instructions:'Orientação revisada.',alternative:'Alternativa revisada.',media_key:mediaKey }],
@@ -66,13 +66,14 @@ async function recordSeries(page:Page,number:number){
 for (const width of [320, 390, 768, 1280]) test(`student portal restores a saved workout sequence at ${width}px`, async ({page}) => {
   await page.setViewportSize({width,height:900});
   await mockStudent(page);
-  await page.goto(`/fitness/${store}/treinos`);
+  await page.goto(`/fitness/${store}/treinos#fitness-portal-workouts`);
   await expect(page.getByRole('navigation',{name:'Áreas do aluno'})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Ficha aprovada de teste'})).toBeVisible();
+  await page.getByRole('link',{name:'Mais',exact:true}).click();
   await page.getByRole('link',{name:'Agenda',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Minha agenda'})).toBeVisible();
   await expect(page.getByText(/quinta-feira, 5 de novembro de 2026.*10:00/)).toBeVisible();
-  await page.getByRole('link',{name:'Meu treino',exact:true}).click();
+  await page.getByRole('link',{name:'Treino',exact:true}).click();
   await recordSeries(page,1);
   await expect(page.getByText('1 de 2 séries marcadas nesta sessão')).toBeVisible();
   await page.reload();
@@ -86,7 +87,7 @@ test('workout sequence stays within the selected training day', async ({page}) =
     {id:'exercise-a2',position:2,name:'Movimento A2',sets:1,repetitions:'8',rest_seconds:0,load_or_effort:'Leve',instructions:'Orientação revisada.',alternative:'Alternativa revisada.',media_key:'',day:'A'},
     {id:'exercise-b1',position:3,name:'Movimento B1',sets:1,repetitions:'8',rest_seconds:0,load_or_effort:'Leve',instructions:'Orientação revisada.',alternative:'Alternativa revisada.',media_key:'',day:'B'},
   ]);
-  await page.goto('/fitness/' + store + '/treinos');
+  await page.goto('/fitness/' + store + '/treinos#fitness-portal-workouts');
   await expect(page.getByRole('heading',{name:'Movimento A1'})).toBeVisible();
   await page.getByRole('button',{name:'Próximo exercício'}).click();
   await expect(page.getByRole('heading',{name:'Movimento A2'})).toBeVisible();
@@ -101,7 +102,7 @@ test('cartões permitem avançar e voltar na sequência', async ({page}) => {
     {id:'a',position:1,name:'Supino reto com barra',sets:3,repetitions:'12',rest_seconds:60,load_or_effort:'Conforme ficha',instructions:'Orientação do profissional.',alternative:'Alternativa indicada.',media_key:'repdb:bench-press',day:'A'},
     {id:'b',position:2,name:'Crucifixo com halteres',sets:3,repetitions:'10',rest_seconds:60,load_or_effort:'Conforme ficha',instructions:'Orientação do profissional.',alternative:'Alternativa indicada.',media_key:'',day:'A'},
   ]);
-  await page.goto(`/fitness/${store}/treinos`);
+  await page.goto(`/fitness/${store}/treinos#fitness-portal-workouts`);
   await expect(page.getByRole('heading',{name:'Supino reto com barra'})).toBeVisible();
   await page.getByRole('button',{name:'Próximo exercício'}).click();
   await expect(page.getByRole('heading',{name:'Crucifixo com halteres'})).toBeVisible();
@@ -113,7 +114,7 @@ test('student sees a looping exercise animation and reduced motion starts paused
   await page.setViewportSize({width:390,height:900});
   await page.emulateMedia({reducedMotion:'reduce'});
   await mockStudent(page,'desk:mini-squat');
-  await page.goto(`/fitness/${store}/treinos`);
+  await page.goto(`/fitness/${store}/treinos#fitness-portal-workouts`);
   await expect(page.getByRole('heading',{name:'Ficha aprovada de teste'})).toBeVisible();
   const viewer = page.locator('model-viewer');
   await expect(viewer).toHaveAttribute('src','/assets/fitness-desk-break.glb');
@@ -130,7 +131,7 @@ test('student sees a looping exercise animation and reduced motion starts paused
 
 test('student can open and close the interactive 3D view', async ({page}) => {
   await mockStudent(page, 'desk:mini-squat');
-  await page.goto(`/fitness/${store}/treinos`);
+  await page.goto(`/fitness/${store}/treinos#fitness-portal-workouts`);
   await page.getByRole('button', {name:'Abrir visualização 3D interativa'}).click();
   await expect(page.getByRole('region', {name:'Visualização 3D interativa'})).toBeVisible();
   await expect(page.getByText('Modelo carregado. Use os controles para girar e reproduzir.')).toBeVisible({timeout: 20_000});
@@ -144,7 +145,7 @@ test('student can open and close the interactive 3D view', async ({page}) => {
 
 test('student sees both 2D reference poses assigned by the professional',async({page})=>{
   await mockStudent(page,'repdb:bench-press');
-  await page.goto(`/fitness/${store}/treinos`);
+  await page.goto(`/fitness/${store}/treinos#fitness-portal-workouts`);
   await expect(page.getByRole('img',{name:'Supino reto com barra · posição inicial'})).toHaveAttribute('src','/assets/fitness-exercises/bench-press-start.webp');
   await expect(page.getByRole('img',{name:'Supino reto com barra · posição principal do movimento'})).toHaveAttribute('src','/assets/fitness-exercises/bench-press-peak.webp');
   await expect(page.getByRole('link',{name:'Ilustrações de exercício por RepDB'})).toHaveAttribute('href','https://repdb.co');
@@ -153,7 +154,7 @@ test('student sees both 2D reference poses assigned by the professional',async({
 test('indica quando a ilustração de execução não carrega',async({page})=>{
   await mockStudent(page,'repdb:bench-press');
   await page.route('**/assets/fitness-exercises/bench-press-start.webp',route=>route.abort());
-  await page.goto(`/fitness/${store}/treinos`);
+  await page.goto(`/fitness/${store}/treinos#fitness-portal-workouts`);
   await expect(page.getByText('Imagem indisponível. Consulte as instruções do profissional.')).toBeVisible();
   await expect(page.getByRole('img',{name:'Supino reto com barra · posição principal do movimento'})).toBeVisible();
 });
@@ -162,7 +163,7 @@ test('Fitness timers: execução independente, pausa e aviso único de descanso'
   await page.clock.install();
   await page.addInitScript(() => { Object.defineProperty(navigator,'vibrate',{configurable:true,value:(pattern:unknown)=>{ (window as Window & {qaVibrations?:unknown[]}).qaVibrations??=[];(window as Window & {qaVibrations:unknown[]}).qaVibrations.push(pattern);return true; }}); });
   await mockStudent(page);
-  await page.goto(`/fitness/${store}/treinos`);
+  await page.goto(`/fitness/${store}/treinos#fitness-portal-workouts`);
   await page.getByLabel('Vibrar ao terminar o descanso').check();
   await page.getByRole('button',{name:'Iniciar execução',exact:true}).click();
   await page.clock.fastForward(2100);
@@ -189,7 +190,7 @@ test('Fitness timers: preserva dias intercalados, ordem e séries sem alertas an
   await page.clock.install();
   const exercise=(id:string,day:string,position:number)=>({id,day,position,name:`Movimento ${id}`,sets:2,repetitions:'8',rest_seconds:2,load_or_effort:'Leve',instructions:'Orientação revisada.',alternative:'Alternativa revisada.',media_key:''});
   await mockStudent(page,'',[exercise('A1','A',1),exercise('B1','B',2),exercise('A2','A',3),exercise('B2','B',4)]);
-  await page.goto(`/fitness/${store}/treinos`);
+  await page.goto(`/fitness/${store}/treinos#fitness-portal-workouts`);
   await expect(page.getByRole('heading',{name:'Movimento A1'})).toBeVisible();
   await recordSeries(page,1);
   await page.getByRole('button',{name:'Iniciar execução',exact:true}).click();
@@ -212,7 +213,7 @@ test('Fitness timers: aviso funciona sem vibração e descanso cancelado não al
   await page.clock.install();
   await page.addInitScript(()=>Object.defineProperty(navigator,'vibrate',{configurable:true,value:undefined}));
   await mockStudent(page);
-  await page.goto(`/fitness/${store}/treinos`);
+  await page.goto(`/fitness/${store}/treinos#fitness-portal-workouts`);
   await expect(page.getByLabel(/Vibrar ao terminar o descanso/)).toBeDisabled();
   await recordSeries(page,1);
   await page.getByRole('button',{name:'Pausar descanso',exact:true}).click();

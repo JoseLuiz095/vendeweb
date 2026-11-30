@@ -25,6 +25,8 @@ type StudentIdentity = { client_id: string; name: string };
 export default function FitnessStudentPortal() {
   const { storeId = '' } = useParams();
   const [searchParams] = useSearchParams();
+  const returnPath=searchParams.get('loja')||'';
+  const storePath=/^\/(?!\/)[a-zA-Z0-9/_-]*$/.test(returnPath)?returnPath:undefined;
   const validStore = isFitnessStoreId(storeId);
   const auth = useMemo(() => {
     try { return getFitnessStudentAuthClient(); } catch { return null; }
@@ -271,12 +273,13 @@ export default function FitnessStudentPortal() {
   const identityEmail = session?.user.email_confirmed_at ? session.user.email || '' : '';
   const secondsToResend = Math.max(0, Math.ceil((resendAt - clock) / 1000));
 
-  return <div className="auth-recovery-page fitness-portal-page fitness-journey-portal">
+  const workspaceReady=Boolean(validStore&&auth&&session&&authorized&&student&&!initializing&&!busy&&!mfaFactor&&!profileRequired);
+  return <div className="auth-recovery-page fitness-portal-page fitness-journey-portal" data-ready={workspaceReady}>
     <div className="auth-recovery-brand"><img className="platform-brand-icon" src="/assets/vendeweb-mark.svg" alt=""/><strong>VendeWeb Fitness</strong></div>
     <main className="auth-recovery-card">
-      <span className="eyebrow">ÁREA DO ALUNO</span>
-      <h1>Meu espaço Fitness</h1>
-      <p>Entre com sua conta para acessar esta loja. Cada loja possui suas próprias permissões.</p>
+      {!workspaceReady&&<span className="eyebrow">ÁREA DO ALUNO</span>}
+      <h1 className={workspaceReady?'fitness-student-title':undefined}>Meu espaço Fitness</h1>
+      {!workspaceReady&&<p>Entre com sua conta para acessar esta loja. Cada loja possui suas próprias permissões.</p>}
       {!validStore ? <div className="form-error" role="alert">O link da loja é inválido. Peça ao profissional o endereço correto.</div>
         : initializing ? <p role="status">Verificando a sessão Fitness…</p>
         : !auth ? <div className="form-error" role="alert">O acesso ao Supabase não está configurado neste ambiente.</div>
@@ -323,7 +326,7 @@ export default function FitnessStudentPortal() {
           <button className="primary-button full-button" disabled={busy || name.trim().length < 2}>{busy ? 'Salvando…' : 'Continuar'}</button>
         </form>
         : authorized && student ? <>
-          <FitnessStudentWorkspace key={`${storeId}:${session.user.id}`} store={storeId} token={session.access_token} userId={session.user.id} name={student.name} identity={identityEmail||identityPhone.replace(/\d(?=\d{4})/g,'•')} offer={searchParams.get('oferta')} onSignOut={()=>void signOutLocal(true)} busy={busy}/>
+          <FitnessStudentWorkspace storePath={storePath} key={`${storeId}:${session.user.id}`} store={storeId} token={session.access_token} userId={session.user.id} name={student.name} identity={identityEmail||identityPhone.replace(/\d(?=\d{4})/g,'•')} offer={searchParams.get('oferta')} onSignOut={()=>void signOutLocal(true)} busy={busy}/>
         </> : student ? <>
           <p role="alert">{blockedReason === 'SESSION_LIMIT'
             ? 'Sua conta já está em uso em outra sessão nesta loja. Se tiver acesso ao aparelho anterior, abra Perfil e segurança e toque em Sair do Fitness. Depois volte aqui e toque em Verificar liberação. Se não tiver acesso ao aparelho, procure o responsável pela loja para confirmar sua identidade e liberar a troca.'
@@ -331,11 +334,11 @@ export default function FitnessStudentPortal() {
           {blockedReason === 'SESSION_LIMIT' && <button className="secondary-button full-button" disabled={busy} onClick={() => void refreshAuthorization()}>Verificar liberação</button>}
           <button className="secondary-button full-button" disabled={busy} onClick={() => void signOutLocal(false)}>Sair e entrar novamente</button>
         </> : error ? <button type="button" className="secondary-button full-button" onClick={()=>void signOutLocal(false)}>Sair e entrar novamente</button> : <p role="status">Aguardando validação da identidade.</p>}
-      {notice && <p role="status" className="auth-security-note">{notice}</p>}
+      {notice && !(workspaceReady&&notice.startsWith('Entrada autorizada')) && <p role="status" className="auth-security-note">{notice}</p>}
       {error && <div role="alert" className="form-error">{error}</div>}
       <section id="fitness-account-help" className="auth-security-note" aria-label="Recuperação da conta Fitness">
-        <strong>Precisa recuperar sua conta?</strong>
-        <p>A recuperação de senha é assistida nesta etapa. Procure o responsável pela loja para encaminhar a solicitação ao suporte da plataforma, que confirmará sua identidade. A conta pode ser usada em outras lojas e serviços; seus dados e permissões precisam ser preservados. Nunca envie sua senha ou códigos de acesso em mensagens. Se precisa apenas trocar de aparelho, saia do Fitness no aparelho anterior ou solicite a liberação da sessão.</p>
+        {workspaceReady?<details><summary>Ajuda com minha conta</summary><p>A recuperação de senha é assistida. Procure o responsável pela loja para encaminhar ao suporte. Confirme sua identidade e nunca envie senhas ou códigos. Para trocar de aparelho, saia do Fitness no anterior ou solicite a liberação da sessão.</p></details>:<><strong>Precisa recuperar sua conta?</strong>
+        <p>A recuperação de senha é assistida nesta etapa. Procure o responsável pela loja para encaminhar a solicitação ao suporte da plataforma, que confirmará sua identidade. A conta pode ser usada em outras lojas e serviços; seus dados e permissões precisam ser preservados. Nunca envie sua senha ou códigos de acesso em mensagens. Se precisa apenas trocar de aparelho, saia do Fitness no aparelho anterior ou solicite a liberação da sessão.</p></>}
       </section>
       <Link className="back-link" to="/">Voltar ao VendeWeb</Link>
     </main>

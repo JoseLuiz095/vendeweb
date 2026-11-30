@@ -1,3 +1,4 @@
+import { fitnessOffersApi,type FitnessOfferOrder } from '../services/fitnessOffersApi';
 import { professionalCredential } from '../utils/professionalCredential';
 import { InfoHint } from '../components/ui/InfoHint';
 import { SupabaseHttpError } from '../lib/supabaseRest';
@@ -8,7 +9,8 @@ import { FitnessWorkoutSession } from './FitnessWorkoutSession';
 
 const levels: Record<FitnessWorkout['level'],string> = { basic:'Básico',medium:'Médio',advanced:'Avançado' };
 
-export function FitnessWorkouts({store,professional,professionalPortal=false,contextClient}:{store:string;professional:boolean;professionalPortal?:boolean;contextClient?:string}) {
+export function FitnessWorkouts({store,professional,professionalPortal=false,contextClient,deliveryOrder,onDelivered}:{store:string;professional:boolean;professionalPortal?:boolean;contextClient?:string;deliveryOrder?:FitnessOfferOrder;onDelivered?:()=>Promise<void>}) {
+  const [reviewed,setReviewed]=useState<Record<string,boolean>>({});
   const [workouts,setWorkouts]=useState<FitnessWorkout[]>([]);
   const [students,setStudents]=useState<FitnessStudent[]>([]);
   const [selectedStudent,setSelectedStudent]=useState<Record<string,string>>({});
@@ -76,6 +78,7 @@ export function FitnessWorkouts({store,professional,professionalPortal=false,con
   </section>;
 
   return <section className="business-card fitness-workouts" aria-label="Fichas de treino">
+    {deliveryOrder&&<div className="fitness-delivery-context"><strong>Entrega de {deliveryOrder.student_name||'aluno vinculado'} · {deliveryOrder.offer_name}</strong><p>Prepare um rascunho ou escolha uma versão própria aprovada abaixo. A entrega exige a autorização ativa da pessoa e o perfil do profissional contratado.</p></div>}
     <h2>Fichas de treino</h2><p>Crie a ficha e salve como rascunho. Após a revisão e aprovação profissional, {professionalPortal?'atribua ao aluno autorizado. As ofertas de venda são gerenciadas pela loja.':'escolha entre atribuir a um aluno ou criar uma oferta para venda.'}</p>{!professional&&<p className="business-message">Para criar, revisar ou atribuir fichas, ative seu perfil profissional nesta página e confira seu cadastro.</p>}
     <InfoHint label="Sobre Fichas de treino">Modelos genéricos para revisão. O Personal Trainer deve conferir, ajustar ao aluno e aprovar antes de atribuir. Estas fichas não são prescrição individualizada.</InfoHint>
     {error&&<div className="business-message business-message--error" role="alert">{error} <button type="button" onClick={()=>void reload().catch(cause=>setError((cause as Error).message))}>Tentar novamente</button></div>}
@@ -101,8 +104,9 @@ export function FitnessWorkouts({store,professional,professionalPortal=false,con
         <ol>{workout.exercises.map(exercise=><li key={exercise.id}><strong>{exercise.name}</strong><span>{exercise.sets} séries · {exercise.repetitions} repetições · {exercise.rest_seconds}s de descanso</span><span>Carga/esforço: {exercise.load_or_effort}</span><span>Instruções: {exercise.instructions}</span><span>Alternativa: {exercise.alternative}</span></li>)}</ol></details>
         {workout.status==='draft'&&<div className="fitness-appointment-actions"><button type="button" className="secondary-button" disabled={busy||!professional} onClick={()=>setEditing({...workout,exercises:workout.exercises.map(exercise=>({...exercise}))})}>Revisar e editar</button><button type="button" className="primary-button" disabled={busy||!professional} onClick={()=>void run(()=>fitnessApi.approveWorkout(store,workout.id),'Ficha aprovada pelo Personal Trainer no servidor.')}>Aprovar após revisão profissional</button></div>}
         {workout.status==='approved'&&<button type="button" className="secondary-button" disabled={busy||!professional} onClick={()=>void copyWorkout(workout)}>Criar cópia para adaptar</button>}
-        {workout.status==='approved'&&<div className="fitness-appointment-actions"><p className="business-muted">Para um aluno: revise a ficha individualmente e selecione uma conta vinculada. {professionalPortal?'As ofertas são gerenciadas pela loja.':'Para vender: crie uma oferta separada.'}</p>{!professionalPortal&&<a className="secondary-button" href="/admin/pedidos">Criar oferta para venda</a>}{students.length===0&&<p>{professionalPortal?'Nenhum aluno disponível. Solicite à loja o cadastro e o vínculo da conta do aluno.':<>Nenhum aluno disponível. <a href="/admin/operacao?tab=clients">Cadastrar aluno</a> e vincular sua conta são etapas separadas.</>}</p>}<label>Aluno<select value={selectedStudent[workout.id]??(students.some(s=>s.client_id===contextClient)?contextClient:'')} onChange={event=>setSelectedStudent(current=>({...current,[workout.id]:event.target.value}))}><option value="">Selecione um aluno com conta vinculada</option>{students.map(student=><option value={student.client_id} key={student.client_id}>{student.name}</option>)}</select></label><button type="button" className="secondary-button" disabled={busy||!professional||!(selectedStudent[workout.id]??(students.some(s=>s.client_id===contextClient)?contextClient:''))} onClick={()=>{
-          const student=students.find(item=>item.client_id===selectedStudent[workout.id]);
+        {workout.status==='approved'&&deliveryOrder&&<div className="fitness-delivery-context"><p>Destinatário: <strong>{deliveryOrder.student_name||'Pessoa desta contratação'}</strong></p><label className="fitness-check"><input type="checkbox" disabled={busy} checked={Boolean(reviewed[workout.id])} onChange={e=>setReviewed(v=>({...v,[workout.id]:e.target.checked}))}/>Revisei esta versão e confirmei sua adequação ao atendimento desta pessoa.</label><button type="button" className="primary-button" disabled={busy||!reviewed[workout.id]} onClick={()=>void run(()=>fitnessOffersApi.deliverWorkout(store,deliveryOrder.id,workout.id,Boolean(reviewed[workout.id])),'Entrega confirmada pelo servidor.').then(async delivered=>{if(delivered)await onDelivered?.()})}>Disponibilizar esta versão para {deliveryOrder.student_name||'o aluno'}</button></div>}
+        {workout.status==='approved'&&!deliveryOrder&&<div className="fitness-appointment-actions"><p className="business-muted">Para um aluno: revise a ficha individualmente e selecione uma conta vinculada. {professionalPortal?'As ofertas são gerenciadas pela loja.':'Para vender: crie uma oferta separada.'}</p>{!professionalPortal&&<a className="secondary-button" href="/admin/pedidos">Criar oferta para venda</a>}{students.length===0&&<p>{professionalPortal?'Nenhum aluno disponível. Solicite à loja o cadastro e o vínculo da conta do aluno.':<>Nenhum aluno disponível. <a href="/admin/operacao?tab=clients">Cadastrar aluno</a> e vincular sua conta são etapas separadas.</>}</p>}<label>Aluno<select value={selectedStudent[workout.id]??(students.some(s=>s.client_id===contextClient)?contextClient:'')} onChange={event=>setSelectedStudent(current=>({...current,[workout.id]:event.target.value}))}><option value="">Selecione um aluno com conta vinculada</option>{students.map(student=><option value={student.client_id} key={student.client_id}>{student.name}</option>)}</select></label><button type="button" className="secondary-button" disabled={busy||!professional||!(selectedStudent[workout.id]??(students.some(s=>s.client_id===contextClient)?contextClient:''))} onClick={()=>{
+          const student=students.find(item=>item.client_id===(selectedStudent[workout.id]??contextClient));
           if(!student||!window.confirm(`Atribuir a ficha ${workout.title} a ${student.name} após revisão individual?`))return;
           void run(()=>fitnessApi.assignWorkout(store,workout.id,student.client_id),'Ficha atribuída ao aluno no servidor.');
         }}>Atribuir ficha</button></div>}
@@ -112,6 +116,7 @@ export function FitnessWorkouts({store,professional,professionalPortal=false,con
 }
 
 export function FitnessStudentWorkouts({store,accessToken}:{store:string;accessToken?:string}) {
+  const [reviewed,setReviewed]=useState<Record<string,boolean>>({});
   const [workouts,setWorkouts]=useState<FitnessWorkout[]>([]);
   const [loading,setLoading]=useState(true);
   const [selectedWorkout,setSelectedWorkout]=useState('');
@@ -119,7 +124,7 @@ export function FitnessStudentWorkouts({store,accessToken}:{store:string;accessT
   useEffect(()=>{
     let active=true;
     setLoading(true);setError('');setWorkouts([]);setSelectedWorkout('');
-    void fitnessApi.listWorkouts(store,accessToken)
+    void fitnessApi.listStudentWorkouts(store,accessToken)
       .then(rows=>{if(!Array.isArray(rows))throw new Error('Resposta inválida do servidor.');if(active)setWorkouts(rows);})
       .catch(cause=>{if(active)setError((cause as Error).message);})
       .finally(()=>{if(active)setLoading(false);});

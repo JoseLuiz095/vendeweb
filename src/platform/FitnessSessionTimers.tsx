@@ -43,6 +43,11 @@ function SessionTimers({ restSeconds, restTrigger, onDismissRest, vibration, set
     const increased = restTrigger > previousTrigger.current;
     previousTrigger.current = restTrigger;
     if (!increased) return;
+    if (exerciseRunning) {
+      exerciseElapsed.current += Math.max(0,Date.now()-exerciseStart.current);
+      setExerciseSeconds(Math.floor(exerciseElapsed.current/1000));
+      setExerciseRunning(false);
+    }
     const duration = Number.isFinite(restSeconds) ? Math.max(0, Math.floor(restSeconds)) : 0;
     restDeadline.current = Date.now() + duration * 1000;
     restPaused.current = 0;

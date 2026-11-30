@@ -16,11 +16,16 @@ export type FitnessOfferOrder = {
   client_id?: string; student_name?: string;
   fulfillment_state?:'awaiting_payment'|'booking_pending'|'scheduled'|'in_service'|'review_pending'|'delivered'|'cancelled'|'refunded';
   snapshot?:FitnessOffer & {duration_minutes?:number;professional?:{name:string;council:string;registration:string};terms?:{cancel_policy:string;reschedule_policy:string}};
+  origin?:'site'|'assisted'; delivered_workout_id?:string|null; delivered_by?:string|null; delivered_at?:string|null;
   appointment?:{id:string;starts_at:string;ends_at:string;status:string}|null;
 };
 export type FitnessOfferInput = Omit<FitnessOffer, 'id' | 'professional_name' | 'professional_council'> & { id?: string | null };
 
+export type AssistedFitnessDraft={id:string;client_id:string;client_name:string;offer_id:string;offer_name:string;price_cents:number;request_id:string;created_at:string};
 export const fitnessOffersApi = {
+  assistedDrafts:(store:string)=>restFetch<AssistedFitnessDraft[]>('rpc/food_fitness_assisted_drafts_v1',{method:'POST',body:{p_store:store}}),
+  assistedSale:(store:string,client:string,offer:string,request:string)=>restFetch<{id:string;order_id:string|null;status:'registered'|'account_pending'|'consent_pending'}>('rpc/food_fitness_assisted_sale_v1',{method:'POST',body:{p_store:store,p_client:client,p_offer:offer,p_request:request}}),
+  deliverWorkout:(store:string,order:string,workout:string,reviewed:boolean)=>restFetch<{id:string;workout_id:string;state:string}>('rpc/food_fitness_deliver_order_workout_v1',{method:'POST',body:{p_store:store,p_order:order,p_workout:workout,p_reviewed:reviewed}}),
   delivery:(store:string,offer:string,item:FitnessOfferInput)=>restFetch<unknown>('rpc/food_fitness_offer_delivery_v1',{method:'POST',body:{p_store:store,p_offer:offer,p_mode:item.delivery_mode||'ready',p_terms:item.delivery_terms||'',p_location:item.location_label||'',p_modality:item.modality||'onsite',p_instructions:item.arrival_instructions||'',p_lead:item.lead_minutes??60}}),
   book:(store:string,order:string,starts:string,accepted:boolean,token:string)=>restFetch<unknown>('rpc/food_fitness_paid_book_v1',{method:'POST',token,body:{p_store:store,p_order:order,p_starts:starts,p_terms_accepted:accepted}}),
   cancel:(store:string,order:string,token:string)=>restFetch<unknown>('rpc/food_fitness_order_cancel_v1',{method:'POST',token,body:{p_store:store,p_order:order}}),
