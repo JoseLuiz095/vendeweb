@@ -21,8 +21,10 @@ export type FitnessOfferOrder = {
 };
 export type FitnessOfferInput = Omit<FitnessOffer, 'id' | 'professional_name' | 'professional_council'> & { id?: string | null };
 
+export type FitnessDeliveryTask=Pick<FitnessOfferOrder,'id'|'client_id'|'student_name'|'offer_name'> & {created_at?:string};
 export type AssistedFitnessDraft={id:string;client_id:string;client_name:string;offer_id:string;offer_name:string;price_cents:number;request_id:string;created_at:string};
 export const fitnessOffersApi = {
+  professionalDeliveries:(store:string)=>restFetch<FitnessDeliveryTask[]>('rpc/food_fitness_professional_deliveries_v1',{method:'POST',body:{p_store:store}}),
   assistedDrafts:(store:string)=>restFetch<AssistedFitnessDraft[]>('rpc/food_fitness_assisted_drafts_v1',{method:'POST',body:{p_store:store}}),
   assistedSale:(store:string,client:string,offer:string,request:string)=>restFetch<{id:string;order_id:string|null;status:'registered'|'account_pending'|'consent_pending'}>('rpc/food_fitness_assisted_sale_v1',{method:'POST',body:{p_store:store,p_client:client,p_offer:offer,p_request:request}}),
   deliverWorkout:(store:string,order:string,workout:string,reviewed:boolean)=>restFetch<{id:string;workout_id:string;state:string}>('rpc/food_fitness_deliver_order_workout_v1',{method:'POST',body:{p_store:store,p_order:order,p_workout:workout,p_reviewed:reviewed}}),

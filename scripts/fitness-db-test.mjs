@@ -102,6 +102,8 @@ try {
 
   await db.exec(readFileSync('supabase/migrations/20261130114308_food_fitness_guided_sales_delivery.sql','utf8'));
 
+  await db.exec(readFileSync('supabase/migrations/20261130115747_food_fitness_professional_deliveries.sql','utf8'));
+
   const owner=randomUUID(), nutritionist=randomUUID(), student=randomUUID(), student2=randomUUID(), stranger=randomUUID(), unverified=randomUUID(), master=randomUUID(), manager=randomUUID(), store=randomUUID(), other=randomUUID(), plan=randomUUID();
   await db.query(`insert into auth.users(id,email,phone,phone_confirmed_at) values
     ($1,'owner@example.invalid',null,null),

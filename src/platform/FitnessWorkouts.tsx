@@ -9,7 +9,7 @@ import { FitnessWorkoutSession } from './FitnessWorkoutSession';
 
 const levels: Record<FitnessWorkout['level'],string> = { basic:'Básico',medium:'Médio',advanced:'Avançado' };
 
-export function FitnessWorkouts({store,professional,professionalPortal=false,contextClient,deliveryOrder,onDelivered}:{store:string;professional:boolean;professionalPortal?:boolean;contextClient?:string;deliveryOrder?:FitnessOfferOrder;onDelivered?:()=>Promise<void>}) {
+export function FitnessWorkouts({store,professional,professionalPortal=false,contextClient,deliveryOrder,onDelivered}:{store:string;professional:boolean;professionalPortal?:boolean;contextClient?:string;deliveryOrder?:Pick<FitnessOfferOrder,'id'|'client_id'|'student_name'|'offer_name'>;onDelivered?:()=>Promise<void>}) {
   const [reviewed,setReviewed]=useState<Record<string,boolean>>({});
   const [workouts,setWorkouts]=useState<FitnessWorkout[]>([]);
   const [students,setStudents]=useState<FitnessStudent[]>([]);

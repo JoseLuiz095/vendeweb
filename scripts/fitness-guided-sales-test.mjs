@@ -69,5 +69,24 @@ export async function testGuidedSales({db,rpc,session,store,other,owner,nutritio
  await session(owner,'authenticated','aal2');assert.ok((await rpc('food_fitness_assisted_sale_v1',[store,client2,offer.id,pendingKey])).order_id,'resume only after student authorizes');
  await session(owner,'authenticated','aal2');await assert.rejects(()=>rpc('food_fitness_student_workouts_v1',[store]),'professional does not turn own library into student access');
  await session(student);await assert.rejects(()=>rpc('food_fitness_assisted_drafts_v1',[store]));await assert.rejects(()=>db.query('select * from food_fitness_private.assisted_sales'),'no direct access');
+ // A separate contracted trainer can finish delivery without commercial/admin access.
+ await db.exec('reset role');const trainer=randomUUID();
+ await db.query("insert into auth.users(id,email,email_confirmed_at) values($1,'trainer-guided@example.invalid',now())",[trainer]);
+ await db.query("insert into food_store_users(store_id,user_id,role) values($1,$2,'attendant')",[store,trainer]);
+ await session(owner,'authenticated','aal2');await rpc('food_service_professional_upsert',[store,trainer,'Personal independente de teste','training','CREF','000003-G/ES',true]);
+ await session(trainer,'authenticated','aal2');const ownWorkout=await makeWorkout('Ficha do personal independente');await rpc('food_fitness_approve_workout',[store,ownWorkout]);
+ await session(owner,'authenticated','aal2');const separateOffer=await rpc('food_fitness_offer_save_v1',[store,null,'workout','Oferta do personal independente','Acompanhamento individual de teste',17000,ownWorkout,null,trainer,false]);
+ await rpc('food_fitness_offer_delivery_v1',[store,separateOffer.id,'personalized','Revisão e entrega pelo personal contratado.','','onsite','',60]);await rpc('food_fitness_offer_save_v1',[store,separateOffer.id,'workout','Oferta do personal independente','Acompanhamento individual de teste',17000,ownWorkout,null,trainer,true]);
+ const trainerService=(await rpc('food_business_operate',[store,'services.save',JSON.stringify({name:'Atendimento do personal independente',kind:'training',price_cents:17000,duration_minutes:60,active:true})])).item;await rpc('food_service_professional_assign',[store,trainerService.id,trainer]);
+ await session(student);await rpc('food_fitness_student_authorize_professional',[store,trainer,'training',true]);
+ await session(owner,'authenticated','aal2');const separate=await rpc('food_fitness_assisted_sale_v1',[store,client,separateOffer.id,randomUUID()]);await rpc('food_fitness_confirm_order_v1',[store,separate.order_id,'confirm']);
+ await assert.rejects(()=>rpc('food_fitness_deliver_order_workout_v1',[store,separate.order_id,ownWorkout,true]),'store owner cannot impersonate the contracted trainer');
+ assert.equal((await rpc('food_fitness_professional_deliveries_v1',[store])).some(t=>t.id===separate.order_id),false,'other trainers do not receive this task');
+ await session(student);await rpc('food_fitness_student_authorize_professional',[store,trainer,'training',false]);await session(trainer,'authenticated','aal2');assert.deepEqual(await rpc('food_fitness_professional_deliveries_v1',[store]),[],'revoked consent removes the task');
+ await session(student);await rpc('food_fitness_student_authorize_professional',[store,trainer,'training',true]);
+ await session(trainer,'authenticated','aal2');const tasks=await rpc('food_fitness_professional_deliveries_v1',[store]);assert.equal(tasks.length,1);assert.equal(tasks[0].id,separate.order_id);assert.equal(tasks[0].client_id,client);assert.equal('price_cents' in tasks[0],false);assert.equal('snapshot' in tasks[0],false);
+ await assert.rejects(()=>rpc('food_fitness_admin_orders_v1',[store]),'trainer gets no admin orders');await assert.rejects(()=>rpc('food_fitness_professional_deliveries_v1',[other]),'other tenant denied');
+ await rpc('food_fitness_deliver_order_workout_v1',[store,separate.order_id,ownWorkout,true]);assert.deepEqual(await rpc('food_fitness_professional_deliveries_v1',[store]),[]);
+ await session(student);assert.equal((await rpc('food_fitness_student_workouts_v1',[store])).some(w=>w.id===ownWorkout),true);await assert.rejects(()=>rpc('food_fitness_professional_deliveries_v1',[store]),'student gets no professional tasks');
  console.log('OK venda assistida/entrega: idempotência, MFA, vínculo, consentimento, preparo, revisão, atribuição, isolamento, reembolso e outras origens.');
 }
