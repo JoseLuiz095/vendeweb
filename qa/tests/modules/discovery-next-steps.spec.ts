@@ -20,6 +20,9 @@ for(const width of [320,390,768,1366])test(`cliente salva, filtra e recupera pro
  await expect(page.getByRole('status').filter({hasText:'Nenhum produto salvo disponível'})).toBeVisible();
  await page.getByRole('button',{name:'Limpar filtros',exact:true}).click();
  await expect(page.getByRole('button',{name:'Salvar produto: Brigadeiro teste',exact:true})).toBeVisible();
+ for(const card of await page.locator('.catalog-enhanced').all())await expect(card).toHaveCSS('opacity','1');
+ const clipped=await page.locator('.catalog-enhanced').evaluateAll(cards=>cards.some(card=>Array.from(card.querySelectorAll('.product-card-buy,.product-card-add')).some(button=>{const bounds=button.getBoundingClientRect(),parent=card.getBoundingClientRect();return bounds.width>0&&(bounds.right>parent.right+1||bounds.left<parent.left-1);})));
+ expect(clipped).toBe(false);
  if(width===390)await page.screenshot({path:testInfo.outputPath('discovery-client-390.png'),fullPage:true});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
