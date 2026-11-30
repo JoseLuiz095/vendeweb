@@ -20,7 +20,7 @@ jobs:
       - run: npm exec --prefix qa -- playwright install --with-deps chromium
       - run: npm exec --prefix qa -- playwright test --config qa/discovery.config.ts
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: always()
         with:
-          name: discovery-failures
+          name: discovery-evidence
           path: qa/test-results

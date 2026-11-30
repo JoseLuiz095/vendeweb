@@ -20,6 +20,7 @@ for(const width of [320,390,768,1366])test(`cliente salva, filtra e recupera pro
  await expect(page.getByRole('status').filter({hasText:'Nenhum produto salvo disponível'})).toBeVisible();
  await page.getByRole('button',{name:'Limpar filtros',exact:true}).click();
  await expect(page.getByRole('button',{name:'Salvar produto: Brigadeiro teste',exact:true})).toBeVisible();
+ if(width===390)await page.screenshot({path:'test-results/discovery-client-390.png',fullPage:true});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
 test('alimentação mantém catálogo sem novos controles',async({page})=>{
@@ -38,6 +39,7 @@ test('lojista encontra os próximos passos da venda sem buscar ferramenta',async
  await expect(next.getByRole('link',{name:/Conferir recebimentos/})).toHaveAttribute('href','/admin/pedidos?queue=payment');
  await expect(next.getByRole('link',{name:/Preparar e separar/})).toHaveAttribute('href','/admin/pedidos?queue=fulfillment');
  await expect(next).toContainText('não de todo o histórico');
+ await next.screenshot({path:'test-results/discovery-sales-next.png'});
 });
 test('calculadora começa básica e mantém custo detalhado ao alternar',async({page})=>{
  await mockBackend(page,{auth:true,enabled:true});
@@ -46,6 +48,7 @@ test('calculadora começa básica e mantém custo detalhado ao alternar',async({
  await expect(page.getByRole('heading',{name:'Calculadora de impressão 3D',exact:true})).toBeVisible();
  await expect(page.getByLabel('Filamento (g)',{exact:true})).toBeVisible();
  await expect(page.getByLabel('Potência (W)',{exact:true})).toHaveCount(0);
+ await page.getByRole('heading',{name:'Calculadora de impressão 3D',exact:true}).locator('..').screenshot({path:'test-results/discovery-basic-calculator.png'});
  await page.getByRole('button',{name:'Detalhar custos',exact:true}).click();
  await page.getByLabel('Potência (W)',{exact:true}).fill('350');
  await page.getByRole('button',{name:'Cálculo básico',exact:true}).click();
