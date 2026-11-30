@@ -1,0 +1,29 @@
+name: Rotinas multirramos
+on:
+  pull_request:
+    paths: ['src/workbench/**', 'src/components/admin/AdminRoutineActions.tsx', 'src/printing/**', 'src/modules/components/PrintImportPanel.tsx', 'scripts/workbench-test.mjs', 'qa/tests/modules/workbench.spec.ts', 'qa/tests/modules/printing3d.spec.ts', 'qa/workbench.config.ts', 'tsconfig.workbench.json', '.github/workflows/workbench.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  workbench:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: node --test scripts/workbench-test.mjs
+      - run: npm --prefix qa ci
+      - run: npm exec --prefix qa -- playwright install --with-deps chromium
+      - run: npm exec --prefix qa -- playwright test --config qa/workbench.config.ts
+      - run: npm exec --prefix qa -- playwright test --config qa/printing3d.config.ts
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: workbench-failures
+          path: qa/test-results
+
