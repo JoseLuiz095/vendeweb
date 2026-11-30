@@ -53,7 +53,8 @@ for(const width of [320,390,768,1366]){
   await page.getByRole('button',{name:'Editar preço e disponibilidade de Brigadeiro teste',exact:true}).first().click();
   const form=page.getByRole('form',{name:'Ajuste rápido de Brigadeiro teste',exact:true});
   await expect(form.getByLabel('Preço',{exact:true})).toHaveValue('10');
-  await expect(form.getByLabel('Disponibilidade',{exact:true})).toHaveValue('available');
+  await expect(form.getByRole('combobox')).toHaveAccessibleName(/Disponibilidade/);
+  await expect(form.getByRole('combobox')).toHaveValue('available');
   await form.getByRole('button',{name:'Cancelar',exact:true}).click();
   await expect(form).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
@@ -91,5 +92,7 @@ for(const [role,enabled] of [['owner',false],['attendant',true]] as const)test(`
  await page.route('**/rest/v1/food_store_users?**',r=>r.fulfill({json:[{id:STORE,user_id:'90000000-0000-4000-8000-000000000001',store_id:STORE,role,active:true,must_change_password:false}]}));
  await page.route('**/rpc/food_business_status',r=>r.fulfill({json:{profile:{store_id:STORE,primary_segment:'rentals'},legacy:false,modules:[{code:'rentals',effective:enabled}]}}));
  await page.goto('/admin');const hub=page.getByRole('region',{name:'Rotinas e ferramentas'});
- await expect(hub).toBeVisible();await expect(hub.getByRole('link',{name:/Reservas e equipamentos/})).toHaveCount(0);
+ if(role==='owner'){await expect(hub).toBeVisible();await expect(hub.getByRole('link',{name:/Reservas e equipamentos/})).toHaveCount(0);}
+ else {await expect(page.getByRole('heading',{name:'Acesso indisponível',exact:true})).toBeVisible();await expect(hub).toHaveCount(0);await expect(page.getByRole('link',{name:/Reservas e equipamentos/})).toHaveCount(0);}
 });
+
