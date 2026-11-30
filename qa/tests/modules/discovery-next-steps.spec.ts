@@ -23,16 +23,16 @@ for(const width of [320,390,768,1366])test(`cliente salva, filtra e recupera pro
  if(width===390)await page.screenshot({path:testInfo.outputPath('discovery-client-390.png'),fullPage:true});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
-test('alimentação mantém catálogo sem novos controles',async({page})=>{
+test('alimentação mantém catálogo sem novos controles',async({page},testInfo)=>{
  await catalog(page,'food');await expect(page.getByRole('region',{name:'Organizar produtos do catálogo'})).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Salvar produto: Brigadeiro teste',exact:true})).toHaveCount(0);
 });
-test('movimento reduzido desliga animação dos cartões',async({page})=>{
+test('movimento reduzido desliga animação dos cartões',async({page},testInfo)=>{
  await page.emulateMedia({reducedMotion:'reduce'});await catalog(page);
  await expect(page.locator('.catalog-enhanced').first()).toBeVisible();
  expect(await page.locator('.catalog-enhanced').first().evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
 });
-test('lojista encontra os próximos passos da venda sem buscar ferramenta',async({page})=>{
+test('lojista encontra os próximos passos da venda sem buscar ferramenta',async({page},testInfo)=>{
  await mockBackend(page,{auth:true});
  await page.route('**/rpc/food_business_status',r=>r.fulfill({json:{profile:{store_id:STORE,primary_segment:'retail'},legacy:false,modules:[]}}));
  await page.goto('/admin');const next=page.getByRole('region',{name:'Próximos passos das vendas'});
@@ -41,7 +41,7 @@ test('lojista encontra os próximos passos da venda sem buscar ferramenta',async
  await expect(next).toContainText('não de todo o histórico');
  await next.screenshot({path:testInfo.outputPath('discovery-sales-next.png')});
 });
-test('calculadora começa básica e mantém custo detalhado ao alternar',async({page})=>{
+test('calculadora começa básica e mantém custo detalhado ao alternar',async({page},testInfo)=>{
  await mockBackend(page,{auth:true,enabled:true});
  await page.route('**/rpc/food_business_status',r=>r.fulfill({json:{profile:{store_id:STORE,primary_segment:'printing3d'},legacy:false,modules:[{code:'custom',effective:true}]}}));
  await page.goto('/admin/impressao-3d/custos');
@@ -58,11 +58,11 @@ test('calculadora começa básica e mantém custo detalhado ao alternar',async({
  await expect(page.getByLabel('Potência (W)',{exact:true})).toHaveValue('350');
 });
 
-test('ordenação mostra o menor preço antes dos destaques',async({page})=>{
+test('ordenação mostra o menor preço antes dos destaques',async({page},testInfo)=>{
  await catalog(page);await page.getByLabel('Ordenar produtos',{exact:true}).selectOption('price-low');
  await expect(page.locator('.catalog-enhanced h3').first()).toHaveText('Produto econômico');
 });
-test('produtos salvos ficam separados por loja',async({page})=>{
+test('produtos salvos ficam separados por loja',async({page},testInfo)=>{
  await catalog(page);await page.getByRole('button',{name:'Salvar produto: Brigadeiro teste',exact:true}).click();
  await catalog(page,'retail','00000000-0000-4000-8000-000000000002');
  await expect(page.getByRole('button',{name:'Produtos salvos (0)',exact:true})).toBeVisible();
