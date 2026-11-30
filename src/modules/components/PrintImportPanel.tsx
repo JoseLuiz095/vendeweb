@@ -1,9 +1,12 @@
-import { useRef, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import { importPrintFile, type PrintImport } from '../printImport';
 import type { PrintPlan, PrintSource } from '../printing3d';
 
+const STLPreview=lazy(()=>import('../../printing/STLPreview'));
+
 export default function PrintImportPanel({onApply}:{onApply:(plan:PrintPlan,source:PrintSource,description:string)=>void}) {
   const [data,setData]=useState<PrintImport>();const [plate,setPlate]=useState('');const [error,setError]=useState('');const [busy,setBusy]=useState(false);
+  const [preview,setPreview]=useState(false);
   const sequence=useRef(0);
   const selected=data?.plates.find(p=>p.id===plate);
   return <section className="print-import"><h4>Importar do Bambu Studio / slicer</h4><p>Fatie no Bambu Studio e exporte o arquivo fatiado (.gcode.3mf), ou use G-code com estimativas. O arquivo é lido neste navegador, sem executar comandos ou enviá-lo à impressora.</p><details><summary>Como trazer os dados do Bambu Studio</summary><ol className="print-import-steps"><li>Escolha ou crie o modelo. No MakerWorld, confira a permissão de uso comercial.</li><li>Abra no Bambu Studio, escolha material, impressora e quantidade; depois fatie.</li><li>Exporte o arquivo fatiado e importe abaixo. Associe os filamentos ao seu estoque.</li></ol><p><a href="https://makerworld.com/" target="_blank" rel="noreferrer">Buscar referências no MakerWorld</a> · <a href="https://bambulab.com/en/download/studio" target="_blank" rel="noreferrer">Abrir página do Bambu Studio</a></p></details><label>Arquivo fatiado<input type="file" accept=".3mf,.gcode" disabled={busy} onChange={async e=>{const file=e.target.files?.[0];if(!file)return;const n=++sequence.current;setBusy(true);setError('');setData(undefined);try{const next=await importPrintFile(file);if(n===sequence.current){setData(next);setPlate(next.plates[0].id);}}catch(err){if(n===sequence.current)setError(err instanceof Error?err.message:'Não foi possível ler o arquivo.');}finally{if(n===sequence.current)setBusy(false);}e.target.value='';}}/></label>{busy&&<p role="status">Lendo metadados…</p>}{error&&<p role="alert">{error}</p>}
@@ -11,5 +14,6 @@ export default function PrintImportPanel({onApply}:{onApply:(plan:PrintPlan,sour
       const materials=selected.filaments.length?selected.filaments.map(f=>({inventory_item_id:'',quantity:f.grams??0,unit:'g' as const,basis:'batch' as const})) : selected.grams!==null?[{inventory_item_id:'',quantity:selected.grams,unit:'g' as const,basis:'batch' as const}]:[];
       onApply({hours:selected.hours??0,time_basis:'batch',materials},{sha256:data.sha256,plate:selected.id,filename:data.filename,format:data.format,printer:selected.printer,filaments:selected.filaments,estimated_hours:selected.hours,estimated_grams:selected.grams},selected.name);
     }}>Preencher previsão com esta mesa</button></>}
+  <details onToggle={event=>setPreview(event.currentTarget.open)}><summary>Conferir a forma de um modelo STL</summary>{preview&&<Suspense fallback={<p role="status">Abrindo prévia do modelo…</p>}><STLPreview/></Suspense>}</details>
   </section>;
 }
