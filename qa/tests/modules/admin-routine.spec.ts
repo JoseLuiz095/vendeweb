@@ -9,6 +9,8 @@ for(const segment of ['food','confectionery','florist','retail','services','rent
   await expect(page.getByRole('heading',{name:'Sua oficina, pronta para o dia',exact:true})).toBeVisible();
   await expect(page.getByRole('link',{name:'Revisar projetos',exact:true})).toHaveAttribute('href','/admin/impressao-3d/orcamentos');
   await expect(page.getByRole('link',{name:'Abrir fila de impressão',exact:true})).toHaveAttribute('href','/admin/impressao-3d/producao');
+  await expect(page.getByRole('link',{name:/Recebido hoje/})).toHaveCount(0);
+  await page.getByText('Ver indicadores e detalhes da oficina',{exact:true}).click();
   await expect(page.getByRole('link',{name:/Recebido hoje/})).toHaveAttribute('href','/admin/financeiro');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   return;

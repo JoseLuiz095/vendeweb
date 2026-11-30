@@ -1,6 +1,28 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mockBackend, STORE, settings as moduleSettings } from './fixtures';
 
+function binaryCube(){
+ const points=[[-10,-10,0],[10,-10,0],[10,10,0],[-10,10,0],[-10,-10,20],[10,-10,20],[10,10,20],[-10,10,20]];
+ const faces=[[0,2,1],[0,3,2],[4,5,6],[4,6,7],[0,1,5],[0,5,4],[1,2,6],[1,6,5],[2,3,7],[2,7,6],[3,0,4],[3,4,7]];
+ const b=Buffer.alloc(84+faces.length*50);b.writeUInt32LE(faces.length,80);let offset=84;
+ for(const face of faces){offset+=12;for(const index of face)for(const coordinate of points[index]){b.writeFloatLE(coordinate,offset);offset+=4;}offset+=2;}return b;
+}
+test('fatiador experimental calcula STL e só aplica após revisão',async({page})=>{
+ test.setTimeout(90000);const {writes}=await setup(page);
+ await page.route('**/rest/v1/food_module_settings?**',route=>route.fulfill({json:[{...moduleSettings,custom_enabled:true,print_cost_defaults:null}]}));
+ await page.reload();await page.getByRole('button',{name:'Preparar arquivo e materiais',exact:true}).click();
+ await page.getByText('Estimar STL sem sair do sistema (teste)',{exact:true}).click();
+ const tool=page.getByRole('region',{name:'Fatiamento experimental'});
+ await tool.getByLabel('Arquivo STL binário').setInputFiles({name:'cubo.stl',mimeType:'application/octet-stream',buffer:binaryCube()});
+ await tool.getByRole('button',{name:'Calcular previsão',exact:true}).click();
+ await expect(tool.getByText(/Previsão experimental:/)).toBeVisible({timeout:60000});
+ await expect(tool.getByText(/não são usados para cobrar automaticamente/)).toBeVisible();
+ expect(writes).toHaveLength(0);
+ await tool.getByRole('button',{name:'Usar previsão para revisão'}).click();
+ await expect(page.getByText(/Fonte: cubo.stl/)).toBeVisible();
+ expect(writes).toHaveLength(0);
+});
+
 test('prévia STL local não grava orçamento, pagamento ou consumo',async({page})=>{
  await page.setViewportSize({width:390,height:850});const {writes}=await setup(page);
  await page.route('**/rest/v1/food_module_settings?**',route=>route.fulfill({json:[{...moduleSettings,custom_enabled:true,print_cost_defaults:null}]}));

@@ -76,7 +76,8 @@
     "react-dom": "19.2.8",
     "react-router-dom": "7.18.2",
     "tesseract.js": "7.0.0",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "three-slicer": "0.4.5"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.3.14",
