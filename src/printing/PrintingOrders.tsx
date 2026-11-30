@@ -1,4 +1,6 @@
-import {useState,useRef} from 'react';
+import {orderSchedulePresentation} from '../utils/orderSchedulePresentation';
+import {useState,useRef,useEffect} from 'react';
+import {useLocation} from 'react-router-dom';
 import {Plus,Search,PackageCheck,Clock3,ArrowRight,ShoppingBag} from 'lucide-react';
 import {useStore} from '../contexts/StoreContext';
 import {OrderDetailsModal} from '../components/admin/OrderDetailsModal';
@@ -8,11 +10,14 @@ import {orderLane,orderStageLabels} from './officeModel';
 import PrintingDialog from './PrintingDialog';
 export default function PrintingOrders(){
  const store=useStore();const {orders,products,settings}=store;
+ const location=useLocation(),queue=new URLSearchParams(location.search).get('queue');
  const [query,setQuery]=useState(''),[payment,setPayment]=useState('all'),[history,setHistory]=useState(false),[selected,setSelected]=useState<Order>(),[receive,setReceive]=useState<Order>(),[ack,setAck]=useState(false),[create,setCreate]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ useEffect(()=>{setPayment(queue==='payment'?'pending':'all');setHistory(false);},[queue,location.key]);
  const [draft,setDraft]=useState({name:'',phone:'',scheduled:'',method:'pix' as ManualOrderInput['paymentMethod'],fulfillment:'pickup' as 'pickup'|'delivery',notes:''});
  const [lines,setLines]=useState([{id:'',quantity:1}]);const lock=useRef(false),requestKey=useRef(crypto.randomUUID());
  const run=async(fn:()=>Promise<unknown>)=>{if(lock.current)return false;lock.current=true;setBusy(true);setError('');try{await fn();setNotice('Pedido atualizado.');return true;}catch(e){setError((e as Error).message);return false;}finally{setBusy(false);lock.current=false;}};
- const shown=orders.filter(o=>(history?orderLane(o)==='history':orderLane(o)!=='history')&&(payment==='all'||payment==='paid'&&o.paymentStatus==='paid'||payment==='pending'&&o.paymentStatus!=='paid')&&(!query||[String(o.orderNumber),o.customerName,o.customerPhone,...(o.items||[]).map(i=>i.productName)].some(v=>v?.toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR')))));
+ const future=(order:Order)=>Boolean(orderSchedulePresentation(order,Date.now(),settings.openingSchedule.timezone)?.future);
+ const shown=orders.filter(o=>(queue==='fulfillment'?o.paymentStatus==='paid'&&!future(o):queue==='scheduled'?o.paymentStatus==='paid'&&future(o):true)&&(history?orderLane(o)==='history':orderLane(o)!=='history')&&(payment==='all'||payment==='paid'&&o.paymentStatus==='paid'||payment==='pending'&&o.paymentStatus!=='paid')&&(!query||[String(o.orderNumber),o.customerName,o.customerPhone,...(o.items||[]).map(i=>i.productName)].some(v=>v?.toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR')))));
  const lanes=history?[['history','Histórico']]:[['new','Novos e confirmados'],['production','Em produção'],['delivery','Prontos e em entrega']];
  const next=(o:Order):Order['status']|null=>({received:'confirmed',confirmed:'preparing',preparing:'ready',ready:o.deliveryType==='delivery'?'out_for_delivery':'picked_up',out_for_delivery:'delivered'} as Partial<Record<Order['status'],Order['status']>>)[o.status]||null;
  const nextLabel:Partial<Record<Order['status'],string>>={received:'Confirmar pedido',confirmed:'Marcar em produção',preparing:'Marcar como pronto',ready:'Avançar entrega',out_for_delivery:'Confirmar entrega'};
