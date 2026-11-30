@@ -1,4 +1,4 @@
-import { useState,type FormEvent } from 'react';
+import { useEffect,useState,type FormEvent } from 'react';
 import {useOfficeSearchParams} from './useOfficeSearchParams';
 import { Link } from 'react-router-dom';
 import { businessApi,type BusinessRecord } from '../platform/api';
@@ -13,10 +13,12 @@ import type { ProfessionalAreas } from './useFitnessOffice';
 
 export function FitnessOfficePeople({store,clients,authorized,areas,orders,commercial,error,reload,active=true}:{store:string;clients:BusinessRecord[];authorized:AuthorizedStudent[];areas:ProfessionalAreas|null;orders:FitnessOfferOrder[];commercial:boolean;error?:string;reload:()=>Promise<void>;active?:boolean}){
  const [params,setParams]=useOfficeSearchParams(active);const [query,setQuery]=useState(''),[tab,setTab]=useState('overview'),[form,setForm]=useState(false),[busy,setBusy]=useState(false),[failure,setFailure]=useState(''),[notice,setNotice]=useState(''),[draft,setDraft]=useState(false);
- const selected=clients.find(c=>c.id===params.get('person'));
+ const [retainedPerson,setRetainedPerson]=useState(params.get('person')||'');const requestedPerson=params.get('person');
+ useEffect(()=>{if(requestedPerson)setRetainedPerson(requestedPerson);},[requestedPerson]);
+ const selected=clients.find(c=>c.id===(requestedPerson||retainedPerson));
  const training=selected&&areas?.training?authorized.find(a=>a.client_id===selected.id&&a.purpose==='training'):undefined;
  const nutrition=selected&&areas?.nutrition?authorized.find(a=>a.client_id===selected.id&&a.purpose==='nutrition'):undefined;
- const choose=(id:string|null)=>{if(draft&&!window.confirm('Descartar a avaliação não salva e trocar de pessoa?'))return;setDraft(false);setTab('overview');const next=new URLSearchParams(params);if(id)next.set('person',id);else next.delete('person');setParams(next);};
+ const choose=(id:string|null)=>{if(draft&&!window.confirm('Descartar a avaliação não salva e trocar de pessoa?'))return;setDraft(false);setTab('overview');setRetainedPerson(id||'');const next=new URLSearchParams(params);if(id)next.set('person',id);else next.delete('person');setParams(next);};
  const save=async(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();if(busy)return;const data=new FormData(e.currentTarget);setBusy(true);setFailure('');try{const result=await businessApi.operate(store,'clients.save',{name:String(data.get('name')).trim(),email:String(data.get('email')||'').trim()||null,phone:String(data.get('phone')||'').trim()||null,active:true});await reload();setForm(false);setNotice('Pessoa cadastrada. A conta de acesso e as autorizações são etapas separadas.');if(result.item?.id)choose(result.item.id);}catch(e){setFailure(e instanceof Error?e.message:'Não foi possível cadastrar a pessoa.');}finally{setBusy(false);}};
  const rows=clients.filter(c=>`${c.name||''} ${c.email||''} ${c.phone||''}`.toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR')));
  return <div className="fo-stack">{(error||failure)&&<OfficeError message={error?'Não foi possível consultar as pessoas desta loja.':failure} retry={()=>void reload()}/>} {notice&&<p role="status">{notice}</p>}

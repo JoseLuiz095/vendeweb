@@ -49,3 +49,9 @@ test('team session security has a usable MFA confirmation without relaxing the s
  await page.goto('/admin/fitness/equipe');await expect(page.getByRole('heading',{name:'Confirmação de segurança da conta',exact:true})).toBeVisible();
  await expect(page.getByText(/Valide o MFA/)).toBeVisible();
 });
+
+test('returning to a person preserves the selected dossier and unfinished document form',async({page})=>{
+ await office(page);await page.goto(`/admin/fitness/pessoas?person=${CLIENT}`);await page.getByRole('button',{name:'Fichas da nutricionista',exact:true}).click();await page.getByRole('button',{name:'Anexar ficha final',exact:true}).click();await page.getByRole('textbox',{name:'Título da ficha'}).fill('Documento ainda não enviado');
+ const nav=page.getByRole('navigation',{name:'Navegação do negócio'});await nav.getByRole('link',{name:'Financeiro',exact:true}).click();await expect(page.getByRole('heading',{name:'Seu financeiro, sem trabalho duplicado'})).toBeVisible();await nav.getByRole('link',{name:'Alunos e pacientes',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Ana de teste',exact:true})).toBeVisible();await expect(page.getByRole('textbox',{name:'Título da ficha'})).toHaveValue('Documento ainda não enviado');await expect(page.getByRole('textbox',{name:'Nutricionista autora'})).toBeVisible();
+});
