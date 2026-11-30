@@ -1,3 +1,4 @@
+import SalesNextSteps from '../../workbench/SalesNextSteps';
 import {useState} from 'react';
 import {Link} from 'react-router-dom';
 import {moduleIsActive,type BusinessStatus} from '../../platform/api';
@@ -40,6 +41,6 @@ export default function AdminRoutineActions({business}:{business:BusinessStatus|
  const ordered=serviceFirst?[...actions.filter(a=>a.to.startsWith('/admin/operacao')||a.to.startsWith('/admin/fitness')),...actions.filter(a=>!a.to.startsWith('/admin/operacao')&&!a.to.startsWith('/admin/fitness'))]:actions;
  const visible=ordered.filter(a=>words.every(w=>normalize(a.label+' '+a.detail).includes(w)));
  const shown=query.trim()||expanded?visible:visible.slice(0,6);
- if(business?.profile&& !['food','confectionery','printing3d'].includes(business.profile.primary_segment))return <RoutineWorkspace key={settings.id+':'+business.profile.primary_segment} actions={ordered} storeId={settings.id} storeName={settings.name} segment={business.profile.primary_segment}/>;
+ if(business?.profile&& !['food','confectionery','printing3d'].includes(business.profile.primary_segment))return <>{!membership?.limitedAccess&&['owner','admin','manager'].includes(membership?.role||'')&&<SalesNextSteps business={business}/>}<RoutineWorkspace key={settings.id+':'+business.profile.primary_segment} actions={ordered} storeId={settings.id} storeName={settings.name} segment={business.profile.primary_segment}/></>;
  return <section className="admin-card admin-routine" aria-label="Rotinas e ferramentas"><h2>O que você precisa fazer?</h2><label>Buscar ferramenta<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Ex.: pagamento, agenda, preço"/></label><div className="admin-routine__links">{shown.map(a=><Link key={a.to} to={a.to}><strong>{a.label}</strong><span>{a.detail}</span></Link>)}</div>{!query.trim()&&visible.length>6&&<button type="button" className="text-button" aria-expanded={expanded} onClick={()=>setExpanded(value=>!value)}>{expanded?'Mostrar menos':`Ver todas as ferramentas (${visible.length})`}</button>}{!visible.length&&<p role="status">Nenhuma ferramenta habilitada corresponde à busca. <button type="button" className="text-button" onClick={()=>setQuery('')}>Limpar busca</button></p>}<small>Ferramentas da loja {settings.name}. Módulos seguem as permissões e o plano contratado.</small></section>;
 }

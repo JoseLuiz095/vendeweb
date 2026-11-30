@@ -1,3 +1,6 @@
+import SavedProductButton from '../discovery/SavedProductButton';
+import {enhancedCatalog} from '../discovery/catalogPreferences';
+import '../discovery/catalog-discovery.css';
 import { Clock3, Minus, Plus, Zap } from 'lucide-react';
 import './product-card-quick.css';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -50,7 +53,7 @@ export function ProductCard({product,category,pointAvailable}:ProductCardProps){
     if(pointCode)params.set('ponto',pointCode);
     navigate(`${storefrontPath(storeBasePath,'/finalizar')}?${params.toString()}`);
   };
-  return <div className="product-card-shell"><Link to={productUrl} className={`product-card product-card--food ${unavailable?'is-unavailable':''}`}>
+  return <div className={"product-card-shell"+(enhancedCatalog(profile.id,settings.visualTheme.preset)?" catalog-enhanced":"")}>{enhancedCatalog(profile.id,settings.visualTheme.preset)&&<SavedProductButton store={settings.id} id={product.id} name={product.name}/>}<Link to={productUrl} className={`product-card product-card--food ${unavailable?'is-unavailable':''}`}>
     <div className="product-card__content">
       {product.featured&&<span className="product-card__featured">Destaque</span>}
       <span className="product-card__category">{category?.name??profile.catalogLabel}</span>

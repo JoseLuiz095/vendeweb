@@ -1,3 +1,5 @@
+import {useSavedProducts,enhancedCatalog} from '../../discovery/catalogPreferences';
+import '../../discovery/catalog-discovery.css';
 import { ChevronRight, Search, Sparkles, Truck } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useCart } from '../../contexts/CartContext';
@@ -33,6 +35,9 @@ function StorefrontHome(){
   const segment=getBusinessSegment(settings.visualTheme);
   const traditionalPresentation=segment.id==='food'||settings.visualTheme.preset==='doce_lua';
   const [selectedCategory,setSelectedCategory]=useState('all');
+  const enhanced=enhancedCatalog(segment.id,settings.visualTheme.preset),{ids:saved}=useSavedProducts(settings.id);
+  const [savedOnly,setSavedOnly]=useState(false),[sort,setSort]=useState('recommended');
+  const savedKey=saved.join('|');
   const [query,setQuery]=useState('');
   const [fitnessType,setFitnessType]=useState<'all'|'products'|'services'|'consultations'|'content'>('all');
   const [catalogType,setCatalogType]=useState<'all'|'products'|'services'|'consultations'|'content'>('all');
@@ -61,8 +66,8 @@ function StorefrontHome(){
   const visible=useMemo(()=>activeProducts.filter((product)=>{
     const categoryMatch=selectedCategory==='all'||product.categoryId===selectedCategory;
     const textMatch=!normalizedQuery||normalizeText(`${product.name} ${product.description}`).includes(normalizedQuery);
-    return categoryMatch&&textMatch;
-  }).sort((a,b)=>(availabilityRanks.get(a.id)||0)-(availabilityRanks.get(b.id)||0)),[activeProducts,selectedCategory,normalizedQuery,availabilityRanks]);
+    return categoryMatch&&textMatch&&(!enhanced||!savedOnly||saved.includes(product.id));
+  }).sort((a,b)=>enhanced&&sort==='price-low'?((a.promotionalPrice??a.price)-(b.promotionalPrice??b.price)):enhanced&&sort==='name'?a.name.localeCompare(b.name,'pt-BR'):(availabilityRanks.get(a.id)||0)-(availabilityRanks.get(b.id)||0)),[activeProducts,selectedCategory,normalizedQuery,availabilityRanks,enhanced,savedOnly,savedKey,sort]);
   const featured=useMemo(()=>visible.filter((product)=>product.featured&&availabilityRanks.get(product.id)===0).slice(0,6),[visible,availabilityRanks]);
   const grouped=useMemo(()=>categories.filter((category)=>category.active).map((category)=>({category,items:visible.filter((product)=>product.categoryId===category.id&&(!featured.some((featuredProduct)=>featuredProduct.id===product.id)||selectedCategory!=='all'||Boolean(normalizedQuery)))})).filter((group)=>group.items.length),[categories,featured,normalizedQuery,selectedCategory,visible]);
 
@@ -89,6 +94,7 @@ function StorefrontHome(){
     <section id="cardapio" className="container storefront-body food-marketplace-body">
       {traditionalPresentation&&<h2 className="storefront-welcome">Escolha seu favorito</h2>}
       {!traditionalPresentation&&<div className="fitness-discovery" role="search"><label className="fitness-catalog-search"><Search size={19}/><span className="sr-only">Buscar no catálogo</span><input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Buscar produtos, serviços e conteúdos"/></label><label className="fitness-type-select">Tipo<select value={catalogType} onChange={event=>setCatalogType(event.target.value as typeof catalogType)}><option value="all">Tudo</option><option value="products">Produtos</option><option value="services">Serviços</option><option value="consultations">Consultas</option><option value="content">Conteúdos</option></select></label></div>}
+      {enhanced&&(catalogType==='all'||catalogType==='products')&&<section className="catalog-discovery-tools" aria-label="Organizar produtos do catálogo"><label>Ordenar produtos<select value={sort} onChange={e=>setSort(e.target.value)}><option value="recommended">Sugestão da loja</option><option value="price-low">Menor preço</option><option value="name">Nome do produto</option></select></label><button type="button" aria-pressed={savedOnly} onClick={()=>{setSavedOnly(!savedOnly);setSelectedCategory('all');}}>Produtos salvos ({activeProducts.filter(p=>saved.includes(p.id)).length})</button><button type="button" onClick={()=>{setSavedOnly(false);setSort('recommended');setSelectedCategory('all');setQuery('');}}>Limpar filtros</button><p>{savedOnly?'Mostrando seus produtos salvos neste navegador.':'Toque no coração para guardar produtos e decidir com calma. A seleção fica separada por loja neste navegador.'}</p>{savedOnly&&visible.length===0&&!query&&<p role="status">Nenhum produto salvo disponível. Salve um produto no coração ou limpe os filtros para explorar o catálogo.</p>}</section>}
       <PublicBusinessOffers query={traditionalPresentation?'':query} type={traditionalPresentation?'all':catalogType}/>
       {!traditionalPresentation&&<>{pointSelection}</>}
       {!traditionalPresentation&&(catalogType==='all'||catalogType==='products')&&<section className="segment-catalog-intro" aria-label={`Catálogo de ${segment.label}`}><div><span className="eyebrow">{segment.heroEyebrow}</span><h2>{segment.heroTitle}</h2><p>{segment.heroDescription}</p></div><a href="#catalogo-produtos" className="segment-catalog-intro__link">Explorar {segment.catalogLabel.toLocaleLowerCase('pt-BR')} <ChevronRight size={17}/></a></section>}
