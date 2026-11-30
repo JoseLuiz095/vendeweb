@@ -1,9 +1,9 @@
 import {test,expect,type Page} from '@playwright/test';
 import {mockBackend,snapshot,store,STORE} from './fixtures';
-async function catalog(page:Page,segment='retail'){
+async function catalog(page:Page,segment='retail',storeId=STORE){
  await mockBackend(page);
- const themed={...store,slug:'vitrine-teste',visual_theme:{preset:'foodweb',businessSegment:segment}};
- await page.route('**/rpc/food_get_public_storefront_v1',r=>r.fulfill({json:{...snapshot,store:themed}}));
+ const themed={...store,id:storeId,slug:'vitrine-teste',visual_theme:{preset:'foodweb',businessSegment:segment}};
+ await page.route('**/rpc/food_get_public_storefront_v1',r=>r.fulfill({json:{...snapshot,store:themed,products:[{...snapshot.products[0],store_id:storeId},{...snapshot.products[0],id:'20000000-0000-4000-8000-000000000002',store_id:storeId,name:'Produto econômico',slug:'economico',price:5,featured:false}]}}));
  await page.route('**/rpc/food_resolve_storefront_status',r=>r.fulfill({json:{found:true,id:STORE,name:themed.name,status:'online'}}));
  await page.goto('/vitrine-teste');
 }
@@ -53,4 +53,15 @@ test('calculadora começa básica e mantém custo detalhado ao alternar',async({
  await expect(page.getByRole('note')).toContainText('demais padrões de custo');
  await page.getByRole('button',{name:'Detalhar custos',exact:true}).click();
  await expect(page.getByLabel('Potência (W)',{exact:true})).toHaveValue('350');
+});
+
+test('ordenação mostra o menor preço antes dos destaques',async({page})=>{
+ await catalog(page);await page.getByLabel('Ordenar produtos',{exact:true}).selectOption('price-low');
+ await expect(page.locator('.catalog-enhanced h3').first()).toHaveText('Produto econômico');
+});
+test('produtos salvos ficam separados por loja',async({page})=>{
+ await catalog(page);await page.getByRole('button',{name:'Salvar produto: Brigadeiro teste',exact:true}).click();
+ await catalog(page,'retail','00000000-0000-4000-8000-000000000002');
+ await expect(page.getByRole('button',{name:'Produtos salvos (0)',exact:true})).toBeVisible();
+ await catalog(page);await expect(page.getByRole('button',{name:'Produtos salvos (1)',exact:true})).toBeVisible();
 });
