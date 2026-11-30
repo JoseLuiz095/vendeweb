@@ -34,7 +34,22 @@ test('expense failure keeps draft and never claims success',async({page})=>{
  const backend=await office(page);backend.failExpense();await page.goto('/admin/financeiro');await page.getByRole('button',{name:'Registrar despesa',exact:true}).click();await page.getByRole('textbox',{name:'Descrição',exact:true}).fill('Aluguel de teste');await page.getByRole('spinbutton',{name:'Valor (R$)'}).fill('40');await page.getByRole('button',{name:'Registrar despesa',exact:true}).last().click();await expect(page.getByRole('alert')).toContainText('Falha simulada');await expect(page.getByRole('textbox',{name:'Descrição',exact:true})).toHaveValue('Aluguel de teste');await expect(page.getByText('Despesa registrada. O histórico foi preservado.')).toHaveCount(0);
 });
 test('products retain their own flow and non-Fitness has no Fitness office',async({page})=>{
- await office(page);await page.goto('/admin/pedidos?workspace=products');await expect(page.getByTestId('fitness-office')).toHaveCount(0);await expect(page.locator('body')).toContainText('Pedidos');await office(page,'food');await page.goto('/admin');await expect(page.getByTestId('fitness-office')).toHaveCount(0);await expect(page.getByRole('navigation',{name:'Navegação do negócio'})).not.toContainText('Alunos e pacientes');
+ await office(page);await page.goto('/admin/pedidos');
+ await expect(page.getByRole('heading',{name:'Contratações, do pedido à entrega',exact:true})).toBeVisible();
+ await page.getByRole('link',{name:'Consultar pedidos de produtos →',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Pedidos',exact:true,level:1})).toBeVisible();
+ await page.getByRole('button',{name:/Conferir pagamentos/}).click();
+ await expect(page).toHaveURL(url=>url.searchParams.get('workspace')==='products'&&url.searchParams.get('queue')==='payment');
+ await expect(page.getByRole('heading',{name:'Recebimentos a conferir',exact:true})).toBeVisible();
+ await expect(page.getByTestId('fitness-office')).toHaveCount(0);
+ await page.getByRole('navigation',{name:'Navegação do negócio'}).getByRole('link',{name:'Financeiro',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Seu financeiro, sem trabalho duplicado',exact:true})).toBeVisible();
+ await page.getByText('Documentos, categorias e outras ferramentas',{exact:true}).click();
+ await page.getByRole('link',{name:'Abrir lançamentos detalhados da loja',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Financeiro',level:1,exact:true})).toBeVisible();
+ await expect(page).toHaveURL(url=>url.searchParams.get('workspace')==='products');
+ await expect(page.getByTestId('fitness-office')).toHaveCount(0);
+ await office(page,'food');await page.goto('/admin');await expect(page.getByRole('region',{name:'Rotinas e ferramentas'})).toBeVisible();await expect(page.getByTestId('fitness-office')).toHaveCount(0);await expect(page.getByRole('navigation',{name:'Navegação do negócio'})).not.toContainText('Alunos e pacientes');
 });
 
 test('people older than the first 200 records remain reachable',async({page})=>{
