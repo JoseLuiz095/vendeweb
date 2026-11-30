@@ -3,6 +3,13 @@ on:
   pull_request:
     paths:
       - 'src/platform/Fitness*'
+      - 'src/fitness/**'
+      - 'src/layouts/AdminLayout.tsx'
+      - 'src/App.tsx'
+      - 'src/services/fitnessNutritionDocumentsApi.ts'
+      - 'supabase/migrations/*fitness_external_nutrition_documents.sql'
+      - 'scripts/fitness-nutrition-documents-test.mjs'
+      - 'scripts/fitness-office-test.mjs'
       - 'src/platform/fitnessJourneys.css'
       - 'src/platform/ProfessionalPortal.tsx'
       - 'src/pages/fitness/**'
@@ -11,6 +18,7 @@ on:
       - 'scripts/fitness-followup-test.mjs'
       - 'scripts/fitness-db-test.mjs'
       - 'qa/tests/fitness/**'
+      - 'qa/tests/modules/admin-routine.spec.ts'
       - '.github/workflows/fitness-journeys.yml'
   workflow_dispatch:
 jobs:
@@ -27,6 +35,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run test:fitness-reconcile
+      - run: node --test scripts/fitness-office-test.mjs
       - run: npm run test:segments
       - run: npm ci --prefix qa
       - run: npm exec --prefix qa -- playwright install --with-deps chromium

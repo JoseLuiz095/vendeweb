@@ -16,16 +16,16 @@ async function professional(page:Page,kind:'training'|'nutrition',mfa=false){
 for(const width of [390,1366])test(`personal opera com conta própria e áreas separadas em ${width}px`,async({page})=>{
  await page.setViewportSize({width,height:900});await professional(page,'training');await page.goto('/profissional');
  const navigation=page.getByRole('navigation',{name:'Atendimento profissional'});await expect(navigation).toBeVisible();
- await navigation.getByRole('button',{name:'Fichas de treino',exact:true}).click();
+ await navigation.getByRole('button',{name:'Treinos e modelos',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Básico · Ficha aprovada de teste'})).toBeVisible();
  await expect(page.getByRole('link',{name:'Criar oferta para venda',exact:true})).toHaveCount(0);
  await expect(page.getByRole('link',{name:'Cadastrar aluno',exact:true})).toHaveCount(0);
  await page.getByRole('button',{name:'Criar ficha de treino',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Criar ficha de treino',exact:true})).toBeVisible();
- await navigation.getByRole('button',{name:'Alunos e evolução',exact:true}).click();
+ await navigation.getByRole('button',{name:'Meus alunos',exact:true}).click();
  await page.getByRole('combobox',{name:'Aluno autorizado',exact:true}).selectOption(student);
  await expect(page.getByRole('heading',{name:'Evolução do aluno'})).toBeVisible();
- await navigation.getByRole('button',{name:'Fichas de treino',exact:true}).click();
+ await navigation.getByRole('button',{name:'Treinos e modelos',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Criar ficha de treino',exact:true})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
 });

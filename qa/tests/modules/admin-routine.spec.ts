@@ -13,7 +13,7 @@ for(const segment of ['food','confectionery','florist','retail','services','rent
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   return;
  }
- if(segment==='fitness')await page.getByText('Mais ferramentas e informações da loja').click();const hub=page.getByRole('region',{name:'Rotinas e ferramentas'});
+ if(segment==='fitness'){await expect(page.getByTestId('fitness-office')).toBeVisible();await expect(page.getByRole('link',{name:'Ver agenda',exact:true})).toHaveAttribute('href','/admin/fitness/agenda');await page.getByRole('button',{name:'Abrir menu',exact:true}).click();const nav=page.getByRole('navigation',{name:'Navegação do negócio'});await expect(nav.getByRole('link',{name:'Alunos e pacientes',exact:true})).toHaveAttribute('href','/admin/fitness/pessoas');await expect(nav).not.toContainText('Academia');return;}const hub=page.getByRole('region',{name:'Rotinas e ferramentas'});
  if(codes.includes('appointments'))await expect(hub.getByRole('link',{name:'Agenda Organizar atendimentos'})).toBeVisible();
  const expand=hub.getByRole('button',{name:/Ver todas as ferramentas/});if(await expand.count())await expand.click();
  await expect(hub.getByRole('link',{name:/Conferir pagamentos/})).toHaveAttribute('href','/admin/pedidos?queue=payment');
@@ -29,9 +29,13 @@ for (const [name,codes] of [['com nutrição',['clients','appointments','trainin
  await mockBackend(page,{auth:true});await page.setViewportSize({width:390,height:850});
  await page.route('**/rpc/food_business_status',r=>r.fulfill({json:{profile:{store_id:STORE,primary_segment:'fitness'},legacy:false,can_initialize:false,modules:codes.map(code=>({code,effective:true}))}}));
  await page.route('**/rpc/food_fitness_status',r=>r.fulfill({json:{appointments:[{id:'futuro',starts_at:'2099-01-01T17:00:00Z',status:'confirmed'},{id:'cancelado',starts_at:'2099-01-02T17:00:00Z',status:'cancelled'}]}}));
- await page.goto('/admin');const home=page.getByRole('region',{name:'Início Fitness'});
- await expect(home.getByRole('link',{name:/Criar e atribuir treinos/})).toHaveAttribute('href','/admin/fitness#treinos');
- await expect(home.getByRole('link',{name:/Nutrição/})).toHaveCount(name==='com nutrição'?1:0);
- await expect(home.getByText('Confirmado')).toBeVisible();await expect(home.getByText('Cancelado')).toHaveCount(0);
+ await page.route('**/rpc/food_fitness_professional_areas_v1',r=>r.fulfill({json:{fitness:true,training:true,nutrition:name==='com nutrição',needs_mfa:false}}));
+ await page.route('**/rpc/food_business_operate',r=>r.fulfill({json:{items:[]}}));
+ await page.goto('/admin');const home=page.getByTestId('fitness-office');
+ await expect(home.getByRole('link',{name:'Preparar treino',exact:true})).toHaveAttribute('href','/admin/fitness/treinos');
+ await expect(home.getByRole('link',{name:'Gerenciar fichas da nutricionista',exact:true})).toHaveAttribute('href','/admin/fitness/alimentacao');
+ await expect(home.getByText(/Confirmado/)).toBeVisible();await expect(home.getByText('Cancelado')).toHaveCount(0);
+ await page.getByRole('link',{name:'Gerenciar fichas da nutricionista',exact:true}).click();
+ await expect(page.getByText('Meu atendimento como nutricionista vinculada',{exact:true})).toHaveCount(name==='com nutrição'?1:0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });

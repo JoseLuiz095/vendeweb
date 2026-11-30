@@ -18,7 +18,7 @@ const blank: FitnessOfferInput = {
 const money = (cents: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(cents / 100);
 const cents = (value: string) => Math.round(Number(value.replace(',', '.')) * 100);
 
-export function FitnessOffersAdmin({ store }: { store: string }) {
+export function FitnessOffersAdmin({ store, offersOnly=false }: { store: string; offersOnly?:boolean }) {
   const {user,membership}=useAuth();
   const activeStore=useRef(store);activeStore.current=store;
   const requestVersion=useRef(0);
@@ -34,12 +34,13 @@ export function FitnessOffersAdmin({ store }: { store: string }) {
   const [notice, setNotice] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [reviewing, setReviewing] = useState(false);
+  const [formOpen,setFormOpen]=useState(!offersOnly);
   const [orderFilter, setOrderFilter] = useState<'pending' | 'all'>('pending');
 
   const reload = useCallback(async () => {
     const version=++requestVersion.current;
     const [nextOffers, nextOrders, nextWorkouts, nextServices, nextStaff] = await Promise.all([
-      fitnessOffersApi.list(store, true), fitnessOffersApi.adminOrders(store), fitnessApi.listWorkouts(store),
+      fitnessOffersApi.list(store, true), offersOnly?Promise.resolve([]):fitnessOffersApi.adminOrders(store), fitnessApi.listWorkouts(store),
       businessApi.operate(store, 'services.list'),
       restFetch<Staff[]>('rpc/food_service_professional_staff', { method: 'POST', body: { p_store: store } }),
     ]);
@@ -47,7 +48,7 @@ export function FitnessOffersAdmin({ store }: { store: string }) {
     setOffers(nextOffers); setOrders(nextOrders); setWorkouts(nextWorkouts);
     setServices(nextServices.items || []); setStaff(nextStaff.filter(item => item.professional_active));
     setLoaded(true);
-  }, [store]);
+  }, [store,offersOnly]);
   useEffect(() => {
     let active = true;
     setOffers([]); setOrders([]); setWorkouts([]); setServices([]); setStaff([]); setDraft(blank); setError(''); setNotice(''); setBusy(false); setReviewing(false); setLoaded(false);
@@ -114,19 +115,19 @@ export function FitnessOffersAdmin({ store }: { store: string }) {
   const visibleOrders = orderFilter === 'pending' ? pendingOrders : orders;
 
   return <section className="business-card fitness-workouts" aria-label="Ofertas e pedidos Fitness">
-    <h2>Ofertas e pedidos Fitness</h2>
+    <h2>{offersOnly?'Ofertas da sua loja':'Ofertas e pedidos Fitness'}</h2>
     <p>Cadastre a oferta que o aluno compra na loja. A ficha deve ser aprovada pelo profissional antes da publicação. O pedido só concede acesso após conferência do Pix no extrato e confirmação com MFA.</p>
     {error && <p role="alert" className="business-message business-message--error">{error}</p>}
     {!loaded && error && <button type="button" className="secondary-button" onClick={() => { setError(''); void reload().catch(() => setError('Não foi possível carregar ofertas e profissionais. Verifique a configuração do serviço e tente novamente.')); }}>Tentar novamente</button>}
     {!loaded && !error && <p role="status" className="business-muted">Carregando ofertas e profissionais…</p>}
     {notice && <p role="status" className="business-message">{notice}</p>}
-    {loaded && <><p>Para vender uma ficha: crie e aprove a ficha, escolha o responsável e a ficha aprovada, preencha a oferta e revise antes de publicar. Aprovar não publica nem atribui a ficha.</p><form className="business-form-grid" onSubmit={save} onChange={() => setReviewing(false)}>
+    {loaded && <>{offersOnly&&<button type="button" className="primary-button" aria-expanded={formOpen} onClick={()=>setFormOpen(v=>!v)}>Preparar nova oferta</button>}<div hidden={!formOpen}><p>Para vender uma ficha: crie e aprove a ficha, escolha o responsável e a ficha aprovada, preencha a oferta e revise antes de publicar. Aprovar não publica nem atribui a ficha.</p><form className="business-form-grid" onSubmit={save} onChange={() => setReviewing(false)}>
       <label>Tipo de oferta<select value={draft.kind} onChange={e => setDraft({ ...blank, kind: e.target.value as FitnessOfferKind })}>{Object.entries(kindLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
       <label>Nome *<input required minLength={3} maxLength={120} value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })}/></label>
       <label>Preço em R$ *<input required inputMode="decimal" type="number" step="0.01" min="0.01" value={price} onChange={e => setPrice(e.target.value)}/></label>
       <label>Responsável *<select required value={draft.professional_user_id} onChange={e => setDraft({ ...draft, professional_user_id: e.target.value, service_id: null, workout_id: null })}><option value="">Selecione</option>{availableStaff.map(item => <option key={item.user_id} value={item.user_id}>{item.name}{professionalCredential(item.council, item.registration)}</option>)}</select></label>
       {availableStaff.length === 0 && <p className="fitness-wide business-message">{professionalKind === 'nutrition' ? 'Nenhum profissional ativo com CRN foi encontrado para esta oferta.' : 'Nenhum responsável ativo de treinamento foi encontrado para esta oferta.'} Confira o perfil profissional e o cadastro da equipe. <a href="/admin/operacao?tab=services">Gerenciar serviços</a></p>}
-      {needsWorkout && draft.professional_user_id && approvedWorkouts.length === 0 && <p className="fitness-wide business-message">Este responsável ainda não possui ficha aprovada. Crie e revise uma ficha antes de continuar. <a href="#treinos">Ir para fichas</a></p>}
+      {needsWorkout && draft.professional_user_id && approvedWorkouts.length === 0 && <p className="fitness-wide business-message">Este responsável ainda não possui ficha aprovada. Crie e revise uma ficha antes de continuar. <a href="/admin/fitness/treinos">Ir para fichas</a></p>}
       {needsService && draft.professional_user_id && activeServices.length === 0 && <p className="fitness-wide business-message">Nenhum serviço ativo foi encontrado para este responsável. <a href="/admin/operacao?tab=services">Gerenciar serviços</a></p>}
       {needsWorkout && <label>Ficha aprovada *<select required value={draft.workout_id || ''} onChange={e => setDraft({ ...draft, workout_id: e.target.value || null })}><option value="">Selecione</option>{approvedWorkouts.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>}
       {needsService && <label>Serviço da agenda *<select required value={draft.service_id || ''} onChange={e => setDraft({ ...draft, service_id: e.target.value || null })}><option value="">Selecione</option>{activeServices.map(item => <option key={item.id} value={item.id}>{String(item.name)}</option>)}</select></label>}
@@ -143,14 +144,14 @@ export function FitnessOffersAdmin({ store }: { store: string }) {
       <label className="fitness-check"><input type="checkbox" checked={draft.published} onChange={e => setDraft({ ...draft, published: e.target.checked })}/><span>Revisar e publicar a oferta. Sem marcar, ela será salva como rascunho.</span></label>
       {reviewing && draft.published && <section className="fitness-wide business-message" aria-live="polite" aria-label="Revisão da oferta"><h3>Revise antes de publicar</h3><p><strong>{draft.name}</strong> · {kindLabels[draft.kind]} · {money(cents(price))}</p><p>Responsável: {availableStaff.find(person => person.user_id === draft.professional_user_id)?.name || 'Não selecionado'}</p>{needsWorkout && <p>Ficha: {approvedWorkouts.find(item => item.id === draft.workout_id)?.title || 'Não selecionada'}</p>}{needsService && <p>Serviço: {String(activeServices.find(item => item.id === draft.service_id)?.name || 'Não selecionado')}</p>}<p>Entrega: {draft.delivery_mode === 'personalized' ? 'Revisão individual após compra/atendimento' : 'Ficha pronta aprovada'}. {draft.delivery_terms || 'Condições de entrega não informadas.'}</p><p>Modalidade: {draft.modality === 'online' ? 'Online' : 'Presencial'} · Local/acesso: {draft.location_label || 'Não informado'} · Antecedência: {draft.lead_minutes ?? 60} minutos</p><p>Chegada: {draft.arrival_instructions || 'Não informada'}</p><p>{draft.description}</p><p>Confira os dados. O servidor verificará se a oferta pode ser publicada.</p><button type="button" className="secondary-button" onClick={() => setReviewing(false)}>Voltar à edição</button></section>}
       <div className="business-actions"><button className="primary-button" disabled={busy}>{busy ? 'Salvando…' : draft.published ? reviewing ? 'Confirmar publicação' : 'Revisar oferta' : draft.id ? 'Salvar alterações' : 'Salvar rascunho'}</button>{draft.id && <button type="button" className="secondary-button" onClick={() => { setDraft(blank); setPrice(''); setReviewing(false); }}>Cancelar edição</button>}</div>
-    </form>
+    </form></div>
     <h3>Ofertas da loja</h3>
     {offers.length === 0 ? <p className="business-muted">Nenhuma oferta cadastrada.</p> : <div className="fitness-workout-list">{offers.map(item => <article className="fitness-workout-card" key={item.id}>
       <div className="business-card-heading"><h4>{item.name}</h4><span className="business-badge">{item.published ? 'Publicada' : 'Rascunho'}</span></div>
       <p>{kindLabels[item.kind]} · {money(item.price_cents)} · {item.professional_name}</p>
-      <button type="button" className="secondary-button" onClick={() => { setDraft({ ...item }); setPrice(String(item.price_cents / 100)); setReviewing(false); }}>Editar</button>
+      <button type="button" className="secondary-button" onClick={() => { setFormOpen(true); setDraft({ ...item }); setPrice(String(item.price_cents / 100)); setReviewing(false); }}>Editar</button>
     </article>)}</div>}
-    <div className="business-card-heading"><h3>Pagamentos a conferir</h3><span className="business-badge">{pendingOrders.length} pendente{pendingOrders.length === 1 ? '' : 's'}</span></div>
+    {!offersOnly&&<><div className="business-card-heading"><h3>Pagamentos a conferir</h3><span className="business-badge">{pendingOrders.length} pendente{pendingOrders.length === 1 ? '' : 's'}</span></div>
     <p>A conferência exige crédito identificado no extrato e sessão Admin com MFA. O envio de comprovante pelo aluno não confirma pagamento.</p>
     <div className="fitness-catalog-filters" role="group" aria-label="Filtrar pedidos"><button type="button" aria-pressed={orderFilter === 'pending'} onClick={() => setOrderFilter('pending')}>Pendentes ({pendingOrders.length})</button><button type="button" aria-pressed={orderFilter === 'all'} onClick={() => setOrderFilter('all')}>Todos ({orders.length})</button></div>
     {visibleOrders.length === 0 ? <p className="business-muted">{orderFilter === 'pending' ? 'Nenhum pagamento aguardando conferência.' : 'Nenhum pedido recebido.'}</p> : <div className="fitness-workout-list">{visibleOrders.map(order => <article className="fitness-workout-card" key={order.id}>
@@ -158,6 +159,6 @@ export function FitnessOffersAdmin({ store }: { store: string }) {
       <p>{order.student_name} · {money(order.price_cents)} · Ref. {order.id}</p>
       {order.state === 'pending' && <button className="primary-button" disabled={busy} onClick={() => void confirm(order, 'confirm')}>Conferi o Pix: liberar acesso</button>}
       {order.state === 'paid' && <button className="secondary-button" disabled={busy} onClick={() => void confirm(order, 'refund')}>Registrar reembolso e revogar</button>}
-    </article>)}</div>}</>}
+    </article>)}</div>}</>}</>}
   </section>;
 }

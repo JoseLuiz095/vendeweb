@@ -1,3 +1,4 @@
+import { testNutritionDocuments } from './fitness-nutrition-documents-test.mjs';
 import { testFollowup } from './fitness-followup-test.mjs';
 import { testEmailAccess } from './fitness-email-access-test.mjs';
 import { testOwnerTraining } from './fitness-owner-training-test.mjs';
@@ -44,8 +45,8 @@ try {
     create function public.food_store_has_feature(p_store_id uuid,p_feature_code text) returns boolean language sql stable security definer set search_path='' as $$select exists(select 1 from public.food_store_subscriptions ss join public.food_plan_features pf on pf.plan_id=ss.plan_id and pf.enabled where ss.store_id=p_store_id and ss.status in ('trial','active') and (ss.expires_at is null or ss.expires_at>now()) and pf.feature_code=p_feature_code)$$;
     create table public.food_categories(id uuid primary key default gen_random_uuid(),store_id uuid references public.food_stores,name text,slug text,unique(id,store_id),unique(store_id,slug));
     create table public.food_products(id uuid primary key default gen_random_uuid(),store_id uuid references public.food_stores,category_id uuid,name text,slug text,description text,price numeric check(price>=0),active boolean default true,foreign key(category_id,store_id) references public.food_categories(id,store_id),unique(store_id,slug));
-    create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint);
-    create table storage.objects(id uuid default gen_random_uuid(),bucket_id text,name text);
+    create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+    create table storage.objects(id uuid default gen_random_uuid(),bucket_id text,name text,owner_id text,metadata jsonb,unique(bucket_id,name));
     alter table storage.objects enable row level security;
     grant usage on schema auth,storage to authenticated,service_role;
     select set_config('request.jwt.claims','{}',false);
@@ -96,6 +97,7 @@ try {
   await db.exec(readFileSync('supabase/migrations/20261126150208_food_fitness_owner_training_profile.sql','utf8'));
   await db.exec(readFileSync('supabase/migrations/20261126194316_food_fitness_verified_email_access.sql','utf8'));
   await db.exec(readFileSync('supabase/migrations/20261129194134_food_fitness_individual_journeys.sql','utf8'));
+  await db.exec(readFileSync('supabase/migrations/20261130014557_food_fitness_external_nutrition_documents.sql','utf8'));
 
   const owner=randomUUID(), nutritionist=randomUUID(), student=randomUUID(), student2=randomUUID(), stranger=randomUUID(), unverified=randomUUID(), master=randomUUID(), manager=randomUUID(), store=randomUUID(), other=randomUUID(), plan=randomUUID();
   await db.query(`insert into auth.users(id,email,phone,phone_confirmed_at) values
@@ -421,6 +423,7 @@ try {
   await testContent({db,rpc,session,store,other,owner,nutritionist,student,student2,manager});
   await testEmailAccess({db,rpc,session,store,other,owner,manager});
   await testFollowup({db,rpc,session,store,other,owner,nutritionist,student,student2,manager});
+  await testNutritionDocuments({db,rpc,session,store,other,owner,student,student2,manager});
   console.log('OK Fitness: sessão por aluno/loja, MFA de Admin e isolamento entre alunos e lojas.');
 } finally {
   await db.close();

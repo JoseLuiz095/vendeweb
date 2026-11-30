@@ -153,6 +153,7 @@ export default function App() {
       <Route path="/admin/negocio" element={<BusinessModules />} />
       <Route path="/admin/operacao" element={<BusinessOperations />} />
       <Route path="/admin/fitness" element={<FitnessAdmin />} />
+      <Route path="/admin/fitness/:officeArea" element={<Navigate to="/admin" replace/>} />
       <Route path="/admin/ia" element={<StoreAI />} />
     </Route>
 

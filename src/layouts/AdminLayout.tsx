@@ -1,3 +1,7 @@
+import FitnessOfficeGate from '../fitness/FitnessOfficeGate';
+import {isFitnessOffice,officePaths} from '../fitness/officeModel';
+import {HeartPulse} from 'lucide-react';
+import '../fitness/fitness-office.css';
 import {Printer,ClipboardList,Layers3,Calculator} from 'lucide-react';
 import '../printing/printing-office.css';
 import {
@@ -101,6 +105,10 @@ const navSections: Array<{ label: string; items: Array<{ to: string; label: stri
   },
 ];
 
+const fitnessOfficeNav: typeof navSections = [
+ {label:'Seu dia a dia',items:[{to:'/admin',label:'Hoje',icon:LayoutDashboard,end:true},{to:officePaths.people,label:'Alunos e pacientes',icon:Users},{to:officePaths.agenda,label:'Agenda',icon:Clock3},{to:officePaths.care,label:'Atendimentos',icon:HeartPulse},{to:officePaths.contracts,label:'Contratações',icon:ShoppingBag},{to:officePaths.finance,label:'Financeiro',icon:Landmark,requiresFeature:'finance'}]},
+ {label:'Gestão e ferramentas',items:[{to:officePaths.store,label:'Minha loja',icon:Store},{to:officePaths.team,label:'Equipe e acesso',icon:ShieldCheck},{to:officePaths.settings,label:'Configurações',icon:Settings}]}
+];
 const printingNavSections: typeof navSections = [
  {label:'Sua oficina',items:[{to:'/admin',label:'Mesa de trabalho',icon:LayoutDashboard,end:true},{to:'/admin/impressao-3d/orcamentos',label:'Orçamentos e projetos',icon:ClipboardList},{to:'/admin/pedidos',label:'Pedidos e entregas',icon:ShoppingBag},{to:'/admin/impressao-3d/producao',label:'Fila de impressão',icon:Printer}]},
  {label:'Materiais e resultado',items:[{to:'/admin/estoque',label:'Filamentos e materiais',icon:Layers3},{to:'/admin/impressao-3d/custos',label:'Custos e precificação',icon:Calculator},{to:'/admin/financeiro',label:'Caixa e resultado',icon:Landmark,requiresFeature:'finance'}]},
@@ -113,7 +121,7 @@ const BILLING_WARNING_DAYS = 7;
 export default function AdminLayout() {
   const { settings, planUsage, dataMode, products } = useStore();
   const { user, signOut, platformAdmin, membership, memberships, selectStore } = useAuth();
-  const {state:business}=useBusinessStatus(membership?.storeId||'');
+  const {state:business,loading:businessLoading}=useBusinessStatus(membership?.storeId||'');
   const { enabled: counterSalesEnabled } = useCounterSalesMode(dataMode === 'demo' || !['owner','admin','manager'].includes(membership?.role || '') ? '' : membership?.storeId || '');
   const navigate = useNavigate();
   const location = useLocation();
@@ -134,9 +142,11 @@ export default function AdminLayout() {
   const logoUrl = segmentPresentation && isDefaultStoreImage(settings.logoUrl) ? '/assets/placeholder-catalog.svg' : settings.logoUrl;
   const theme = resolveBusinessTheme(settings.visualTheme);
   const segmentStyle = segmentPresentation ? { '--segment-primary': theme.primaryColor, '--segment-accent': theme.accentColor } as CSSProperties : undefined;
+  const fitnessOffice=isFitnessOffice(business,membership?.role,Boolean(membership?.limitedAccess));
+  const showFitnessDock = fitnessOffice;
+  const officeSections=fitnessOfficeNav.map(section=>({...section,items:section.items.filter(item=>(item.to!==officePaths.people||moduleIsActive(business,'clients'))&&(item.to!==officePaths.agenda||moduleIsActive(business,'appointments'))&&(![officePaths.contracts,officePaths.finance].includes(item.to)||['owner','admin'].includes(membership?.role||'')))}));
   const isPrintingOffice = segment.id === 'printing3d' && Boolean(business?.profile) && !membership?.limitedAccess && ['owner','admin','manager'].includes(membership?.role||'');
   useEffect(()=>{if(isPrintingOffice&&!location.hash){window.scrollTo({top:0,behavior:'auto'});document.getElementById('admin-main')?.scrollTo({top:0});}},[isPrintingOffice,location.pathname,location.hash]);
-  const showFitnessDock = segment.id === 'fitness' && Boolean(business?.profile) && !membership?.limitedAccess;
 
   useEffect(() => {
     try { setSidebarCollapsed(window.localStorage.getItem('foodweb_admin_sidebar_collapsed') === '1'); } catch { /* storage indisponível */ }
@@ -191,7 +201,7 @@ export default function AdminLayout() {
     || /vital[ií]cio|cortesia|isenta|sem cobrança/i.test(planIdentity);
 
   return (
-    <div data-business-segment={segment.id} data-printing-office={isPrintingOffice||undefined} data-visual-preset={settings.visualTheme.preset} style={segmentStyle} className={`admin-shell food-admin-parity-v054 ${segmentPresentation ? 'admin-business-theme' : ''} ${sidebarCollapsed ? "is-sidebar-collapsed" : ""}`}>
+    <div data-fitness-office={fitnessOffice||undefined} data-printing-office={isPrintingOffice||undefined} data-business-segment={segment.id} data-visual-preset={settings.visualTheme.preset} style={segmentStyle} className={`admin-shell food-admin-parity-v054 ${segmentPresentation ? 'admin-business-theme' : ''} ${sidebarCollapsed ? "is-sidebar-collapsed" : ""}`}>
       <a className="admin-operation-skip" href="#admin-main">Ir para o conteúdo</a>
       <button ref={triggerRef} type="button" className="admin-mobile-menu" onClick={() => setOpen(true)} aria-label="Abrir menu" aria-expanded={open} aria-controls="admin-sidebar"><Menu size={21} /></button>
       {open && <button type="button" className="admin-backdrop" onClick={() => setOpen(false)} aria-label="Fechar menu" tabIndex={-1} aria-hidden="true" />}
@@ -214,9 +224,9 @@ export default function AdminLayout() {
         <nav id="admin-navigation" className="admin-nav" aria-label="Navegação do negócio">
           {business?.profile?.primary_segment==='rentals'&&moduleIsActive(business,'rentals')&&!membership?.limitedAccess&&['owner','admin','manager'].includes(membership?.role||'')&&<div className="admin-nav__group"><span className="admin-nav__label">Locações</span><NavLink to="/admin/modulos?tab=rentals" onClick={()=>setOpen(false)}><Boxes size={18}/><span className="admin-nav-text">Reservas e equipamentos</span></NavLink></div>}
           {!isPrintingOffice&&business?.profile?.primary_segment==='printing3d'&&moduleIsActive(business,'custom')&&!membership?.limitedAccess&&<div className="admin-nav__group"><span className="admin-nav__label">Impressão 3D</span><NavLink to="/admin/modulos?tab=custom" onClick={()=>setOpen(false)}><Boxes size={18}/><span className="admin-nav-text">Orçamentos e personalizados</span></NavLink></div>}
-          {segment.id==='fitness'&&!membership?.limitedAccess&&business?.profile&&['clients','training','appointments'].some(code=>moduleIsActive(business,code as 'clients'|'training'|'appointments'))&&<div className="admin-nav__group"><span className="admin-nav__label">Academia</span>{moduleIsActive(business,'clients')&&<NavLink to="/admin/operacao?tab=clients" onClick={()=>setOpen(false)}><LayoutDashboard size={18}/><span className="admin-nav-text">Alunos</span></NavLink>}{moduleIsActive(business,'training')&&<NavLink to="/admin/fitness#treinos" onClick={()=>setOpen(false)}><Boxes size={18}/><span className="admin-nav-text">Treinos</span></NavLink>}{moduleIsActive(business,'appointments')&&<NavLink to="/admin/fitness" onClick={()=>setOpen(false)}><Clock3 size={18}/><span className="admin-nav-text">Agenda e horários</span></NavLink>}</div>}
-          {business?.profile&&segment.id!=='fitness'&&['clients','appointments','creator','training','nutrition'].some(code=>moduleIsActive(business,code as 'clients'|'appointments'|'creator'|'training'|'nutrition'))&&!membership?.limitedAccess&&<div className="admin-nav__group"><span className="admin-nav__label">Rotina do negócio</span><NavLink to="/admin/operacao" onClick={()=>setOpen(false)}><LayoutDashboard size={18}/><span className="admin-nav-text">{getBusinessSegment(business.profile.primary_segment).adminTitle}</span></NavLink></div>}
-          {(isPrintingOffice?printingNavSections:navSections).map((section) => {
+          {!fitnessOffice&&segment.id==='fitness'&&!membership?.limitedAccess&&business?.profile&&['clients','training','appointments'].some(code=>moduleIsActive(business,code as 'clients'|'training'|'appointments'))&&<div className="admin-nav__group"><span className="admin-nav__label">Academia</span>{moduleIsActive(business,'clients')&&<NavLink to="/admin/operacao?tab=clients" onClick={()=>setOpen(false)}><LayoutDashboard size={18}/><span className="admin-nav-text">Alunos</span></NavLink>}{moduleIsActive(business,'training')&&<NavLink to="/admin/fitness#treinos" onClick={()=>setOpen(false)}><Boxes size={18}/><span className="admin-nav-text">Treinos</span></NavLink>}{moduleIsActive(business,'appointments')&&<NavLink to="/admin/fitness" onClick={()=>setOpen(false)}><Clock3 size={18}/><span className="admin-nav-text">Agenda e horários</span></NavLink>}</div>}
+          {!fitnessOffice&&business?.profile&&segment.id!=='fitness'&&['clients','appointments','creator','training','nutrition'].some(code=>moduleIsActive(business,code as 'clients'|'appointments'|'creator'|'training'|'nutrition'))&&!membership?.limitedAccess&&<div className="admin-nav__group"><span className="admin-nav__label">Rotina do negócio</span><NavLink to="/admin/operacao" onClick={()=>setOpen(false)}><LayoutDashboard size={18}/><span className="admin-nav-text">{getBusinessSegment(business.profile.primary_segment).adminTitle}</span></NavLink></div>}
+          {(fitnessOffice?officeSections:isPrintingOffice?printingNavSections:navSections).map((section) => {
             const preparationNavAllowed = new Set(['/admin','/admin/primeiros-passos','/admin/produtos','/admin/estoque','/admin/categorias','/admin/entregas','/admin/configuracoes','/admin/negocio']);
             const deliverySegments = ['food', 'confectionery', 'retail', 'printing3d', 'rentals', 'florist'];
             const items = section.items.filter((item) => (!item.requiresFeature || planHasFeature(planUsage.plan, item.requiresFeature))
@@ -229,7 +239,7 @@ export default function AdminLayout() {
             const links = items.map(({ to, label, icon: Icon, end }) => {
               const itemLabel = !isPrintingOffice && to === '/admin/produtos' ? 'Catálogo' : label;
               const isSettingsLink = to.startsWith('/admin/configuracoes');
-              return <NavLink key={to} to={to} end={end} className={isSettingsLink ? () => location.pathname === '/admin/configuracoes' && (to.includes('#') ? location.hash === '#settings-pix' : location.hash !== '#settings-pix') ? 'active' : '' : undefined} title={itemLabel} aria-label={itemLabel} onClick={() => setOpen(false)}><Icon size={18} /><span className="admin-nav-text">{itemLabel}</span></NavLink>;
+              return <NavLink key={to} to={to} end={end} className={fitnessOffice ? ()=>location.pathname===to?'active':'' : isSettingsLink ? () => location.pathname === '/admin/configuracoes' && (to.includes('#') ? location.hash === '#settings-pix' : location.hash !== '#settings-pix') ? 'active' : '' : undefined} title={itemLabel} aria-label={itemLabel} onClick={() => setOpen(false)}><Icon size={18} /><span className="admin-nav-text">{itemLabel}</span></NavLink>;
             });
             if (section.label === 'Mais ferramentas') return (
               <details className="admin-nav-more" key={section.label} open={sidebarCollapsed || items.some(item => location.pathname.startsWith(item.to))}>
@@ -282,14 +292,14 @@ export default function AdminLayout() {
           </div>
         </header>
         {membership?.approvalStatus === 'pending' && <div className={`self-service-approval-banner ${membership.limitedAccess?'is-limited':'is-trial'}`}><ShieldCheck size={18}/><div><strong>{membership.limitedAccess?'Cadastro em preparação':'Cadastro em análise'}</strong><span>{membership.limitedAccess?'Você pode configurar cardápio, identidade, entregas e configurações. Pedidos, Analytics, Financeiro, cobrança e a vitrine ficam bloqueados até a aprovação do Admin Master.':'Seu Demo está disponível enquanto o Admin Master revisa o cadastro.'}</span></div></div>}
-        <main id="admin-main" tabIndex={-1} className="admin-page"><PwaAccessCard role="admin" scope={`${user?.id||''}:${membership?.storeId||''}`} name={settings.name||'VendeWeb Admin'} notifications={settings.notificationsDesktopEnabled}/><div key={`${location.pathname}:${membership?.storeId || 'none'}`}><Outlet /></div></main>
+        <main id="admin-main" tabIndex={-1} className="admin-page"><div hidden={fitnessOffice}><PwaAccessCard role="admin" scope={`${user?.id||''}:${membership?.storeId||''}`} name={settings.name||'VendeWeb Admin'} notifications={settings.notificationsDesktopEnabled}/></div><FitnessOfficeGate business={business} loading={businessLoading}><div key={`${location.pathname}:${membership?.storeId || 'none'}`}><Outlet /></div></FitnessOfficeGate></main>
       </section>
       {isPrintingOffice&&<nav className="p3-mobile-dock" aria-label="Acesso rápido da oficina"><Link to="/admin" aria-current={location.pathname==='/admin'?'page':undefined}><LayoutDashboard size={20}/><span>Oficina</span></Link><Link to="/admin/pedidos" aria-current={location.pathname==='/admin/pedidos'?'page':undefined}><ShoppingBag size={20}/><span>Pedidos</span></Link><Link to="/admin/impressao-3d/producao" aria-current={location.pathname.includes('/producao')?'page':undefined}><Printer size={20}/><span>Produção</span></Link><Link to="/admin/estoque" aria-current={location.pathname==='/admin/estoque'?'page':undefined}><Layers3 size={20}/><span>Materiais</span></Link><button onClick={()=>setOpen(true)} aria-label="Menu completo da oficina" aria-expanded={open}><Menu size={20}/><span>Menu</span></button></nav>}
       {showFitnessDock && <nav className="fitness-mobile-dock" aria-label="Atalhos Fitness">
-        <Link to="/admin" aria-current={location.pathname === '/admin' ? 'page' : undefined}><LayoutDashboard size={20} aria-hidden="true"/><span>Início</span></Link>
-        {moduleIsActive(business,'clients')&&<Link to="/admin/operacao?tab=clients" aria-current={location.pathname === '/admin/operacao' && new URLSearchParams(location.search).get('tab') === 'clients' ? 'page' : undefined}><Users size={20} aria-hidden="true"/><span>Alunos</span></Link>}
-        {moduleIsActive(business,'training')&&<Link to="/admin/fitness#treinos" aria-current={location.pathname === '/admin/fitness' && location.hash === '#treinos' ? 'page' : undefined}><Dumbbell size={20} aria-hidden="true"/><span>Treinos</span></Link>}
-        {moduleIsActive(business,'appointments')&&<Link to="/admin/fitness#agenda-fitness" aria-current={location.pathname === '/admin/fitness' && (location.hash === '#agenda-fitness' || !location.hash) ? 'page' : undefined}><Clock3 size={20} aria-hidden="true"/><span>Agenda</span></Link>}
+        <Link to="/admin" aria-current={location.pathname === '/admin' ? 'page' : undefined}><LayoutDashboard size={20} aria-hidden="true"/><span>Hoje</span></Link>
+        {moduleIsActive(business,'clients')&&<Link to={officePaths.people} aria-current={location.pathname === officePaths.people ? 'page' : undefined}><Users size={20} aria-hidden="true"/><span>Alunos</span></Link>}
+        {['owner','admin'].includes(membership?.role||'')&&<Link to={officePaths.finance} aria-current={location.pathname === officePaths.finance ? 'page' : undefined}><WalletCards size={20} aria-hidden="true"/><span>Financeiro</span></Link>}
+        {moduleIsActive(business,'appointments')&&<Link to={officePaths.agenda} aria-current={location.pathname === officePaths.agenda ? 'page' : undefined}><Clock3 size={20} aria-hidden="true"/><span>Agenda</span></Link>}
         <button type="button" onClick={()=>setOpen(true)} aria-label="Menu completo" aria-expanded={open} aria-controls="admin-sidebar"><Menu size={20} aria-hidden="true"/><span>Menu</span></button>
       </nav>}
       {location.pathname!=='/admin/ia'&&<PlatformHelpButton assistant={!membership?.limitedAccess && !membership?.mustChangePassword} />}

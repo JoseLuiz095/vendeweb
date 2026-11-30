@@ -36,9 +36,9 @@ export function FitnessAssessments({store,token,student,kind='training',onDraftC
  </section>;
 }
 
-export function FitnessProfessionalFollowup({store,kind='training'}:{store:string;kind?:'training'|'nutrition'}){
+export function FitnessProfessionalFollowup({store,kind='training',initialTab='evolution'}:{store:string;kind?:'training'|'nutrition';initialTab?:'evolution'|'assessment'}){
  const [hasDraft,setHasDraft]=useState(false);
- const [students,setStudents]=useState<AuthorizedStudent[]>([]),[student,setStudent]=useState(''),[error,setError]=useState(''),[loading,setLoading]=useState(true),[tab,setTab]=useState<'evolution'|'assessment'>('evolution');
+ const [students,setStudents]=useState<AuthorizedStudent[]>([]),[student,setStudent]=useState(''),[error,setError]=useState(''),[loading,setLoading]=useState(true),[tab,setTab]=useState<'evolution'|'assessment'>(initialTab);
  useEffect(()=>{let live=true;setLoading(true);setStudents([]);setStudent('');setHasDraft(false);setError('');void professionalApi.authorizedStudents(store).then(rows=>{if(live)setStudents(rows.filter(s=>s.purpose===kind))}).catch(e=>{if(live)setError(e.message)}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[store,kind]);
  const selected=students.find(s=>s.student_user_id===student);
  return <section className="fitness-followup"><h2>{kind==='nutrition'?'Pacientes e avaliações':'Alunos e acompanhamento'}</h2>{loading?<p role="status">Consultando autorizações…</p>:error?<p role="alert">{error}</p>:!students.length?<p>Nenhum aluno autorizou este perfil. A autorização é concedida pelo próprio aluno em Perfil e avisos.</p>:<label>Aluno autorizado<select value={student} onChange={e=>{if(!hasDraft||window.confirm('Descartar a avaliação não salva e trocar de aluno?')){setHasDraft(false);setStudent(e.target.value)}}}><option value="">Selecione</option>{students.map(s=><option key={s.student_user_id} value={s.student_user_id}>{s.name}</option>)}</select></label>}
