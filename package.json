@@ -62,7 +62,8 @@
     "qa:quick-purchase": "npm --prefix qa run test:quick-purchase",
     "test:payment-links": "node --test scripts/order-payment-handler-test.mjs",
     "qa:payment-links": "npm --prefix qa run test:payment-links",
-    "test:fitness-reconcile": "FITNESS_RECONCILE=1 node scripts/fitness-db-test.mjs"
+    "test:fitness-reconcile": "FITNESS_RECONCILE=1 node scripts/fitness-db-test.mjs",
+    "test:printing-office": "node --test scripts/printing-office-test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.112.4",

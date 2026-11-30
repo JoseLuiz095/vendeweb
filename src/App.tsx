@@ -7,6 +7,7 @@ import { useAuth } from './contexts/AuthContext';
 import { LoadingState } from './components/ui/AsyncState';
 import { canonicalPlatformRedirect, hasOriginBoundAuthCallback, hasOriginBoundShoppingState, isOriginBoundShoppingPath } from './lib/brand';
 
+const PrintingAdminRoute=lazy(()=>import('./printing/PrintingAdminRoute'));
 const Analytics=lazy(()=>import('./pages/admin/Analytics'));
 const Finance=lazy(()=>import('./pages/admin/Finance'));
 const CategoriesAdmin=lazy(()=>import('./pages/admin/Categories'));
@@ -130,21 +131,24 @@ export default function App() {
     <Route path="/admin/redefinir-senha" element={<ResetPassword />} />
     <Route element={<ProtectedAdmin />}>
       <Route path="/admin/primeiro-acesso" element={<FirstAccessPassword />} />
-      <Route path="/admin" element={<Dashboard />} />
+      <Route path="/admin" element={<PrintingAdminRoute section="overview"><Dashboard /></PrintingAdminRoute>} />
       <Route path="/admin/primeiros-passos" element={<Onboarding />} />
       <Route path="/admin/analytics" element={<Analytics />} />
-      <Route path="/admin/financeiro" element={<Finance />} />
-      <Route path="/admin/produtos" element={<ProductsAdmin />} />
-      <Route path="/admin/estoque" element={<InventoryWorkspace />} />
+      <Route path="/admin/financeiro" element={<PrintingAdminRoute section="finance"><Finance /></PrintingAdminRoute>} />
+      <Route path="/admin/produtos" element={<PrintingAdminRoute section="catalog"><ProductsAdmin /></PrintingAdminRoute>} />
+      <Route path="/admin/estoque" element={<PrintingAdminRoute section="materials"><InventoryWorkspace /></PrintingAdminRoute>} />
       <Route path="/admin/estoque-locais" element={<LegacyStockLocations />} />
       <Route path="/admin/produtos/novo" element={<ProductForm />} />
       <Route path="/admin/produtos/:id" element={<ProductForm />} />
       <Route path="/admin/categorias" element={<CategoriesAdmin />} />
-      <Route path="/admin/pedidos" element={<OrdersAdmin />} />
+      <Route path="/admin/pedidos" element={<PrintingAdminRoute section="orders"><OrdersAdmin /></PrintingAdminRoute>} />
       <Route path="/admin/entregas" element={<DeliveryZonesAdmin />} />
       <Route path="/admin/configuracoes" element={<SettingsAdmin />} />
       <Route path="/admin/vendas-presenciais" element={<CounterSales />} />
       <Route path="/admin/plano" element={<AdminPlan />} />
+      <Route path="/admin/impressao-3d/orcamentos" element={<PrintingAdminRoute section="quotes"/>}/>
+      <Route path="/admin/impressao-3d/producao" element={<PrintingAdminRoute section="production"/>}/>
+      <Route path="/admin/impressao-3d/custos" element={<PrintingAdminRoute section="costs"/>}/>
       <Route path="/admin/modulos" element={<ModulesPage />} />
       <Route path="/admin/negocio" element={<BusinessModules />} />
       <Route path="/admin/operacao" element={<BusinessOperations />} />

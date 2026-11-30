@@ -4,7 +4,7 @@ import { mockBackend, STORE } from './fixtures';
 const material='d0000000-0000-4000-8000-000000000001',second='d0000000-0000-4000-8000-000000000002';
 const id='e0000000-0000-4000-8000-000000000001';
 const plan={hours:1,time_basis:'piece',materials:[{inventory_item_id:material,quantity:20,unit:'g',basis:'piece'}]};
-async function setup(page:Page,segment='printing3d') {
+async function setup(page:Page,segment='printing3d',section='production') {
   await mockBackend(page,{auth:true,enabled:true});
   const writes:any[]=[];
   const jobs:any[]=[{id,description:'Chaveiros em PLA',quantity:3,plan,status:'waiting',revision:0,agreed_total_cents:7500,quote_snapshot:{base_cents:1200},order_id:null}];
@@ -21,7 +21,7 @@ async function setup(page:Page,segment='printing3d') {
     if(body.p_action==='retry')jobs.push({...jobs[0],id:'retry',status:'waiting',revision:0,retry_of:jobs[0].id});
     await r.fulfill({json:{id:d.id||'created'}});
   });
-  await page.goto('/admin/modulos?tab=custom');
+  await page.goto(segment==='printing3d'?section==='production'?'/admin/impressao-3d/producao':section==='materials'?'/admin/estoque':'/admin/impressao-3d/orcamentos':'/admin/modulos?tab=custom');
   return {writes,jobs};
 }
 
@@ -55,15 +55,15 @@ for(const width of [320,390,768,1366]) test(`produção e consumo responsivos em
   await form.getByRole('button',{name:'Confirmar correção'}).click();
   await expect(form).toHaveCount(0);
   expect(writes.filter(w=>w.p_action==='correct')).toHaveLength(1);
-  await page.getByRole('button',{name:'Ver histórico'}).click();
+  await page.getByRole('button',{name:'Conferir consumo e histórico'}).click();
   await expect(page.getByRole('region',{name:'Histórico de consumo'})).toContainText('Pesagem conferida');
   await expect(page.getByRole('region',{name:'Histórico de consumo'})).toContainText('Registro inicial');
   expect(errors).toEqual([]);
 });
 
 test('orçamento e calculadora aproveitam previsão por peça',async({page})=>{
-  const {writes}=await setup(page);
-  await page.getByText('Cadastrar orçamento',{exact:true}).click();
+  const {writes}=await setup(page,'printing3d','quotes');
+  await page.getByRole('button',{name:'Novo orçamento',exact:true}).click();
   await page.getByText('Calcular preço sugerido (opcional)',{exact:true}).click();
   await page.getByRole('button',{name:'Usar no orçamento'}).click();
   await page.getByLabel('Cliente ou empresa').fill('Cliente fictício');
@@ -112,7 +112,8 @@ test('reutilização copia parâmetros sem contatos, prazo ou observações do c
 });
 
 test('compras planejadas exigem confirmação de recebimento separada',async({page})=>{
- const {writes}=await setup(page);
+ const {writes}=await setup(page,'printing3d','materials');
+ await page.getByRole('button',{name:'Compras e recebimentos',exact:true}).click();
  await page.getByText('Planejar compra de materiais',{exact:true}).click();
  const section=page.getByRole('region',{name:'Compra de materiais'});
  await section.getByRole('combobox',{name:'Insumo da compra'}).selectOption(material);
@@ -138,4 +139,14 @@ test('fila encontra trabalhos e filtra pendências sem alterar estoque',async({p
   await expect(page.getByText('Suporte personalizado')).toBeVisible();
   await expect(page.getByText('Chaveiros em PLA')).toHaveCount(0);
   expect(writes).toHaveLength(0);
+});
+
+
+test('menu principal e destinos reais apresentam a oficina de impressão 3D',async({page})=>{
+ await setup(page);
+ const navigation=page.getByRole('navigation',{name:'Navegação do negócio'});
+ await navigation.getByRole('link',{name:'Mesa de trabalho',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Sua oficina, pronta para o dia',exact:true})).toBeVisible();
+ await navigation.getByRole('link',{name:'Catálogo de peças',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Uma vitrine organizada para vender',exact:true})).toBeVisible();
 });

@@ -1,0 +1,33 @@
+import {createRoot} from 'react-dom/client';
+import {MemoryRouter,Route,Routes} from 'react-router-dom';
+import {FixtureStore,STORE} from './printing-office-store';
+import {ToastProvider} from '../src/contexts/ToastContext';
+import AdminLayout from '../src/layouts/AdminLayout';
+import PrintingAdminRoute from '../src/printing/PrintingAdminRoute';
+import {businessApi} from '../src/platform/api';
+import {printingApi} from '../src/modules/printing3d';
+import {modulesApi} from '../src/modules/api';
+import {financeApi} from '../src/services/financeApi';
+import {inventoryApi} from '../src/services/inventoryApi';
+import {billingApi} from '../src/services/billingApi';
+import {dashboardApi} from '../src/services/dashboardApi';
+import {defaultPrintCosts} from '../src/modules/calculator';
+import '../src/styles.css';
+import '../src/printing/printing-office.css';
+const item={id:'mat1',storeId:STORE,name:'PLA branco · 1,75 mm',unit:'g',itemType:'other',kind:'material',currentQuantity:650,quantity:650,averageUnitCost:.09,reorderPoint:150,minimumQuantity:150,active:true,lowStockAlertEnabled:true,createdAt:'2026-11-29',updatedAt:'2026-11-29'};
+const plan={hours:3,time_basis:'batch',materials:[{inventory_item_id:'mat1',quantity:120,unit:'g',basis:'batch'}]};
+let jobs:any[]=[{id:'j1',description:'Organizadores de mesa · lote 12',quantity:12,plan,status:'waiting',revision:0,classification:'catalog',product_id:'p1',agreed_total_cents:54000,quote_snapshot:{base_cents:1800}},
+ {id:'j2',description:'Luminária Lua · 18 cm',quantity:1,plan,status:'printing',revision:0,classification:'custom',request_id:'r1',agreed_total_cents:9500,quote_snapshot:{base_cents:4000}},
+ {id:'j3',description:'Suporte de ferramentas',quantity:1,plan,status:'interrupted',revision:1,classification:'private',agreed_total_cents:null,quote_snapshot:null}];
+let requests:any[]=[{id:'r1',store_id:STORE,organization_id:'org',customer_name:'Rafael Lima',customer_phone:'11999999999',quantity:1,size:'18 cm',material:'PLA',color:'Branco',notes:'Uma luminária com textura da Lua para presentear.',due_at:'2026-12-03T12:00:00Z',status:'quote',final_cents:null,quote:null},{id:'r2',store_id:STORE,organization_id:'org',customer_name:'Clara Alves',customer_phone:'11999999999',quantity:25,size:'5 cm',material:'PLA',color:'Azul',notes:'Chaveiros com o nome da empresa e um furo para argola.',due_at:'2026-12-06T12:00:00Z',status:'artwork_whatsapp',final_cents:1200,quote:null}];
+let ledger:any[]=[{id:'e1',storeId:STORE,direction:'income',source:'order',description:'Pedido #1041 · Luminária Lua',amount:95,occurredOn:new Date().toLocaleDateString('en-CA'),status:'paid',documentType:'none'},{id:'e2',storeId:STORE,direction:'expense',source:'purchase',description:'Compra de PLA branco',amount:89.9,occurredOn:new Date().toLocaleDateString('en-CA'),status:'paid',documentType:'none'},{id:'e3',storeId:STORE,direction:'expense',source:'manual',description:'Manutenção da impressora',amount:35,occurredOn:new Date().toLocaleDateString('en-CA'),status:'pending',documentType:'none'}];
+const settings={store_id:STORE,organization_id:'org',custom_enabled:true,events_enabled:false,combos_enabled:false,rentals_enabled:false,max_quantity:100000,lead_hours:24,urgency_bps:0};
+window.fetch=async()=>Response.json({});
+Object.assign(businessApi,{status:async()=>({profile:{store_id:STORE,primary_segment:'printing3d'},legacy:false,modules:[{code:'custom',effective:true}]})});
+Object.assign(billingApi,{getOverview:async()=>({subscription:{billingState:'complimentary',billingMode:'complimentary',status:'active',billingAmount:0},currentPlan:{name:'Profissional'}})});
+Object.assign(dashboardApi,{getMetrics:async()=>({receivedToday:155,pendingAmount:90})});
+Object.assign(modulesApi,{settings:async()=>settings,customs:async()=>structuredClone(requests),files:async()=>[],command:async(_s:string,_a:string,d:any)=>{requests=[...requests,{...d,id:crypto.randomUUID()}];return{id:'new'};}});
+Object.assign(inventoryApi,{listLowStock:async()=>[],createItem:async(d:any)=>({...d,id:'newmat'})});
+Object.assign(printingApi,{load:async()=>({items:[item],jobs:structuredClone(jobs),orders:[{id:'o1',order_number:1042,status:'received'}],products:[{id:'p1',name:'Organizador de mesa'}],purchases:[],purchaseItems:[],costDefaults:defaultPrintCosts,workflowAvailable:true}),command:async(_s:string,a:string,d:any)=>{if(a==='start')jobs=jobs.map(j=>j.id===d.id?{...j,status:'printing',revision:j.revision+1}:j);return{id:d.id||crypto.randomUUID()};},records:async()=>[]});
+Object.assign(financeApi,{listAllEntries:async()=>structuredClone(ledger),listCategories:async()=>[],saveEntry:async(d:any)=>{const result={...d,id:d.id||crypto.randomUUID(),source:'manual',createdAt:new Date().toISOString()};ledger=d.id?ledger.map(e=>e.id===d.id?result:e):[...ledger,result];return result;}});
+createRoot(document.getElementById('root')!).render(<MemoryRouter initialEntries={['/admin']}><FixtureStore><ToastProvider><Routes><Route element={<AdminLayout/>}>{[['/admin','overview'],['/admin/pedidos','orders'],['/admin/produtos','catalog'],['/admin/estoque','materials'],['/admin/financeiro','finance'],['/admin/impressao-3d/orcamentos','quotes'],['/admin/impressao-3d/producao','production'],['/admin/impressao-3d/custos','costs']].map(([path,section])=><Route key={path} path={path} element={<PrintingAdminRoute section={section as any}/>}/>)}<Route path="*" element={<p>Ficha avançada existente · esta prévia usa dados fictícios.</p>}/></Route></Routes></ToastProvider></FixtureStore></MemoryRouter>);
