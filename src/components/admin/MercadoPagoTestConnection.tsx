@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { completeMercadoPagoTest, disconnectMercadoPagoTest, mercadoPagoTestStatus, startMercadoPagoTest, type MercadoPagoCallback } from '../../services/mercadoPagoTestApi';
+import { completeMercadoPagoTest, completeMercadoPagoDiagnostic, startMercadoPagoDiagnostic, disconnectMercadoPagoTest, mercadoPagoTestStatus, startMercadoPagoTest, type MercadoPagoCallback } from '../../services/mercadoPagoTestApi';
 import { MercadoPagoIsolatedPixPilot } from './MercadoPagoIsolatedPixPilot';
 import { MercadoPagoIsolatedCardPilot } from './MercadoPagoIsolatedCardPilot';
 
@@ -9,7 +9,7 @@ export function MercadoPagoTestConnection({ storeId, canManage, callback }: { st
   const [busy, setBusy] = useState(false);
   const scope = useRef(storeId);
   scope.current = storeId;
-  const completion = useRef<{ storeId: string; promise: Promise<void> } | null>(null);
+  const completion = useRef<{ storeId: string; promise: Promise<string> } | null>(null);
   useEffect(() => { scope.current = storeId; return () => { scope.current = ''; }; }, [storeId]);
 
   useEffect(() => {
@@ -20,28 +20,33 @@ export function MercadoPagoTestConnection({ storeId, canManage, callback }: { st
       try {
         if (callback) {
           if ('error' in callback) throw new Error('Autorização não concluída. Inicie a conexão novamente.');
-          if (!completion.current) completion.current = { storeId, promise: completeMercadoPagoTest(storeId, callback) };
+          if (!completion.current) completion.current = { storeId, promise: /^D_[A-Za-z0-9_-]{43}$/.test(callback.state) ? completeMercadoPagoDiagnostic(storeId, callback) : completeMercadoPagoTest(storeId, callback).then(()=> 'Conta de teste conectada. Isso ainda não habilita pagamentos reais.') };
           if (completion.current.storeId !== storeId) throw new Error('A loja selecionada mudou.');
-          await completion.current.promise;
-          if (active) setMessage('Conta de teste conectada. Isso ainda não habilita pagamentos reais.');
+          const message = await completion.current.promise;
+          if (active) setMessage(message);
         }
         const result = await mercadoPagoTestStatus(storeId);
         if (active) setStatus(result.connected ? 'connected' : 'disconnected');
       } catch {
-        if (active) { setStatus('unavailable'); setMessage('Não foi possível confirmar a conexão de teste. Tente novamente.'); }
+        const diagnosticCallback = callback && !('error' in callback) && /^D_[A-Za-z0-9_-]{43}$/.test(callback.state);
+        if (diagnosticCallback) {
+          try { const result = await mercadoPagoTestStatus(storeId); if (active) setStatus(result.connected ? 'connected' : 'disconnected'); }
+          catch { if (active) setStatus('unavailable'); }
+          if (active) setMessage('Resultado da comparação não confirmado. A consulta não envia pagamentos; tente verificar novamente.');
+        } else if (active) { setStatus('unavailable'); setMessage('Não foi possível confirmar a conexão de teste. Tente novamente.'); }
       }
     })();
     return () => { active = false; };
   }, [storeId, canManage, callback]);
 
-  const act = async (action: 'connect' | 'disconnect' | 'retry') => {
+  const act = async (action: 'connect' | 'disconnect' | 'retry' | 'diagnostic') => {
     if (busy) return;
     if (action === 'disconnect' && !window.confirm('Desconectar esta conta de teste?')) return;
     const requestedStore = storeId;
     setBusy(true); setMessage('');
     try {
-      if (action === 'connect') {
-        const url = await startMercadoPagoTest(requestedStore);
+      if (action === 'connect' || action === 'diagnostic') {
+        const url = action === 'diagnostic' ? await startMercadoPagoDiagnostic(requestedStore) : await startMercadoPagoTest(requestedStore);
         if (scope.current === requestedStore) window.location.assign(url);
         return;
       }
@@ -59,6 +64,7 @@ export function MercadoPagoTestConnection({ storeId, canManage, callback }: { st
       <span role="status">{status === 'loading' ? 'Consultando conexão…' : status === 'connected' ? 'Conta de teste conectada' : status === 'disconnected' ? 'Conta de teste não conectada' : 'Não foi possível verificar a conexão'}</span>
       {message && <small role="status">{message}</small>}
       {status !== 'loading' && <div>{status === 'connected' ? <button type="button" className="secondary-button" disabled={busy} onClick={() => void act('disconnect')}>Desconectar conta de teste</button> : status === 'disconnected' ? <button type="button" className="secondary-button" disabled={busy} onClick={() => void act('connect')}>Conectar conta de teste</button> : <button type="button" className="secondary-button" disabled={busy} onClick={() => void act('retry')}>Tentar novamente</button>}</div>}
+      {status === 'connected' && import.meta.env.VITE_MERCADO_PAGO_OAUTH_DIAGNOSTIC_UI === 'true' && <><small>Consulta de credenciais da conta de teste 3835760583. Não cria cobranças e preserva o vínculo salvo desta loja.</small><button type="button" className="secondary-button" disabled={busy} onClick={() => void act('diagnostic')}>Verificar credenciais da mesma conta de teste</button></>}
       {status === 'connected' && <MercadoPagoIsolatedPixPilot key={`pix-${storeId}`} storeId={storeId}/>}
       {status === 'connected' && <MercadoPagoIsolatedCardPilot key={`card-${storeId}`} storeId={storeId}/>}
     </>}
