@@ -39,6 +39,7 @@ test('Master prioriza pendências e abre a loja indicada pelo dashboard', async 
   await expect(page.getByText('MRR estimado', { exact: true })).toBeVisible();
   await page.locator('summary', { hasText: 'Indicadores e relatórios comerciais' }).click();
   await page.screenshot({ path: testInfo.outputPath('master-dashboard-depois.png'), fullPage: true });
+  await page.locator('summary', { hasText: 'Acompanhamento de lojas e vencimentos' }).click();
   await page.locator('.master-action-list').getByRole('link', { name: /Doce Lua/ }).first().click();
   await expect(page).toHaveURL(/q=Doce/);
   await expect(page.getByLabel('Buscar lojas')).toHaveValue(store.name);
@@ -112,4 +113,21 @@ test('Master diferencia fontes indisponíveis de zero pendências e permite recu
   await warning.getByRole('button',{name:'Tentar novamente'}).click();
   await expect(warning).toHaveCount(0);
   await expect(center.getByRole('link',{name:/^0 pagamento/})).toBeVisible();
+});
+
+
+test('Master encontra ferramentas por assunto sem expor todos os detalhes', async ({ page }) => {
+  await mockBackend(page, { auth: true, master: true });
+  await page.goto('/admin-master');
+  const finder = page.locator('.master-tool-finder');
+  await expect(finder.getByRole('link', { name: /Encontrar uma loja/ })).toBeVisible();
+  await expect(finder.getByRole('link', { name: /Diagnóstico da plataforma/ })).toBeHidden();
+  await finder.getByLabel('Buscar ferramenta').fill('falha');
+  await expect(finder.getByRole('link', { name: /Diagnóstico da plataforma/ })).toBeVisible();
+  await finder.getByLabel('Buscar ferramenta').fill('assunto inexistente');
+  await expect(finder.getByRole('status')).toContainText('Nenhuma ferramenta encontrada');
+  await finder.getByLabel('Buscar ferramenta').clear();
+  await finder.getByText('Ver todas as ferramentas').click();
+  await finder.getByRole('link', { name: /Diagnóstico da plataforma/ }).click();
+  await expect(page).toHaveURL(/admin-master\/diagnostico/);
 });

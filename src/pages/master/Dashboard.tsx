@@ -12,9 +12,23 @@ import { currency } from '../../utils/format';
 import { daysUntilBillingDate } from '../../utils/billingStatus';
 
 const daysUntil=(value?:string)=>value?Math.ceil((new Date(value).getTime()-Date.now())/86_400_000):Number.POSITIVE_INFINITY;
+const masterTools = [
+  { label: 'Encontrar uma loja', description: 'Consulte dados, acesso e assinatura.', to: '/admin-master/lojas', keywords: 'buscar loja cliente suporte cadastro' },
+  { label: 'Analisar solicitações', description: 'Revise os pedidos de cadastro.', to: '/admin-master/solicitacoes', keywords: 'cadastro aprovação novos clientes' },
+  { label: 'Conferir pagamentos', description: 'Revise comprovantes e alterações de plano.', to: '/admin-master/pagamentos', keywords: 'financeiro pix cobrança assinatura mensalidade' },
+  { label: 'Diagnóstico da plataforma', description: 'Consulte o histórico de eventos e falhas.', to: '/admin-master/diagnostico', keywords: 'erro falha suporte evento' },
+  { label: 'Indicadores das lojas', description: 'Acompanhe a atividade dos negócios.', to: '/admin-master/indicadores', keywords: 'estatística relatório métricas' },
+  { label: 'Gerenciar planos', description: 'Consulte e configure os planos.', to: '/admin-master/planos', keywords: 'preço assinatura comercial' },
+  { label: 'Segmentos e permissões', description: 'Revise recursos autorizados por loja.', to: '/admin-master/segmentos', keywords: 'módulos liberar recurso acesso segmento' },
+  { label: 'Módulos opcionais', description: 'Acesse os módulos da plataforma.', to: '/admin-master/modulos', keywords: 'ferramentas recursos adicionais' },
+  { label: 'Central de IA', description: 'Consulte as configurações de IA.', to: '/admin-master/ia', keywords: 'inteligência artificial histórico' },
+  { label: 'Ambiente de demonstração', description: 'Acesse as ferramentas de demonstração.', to: '/admin-master/demonstracao', keywords: 'demo teste homologação' },
+];
+const normalizeSearch=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 const trialExpired=(value?:string)=>Boolean(value)&&new Date(value as string).getTime()<=Date.now();
 
 export default function MasterDashboard(){
+  const[toolSearch,setToolSearch]=useState('');
   const[stats,setStats]=useState<PlatformDashboardStats|null>(null);
   const[stores,setStores]=useState<PlatformStoreSummary[]>([]);
   const[settings,setSettings]=useState<PlatformSettings>(DEFAULT_PLATFORM_SETTINGS);
@@ -81,6 +95,15 @@ export default function MasterDashboard(){
       </div>
     </section>
 
+    <section className="admin-card master-tool-finder" aria-labelledby="master-tools-title">
+      <div><h2 id="master-tools-title">Encontre uma ferramenta</h2><p>Busque pelo que precisa fazer ou use um atalho.</p></div>
+      <label htmlFor="master-tool-search">Buscar ferramenta</label>
+      <input id="master-tool-search" type="search" value={toolSearch} onChange={event=>setToolSearch(event.target.value)} placeholder="Ex.: loja, pagamento ou suporte" />
+      <div className="master-tool-links">{masterTools.filter(tool=>!toolSearch.trim() ? ['/admin-master/lojas','/admin-master/solicitacoes','/admin-master/pagamentos'].includes(tool.to) : normalizeSearch(`${tool.label} ${tool.description} ${tool.keywords}`).includes(normalizeSearch(toolSearch))).map(tool=><Link key={tool.to} to={tool.to}><strong>{tool.label}</strong><span>{tool.description}</span></Link>)}</div>
+      {toolSearch.trim() && !masterTools.some(tool=>normalizeSearch(`${tool.label} ${tool.description} ${tool.keywords}`).includes(normalizeSearch(toolSearch))) && <p role="status">Nenhuma ferramenta encontrada. Tente outro termo.</p>}
+      {!toolSearch.trim() && <details className="master-tool-more"><summary>Ver todas as ferramentas</summary><div className="master-tool-links">{masterTools.filter(tool=>!['/admin-master/lojas','/admin-master/solicitacoes','/admin-master/pagamentos'].includes(tool.to)).map(tool=><Link key={tool.to} to={tool.to}><strong>{tool.label}</strong><span>{tool.description}</span></Link>)}</div></details>}
+    </section>
+
     <details className="operational-details master-report-details"><summary>Indicadores e relatórios comerciais</summary>
     <div className="stat-grid master-stat-grid">{cards.map(({label,value,icon:Icon})=><article className="stat-card" key={label}><div className="stat-icon"><Icon size={20}/></div><span>{label}</span><strong>{value}</strong></article>)}</div>
     <div className="master-commercial-grid">
@@ -92,12 +115,15 @@ export default function MasterDashboard(){
 
     {trialWarnings.length>0&&<section className="admin-card master-trial-alerts"><div className="admin-card__header"><div><span className="eyebrow">OPORTUNIDADE DE CONVERSÃO</span><h2>Demonstrações próximas do vencimento</h2></div><AlertTriangle size={23}/></div><p>Priorize contato comercial antes do encerramento automático. O aviso considera os {settings.demoWarningDays} dias definidos na plataforma.</p><div className="trial-alert-list">{trialWarnings.map((store)=>{const days=daysUntil(store.expiresAt);return <Link key={store.id} to={`/admin-master/lojas?q=${encodeURIComponent(store.name)}`}><div><strong>{store.name}</strong><span>{store.ownerEmail||'Responsável sem e-mail'} · {store.activeProductCount} produtos ativos</span></div><b>{days===0?'Vence hoje':days===1?'Vence amanhã':`${days} dias`}</b></Link>})}</div></section>}
 
+    <details className="operational-details master-followup-details"><summary>Acompanhamento de lojas e vencimentos</summary>
     {introductoryStores.length>0&&<section className="admin-card master-intro-summary"><div className="admin-card__header"><div><span className="eyebrow">ACORDOS DE ENTRADA</span><h2>Cortesias em andamento</h2><p>{introductoryStores.length} {introductoryStores.length===1?'loja usa':'lojas usam'} o plano sem mensalidade até a data combinada. A receita começa no primeiro vencimento.</p></div><Gift size={23}/></div><div className="master-action-list">{introductoryStores.slice(0,8).map(store=><Link key={store.id} to={`/admin-master/lojas?q=${encodeURIComponent(store.name)}`}><div><strong>{store.name}</strong><span>{currency.format(store.billingAmount||0)}/mês após a cortesia</span></div><b>{new Date(`${store.introFirstChargeOn}T12:00:00`).toLocaleDateString('pt-BR')}</b></Link>)}</div></section>}
 
     <div className="master-commercial-grid">
       <section className="admin-card"><div className="admin-card__header"><div><span className="eyebrow">ONBOARDING</span><h2>Lojas que ainda não publicaram produtos</h2></div><PackageX size={22}/></div>{onboardingPending.length?<div className="master-action-list">{onboardingPending.slice(0,8).map((store)=><Link key={store.id} to={`/admin-master/lojas?q=${encodeURIComponent(store.name)}`}><div><strong>{store.name}</strong><span>{store.ownerEmail||'Responsável sem e-mail'} · {store.planName||'Sem plano'}</span></div><b>0 ativos</b></Link>)}</div>:<p className="analytics-empty">Todas as lojas online possuem pelo menos um produto ativo.</p>}</section>
       <section className="admin-card"><div className="admin-card__header"><div><span className="eyebrow">COBRANÇA</span><h2>Vencimentos nos próximos 7 dias</h2></div><CalendarClock size={22}/></div>{upcomingBilling.length?<div className="master-action-list">{upcomingBilling.slice(0,8).map((store)=><Link key={store.id} to={`/admin-master/lojas?q=${encodeURIComponent(store.name)}`}><div><strong>{store.name}</strong><span>{store.planName||'Plano'} · {currency.format(store.billingAmount||0)}</span></div><b>{(daysUntilBillingDate(store.nextDueDate)??0)===0?'Hoje':`${daysUntilBillingDate(store.nextDueDate)??0}d`}</b></Link>)}</div>:<p className="analytics-empty">Nenhum vencimento cadastrado para os próximos 7 dias.</p>}</section>
     </div>
+
+    </details>
 
     {stats.storesSuspended>0&&<section className="admin-card master-status-note"><AlertTriangle size={20}/><div><strong>{stats.storesSuspended} {stats.storesSuspended===1?'loja suspensa':'lojas suspensas'}</strong><span>Os dados continuam preservados, mas vitrine e painel do cliente permanecem bloqueados até a reativação.</span></div></section>}
   </>;
