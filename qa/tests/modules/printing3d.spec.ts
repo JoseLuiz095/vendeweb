@@ -194,7 +194,7 @@ test('menu principal e destinos reais apresentam a oficina de impressão 3D',asy
  const navigation=page.getByRole('navigation',{name:'Navegação do negócio'});
  await navigation.getByRole('link',{name:'Mesa de trabalho',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Sua oficina, pronta para o dia',exact:true})).toBeVisible();
- await page.getByRole('button',{name:'Mostrar menu completo',exact:true}).click();
+ await navigation.getByRole('button',{name:'Vendas',exact:true}).click();
  await navigation.getByRole('link',{name:'Catálogo de peças',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Uma vitrine organizada para vender',exact:true})).toBeVisible();
 });
