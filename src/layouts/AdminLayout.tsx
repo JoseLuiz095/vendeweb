@@ -21,6 +21,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Rocket,
+  Search,
   Settings,
   ShieldCheck,
   ShoppingBag,
@@ -116,6 +117,18 @@ const printingNavSections: typeof navSections = [
  {label:'Loja e conta',items:[{to:'/admin/configuracoes',label:'Configurações da loja',icon:Settings},{to:'/admin/configuracoes#settings-pix',label:'Recebimentos e Pix',icon:WalletCards},{to:'/admin/plano',label:'Meu plano VendeWeb',icon:BadgeDollarSign}]},
  {label:'Mais ferramentas',items:[{to:'/admin/categorias',label:'Categorias do catálogo',icon:Tags},{to:'/admin/entregas',label:'Áreas de entrega',icon:Truck},{to:'/admin/negocio',label:'Segmento e permissões',icon:ShieldCheck},{to:'/admin/modulos',label:'Recursos avançados',icon:Boxes},{to:'/admin/ia',label:'Central de IA',icon:Sparkles}]}
 ];
+const segmentMenuLabels: Record<string, Record<string,string>> = {
+ food:{'/admin/produtos':'Cardápio','/admin/pedidos':'Pedidos e preparo'},
+ confectionery:{'/admin/produtos':'Doces e encomendas','/admin/pedidos':'Pedidos e encomendas'},
+ retail:{'/admin/produtos':'Produtos','/admin/pedidos':'Vendas e pedidos'},
+ rentals:{'/admin/produtos':'Catálogo para locação','/admin/pedidos':'Pedidos e pagamentos'},
+ services:{'/admin/produtos':'Serviços à venda','/admin/pedidos':'Contratações'},
+ florist:{'/admin/produtos':'Flores e presentes','/admin/pedidos':'Encomendas e entregas'},
+ personal:{'/admin/produtos':'Consultorias e serviços','/admin/pedidos':'Contratações'},
+ nutrition:{'/admin/produtos':'Consultas e pacotes','/admin/pedidos':'Contratações'},
+ creator:{'/admin/produtos':'Produtos e parcerias','/admin/pedidos':'Vendas e contratações'},
+};
+const searchMenuText=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const BILLING_WARNING_DAYS = 7;
 
 export default function AdminLayout() {
@@ -133,6 +146,9 @@ export default function AdminLayout() {
     navigate(location.pathname,{replace:true});
   },[location.pathname,location.search,membership?.storeId,memberships,selectStore,navigate]);
   const [open, setOpen] = useState(false);
+  const [menuSearch, setMenuSearch] = useState('');
+  const [fullMenu, setFullMenu] = useState(false);
+  useEffect(()=>{setMenuSearch('');setFullMenu(false);},[membership?.storeId]);
   const { triggerRef, sidebarRef } = useAdminMobileNavigation(open, setOpen);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [billingOverview, setBillingOverview] = useState<StoreBillingOverview | null>(null);
@@ -221,12 +237,16 @@ export default function AdminLayout() {
           </label>
         )}
 
+        <div className="admin-menu-controls">
+          <label><Search size={16} aria-hidden="true"/><span className="sr-only">Buscar no menu</span><input type="search" aria-label="Buscar no menu" placeholder="Buscar ferramenta…" value={menuSearch} onChange={event=>setMenuSearch(event.target.value)}/></label>
+          <button type="button" aria-pressed={fullMenu} onClick={()=>setFullMenu(value=>!value)}>{fullMenu?'Mostrar menu essencial':'Mostrar menu completo'}</button>
+        </div>
         <nav id="admin-navigation" className="admin-nav" aria-label="Navegação do negócio">
           {business?.profile?.primary_segment==='rentals'&&moduleIsActive(business,'rentals')&&!membership?.limitedAccess&&['owner','admin','manager'].includes(membership?.role||'')&&<div className="admin-nav__group"><span className="admin-nav__label">Locações</span><NavLink to="/admin/modulos?tab=rentals" onClick={()=>setOpen(false)}><Boxes size={18}/><span className="admin-nav-text">Reservas e equipamentos</span></NavLink></div>}
           {!isPrintingOffice&&business?.profile?.primary_segment==='printing3d'&&moduleIsActive(business,'custom')&&!membership?.limitedAccess&&<div className="admin-nav__group"><span className="admin-nav__label">Impressão 3D</span><NavLink to="/admin/modulos?tab=custom" onClick={()=>setOpen(false)}><Boxes size={18}/><span className="admin-nav-text">Orçamentos e personalizados</span></NavLink></div>}
           {!fitnessOffice&&segment.id==='fitness'&&!membership?.limitedAccess&&business?.profile&&['clients','training','appointments'].some(code=>moduleIsActive(business,code as 'clients'|'training'|'appointments'))&&<div className="admin-nav__group"><span className="admin-nav__label">Academia</span>{moduleIsActive(business,'clients')&&<NavLink to="/admin/operacao?tab=clients" onClick={()=>setOpen(false)}><LayoutDashboard size={18}/><span className="admin-nav-text">Alunos</span></NavLink>}{moduleIsActive(business,'training')&&<NavLink to="/admin/fitness#treinos" onClick={()=>setOpen(false)}><Boxes size={18}/><span className="admin-nav-text">Treinos</span></NavLink>}{moduleIsActive(business,'appointments')&&<NavLink to="/admin/fitness" onClick={()=>setOpen(false)}><Clock3 size={18}/><span className="admin-nav-text">Agenda e horários</span></NavLink>}</div>}
-          {!fitnessOffice&&business?.profile&&segment.id!=='fitness'&&['clients','appointments','creator','training','nutrition'].some(code=>moduleIsActive(business,code as 'clients'|'appointments'|'creator'|'training'|'nutrition'))&&!membership?.limitedAccess&&<div className="admin-nav__group"><span className="admin-nav__label">Rotina do negócio</span><NavLink to="/admin/operacao" onClick={()=>setOpen(false)}><LayoutDashboard size={18}/><span className="admin-nav-text">{getBusinessSegment(business.profile.primary_segment).adminTitle}</span></NavLink></div>}
-          {(fitnessOffice?officeSections:isPrintingOffice?printingNavSections:navSections).map((section) => {
+          {!fitnessOffice&&business?.profile&&segment.id!=='fitness'&&['clients','appointments','creator','training','nutrition'].some(code=>moduleIsActive(business,code as 'clients'|'appointments'|'creator'|'training'|'nutrition'))&&!membership?.limitedAccess&&<div className="admin-nav__group"><span className="admin-nav__label">Rotina do negócio</span>{moduleIsActive(business,'appointments')&&<NavLink to="/admin/operacao?tab=appointments" onClick={()=>setOpen(false)} className={()=>location.pathname==='/admin/operacao'&&location.search.includes('tab=appointments')?'active':''}><Clock3 size={18}/><span className="admin-nav-text">Agenda de atendimentos</span></NavLink>}{moduleIsActive(business,'clients')&&<NavLink to="/admin/operacao?tab=clients" onClick={()=>setOpen(false)} className={()=>location.pathname==='/admin/operacao'&&location.search.includes('tab=clients')?'active':''}><Users size={18}/><span className="admin-nav-text">{segment.id==='nutrition'?'Clientes e pacientes':segment.id==='personal'?'Alunos':'Clientes'}</span></NavLink>}{moduleIsActive(business,'creator')&&<NavLink to="/admin/operacao?tab=campaigns" onClick={()=>setOpen(false)}><Sparkles size={18}/><span className="admin-nav-text">Campanhas e parcerias</span></NavLink>}<NavLink to="/admin/operacao" end onClick={()=>setOpen(false)} className={()=>location.pathname==='/admin/operacao'&&!location.search?'active':''}><LayoutDashboard size={18}/><span className="admin-nav-text">Todas as rotinas</span></NavLink></div>}
+          {(fitnessOffice?officeSections:isPrintingOffice?printingNavSections:navSections).map((section, sectionIndex) => {
             const preparationNavAllowed = new Set(['/admin','/admin/primeiros-passos','/admin/produtos','/admin/estoque','/admin/categorias','/admin/entregas','/admin/configuracoes','/admin/negocio']);
             const deliverySegments = ['food', 'confectionery', 'retail', 'printing3d', 'rentals', 'florist'];
             const items = section.items.filter((item) => (!item.requiresFeature || planHasFeature(planUsage.plan, item.requiresFeature))
@@ -235,20 +255,20 @@ export default function AdminLayout() {
               && (!membership?.limitedAccess || preparationNavAllowed.has(item.to.split('#')[0]))
               && (item.to !== '/admin/entregas' || deliverySegments.includes(segment.id))
               && (item.to !== '/admin/estoque' || deliverySegments.includes(segment.id) || products.some((product) => product.trackStock)));
-            if (!items.length) return null;
-            const links = items.map(({ to, label, icon: Icon, end }) => {
-              const itemLabel = !isPrintingOffice && to === '/admin/produtos' ? 'Catálogo' : label;
+            const visibleItems=items.filter(item=>!menuSearch.trim()||searchMenuText(`${item.label} ${segmentMenuLabels[segment.id]?.[item.to]||''} ${section.label}`).includes(searchMenuText(menuSearch.trim())));
+            if (!visibleItems.length) return null;
+            const links = visibleItems.map(({ to, label, icon: Icon, end }) => {
+              const itemLabel = !fitnessOffice && !isPrintingOffice ? segmentMenuLabels[segment.id]?.[to] || label : label;
               const isSettingsLink = to.startsWith('/admin/configuracoes');
               return <NavLink key={to} to={to} end={end} className={fitnessOffice ? ()=>location.pathname===to?'active':'' : isSettingsLink ? () => location.pathname === '/admin/configuracoes' && (to.includes('#') ? location.hash === '#settings-pix' : location.hash !== '#settings-pix') ? 'active' : '' : undefined} title={itemLabel} aria-label={itemLabel} onClick={() => setOpen(false)}><Icon size={18} /><span className="admin-nav-text">{itemLabel}</span></NavLink>;
             });
-            if (section.label === 'Mais ferramentas') return (
-              <details className="admin-nav-more" key={section.label} open={sidebarCollapsed || items.some(item => location.pathname.startsWith(item.to))}>
-                <summary>Mais ferramentas</summary><div className="admin-nav__group">{links}</div>
-              </details>
-            );
-            return <div className="admin-nav__group" key={section.label}>
-              <span className="admin-nav__label">{section.label}</span>{links}
-            </div>;
+            const active=visibleItems.some(item=>item.to.split(/[?#]/)[0]===location.pathname);
+            const expanded=fullMenu||Boolean(menuSearch.trim())||sidebarCollapsed||active;
+            const essential=fitnessOffice ? sectionIndex===0 : isPrintingOffice ? sectionIndex===0 : section.label==='Operação';
+            if(!essential) return <details key={`${section.label}:${location.pathname}:${fullMenu}:${Boolean(menuSearch.trim())}:${sidebarCollapsed}`} className="admin-nav-more" open={expanded}>
+              <summary>{section.label}</summary><div className="admin-nav__group">{links}</div>
+            </details>;
+            return <div className="admin-nav__group" key={section.label}><span className="admin-nav__label">{section.label}</span>{links}</div>;
           })}
         </nav>
 
@@ -263,7 +283,7 @@ export default function AdminLayout() {
       <section className="admin-content">
         <header className="admin-topbar">
           <div className="admin-topbar__context">
-            <span className="eyebrow">{segmentPresentation?segment.label:dataMode === 'demo' ? 'MODO DEMONSTRAÇÃO' : 'SUPABASE ATIVO'}</span>
+            <span className="eyebrow">{segmentPresentation?segment.label:dataMode === 'demo' ? 'MODO DEMONSTRAÇÃO' : segment.label}</span>
             <div className="admin-topbar__meta">
               <strong>Plano {planUsage.plan.name}</strong>
               <span className={`admin-live-status ${storeOnline ? 'is-online' : 'is-offline'}`}><CircleCheckBig size={14} />{storeOnline ? 'Loja online' : 'Loja indisponível'}</span>

@@ -14,7 +14,7 @@ export default function RoutineWorkspace({actions,storeId,storeName,segment}:{ac
  const [pins,setPins]=useState<string[]>(()=>{try{return readWorkspacePins(localStorage.getItem(key));}catch{return [];}});
  const [query,setQuery]=useState(''),[category,setCategory]=useState<WorkspaceCategory>('all'),[onlyPinned,setOnlyPinned]=useState(false),[expanded,setExpanded]=useState(false),[notice,setNotice]=useState('');
  const allowedPins=pins.filter(to=>actions.some(a=>a.to===to));
- const visible=workspaceActions(actions,query,category,allowedPins,onlyPinned),shown=query.trim()||expanded||category!=='all'||onlyPinned?visible:visible.slice(0,6);
+ const visible=workspaceActions(actions,query,category,allowedPins,onlyPinned),shown=query.trim()||expanded||category!=='all'||onlyPinned?visible:visible.slice(0,4);
  const pin=(action:WorkspaceAction)=>{
   const next=allowedPins.includes(action.to)?allowedPins.filter(p=>p!==action.to):[...allowedPins,action.to].slice(-20);
   setPins(next);if(!next.length)setOnlyPinned(false);
@@ -27,7 +27,7 @@ export default function RoutineWorkspace({actions,storeId,storeName,segment}:{ac
   <div className="vw-filter-list" role="group" aria-label="Filtrar ferramentas">{categories.filter(([id])=>id==='all'||actions.some(a=>actionCategory(a)===id)).map(([id,label])=><button className="vw-control" type="button" key={id} aria-pressed={category===id} onClick={()=>setCategory(id)}>{label}</button>)}</div>
   <div className="vw-tool-grid">{shown.map(a=><article className="vw-tool-card" key={a.to}><Link to={a.to}><span className="vw-tool-icon"><ActionIcon to={a.to}/></span><strong>{a.label}</strong><span>{a.detail}</span></Link><button type="button" className="vw-pin-button" aria-label={(allowedPins.includes(a.to)?'Desafixar ':'Fixar ')+a.label} aria-pressed={allowedPins.includes(a.to)} onClick={()=>pin(a)}>{allowedPins.includes(a.to)?<PinOff size={17}/>:<Pin size={17}/>}</button></article>)}</div>
   {!visible.length&&<div className="vw-empty" role="status"><strong>Nenhuma ferramenta habilitada corresponde à busca.</strong><p>Revise o termo ou escolha outra categoria.</p><button type="button" className="vw-control" onClick={clear}>Limpar busca</button></div>}
-  {!query.trim()&&category==='all'&&!onlyPinned&&visible.length>6&&<button type="button" className="vw-control vw-show-all" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>{expanded?'Mostrar menos':`Ver todas as ferramentas (${visible.length})`}</button>}
+  {!query.trim()&&category==='all'&&!onlyPinned&&visible.length>4&&<button type="button" className="vw-control vw-show-all" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>{expanded?'Mostrar menos':`Ver todas as ferramentas (${visible.length})`}</button>}
   {notice&&<p className="vw-feedback" role="status">{notice}</p>}
   <footer>Os atalhos fixados ficam neste navegador, separados por loja. As ferramentas seguem seus módulos e permissões.</footer>
  </section>;
