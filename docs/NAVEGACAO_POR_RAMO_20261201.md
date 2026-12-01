@@ -17,6 +17,6 @@ Classificação: apresentação compartilhada, com rótulos por segmento. Nenhum
 Referências de fluxo, sem copiar código externo. Reutiliza React Router, Lucide e componentes já existentes; sem novas dependências.
 
 ## Verificação e limites
-TypeScript aprovado. Testes Playwright para navegação nos 11 ramos incluídos com workflow específico. Execução local inicialmente impedida pela ausência do navegador; download do runtime falhou neste ambiente. A validação de UI depende do workflow e da revisão da prévia. Não afirmar validação visual de produção.
+TypeScript aprovado. Testes Playwright para navegação nos 11 ramos incluídos com workflow específico. Testes móveis Playwright aprovados para os 11 ramos: dez na execução completa e impressão 3D em reexecução após corrigir o seletor para a barra própria da oficina. A revisão visual da prévia e a validação de produção permanecem pendentes.
 
 Esta rodada atua na navegação compartilhada e painéis de rotina. Não redesenha todos os formulários internos; impressão 3D e Fitness preservam seus fluxos especializados. Busca filtra as seções gerais; os atalhos especializados de rotina continuam visíveis.
