@@ -41,10 +41,10 @@ RepDB e Desk Break já estavam incorporados: acervo e atribuições preservados.
 - Editor:10/10 testes Chromium; confirmação visual390/1366 após ajuste do cabeçalho.
 - Documentos:8/8 Chromium, com PDF e imagem sintéticos, aceite/retirada, falha e retry, isolamento de respostas e conteúdo do PDF exportado.
 - Componentes compartilhados:5/5 Chromium em320/390/768/1366, incluindo paginação, busca, valores numéricos, unidades e rascunhos, foco e busy no diálogo, guia opcional e troca de loja.
-- Fitness completo:75/76 na primeira rodada; o cenário de lembretes320px passou isoladamente. Segunda rodada completa e CI em acompanhamento.
-- Multirramos:28/33 na primeira rodada. Os cinco cenários restantes falharam também no worktree imutável da main: atalhos recolhidos e seletor de formulário desatualizados. Testes atualizados e5/5 aprovados na repetição direcionada. Totais e CSV foram verificados com27 lançamentos; a exportação preservou registros de todas as páginas.
+- Fitness completo:76/76 aprovados na rodada completa final. O cenário de lembretes320px que falhou na primeira rodada também passou isoladamente; nenhuma alteração de permissões foi feita para contornar o teste.
+- Multirramos:33/33 aprovados na rodada completa final. Na investigação, cinco testes falharam também no worktree imutável da main: atalhos recolhidos e seletor de formulário desatualizados. Foram atualizados para navegar pela interface atual e selecionar pelo nome acessível. Totais e CSV foram verificados com27 lançamentos; a exportação preservou registros de todas as páginas.
 -177 verificações smoke;12 testes de contratos/modelos Fitness/documentos/workbench; teste de segmentos aprovado.
 - Detector visual mecânico retornou lista vazia; screenshots desktop/mobile inspecionados.
-- npm audit --omit=dev retornou0 ocorrências conhecidas. Avisos originais de96 pacotes acrescentados/atualizados preservados em public/assets/licenses/fitness-ui-tools-notices.txt.
+- npm audit --omit=dev retornou0 ocorrências conhecidas. Avisos originais de97 pacotes acrescentados/atualizados preservados em public/assets/licenses/fitness-ui-tools-notices.txt.
 
-Testes usam dados sintéticos e interceptações de backend; não comprovam gravação real no piloto. Nenhum dado real ou permissão foi alterado. Acompanhar checks do PR, comparar build-info do artefato servido e registrar separadamente qualquer validação autenticada em produção.
+Testes usam dados sintéticos e interceptações de backend; não comprovam gravação real no piloto. Nenhum dado real ou permissão foi alterado. PR300 aberto em rascunho. A primeira CI identificou um peer opcional Three0.160.1 ausente no lock gerado pelo npm11 local; lock reconciliado com npm10.9.3 usado pela CI. Instalação limpa npm10.9.3 ci aprovada (340 pacotes). Checks e identidade do artefato servido em acompanhamento. Registrar separadamente qualquer validação autenticada em produção.
