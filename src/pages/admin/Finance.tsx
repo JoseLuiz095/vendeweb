@@ -1,7 +1,8 @@
 import './admin-clarity.css';
+import WorkspaceList from '../../workbench/WorkspaceList';
 import { InfoHint } from '../../components/ui/InfoHint';
 import { ArrowDownRight, ArrowUpRight, Camera, ChevronDown, Download, FileSearch2, Loader2, Pencil, Plus, ReceiptText, Save, ShoppingCart, TrendingUp, Upload, WalletCards, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useStore } from '../../contexts/StoreContext';
 import { useToast } from '../../contexts/ToastContext';
 import { financeApi } from '../../services/financeApi';
@@ -14,6 +15,8 @@ import { normalizeCounterpartyKey, readLocalFinancialDocument, type LocalFinanci
 import { downloadCsv } from '../../utils/exportCsv';
 import { createId } from '../../utils/id';
 import { ErrorState, LoadingState } from '../../components/ui/AsyncState';
+
+const WorkspaceChart=lazy(()=>import('../../workbench/WorkspaceChart'));
 
 const today=()=>{const date=new Date();return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`};
 const documentTypes:{value:FinancialDocumentType;label:string}[]=[
@@ -130,7 +133,6 @@ export default function Finance(){
     return rows;
   },[analysisEntries]);
 
-  const chartMax=Math.max(1,...monthly.flatMap((row)=>[row.income,row.expense]));
   const expenseMax=Math.max(1,...expenseRanking.map(([,value])=>value));
   const selectedMonth=monthly.find((row)=>row.key===selectedMonthKey)||monthly[monthly.length-1];
   const selectedExpense=expenseRanking.find(([name])=>name===selectedExpenseCategory);
@@ -409,15 +411,7 @@ export default function Finance(){
     <section className="finance-insights-grid">
       <article className="admin-card finance-evolution-card">
         <div className="section-heading"><div><span className="eyebrow">ÚLTIMOS 6 MESES</span><h2>Entradas × saídas</h2><InfoHint label="Sobre Entradas × saídas">Uma leitura simples da evolução do caixa gerencial.</InfoHint></div><TrendingUp size={21}/></div>
-        <div className="finance-mini-chart">
-          {monthly.map((row)=><div className="finance-month" key={row.key}>
-            <div className="finance-month-bars">
-              <button type="button" className={`income${selectedMonth?.key===row.key?' is-selected':''}`} aria-label={`${row.label}: entradas ${currency.format(row.income)}`} aria-pressed={selectedMonth?.key===row.key} title={`Entradas ${currency.format(row.income)}`} onClick={()=>setSelectedMonthKey(row.key)} style={{height:`${Math.max(4,(row.income/chartMax)*100)}%`}}/>
-              <button type="button" className={`expense${selectedMonth?.key===row.key?' is-selected':''}`} aria-label={`${row.label}: saídas ${currency.format(row.expense)}`} aria-pressed={selectedMonth?.key===row.key} title={`Saídas ${currency.format(row.expense)}`} onClick={()=>setSelectedMonthKey(row.key)} style={{height:`${Math.max(4,(row.expense/chartMax)*100)}%`}}/>
-            </div>
-            <small>{row.label}</small>
-          </div>)}
-        </div>
+        <Suspense fallback={<p role="status">Preparando gráfico…</p>}><WorkspaceChart title="Entradas e saídas realizadas nos últimos 6 meses" kind="bar" data={monthly.map(row=>({...row,label:row.key.split('-').reverse().join('/')}))} series={[{key:'income',label:'Entradas',color:'#287155'},{key:'expense',label:'Saídas',color:'#a43a43'}]} format={value=>currency.format(value)} onSelect={setSelectedMonthKey} selected={selectedMonth?.key}/></Suspense>
         {selectedMonth&&<div className="finance-chart-selection" aria-live="polite"><div><span>Detalhe do período</span><strong>{selectedMonth.label}</strong></div><div><small>Entradas</small><b className="income">{currency.format(selectedMonth.income)}</b></div><div><small>Saídas</small><b className="expense">{currency.format(selectedMonth.expense)}</b></div><div><small>Saldo</small><b className={selectedMonth.income-selectedMonth.expense>=0?'income':'expense'}>{currency.format(selectedMonth.income-selectedMonth.expense)}</b></div></div>}
         <div className="finance-chart-legend"><span className="income">Entradas</span><span className="expense">Saídas</span></div>
       </article>
@@ -509,11 +503,11 @@ export default function Finance(){
         {loading?<p>Carregando...</p>:entries.length===0?
           <div className="empty-ledger"><ReceiptText/><strong>Nenhum lançamento ainda</strong><span>Confirme o recebimento de um pedido ou registre sua primeira movimentação.</span></div>
         :filteredEntries.length===0?<div className="empty-ledger finance-ledger-empty-filter"><ReceiptText/><strong>Nenhum lançamento encontrado</strong><span>Altere a busca ou o filtro de situação.</span></div>
-        :<><div className="finance-ledger-list">{filteredEntries.map((entry)=><article key={entry.id}>
+        :<><Suspense fallback={<p role="status">Organizando lançamentos…</p>}><WorkspaceList key={settings.id} label="Histórico financeiro" items={filteredEntries} getId={entry=>entry.id} sorts={[{id:'date',kind:'date',label:'Data',value:entry=>entry.occurredOn},{id:'amount',kind:'number',label:'Valor',value:entry=>entry.amount},{id:'description',label:'Descrição',value:entry=>entry.description.toLocaleLowerCase('pt-BR')}]} className="finance-ledger-list" renderItem={entry=><article>
           <span className={`finance-entry-icon ${entry.direction}`}>{entry.direction==='income'?<ArrowUpRight/>:<ArrowDownRight/>}</span>
           <div><strong>{entry.description}</strong><small>{new Date(`${entry.occurredOn}T12:00:00`).toLocaleDateString('pt-BR')} · {categories.find((category)=>category.id===entry.categoryId)?.name||'Sem categoria'}</small><span className={`finance-origin-badge-r69 ${entry.source==='order'?'is-order':'is-manual'}`}>{entry.source==='order'?'Pedido automático':entry.source==='purchase'?'Compra · estoque atualizado':entry.source==='adjustment'?'Ajuste':'Lançamento manual'}</span>{entry.source==='order'&&entry.orderId?<a className="finance-order-link-r69" href={`/admin/pedidos?highlight=${encodeURIComponent(entry.orderId)}`}>Ver pedido relacionado</a>:null}</div>
           <div className="finance-entry-value"><strong>{entry.direction==='income'?'+':'−'} {currency.format(entry.amount)}</strong><span className={`status-dot ${entry.status}`}>{entry.status==='paid'?'Realizado':entry.status==='pending'?'Pendente':'Cancelado'}</span>{entry.source==='purchase' ? entry.status==='pending' ? <button type="button" className="finance-entry-action" onClick={()=>void payPurchase(entry)}>Marcar como pago</button> : null : <button type="button" className="finance-entry-action" onClick={()=>editEntry(entry)}><Pencil size={13}/>Editar</button>}<details className="finance-entry-details"><summary><ChevronDown size={13}/>Detalhes</summary><div><span>Documento: {documentTypes.find((item)=>item.value===entry.documentType)?.label||'Sem documento'}</span>{entry.documentNumber&&<span>Número: {entry.documentNumber}</span>}{entry.counterparty&&<span>Fornecedor/origem: {entry.counterparty}</span>}{entry.paymentMethod&&<span>Pagamento: {entry.paymentMethod}</span>}{entry.dueOn&&<span>Vencimento: {new Date(`${entry.dueOn}T12:00:00`).toLocaleDateString('pt-BR')}</span>}{entry.notes&&<span>Observação: {entry.notes}</span>}{entry.source==='purchase' ? <span>Valor vinculado à compra e ao movimento de estoque.</span> : <button type="button" className="secondary-button" onClick={()=>editEntry(entry)}><Pencil size={13}/>Editar lançamento</button>}</div></details></div>
-        </article>)}</div><div className="finance-ledger-footer"><span>Exibindo {filteredEntries.length} de {entries.length} lançamento{entries.length===1?'':'s'} carregado{entries.length===1?'':'s'}.</span>{hasMoreEntries&&<button type="button" className="secondary-button" onClick={()=>void loadMoreEntries()} disabled={loadingMoreEntries}>{loadingMoreEntries?<Loader2 className="spin" size={15}/>:<Plus size={15}/>} {loadingMoreEntries?'Carregando...':'Carregar mais'}</button>}</div></>}
+        </article>}/></Suspense><div className="finance-ledger-footer"><span>Disponíveis neste filtro: {filteredEntries.length} de {entries.length} lançamento{entries.length===1?'':'s'} carregado{entries.length===1?'':'s'}.</span>{hasMoreEntries&&<button type="button" className="secondary-button" onClick={()=>void loadMoreEntries()} disabled={loadingMoreEntries}>{loadingMoreEntries?<Loader2 className="spin" size={15}/>:<Plus size={15}/>} {loadingMoreEntries?'Carregando...':'Carregar mais'}</button>}</div></>}
       </div>
     </section>
   </>;

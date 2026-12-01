@@ -106,7 +106,7 @@ ok('Master confirma manualmente o pagamento',masterPayments.includes('Confirmar 
 ok('Financeiro gerencial Food isolado',['food_financial_categories','food_financial_entries','food_financial_documents'].every((name)=>commercialMigration.includes(`public.${name}`)));
 ok('Financeiro mostra resultado e despesas',financePage.includes('Resultado gerencial')&&financePage.includes('Principais despesas')&&financePage.includes('Entradas × saídas'));
 ok('Entrada/saída permanece sob revisão humana',!financePage.includes('direction:suggestion.direction')&&financePage.includes('nunca salva automaticamente'));
-ok('Leitura financeira local instalada',localReader.includes("import('tesseract.js')")&&localReader.includes("import('pdfjs-dist')")&&financePage.includes('readLocalFinancialDocument'));
+ok('Leitura financeira local instalada',localReader.includes("import('tesseract.js')")&&localReader.includes('loadPdfReader')&&read('src/utils/loadPdfReader.ts').includes("import('pdfjs-dist/legacy/build/pdf.mjs')")&&financePage.includes('readLocalFinancialDocument'));
 ok('Boleto possui parser determinístico local',localReader.includes('amountFromBoletoDigits')&&localReader.includes('boletoDigits')&&localReader.includes('extractDueOn'));
 ok('Financeiro mostra diagnóstico da leitura',financePage.includes('recognizedFields')&&financePage.includes('Ver texto reconhecido no arquivo'));
 ok('OCR local não grava lançamento automaticamente',localReader.includes('parseResult')&&financePage.includes('financeApi.saveEntry')&&!localReader.includes('financial_entries'));

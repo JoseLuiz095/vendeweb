@@ -1,0 +1,2 @@
+import {defineConfig,devices} from '@playwright/test';
+export default defineConfig({testDir:'./tests/workspace-tools',workers:1,timeout:30000,reporter:'list',outputDir:'./test-results/workspace-tools',use:{baseURL:'http://127.0.0.1:5220',locale:'pt-BR',reducedMotion:'reduce',...devices['Desktop Chrome'],screenshot:'only-on-failure',trace:'retain-on-failure'},webServer:{command:'npm --prefix .. run dev -- --config qa/vite.workspace-tools.config.ts --host 127.0.0.1 --port 5220 --strictPort',url:'http://127.0.0.1:5220/qa/workspace-tools-harness.html',timeout:45000}});

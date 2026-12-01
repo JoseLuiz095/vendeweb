@@ -306,12 +306,8 @@ async function extractPdf(
 ): Promise<{ text: string; barcode?: string }> {
   onProgress?.({ percent: 8, message: 'Abrindo o PDF...' });
 
-  const [pdfjs, workerModule] = await Promise.all([
-    import('pdfjs-dist'),
-    import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
-  ]);
-
-  pdfjs.GlobalWorkerOptions.workerSrc = workerModule.default;
+  const { loadPdfReader } = await import('./loadPdfReader');
+  const pdfjs = await loadPdfReader();
   const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
   const pageCount = Math.min(pdf.numPages, MAX_DIGITAL_PDF_PAGES);
   const pages: string[] = [];
