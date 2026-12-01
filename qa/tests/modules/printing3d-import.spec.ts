@@ -16,7 +16,7 @@ for(const width of [320,390,768,1366])test(`importação assistida com rascunho 
  await dialog.getByLabel('Link do modelo no MakerWorld').fill('https://makerworld.com.evil.test/models/12345');
  await dialog.getByRole('button',{name:'Criar rascunho oculto'}).click();await expect(dialog.getByRole('alert')).toContainText('link de modelo válido');expect(writes).toHaveLength(0);
  await dialog.getByLabel('Link do modelo no MakerWorld').fill('https://makerworld.com/pt/models/12345-meu-modelo?from=search');
- await dialog.getByLabel('Nome próprio do produto').fill('Suporte de mesa da oficina');await dialog.getByLabel('Categoria',{exact:true}).selectOption(product.category_id);
+ await dialog.getByLabel('Nome próprio do produto').fill('Suporte de mesa da oficina');await dialog.getByRole('combobox',{name:'Categoria do produto importado',exact:true}).selectOption(product.category_id);
  await dialog.getByLabel('Situação da permissão comercial').selectOption('confirmed');await dialog.getByRole('button',{name:'Criar rascunho oculto'}).click();await expect(dialog.getByRole('alert')).toContainText('criador, licença');expect(writes).toHaveLength(0);
  await dialog.getByLabel('Situação da permissão comercial').selectOption('unknown');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
@@ -43,7 +43,7 @@ test('arquivo sem tempo exige completar o dado; divergência de filamentos bloqu
  await expect(page.getByText(/O peso dos filamentos difere/)).toBeVisible();await expect(page.getByRole('button',{name:'Preencher previsão com esta mesa'})).toBeDisabled();
  await page.getByLabel('Arquivo fatiado',{exact:true}).setInputFiles({name:'modelo.obj',mimeType:'text/plain',buffer:Buffer.from('v 0 0 0')});await expect(page.getByRole('alert')).toContainText('Use 3MF fatiado ou G-code');
 });
-test('outro ramo mantém catálogo existente sem importação MakerWorld',async({page})=>{await mockBackend(page,{auth:true,enabled:true});await page.goto('/admin/produtos');await expect(page.getByRole('button',{name:'Trazer do MakerWorld',exact:true})).toHaveCount(0);await expect(page.getByText(snapshot.products[0].name,{exact:true})).toBeVisible();});
+test('outro ramo mantém catálogo existente sem importação MakerWorld',async({page})=>{await mockBackend(page,{auth:true,enabled:true});await page.goto('/admin/produtos');await expect(page.getByRole('button',{name:'Trazer do MakerWorld',exact:true})).toHaveCount(0);await expect(page.getByText(snapshot.products[0].name,{exact:true}).filter({visible:true})).toBeVisible();});
 test('importar previsão no orçamento não aplica custo sem revisão do lojista',async({page})=>{
  await setup(page);const writes:any[]=[];
  await page.route('**/rpc/food_printing3d_command_v1',r=>{writes.push(r.request().postDataJSON());return r.fulfill({json:{id:'quote-test'}});});
