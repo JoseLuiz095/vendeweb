@@ -66,6 +66,7 @@
     "test:printing-office": "node --test scripts/printing-office-test.mjs"
   },
   "dependencies": {
+    "@radix-ui/react-collapsible": "1.2.1",
     "@supabase/supabase-js": "2.112.4",
     "@types/qrcode": "^1.5.5",
     "fabric": "7.4.0",
