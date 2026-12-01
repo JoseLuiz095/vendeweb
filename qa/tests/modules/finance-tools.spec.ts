@@ -1,0 +1,20 @@
+import {test,expect} from '@playwright/test';
+import {mockBackend,STORE} from './fixtures';
+for(const width of [390,1366])test(`financeiro organiza os registros sem alterar totais ou exportação em ${width}px`,async({page})=>{
+ const PLAN='30000000-0000-4000-8000-000000000003';
+ await page.setViewportSize({width,height:900});await mockBackend(page,{auth:true});
+ await page.route('**/rest/v1/food_store_subscriptions?**',route=>route.fulfill({json:[{plan_id:PLAN,status:'active',expires_at:null}]}));
+ await page.route('**/rest/v1/food_plans?**',route=>route.fulfill({json:[{id:PLAN,code:'PROFESSIONAL',name:'Profissional',product_limit:100,active:true}]}));
+ await page.route('**/rest/v1/food_plan_features?**',route=>route.fulfill({json:[{plan_id:PLAN,feature_code:'finance',enabled:true,limit_value:null}]}));
+ await page.route('**/rest/v1/food_financial_categories?**',route=>route.fulfill({json:[]}));
+ const date=new Date().toLocaleDateString('en-CA');
+ await page.route('**/rest/v1/food_financial_entries?**',route=>route.fulfill({json:Array.from({length:27},(_,index)=>({id:'entry-'+index,store_id:STORE,direction:'income',description:`Receita fictícia ${String(index).padStart(2,'0')}`,amount:10,status:'paid',occurred_on:date,document_type:'none',source:'manual',created_at:date+'T12:00:00Z'}))}));
+ await page.goto('/admin/financeiro');const list=page.getByRole('region',{name:'Histórico financeiro',exact:true});
+ await expect(list.locator('article')).toHaveCount(10);await expect(page.locator('.finance-summary-band .income')).toContainText('270,00');
+ await list.getByRole('button',{name:'Próxima',exact:true}).click();await expect(list.getByRole('status')).toContainText('11–20 de 27');
+ await page.getByLabel('Buscar lançamento',{exact:true}).fill('Receita fictícia 26');await expect(list.locator('article')).toHaveCount(1);await expect(list.locator('article')).toContainText('Receita fictícia 26');await expect(page.locator('.finance-summary-band .income')).toContainText('270,00');
+ await page.getByLabel('Buscar lançamento',{exact:true}).clear();await list.getByLabel('Organizar registros').selectOption('description:asc');await expect(list.locator('article').first()).toContainText('Receita fictícia 00');
+ await page.getByText('Análises e gráficos',{exact:false}).first().click();await expect(page.getByRole('img',{name:/Entradas e saídas realizadas/})).toBeVisible();
+ await page.getByText('Documentos e opções detalhadas',{exact:true}).click();const download=page.waitForEvent('download');await page.getByRole('button',{name:/Exportar CSV/}).click();const file=await download;const {readFile}=await import('node:fs/promises');const csv=await readFile((await file.path())!,'utf8');expect(csv).toContain('Receita fictícia 00');expect(csv).toContain('Receita fictícia 26');expect(csv.split('\n').filter(row=>row.includes('Receita fictícia'))).toHaveLength(27);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});

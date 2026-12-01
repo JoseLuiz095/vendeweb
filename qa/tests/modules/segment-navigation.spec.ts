@@ -19,7 +19,10 @@ for(const [segment,label] of profiles)test(`menu essencial e completo: ${segment
  if(segment==='food')await page.screenshot({path:testInfo.outputPath('menu-pastas.png')});
  await expect(nav.getByRole('link',{name:label,exact:true})).toBeVisible();
  await trigger.click();await expect(trigger).toHaveAttribute('aria-expanded','false');
- await trigger.click();
+ await expect(nav.getByRole('link',{name:label,exact:true})).toBeHidden();
+ await trigger.focus();await page.keyboard.press('Enter');
+ await expect(trigger).toHaveAttribute('aria-expanded','true');
+ await expect(nav.getByRole('link',{name:label,exact:true})).toBeVisible();
  await nav.getByRole('link',{name:label,exact:true}).click();
  await page.getByRole('button',{name:segment==='printing3d'?'Menu completo da oficina':'Abrir menu',exact:true}).click();
 

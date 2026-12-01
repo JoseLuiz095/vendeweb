@@ -1,0 +1,17 @@
+.fitness-builder .fitness-builder-fields{display:grid;gap:14px;min-width:0;margin:0;padding:0;border:0}
+.fitness-builder .fitness-sortable-title{display:flex;align-items:center;gap:.5rem;min-width:0;flex:1;flex-shrink:1}
+.fitness-builder .fitness-sortable-title strong{min-width:0}
+.fitness-builder .fitness-drag-handle{display:inline-flex;align-items:center;justify-content:center;flex:none;touch-action:none;cursor:grab;color:#245b41;background:#f2f7f3}
+.fitness-builder .fitness-drag-handle:active{cursor:grabbing}
+.fitness-builder .fitness-builder-row-heading button{display:inline-flex;align-items:center;justify-content:center}
+.fitness-builder .fitness-builder-row-heading{flex-wrap:wrap}
+.fitness-builder .fitness-sortable-exercise{position:relative;background:#fff}
+.fitness-builder .fitness-sortable-exercise.is-dragging{opacity:.45}
+.fitness-builder .fitness-sortable-help{font-size:.875rem;color:#52675a;margin-top:.75rem}
+.fitness-sortable-overlay{display:flex;align-items:center;gap:.5rem;max-width:100%;padding:1rem;color:#263c31;background:#f2f7f3;border:2px solid #245b41;border-radius:10px;box-shadow:0 10px 24px #17362625;overflow-wrap:anywhere;font:inherit;font-size:1rem;font-weight:600;line-height:1.5}
+.fitness-builder .fitness-field-error{font-size:.875rem;color:#a42f35;font-weight:500}
+.fitness-builder [aria-invalid=true]{border-color:#a42f35}
+.fitness-builder .fitness-builder-result button{display:inline-flex;align-items:center;justify-content:center;flex:none}
+.fitness-builder .fitness-builder-quick{font-size:.875rem}
+@media(max-width:600px){.fitness-builder .fitness-sortable-title{flex-basis:100%}.fitness-builder .fitness-builder-row-heading>div:last-child{margin-left:auto}}
+@media(prefers-reduced-motion:reduce){.fitness-builder .fitness-sortable-exercise{transition:none!important}}

@@ -22,10 +22,10 @@ test('compra no financeiro registra estoque e despesa em uma única ação no ce
   await expect(page.getByRole('heading',{name:'Financeiro'})).toBeVisible();
   await expect(page.locator('.finance-entry-disclosure')).not.toHaveAttribute('open');
   await page.getByRole('button',{name:'Compra de insumos'}).click();
-  await page.getByLabel('Insumo',{exact:true}).selectOption(ITEM);
+  await page.getByRole('combobox',{name:'Insumo',exact:true}).selectOption(ITEM);
   await page.getByLabel('Quantidade recebida').fill('2');
   await page.getByLabel('Custo total (R$)').fill('80');
-  await page.getByLabel('Pagamento',{exact:true}).selectOption('pending');
+  await page.getByRole('combobox',{name:'Pagamento',exact:true}).selectOption('pending');
   await page.getByRole('button',{name:'Registrar compra e atualizar estoque'}).click();
   await expect(page.getByText('Compra registrada no estoque e no financeiro.')).toBeVisible();
   expect(writes).toHaveLength(1);

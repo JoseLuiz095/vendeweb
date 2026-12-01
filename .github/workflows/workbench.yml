@@ -1,7 +1,7 @@
 name: Rotinas multirramos
 on:
   pull_request:
-    paths: ['src/workbench/**', 'src/components/admin/AdminRoutineActions.tsx', 'src/printing/**', 'src/modules/components/PrintImportPanel.tsx', 'scripts/workbench-test.mjs', 'qa/tests/modules/workbench.spec.ts', 'qa/tests/modules/printing3d.spec.ts', 'qa/workbench.config.ts', 'tsconfig.workbench.json', '.github/workflows/workbench.yml']
+    paths: ['src/workbench/**', 'src/pages/admin/Finance.tsx', 'src/utils/loadPdfReader.ts', 'src/utils/localFinancialDocumentReader.ts', 'src/components/admin/AdminRoutineActions.tsx', 'src/printing/**', 'src/modules/components/PrintImportPanel.tsx', 'scripts/workbench-test.mjs', 'qa/tests/modules/workbench.spec.ts', 'qa/tests/modules/finance-tools.spec.ts', 'qa/tests/modules/printing3d.spec.ts', 'qa/workbench.config.ts', 'tsconfig.workbench.json', '.github/workflows/workbench.yml']
   workflow_dispatch:
 permissions:
   contents: read

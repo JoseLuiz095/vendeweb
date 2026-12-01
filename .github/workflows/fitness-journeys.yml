@@ -4,6 +4,14 @@ on:
     paths:
       - 'src/platform/Fitness*'
       - 'src/fitness/**'
+      - 'src/utils/loadPdfReader.ts'
+      - 'qa/fitness-documents*'
+      - 'qa/tests/fitness-documents/**'
+      - 'qa/workspace-tools*'
+      - 'qa/vite.workspace-tools.config.ts'
+      - 'qa/tests/workspace-tools/**'
+      - 'package.json'
+      - 'package-lock.json'
       - 'src/layouts/AdminLayout.tsx'
       - 'src/App.tsx'
       - 'src/services/fitnessNutritionDocumentsApi.ts'
@@ -41,6 +49,8 @@ jobs:
       - run: npm exec --prefix qa -- playwright install --with-deps chromium
       - run: npm exec --prefix qa -- playwright test --config qa/fitness.config.ts
       - run: npm exec --prefix qa -- playwright test --config qa/fitness-editor.config.ts
+      - run: npm exec --prefix qa -- playwright test --config qa/fitness-documents.config.ts
+      - run: npm exec --prefix qa -- playwright test --config qa/workspace-tools.config.ts
       - run: npm run build
       - uses: actions/upload-artifact@v4
         if: failure()

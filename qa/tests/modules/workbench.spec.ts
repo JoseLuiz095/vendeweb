@@ -47,7 +47,9 @@ for(const width of [320,390,768,1366]){
   await page.setViewportSize({width,height:900});await mockBackend(page,{auth:true});
   await page.route('**/rpc/food_business_status',r=>r.fulfill({json:{profile:{store_id:STORE,primary_segment:'retail'},legacy:false,modules:[]}}));
   await page.goto('/admin');const hub=page.getByRole('region',{name:'Rotinas e ferramentas'});
-  await hub.getByRole('link',{name:'Preços e disponibilidade Atualizar o catálogo',exact:true}).click();
+  const catalog=hub.getByRole('link',{name:'Preços e disponibilidade Atualizar o catálogo',exact:true});
+  if(!await catalog.isVisible())await hub.getByRole('button',{name:/Ver todas as ferramentas/}).click();
+  await catalog.click();
   await expect(page).toHaveURL(/\/admin\/produtos$/);
   await expect(page.getByRole('heading',{name:'Catálogo',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Editar preço e disponibilidade de Brigadeiro teste',exact:true}).first().click();

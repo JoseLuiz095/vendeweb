@@ -17,6 +17,7 @@ on:
       - 'qa/admin-clarity.config.ts'
       - 'qa/admin-routine.config.ts'
       - 'qa/tests/modules/admin-routine.spec.ts'
+      - 'qa/tests/modules/printing3d.spec.ts'
       - 'qa/receipt-contacts.config.ts'
       - 'qa/tests/modules/receipt-contacts.spec.ts'
       - 'qa/tests/modules/receipt-payment.spec.ts'
