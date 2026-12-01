@@ -63,33 +63,34 @@
     "test:payment-links": "node --test scripts/order-payment-handler-test.mjs",
     "qa:payment-links": "npm --prefix qa run test:payment-links",
     "test:fitness-reconcile": "FITNESS_RECONCILE=1 node scripts/fitness-db-test.mjs",
-    "test:printing-office": "node --test scripts/printing-office-test.mjs"
+    "test:printing-office": "node --test scripts/printing-office-test.mjs",
+    "test:consolidation": "node scripts/manual-finance-db-test.mjs && node --test scripts/manual-finance-request-test.mjs && node scripts/ai-history-db-test.mjs && node --test scripts/order-conversation-handler-test.mjs scripts/order-conversation-schema-test.mjs scripts/order-conversation-token-test.mjs scripts/order-conversation-lifetime-test.mjs scripts/professional-assistant-test.mjs && npm run test:modules"
   },
   "dependencies": {
-    "@dnd-kit/core": "6.3.1",
-    "@dnd-kit/sortable": "10.0.0",
-    "@dnd-kit/utilities": "3.2.2",
     "@radix-ui/react-collapsible": "1.2.1",
-    "@radix-ui/react-dialog": "1.3.1",
-    "@react-pdf/renderer": "4.9.2",
     "@supabase/supabase-js": "2.112.4",
-    "@tanstack/react-table": "8.21.3",
     "@types/qrcode": "^1.5.5",
-    "driver.js": "1.14.0",
     "fabric": "7.4.0",
     "lucide-react": "1.34.0",
-    "motion": "14.14.0",
     "pdfjs-dist": "6.3.289",
     "qrcode": "^1.5.4",
     "react": "19.2.8",
     "react-dom": "19.2.8",
-    "react-hook-form": "7.92.0",
-    "react-is": "19.2.8",
     "react-router-dom": "7.18.7",
-    "recharts": "3.11.3",
     "tesseract.js": "7.0.0",
     "three": "^0.187.0",
-    "three-slicer": "0.4.5"
+    "three-slicer": "0.4.5",
+    "@dnd-kit/core": "6.3.1",
+    "@dnd-kit/sortable": "10.0.0",
+    "@dnd-kit/utilities": "3.2.2",
+    "@radix-ui/react-dialog": "1.3.1",
+    "@react-pdf/renderer": "4.9.2",
+    "@tanstack/react-table": "8.21.3",
+    "driver.js": "1.14.0",
+    "motion": "14.14.0",
+    "react-hook-form": "7.92.0",
+    "react-is": "19.2.8",
+    "recharts": "3.11.3"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.3.14",
@@ -99,6 +100,6 @@
     "@vitejs/plugin-react": "6.1.0",
     "typescript": "6.0.3",
     "vite": "8.3.5",
-    "wrangler": "4.151.3"
+    "wrangler": "4.170.0"
   }
 }

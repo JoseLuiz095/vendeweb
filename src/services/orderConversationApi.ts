@@ -1,7 +1,7 @@
 import { getSupabaseClient } from '../lib/supabase';
 import { platformOrigin } from '../lib/brand';
 
-export const orderConversationEnabled = import.meta.env.VITE_ORDER_CONVERSATION_ENABLED === 'true';
+export const orderConversationEnabled = import.meta.env.VITE_ORDER_CONVERSATION_ENABLED !== 'false';
 export type ConversationMessage = { id: string; sender: 'customer' | 'store' | 'system'; body: string; createdAt: string };
 export type Conversation = { orderNumber?: number; messages: ConversationMessage[] };
 

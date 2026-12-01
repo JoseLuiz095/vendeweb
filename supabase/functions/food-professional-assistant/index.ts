@@ -11,8 +11,9 @@ Deno.serve(async (request) => {
   const supabaseUrl = Deno.env.get('SUPABASE_URL') || '';
   const anonKey = Deno.env.get('SUPABASE_ANON_KEY') || '';
   const serviceKey = Deno.env.get('SUPABASE_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
-  const aiKey = Deno.env.get('OPENAI_API_KEY') || '';
-  const model = Deno.env.get('OPENAI_MODEL') || '';
+  const geminiKey = Deno.env.get('GEMINI_API_KEY') || '';
+  const aiKey = geminiKey || Deno.env.get('OPENAI_API_KEY') || '';
+  const model = geminiKey ? Deno.env.get('GEMINI_MODEL') || 'gemini-3.5-flash-lite' : Deno.env.get('OPENAI_MODEL') || '';
   const authorization = request.headers.get('Authorization') || '';
   if (!supabaseUrl || !anonKey || !serviceKey || !aiKey || !model) return json({ error: 'Assistente ainda não configurado neste ambiente.' }, 503);
   if (!authorization.startsWith('Bearer ')) return json({ error: 'Entre na conta profissional para usar o assistente.' }, 401);
@@ -36,15 +37,15 @@ Deno.serve(async (request) => {
     if (forbidden.test(prompt)) return json({ error: 'O assistente não prepara orientação clínica. Use o julgamento profissional e escreva orientações de saúde diretamente como profissional habilitado.' }, 422);
     const task = mode === 'post_ideas' ? 'Crie 3 ideias curtas de publicação comercial para a vitrine desta loja. Não inclua alegações de saúde.' : mode === 'calendar' ? 'Sugira uma sequência de calendário de publicações comerciais, com data relativa e tema, sem recomendar frequência obrigatória.' : 'Responda uma dúvida pequena de uso da plataforma ou comunicação profissional de forma curta e prática.';
     const system = `Você auxilia profissionais da VendeWeb. A área profissional é ${profile.kind}. ${task} Nunca faça diagnóstico, prescrição ou recomendação individual de saúde, exercício, alimentação, hidratação, dose ou suplementação. Não calcule metas de água. Se a solicitação pedir isso, recuse em uma frase e direcione a decisão ao profissional competente. Não solicite dados de alunos. Sua resposta é apenas rascunho: nunca publique, agende, envie ou aprove. Responda em português brasileiro, com texto conciso.`;
-    const response = await fetch('https://api.openai.com/v1/responses', {
+    const response = await fetch(geminiKey ? 'https://generativelanguage.googleapis.com/v1beta/interactions' : 'https://api.openai.com/v1/responses', {
       method: 'POST',
-      headers: { Authorization: `Bearer ${aiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model, input: [{ role: 'system', content: [{ type: 'input_text', text: system }] }, { role: 'user', content: [{ type: 'input_text', text: prompt }] }], max_output_tokens: 450, store: false }),
+      headers: geminiKey ? {'x-goog-api-key':aiKey,'Content-Type':'application/json','Api-Revision':'2026-05-20'} : { Authorization: `Bearer ${aiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(geminiKey ? {model,input:prompt,system_instruction:system,store:false,generation_config:{max_output_tokens:450}} : { model, input: [{ role: 'system', content: [{ type: 'input_text', text: system }] }, { role: 'user', content: [{ type: 'input_text', text: prompt }] }], max_output_tokens: 450, store: false }),
       signal: AbortSignal.timeout(25000),
     });
-    const result = await response.json().catch(() => ({})) as { output_text?: string; error?: { message?: string }; output?: Array<{ content?: Array<{ type?: string; text?: string }> }> };
+    const result = await response.json().catch(() => ({})) as { steps?:Array<{type?:string;content?:Array<{type?:string;text?:string}>}>; output_text?: string; error?: { message?: string }; output?: Array<{ content?: Array<{ type?: string; text?: string }> }> };
     if (!response.ok) return json({ error: 'Não foi possível gerar uma ideia agora. Tente novamente em instantes.' }, 502);
-    const text = (result.output_text || result.output?.flatMap(item => item.content || []).find(part => part.type === 'output_text')?.text || '').trim();
+    const text = (result.steps?.filter(step=>step.type==='model_output').flatMap(step=>step.content||[]).find(part=>part.type==='text')?.text || result.output_text || result.output?.flatMap(item => item.content || []).find(part => part.type === 'output_text')?.text || '').trim();
     if (!text) return json({ error: 'O assistente retornou uma resposta vazia.' }, 502);
     if (forbidden.test(text)) return json({ error: 'A sugestão pediu conteúdo clínico. Revise e escreva esse conteúdo diretamente como profissional competente.' }, 422);
     return json({ text, reviewed_by: profile.name, review_required: true });

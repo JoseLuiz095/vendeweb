@@ -6,11 +6,11 @@ import ts from 'typescript';
 const source=readFileSync(new URL('../supabase/functions/food-professional-assistant/index.ts',import.meta.url),'utf8').replace(/^import .*;\r?\n/gm,'');
 const compiled=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.None}}).outputText;
 
-async function run({prompt='Crie ideias para apresentar o novo serviço da loja.',output='Ideia 1: destaque o serviço e quem atende.',mode='post_ideas'}={}){
+async function run({prompt='Crie ideias para apresentar o novo serviço da loja.',output='Ideia 1: destaque o serviço e quem atende.',mode='post_ideas',gemini=false}={}){
   let handler,fetchCalls=0,requestBody,storeReads=[];
   const previousFetch=globalThis.fetch;
-  globalThis.fetch=async(_url,init)=>{fetchCalls++;requestBody=JSON.parse(init.body);return new Response(JSON.stringify({output_text:output}),{status:200,headers:{'Content-Type':'application/json'}});};
-  const deno={serve:value=>{handler=value;},env:{get:key=>({SUPABASE_URL:'https://test.supabase.invalid',SUPABASE_ANON_KEY:'test-anon',SUPABASE_SECRET_KEY:'test-service',OPENAI_API_KEY:'test-openai',OPENAI_MODEL:'test-model'})[key]}};
+  globalThis.fetch=async(_url,init)=>{fetchCalls++;requestBody=JSON.parse(init.body);return new Response(JSON.stringify(gemini?{steps:[{type:'model_output',content:[{type:'text',text:output}]}]}:{output_text:output}),{status:200,headers:{'Content-Type':'application/json'}});};
+  const deno={serve:value=>{handler=value;},env:{get:key=>({SUPABASE_URL:'https://test.supabase.invalid',SUPABASE_ANON_KEY:'test-anon',SUPABASE_SECRET_KEY:'test-service',GEMINI_API_KEY:gemini?'test-gemini':undefined,OPENAI_API_KEY:'test-openai',OPENAI_MODEL:'test-model'})[key]}};
   const createClient=(_url,key)=>key==='test-anon'
     ?{auth:{getUser:async token=>token==='professional-token'?{data:{user:{id:'professional-1'}},error:null}:{data:{user:null},error:new Error('invalid')}}}
     :{from:table=>{storeReads.push(table);const query={select:()=>query,eq:()=>query,maybeSingle:async()=>({data:table==='food_store_users'?{user_id:'professional-1'}:{store_id:'store-1',user_id:'professional-1',kind:'nutrition',council:'CRN',active:true,name:'Nutricionista de teste',registration:'000001/ES'},error:null})};return query;}};
@@ -49,3 +49,6 @@ test('assistant refuses a generated clinical output',async()=>{
   assert.equal(result.response.status,422);
   assert.equal(result.body.error,'A sugestão pediu conteúdo clínico. Revise e escreva esse conteúdo diretamente como profissional competente.');
 });
+
+
+test('assistant reuses the configured Gemini provider without requiring a second AI key',async()=>{const r=await run({gemini:true});assert.equal(r.response.status,200);assert.match(r.body.text,/Ideia 1/);assert.equal(r.requestBody.store,false);assert.equal(r.requestBody.model,'gemini-3.5-flash-lite');assert.match(r.requestBody.system_instruction,/área profissional é nutrition/);});
