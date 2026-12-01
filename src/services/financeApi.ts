@@ -1,3 +1,5 @@
+import {manualFinanceRequest} from './manualFinanceRequest';
+import {getSupabaseClient} from '../lib/supabase';
 import { isDemoMode } from '../lib/config';
 import { restFetch } from '../lib/supabaseRest';
 import type { FinancialCategory, FinancialEntry, FinancialEntryStatus, FinancialDirection, FinancialDocumentType } from '../types';
@@ -41,6 +43,16 @@ export const financeApi={
   async saveEntry(input:Omit<FinancialEntry,'id'|'createdAt'|'source'> & {id?:string;source?:FinancialEntry['source']}):Promise<FinancialEntry>{
     if(isDemoMode)return {...input,id:input.id||createId(),source:input.source||'manual',createdAt:new Date().toISOString()};
     const body={id:input.id||undefined,store_id:input.storeId,direction:input.direction,source:input.source||'manual',order_id:input.orderId||null,category_id:input.categoryId||null,description:input.description.trim(),amount:input.amount,occurred_on:input.occurredOn,due_on:input.dueOn||null,paid_at:input.status==='paid'?(input.paidAt||new Date().toISOString()):null,status:input.status,payment_method:input.paymentMethod||null,counterparty:input.counterparty||null,document_type:input.documentType||'none',document_number:input.documentNumber||null,notes:input.notes||null};
+    if(!input.id){
+      if(body.source!=='manual'||body.order_id)throw new Error('Use o fluxo de origem para registrar este recebimento.');
+      const {data:{session}}=await getSupabaseClient().auth.getSession();
+      if(!session?.user.id)throw new Error('Entre novamente para registrar o lançamento.');
+      const {id,store_id,source,order_id,paid_at,...payload}=body;
+      const request=await manualFinanceRequest(`${session.user.id}:${input.storeId}`,payload);
+      const rows=await restFetch<EntryRow[]>('rpc/food_financial_manual_create_v1',{method:'POST',body:{p_store:input.storeId,p_key:request.key,p_data:payload}});
+      if(!rows?.[0])throw new Error('A gravação não retornou confirmação. Repita para conferir a mesma operação.');
+      request.confirmed();return mapEntry(rows[0]);
+    }
     const path=input.id?`food_financial_entries?id=eq.${encodeURIComponent(input.id)}&store_id=eq.${encodeURIComponent(input.storeId)}&select=${ENTRY_SELECT}`:`food_financial_entries?select=${ENTRY_SELECT}`;
     const rows=await restFetch<EntryRow[]>(path,{method:input.id?'PATCH':'POST',body,prefer:'return=representation'});return mapEntry(rows[0]);
   },

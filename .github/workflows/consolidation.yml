@@ -1,0 +1,47 @@
+name: Consolidação das regras de negócio
+on:
+  pull_request:
+    paths:
+      - 'src/services/financeApi.ts'
+      - 'src/services/manualFinanceRequest.ts'
+      - 'supabase/migrations/*finance_idempotency*'
+      - 'supabase/functions/food-professional-assistant/**'
+      - 'supabase/functions/food-order-conversation/**'
+      - 'scripts/manual-finance*'
+      - 'scripts/ai-history*'
+      - 'scripts/modules-unit-test.mjs'
+      - 'qa/tests/modules/manual-finance-retry.spec.ts'
+      - '.github/workflows/consolidation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  consolidation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+      - run: npm ci
+      - run: npm run test:consolidation
+      - name: Preparar PostgreSQL isolado
+        run: |
+          npm install --prefix "$RUNNER_TEMP/vendeweb-db-runtime" --ignore-scripts embedded-postgres@17.12.0-beta.19 pg@8.23.1
+          node "$RUNNER_TEMP/vendeweb-db-runtime/node_modules/@embedded-postgres/linux-x64/scripts/hydrate-symlinks.js"
+      - name: Concorrência em PostgreSQL real
+        run: |
+          export FOOD_DB_TEST_RUNTIME="$RUNNER_TEMP/vendeweb-db-runtime"
+          node scripts/manual-finance-postgres-test.mjs
+          node scripts/rental-postgres-test.mjs
+          node scripts/printing3d-postgres-test.mjs
+      - run: npm run build
+      - run: npm --prefix qa ci
+      - run: npm exec --prefix qa -- playwright install --with-deps chromium
+      - run: qa/node_modules/.bin/playwright test -c qa/consolidation.config.ts
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: consolidation-traces
+          path: qa/test-results/consolidation

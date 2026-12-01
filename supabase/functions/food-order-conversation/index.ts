@@ -10,7 +10,7 @@ Deno.serve(async (req: Request) => {
   const admin=createClient(url,secret,options);
   const allowedOrigins=new Set((Deno.env.get('ORDER_CONVERSATION_ALLOWED_ORIGINS')||'https://www.vendeweb.com.br,https://vendeweb.com.br').split(',').map(value=>value.trim()).filter(Boolean));
   return createConversationHandler({
-    enabled:Deno.env.get('ORDER_CONVERSATION_ENABLED')==='true',allowedOrigins,
+    enabled:Deno.env.get('ORDER_CONVERSATION_ENABLED')!=='false',allowedOrigins,
     authenticate:async jwt=>{
       const {data:{user},error}=await admin.auth.getUser(jwt);
       if(error||!user||user.is_anonymous)return null;

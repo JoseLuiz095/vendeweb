@@ -21,6 +21,8 @@ const actionLabel=(value:string)=>({
 }[value]||value.replaceAll('_',' '));
 
 export default function MasterDiagnostics(){
+  const[readiness,setReadiness]=useState<Array<{code:string;label:string;ready:boolean}>|null>(null);
+  const[readinessError,setReadinessError]=useState('');
   const[result,setResult]=useState<PlatformSystemCheck|null>(null);
   const[functionHealth,setFunctionHealth]=useState<EdgeFunctionHealth|null>(null);
   const[checkoutHealth,setCheckoutHealth]=useState<EdgeFunctionHealth|null>(null);
@@ -54,7 +56,8 @@ export default function MasterDiagnostics(){
   };
 
   const run=async()=>{
-    setLoading(true);setError('');setFunctionError('');setCheckoutError('');setEventsError('');
+    setLoading(true);setError('');setReadinessError('');
+    void getSupabaseClient().rpc('food_platform_feature_readiness_v1').then(({data,error})=>{if(error||!Array.isArray(data?.features)){setReadiness(null);setReadinessError('Não foi possível verificar as dependências das integrações.');}else setReadiness(data.features);},()=>{setReadiness(null);setReadinessError('Não foi possível verificar as dependências das integrações.');});setFunctionError('');setCheckoutError('');setEventsError('');
     const[databaseResult,edgeResult,checkoutResult,eventResult]=await Promise.allSettled([
       platformApi.systemCheck(),platformApi.createStoreFunctionHealth(),platformApi.publicCheckoutFunctionHealth(),platformApi.listPlatformEvents({limit:180}),
     ]);
@@ -90,6 +93,7 @@ export default function MasterDiagnostics(){
   const eventSummary=useMemo(()=>{const operations=new Map<string,{started:number;success:number;error:number;durations:number[]}>();for(const event of filteredEvents){const row=operations.get(event.action)||{started:0,success:0,error:0,durations:[]};if(event.result==='started')row.started++;if(event.result==='success')row.success++;if(event.result==='error')row.error++;if(event.durationMs!=null&&Number.isFinite(event.durationMs))row.durations.push(event.durationMs);operations.set(event.action,row)}return [...operations.entries()].map(([action,row])=>({action,...row,average:row.durations.length?row.durations.reduce((sum,value)=>sum+value,0)/row.durations.length:null})).sort((a,b)=>b.error-a.error||(b.average||0)-(a.average||0))},[filteredEvents]);
 
   return <>
+    <details className="operational-details"><summary>Disponibilidade das integrações</summary><div className="admin-card"><p>Verificação das dependências no banco. A presença aqui não confirma serviço externo, credenciais ou uma compra real.</p>{readinessError&&<p role="alert">{readinessError}</p>}{readiness?.map(item=><p key={item.code}><strong>{item.label}</strong> · {item.ready?'Estrutura disponível':'Implantação pendente'}</p>)}</div></details>
     <div className="admin-page-title"><div><span className="eyebrow">DIAGNÓSTICO FOODWEB</span><h1>Saúde e interações da plataforma</h1><InfoHint label="Sobre Saúde e interações da plataforma">Banco, Edge Functions, Turnstile e o histórico técnico das ações importantes.</InfoHint></div><button type="button" className="secondary-button" onClick={()=>void run()} disabled={loading}><RefreshCw size={17}/>{loading?'Validando...':'Executar novamente'}</button></div>
     <section className="admin-card"><h2>Teste de conexão com Gemini</h2><p>Envia uma mensagem fixa de teste ao provedor, sem dados de clientes. A solicitação pode consumir a cota configurada.</p><button type="button" className="secondary-button" disabled={aiTesting} onClick={()=>void testAI()}>{aiTesting?'Testando…':'Testar conexão com Gemini'}</button>{aiResult&&<p role="status">Conexão confirmada. {aiResult}</p>}{aiError&&<p role="alert">{aiError}</p>}</section>
     {error&&<section className="admin-card diagnostic-error"><TriangleAlert size={22}/><div><strong>Falha no diagnóstico do banco</strong><p>{error}</p><small>Confirme as migrations e se a sessão do Master está em AAL2.</small></div></section>}
