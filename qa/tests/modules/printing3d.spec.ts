@@ -107,11 +107,15 @@ for(const width of [320,390,768,1366]) test(`produção e consumo responsivos em
 test('orçamento e calculadora aproveitam previsão por peça',async({page})=>{
   const {writes}=await setup(page,'printing3d','quotes');
   await page.getByRole('button',{name:'Novo orçamento',exact:true}).click();
+  await page.getByLabel('Quantidade',{exact:true}).fill('4');
   await page.getByText('Calcular preço sugerido (opcional)',{exact:true}).click();
+  await page.getByLabel('Filamento (g)',{exact:true}).fill('20');
+  await page.getByLabel('Tempo de máquina (h)',{exact:true}).fill('2');
+  await page.getByLabel('Custo do filamento por grama (R$)',{exact:true}).fill('0.12');
+  await page.getByLabel('Conferi peso, tempo, fontes e todos os custos desta estimativa.').check();
   await page.getByRole('button',{name:'Usar no orçamento'}).click();
   await page.getByLabel('Cliente ou empresa').fill('Cliente fictício');
   await page.getByLabel('WhatsApp',{exact:true}).fill('11999999999');
-  await page.getByLabel('Quantidade',{exact:true}).fill('4');
   await page.getByLabel('Tamanho / dimensões').fill('5cm');await page.getByLabel('Material',{exact:true}).fill('PLA');await page.getByLabel('Cor',{exact:true}).fill('Azul');await page.getByLabel('Prazo',{exact:true}).fill('2027-01-10T10:00');
   await page.getByRole('combobox',{name:'Material 1',exact:true}).selectOption(material);
   await expect(page.getByText('Total previsto: 80 g para 4 peças')).toBeVisible();
@@ -193,3 +197,4 @@ test('menu principal e destinos reais apresentam a oficina de impressão 3D',asy
  await navigation.getByRole('link',{name:'Catálogo de peças',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Uma vitrine organizada para vender',exact:true})).toBeVisible();
 });
+

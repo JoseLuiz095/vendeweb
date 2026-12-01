@@ -34,3 +34,57 @@ test('legacy costs remain compatible; expanded calculation includes costs and ex
   assert.equal(printProfit(costs,5000).profitCents,2188);assert.equal(printProfit(costs,1000).profitCents,-1412);
   assert.throws(()=>calculatePrintPrice({...costs,margin_bps:9000}));assert.throws(()=>calculatePrintPrice({...costs,loss_bps:10001}));assert.throws(()=>calculatePrintPrice({...costs,grams:NaN}));
 });
+test('G-code rejects partial, negative, non-finite and excessive metadata without inventing zero',()=>{
+  for (const value of ['-1h','bad 1h','1h junk','1h 2h','NaN','Infinity','1e99h','1000001h']) {
+    const plate=parser.parseGcode(`; model printing time: ${value}\n; filament used [g] = 5`);
+    assert.equal(plate.hours,null,value);assert.equal(plate.grams,5);
+  }
+  for (const value of ['-4','NaN','Infinity','0x20','1e99','1000001','4,','4, -2']) {
+    const plate=parser.parseGcode(`; model printing time: 1h\n; filament used [g] = ${value}`);
+    assert.equal(plate.grams,null,value);
+  }
+  assert.throws(()=>parser.parseGcode('; model printing time: -1h\n; filament used [g] = -2'),/sem tempo ou peso/);
+  assert.throws(()=>parser.parseGcode('; filament used [g] = 600000,600000'),/Peso total/);
+  assert.equal(parser.parseGcode('; model printing time: 0s').hours,0);
+});
+test('G-code preserves multiple filament slots, total weight and total preparation time',()=>{
+  const plate=parser.parseGcode('; model printing time: 1h; total estimated time: 1h 20m\n; filament used [g] = 10, 20\n; total filament used [g] = 35\n; filament_type = PLA,PETG');
+  assert.equal(plate.hours,1+20/60);assert.equal(plate.grams,35);
+  assert.deepEqual(plate.filaments.map(f=>[f.slot,f.type,f.grams]),[['1','PLA',10],['2','PETG',20]]);
+  assert.equal(parser.parseGcode('; filament used [g] = 10,20').grams,30);
+  const unknown=parser.parseGcode('; TIME:60\n; filament used [g] = 10,unknown');
+  assert.equal(unknown.grams,null);assert.equal(unknown.filaments[1].grams,null);
+});
+test('Cura seconds and explicit gram weights are supported; length is never guessed as mass',()=>{
+  const plate=parser.parseGcode(';TIME:3600\n;Filament weight = 12.3 g\n;Filament used: 4.9m');
+  assert.equal(plate.hours,1);assert.equal(plate.grams,12.3);
+  assert.equal(parser.parseGcode(';TIME:60\n;Filament weight = 12.3').grams,null);
+  assert.equal(parser.parseGcode(';TIME:60\n;Filament used: 4.9m').grams,null);
+  assert.throws(()=>parser.parseGcode(';TIME:-3600\n;Filament weight = -1 g'));
+});
+test('3MF preserves total plate weight even when material detail omits purge or other grams',()=>{
+  const [plate]=parser.parseSliceInfo('<plate index="1" prediction="60" weight="35"><filament id="1" used_g="10"/><filament id="2" used_g="20"/></plate>');
+  assert.equal(plate.grams,35);assert.equal(plate.filaments.reduce((sum,f)=>sum+f.grams,0),30);
+  assert.throws(()=>parser.parseSliceInfo('<plate index="1"><filament used_g="600000"/><filament used_g="600000"/></plate>'),/Peso total/);
+});
+function mutateZip(bytes, mutate) {
+  const copy=bytes.slice(), view=new DataView(copy.buffer,copy.byteOffset,copy.byteLength);
+  const end=copy.length-22, central=view.getUint32(end+16,true);
+  mutate(view,central,end);return copy;
+}
+test('ZIP rejects CRC corruption, truncated directories and encrypted metadata',()=>{
+  const bytes=zipSync({'Metadata/slice_info.config':strToU8(xml)});
+  assert.throws(()=>parser.sliceInfoFromZip(mutateZip(bytes,(v,c)=>v.setUint32(c+16,0,true))),/corrompidos/);
+  assert.throws(()=>parser.sliceInfoFromZip(mutateZip(bytes,(v,c,e)=>v.setUint32(e+12,12,true))),/Diretório/);
+  assert.throws(()=>parser.sliceInfoFromZip(mutateZip(bytes,(v,c)=>v.setUint16(c+8,1,true))),/limites/);
+  assert.throws(()=>parser.sliceInfoFromZip(bytes.subarray(0,bytes.length-5)));
+});
+test('ZIP detects forged smaller expanded size even with a matching prefix CRC',()=>{
+  const original=strToU8(xml), prefix=original.subarray(0,100);
+  const bytes=zipSync({'Metadata/slice_info.config':original});
+  const prefixZip=zipSync({'Metadata/slice_info.config':prefix}), prefixView=new DataView(prefixZip.buffer);
+  const prefixCentral=prefixView.getUint32(prefixZip.length-22+16,true), prefixCrc=prefixView.getUint32(prefixCentral+16,true);
+  const forged=mutateZip(bytes,(v,c)=>{v.setUint32(c+24,prefix.length,true);v.setUint32(c+16,prefixCrc,true);});
+  assert.throws(()=>parser.sliceInfoFromZip(forged),/corrompidos|offset|bounds/i);
+  assert.equal(parser.sliceInfoFromZip(bytes),xml);
+});

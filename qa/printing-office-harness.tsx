@@ -12,6 +12,7 @@ import {inventoryApi} from '../src/services/inventoryApi';
 import {billingApi} from '../src/services/billingApi';
 import {dashboardApi} from '../src/services/dashboardApi';
 import {defaultPrintCosts} from '../src/modules/calculator';
+import {externalModelsApi} from '../src/printing/externalModels';
 import '../src/styles.css';
 import '../src/printing/printing-office.css';
 const item={id:'mat1',storeId:STORE,name:'PLA branco · 1,75 mm',unit:'g',itemType:'other',kind:'material',currentQuantity:650,quantity:650,averageUnitCost:.09,reorderPoint:150,minimumQuantity:150,active:true,lowStockAlertEnabled:true,createdAt:'2026-11-29',updatedAt:'2026-11-29'};
@@ -22,7 +23,9 @@ let jobs:any[]=[{id:'j1',description:'Organizadores de mesa · lote 12',quantity
 let requests:any[]=[{id:'r1',store_id:STORE,organization_id:'org',customer_name:'Rafael Lima',customer_phone:'11999999999',quantity:1,size:'18 cm',material:'PLA',color:'Branco',notes:'Uma luminária com textura da Lua para presentear.',due_at:'2026-12-03T12:00:00Z',status:'quote',final_cents:null,quote:null},{id:'r2',store_id:STORE,organization_id:'org',customer_name:'Clara Alves',customer_phone:'11999999999',quantity:25,size:'5 cm',material:'PLA',color:'Azul',notes:'Chaveiros com o nome da empresa e um furo para argola.',due_at:'2026-12-06T12:00:00Z',status:'artwork_whatsapp',final_cents:1200,quote:null}];
 let ledger:any[]=[{id:'e1',storeId:STORE,direction:'income',source:'order',description:'Pedido #1041 · Luminária Lua',amount:95,occurredOn:new Date().toLocaleDateString('en-CA'),status:'paid',documentType:'none'},{id:'e2',storeId:STORE,direction:'expense',source:'purchase',description:'Compra de PLA branco',amount:89.9,occurredOn:new Date().toLocaleDateString('en-CA'),status:'paid',documentType:'none'},{id:'e3',storeId:STORE,direction:'expense',source:'manual',description:'Manutenção da impressora',amount:35,occurredOn:new Date().toLocaleDateString('en-CA'),status:'pending',documentType:'none'}];
 const settings={store_id:STORE,organization_id:'org',custom_enabled:true,events_enabled:false,combos_enabled:false,rentals_enabled:false,max_quantity:100000,lead_hours:24,urgency_bps:0};
-window.fetch=async()=>Response.json({});
+let external:any[]=[];
+Object.assign(externalModelsApi,{list:async()=>structuredClone(external),save:async(store:string,id:string,model:any)=>{external=[...external.filter(m=>m.product_id!==id),{...model,product_id:id,store_id:store}];return{id};}});
+window.fetch=async()=>Response.json([{print_cost_defaults:defaultPrintCosts}]);
 Object.assign(businessApi,{status:async()=>({profile:{store_id:STORE,primary_segment:'printing3d'},legacy:false,modules:[{code:'custom',effective:true}]})});
 Object.assign(billingApi,{getOverview:async()=>({subscription:{billingState:'complimentary',billingMode:'complimentary',status:'active',billingAmount:0},currentPlan:{name:'Profissional'}})});
 Object.assign(dashboardApi,{getMetrics:async()=>({receivedToday:155,pendingAmount:90})});
