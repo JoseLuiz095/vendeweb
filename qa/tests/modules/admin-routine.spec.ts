@@ -17,6 +17,7 @@ for(const segment of ['food','confectionery','florist','retail','services','rent
  }
  if(segment==='fitness'){await expect(page.getByTestId('fitness-office')).toBeVisible();await expect(page.getByRole('link',{name:'Ver agenda',exact:true})).toHaveAttribute('href','/admin/fitness/agenda');await page.getByRole('button',{name:'Abrir menu',exact:true}).click();const nav=page.getByRole('navigation',{name:'Navegação do negócio'});await expect(nav.getByRole('link',{name:'Alunos e pacientes',exact:true})).toHaveAttribute('href','/admin/fitness/pessoas');await expect(nav).not.toContainText('Academia');return;}const hub=page.getByRole('region',{name:'Rotinas e ferramentas'});
  if(codes.includes('appointments'))await expect(hub.getByRole('link',{name:'Agenda Organizar atendimentos'})).toBeVisible();
+ if(codes.includes('creator'))await expect(hub.getByRole('link',{name:/Campanhas/})).toBeVisible();
  const expand=hub.getByRole('button',{name:/Ver todas as ferramentas/});if(await expand.count())await expand.click();
  await expect(hub.getByRole('link',{name:/Conferir pagamentos/})).toHaveAttribute('href','/admin/pedidos?queue=payment');
  if(codes.includes('appointments'))await expect(hub.getByRole('link',{name:'Agenda Organizar atendimentos'})).toHaveAttribute('href',segment==='fitness'?'/admin/fitness':'/admin/operacao?tab=appointments');
