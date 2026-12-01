@@ -28,7 +28,7 @@ class LocalPostgres {
       connectionTimeoutMillis: 10000, options: '-c statement_timeout=20000 -c lock_timeout=15000' };
     this.server = new EmbeddedPostgres({ databaseDir: path.join(this.dir, 'data'), port, user: 'postgres', password,
       authMethod: 'scram-sha-256', persistent: true, initdbFlags: ['--encoding=UTF8', '--locale=C'],
-      postgresFlags: ['-k', '', '-h', '127.0.0.1', '-c', 'log_statement=none', '-c', 'log_min_error_statement=panic'],
+      postgresFlags: ['-k', '', '-h', '127.0.0.1', '-c', 'unix_socket_directories=', '-c', 'log_statement=none', '-c', 'log_min_error_statement=panic'],
       onLog: () => {}, onError: message => console.error(message),
     });
     await this.server.initialise(); await this.server.start();
