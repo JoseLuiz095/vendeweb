@@ -6,7 +6,7 @@ for(const [segment,label] of profiles)test(`menu essencial e completo: ${segment
  await mockBackend(page,{auth:true});
  await page.route('**/rpc/food_business_status',r=>r.fulfill({json:{profile:{store_id:STORE,primary_segment:segment},legacy:false,can_initialize:false,modules:['clients','appointments','creator','rentals'].map(code=>({code,effective:true}))}}));
  await page.goto('/admin');
- await page.getByRole('button',{name:'Abrir menu',exact:true}).click();
+ await page.getByRole('button',{name:segment==='printing3d'?'Menu completo da oficina':'Abrir menu',exact:true}).click();
  const nav=page.getByRole('navigation',{name:'Navegação do negócio'});
  await expect(nav.getByRole('link',{name:label,exact:true})).toBeHidden();
  await page.getByRole('button',{name:'Mostrar menu completo'}).click();
@@ -15,7 +15,7 @@ for(const [segment,label] of profiles)test(`menu essencial e completo: ${segment
  await page.getByLabel('Buscar no menu').fill(label);
  await expect(nav.getByRole('link',{name:label,exact:true})).toBeVisible();
  await nav.getByRole('link',{name:label,exact:true}).click();
- await page.getByRole('button',{name:'Abrir menu',exact:true}).click();
+ await page.getByRole('button',{name:segment==='printing3d'?'Menu completo da oficina':'Abrir menu',exact:true}).click();
  await page.getByLabel('Buscar no menu').clear();
  await expect(nav.getByRole('link',{name:label,exact:true})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
