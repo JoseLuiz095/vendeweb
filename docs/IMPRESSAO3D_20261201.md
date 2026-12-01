@@ -2,7 +2,7 @@
 
 ## Estado e escopo
 
-Base consultada: main `4d1dbe887ad8d0477e927a6b8b758760507efb51`, 01/12/2026. Implementação em branch própria, sem sobrescrever os checkouts anteriores. Arquitetura confirmada: React 19, Vite 8 e Supabase; funcionalidade `shared_future`, com seleção explícita de impressão 3D. Não é uma migração para Next.js.
+Base consultada: main `4d1dbe887ad8d0477e927a6b8b758760507efb51`, 01/12/2026. Implementação em branch própria, sem sobrescrever os checkouts anteriores. Arquitetura confirmada: React 19, Vite 8 e Supabase; funcionalidade `shared_future`, com seleção explícita de impressão 3D. Não é uma migração para Next.js. Antes do envio, as mudanças concorrentes de navegação da main `81a95fd20ade723b7d3e7810b2fa452ede4f34df` foram preservadas; PR #298 sem conflitos nessa base.
 
 O pedido de evolução completa foi investigado nas áreas existentes. Esta entrega aprimora importação, revisão comercial, precificação e integridade de arquivos; não comprova toda a operação em produção nem implementa uma API MakerWorld inexistente/não autorizada.
 
@@ -72,10 +72,10 @@ Nenhuma dependência nova, assinatura, GPU, ponte de impressora ou serviço de f
 - PostgreSQL/PGlite descartável: 23 verificações novas de importação/licença, atomicidade, reenvio, imagem, RLS/tenant, ramo/módulo; 74 verificações existentes de produção/consumo: aprovadas.
 - Regressão: carrinho/disponibilidade (20 verificações), fluxo crítico (122) e contratos de ramos: aprovados.
 - Build Vite completo e build da prévia com componentes reais/fixtures: aprovados, modo experimental desligado.
-- Typecheck global: limitado à dependência preexistente `three-slicer/client`, ausente no cache local; os erros reportados restantes são dessa dependência e de seus callbacks. A CI deve executar `npm ci` e typecheck completo.
+- Typecheck global: limitado à dependência preexistente `three-slicer/client`, ausente no cache local; os erros reportados restantes são dessa dependência e de seus callbacks. Na CI, `npm ci`, TypeScript global e build completo foram aprovados no commit de código `af1c42881681b546306e013aa51952e2509a9a43`.
 - Playwright local: 7 cenários novos tentados, interrompidos antes da navegação porque o executável Chromium não está instalado. Não são 7 testes de funcionalidade reprovados.
-- Navegador conectado: não concluiu abertura da prévia. A revisão automática de permissões falhou internamente na recuperação da sessão. Não há aprovação visual comprovada nem screenshots novos para apresentar.
-- Há cenários Playwright versionados para 320/390/768/1366 px, dados insuficientes, domínio inválido, licença não confirmada, preço excessivo, rateio, erros e preservação do catálogo de outro ramo. Estão preparados para execução na CI, não certificados nesta sessão.
+- Navegador conectado: não concluiu abertura da prévia. A revisão automática de permissões falhou internamente na recuperação da sessão. A revisão manual continua não comprovada. A prévia entregue é HTML interativo com fixtures; não é uma captura da loja publicada.
+- CI GitHub Actions: **21/21 cenários de interface aprovados**, sendo 13 existentes e 8 novos. Cobrem 320/390/768/1366 px, dados insuficientes, domínio inválido, licença não confirmada, preço excessivo, rateio, erros, ausência de aplicação de custo sem revisão e preservação do catálogo de outro ramo. As primeiras rodadas expuseram seletores ambíguos e a navegação agora recolhida; foram corrigidos sem remover os cenários. Evidência: https://github.com/JoseLuiz095/vendeweb/actions/runs/46677374129 . São testes com backend simulado; não comprovam a jornada inteira na loja real.
 
 ## Banco remoto e publicação
 
@@ -83,13 +83,15 @@ Estrutura aditiva aplicada no projeto VendeWeb `elttryavkeartoxgdgse` pela opera
 
 Confirmados após aplicação: RLS habilitado; anônimo sem leitura da origem e sem execução da RPC; autenticado sem escrita direta na tabela; wrapper público SECURITY INVOKER. Mantidos 52 produtos, 0 lotes e 0 consumos; a tabela nova começa com 0 registros. A consulta de segurança não apontou o recurso novo entre os achados retornados; já existiam avisos no projeto compartilhado, fora deste escopo. Isso não equivale a declarar o banco inteiro livre de problemas.
 
-Frontend permanece sujeito à PR, CI e revisão visual. Não declarar esta entrega publicada integralmente ou homologada na loja apenas pelo build/banco.
+Teste transacional adicional no Supabase real: RPC autenticada criou rascunho oculto, reconheceu reenvio e bloqueou publicação sem permissão. Todo o teste foi revertido com ROLLBACK; permaneceram 52 produtos, 0 origens, 0 lotes e 0 consumos. Isso não substitui login e jornada pela interface real.
+
+Frontend permanece na PR #298, em rascunho para revisão visual, sem merge/publicação nesta entrega. CI de impressão 3D aprovada. Não declarar esta entrega publicada integralmente ou homologada na loja apenas pelo build/banco.
 
 ## Continuidade e próximos passos
 
-1. Conferir resultados da CI e resolver falhas reais; não habilitar o fatiador experimental como atalho para automação não validada.
+1. Revisar a prévia antes do merge/publicação do frontend. CI de impressão 3D aprovada; não habilitar o fatiador experimental como atalho para automação não validada.
 2. Revisar a prévia `Preview_Oficina3D.html`, gerada por `node scripts/build-printing3d-review-preview.mjs`, com dados fictícios. Ela contém os componentes atuais e opções de largura; não grava na loja.
 3. Validar um `.gcode.3mf` real, conferindo mesa, quantidade, configuração, cores, purga, peso e tempo no Bambu Studio. Os testes atuais usam arquivos sintéticos.
 4. Validar a jornada remota completa com um projeto autorizado e fotos próprias: importar oculto → revisar ficha/licença/preço → publicar → orçamento → produção → confirmar consumo uma vez.
 5. Conexão/galeria MakerWorld interna depende de documentação ou autorização oficial. Nenhuma senha MakerWorld é necessária para a alternativa entregue.
-6. Deixar o frontend em revisão enquanto faltar QA visual/funcional. Reversão: ocultar rascunhos importados e reverter frontend, preservando tabela, origens e histórico; não excluir dados nem desfazer schema destrutivamente.
+6. Deixar o frontend em revisão enquanto faltar aprovação visual e homologação com arquivo real. Reversão: ocultar rascunhos importados e reverter frontend, preservando tabela, origens e histórico; não excluir dados nem desfazer schema destrutivamente.
