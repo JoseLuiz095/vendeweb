@@ -44,3 +44,12 @@ test('arquivo sem tempo exige completar o dado; divergência de filamentos bloqu
  await page.getByLabel('Arquivo fatiado',{exact:true}).setInputFiles({name:'modelo.obj',mimeType:'text/plain',buffer:Buffer.from('v 0 0 0')});await expect(page.getByRole('alert')).toContainText('Use 3MF fatiado ou G-code');
 });
 test('outro ramo mantém catálogo existente sem importação MakerWorld',async({page})=>{await mockBackend(page,{auth:true,enabled:true});await page.goto('/admin/produtos');await expect(page.getByRole('button',{name:'Trazer do MakerWorld',exact:true})).toHaveCount(0);await expect(page.getByText(snapshot.products[0].name,{exact:true})).toBeVisible();});
+test('importar previsão no orçamento não aplica custo sem revisão do lojista',async({page})=>{
+ await setup(page);const writes:any[]=[];
+ await page.route('**/rpc/food_printing3d_command_v1',r=>{writes.push(r.request().postDataJSON());return r.fulfill({json:{id:'quote-test'}});});
+ await page.goto('/admin/impressao-3d/orcamentos');await page.getByRole('button',{name:'Novo orçamento',exact:true}).click();
+ await page.getByLabel('Arquivo fatiado',{exact:true}).setInputFiles({name:'previsao.gcode',mimeType:'text/plain',buffer:Buffer.from('; model printing time: 1h\n; total filament weight [g] : 20')});await page.getByRole('button',{name:'Preencher previsão com esta mesa'}).click();
+ await page.getByLabel('Cliente ou empresa').fill('Cliente fictício');await page.getByLabel('WhatsApp',{exact:true}).fill('11999999999');await page.getByLabel('Tamanho / dimensões').fill('5 cm');await page.getByLabel('Material',{exact:true}).fill('PLA');await page.getByLabel('Cor',{exact:true}).fill('Azul');await page.getByLabel('Prazo',{exact:true}).fill('2027-01-10T10:00');
+ await page.getByRole('form',{name:'Orçamento personalizado'}).getByLabel('Preço final por unidade (R$)',{exact:true}).fill('20');await page.getByRole('button',{name:'Salvar orçamento',exact:true}).click();
+ await expect.poll(()=>writes.length).toBe(1);expect(writes[0].p_data.quote).toBeUndefined();expect(writes[0].p_data.final_cents).toBe(2000);
+});
