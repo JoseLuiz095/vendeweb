@@ -1,5 +1,5 @@
 import {test,expect,type Page} from '@playwright/test';
-import {mockBackend,STORE,PRODUCT,USER} from './fixtures';
+import {mockBackend,STORE,PRODUCT,USER,snapshot,product} from './fixtures';
 
 const SESSION='c0000000-0000-4000-8000-000000000001';
 const now='2026-12-02T18:00:00Z';
@@ -89,4 +89,23 @@ test('consulta pedido apenas por link privado válido e mostra status do sistema
  await expect(dialog.getByText('Pagamento: Confirmado pelo sistema')).toBeVisible();
  await expect(input).toHaveValue('');expect(actions.find(item=>item.action==='order_status').orderToken).toBe('b'.repeat(43));
  expect(page.url()).not.toContain('b'.repeat(43));
+});
+
+test('link externo abre o chat e permite preparar o pedido pelo catálogo', async ({ page }) => {
+  const { writes } = await mockBackend(page);
+  await supportMock(page);
+  await page.route('**/rpc/food_get_public_storefront_v1', route => route.fulfill({ json: { ...snapshot, products: [{ ...product, track_stock: false }] } }));
+  await page.goto('/doce-lua?atendimento=1&canal=instagram');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: 'Converse com Doce Lua' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Escolher produtos' }).click();
+  await dialog.getByRole('searchbox', { name: 'Buscar pelo nome' }).fill('Brigadeiro');
+  await expect(dialog.getByRole('region', { name: 'Produtos da loja' })).toContainText('Brigadeiro teste');
+  const add = dialog.getByRole('button', { name: 'Adicionar Brigadeiro teste' });
+  await add.click();
+  await expect(dialog.getByRole('region', { name: 'Resumo do carrinho' })).toContainText('1 × Brigadeiro teste');
+  expect(writes.filter(item => item.url.endsWith('/food-public-checkout'))).toHaveLength(0);
+  await dialog.getByRole('button', { name: 'Fechar atendimento' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(/\/doce-lua$/);
 });
