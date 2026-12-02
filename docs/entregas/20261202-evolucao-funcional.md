@@ -54,3 +54,7 @@ Estado ao preparar o PR: código e testes locais; sem migrations ou frontend pub
 ## Publicação para revisão
 
 Após a revisão automática exigir autorização explícita para publicação no repositório público, o usuário autorizou abrir o PR para liberar e testar. Destino verificado: origin `JoseLuiz095/vendeweb`, ID 1349673787, pertencente à conta conectada. A autorização desta etapa abrange publicar a branch, abrir o PR e executar CI; não se confunde com comprovação de implantação em produção.
+
+## Conciliação com a auditoria visual
+
+A auditoria do PR #302 entrou na main durante a abertura do PR funcional. Foram consultados `docs/UX_IMPLEMENTACAO_20261202.md` e `docs/UX_IMPLEMENTACAO_COMPARTILHADO_20261202.md`; seus novos contextos de navegação, pedidos selecionados, retorno à reserva, estados traduzidos e checklists progressivos foram preservados junto às novas ações funcionais. O PR #303 de catálogo inicial também foi incorporado. Build e typecheck do conjunto passaram localmente; 62 verificações do catálogo inicial passaram. Os testes de navegador continuam necessários e não são substituídos pelo build.

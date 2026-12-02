@@ -38,6 +38,7 @@ export default function ModulesPage({ master = false }: { master?: boolean }) {
   }, [master]);
   const [data, setData] = useState<PanelData>(() => empty(store));
   const [tab, setTab] = useState('settings');
+  const [rentalOrderId,setRentalOrderId]=useState<string>();
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -67,7 +68,7 @@ export default function ModulesPage({ master = false }: { master?: boolean }) {
     return { settings, offers, directory, versions, approvals, orders, rentalOrders, parts, items, receivables, refunds, customs, files, assets, reservations };
   }, [store, master]);
   useEffect(() => {
-    let active = true; setError(''); setNotice(''); setData(empty(store)); setTab('settings');
+    let active = true; setError(''); setNotice(''); setData(empty(store)); setTab('settings'); setRentalOrderId(undefined);
     if (!store) return;
     setLoading(true);
     void load().then(value => { if (active) setData(value); }).catch(e => { if (active) setError(`Não foi possível carregar os módulos. Verifique a implantação das migrations. ${(e as Error).message}`); }).finally(() => { if (active) setLoading(false); });
@@ -92,7 +93,7 @@ export default function ModulesPage({ master = false }: { master?: boolean }) {
     try { await modulesApi.command(store, action, payload); await reload(); setNotice('Alteração salva para esta loja.'); return true; }
     catch (e) { setError((e as Error).message); return false; } finally { setBusy(false); }
   };
-  const tabs = [{ id: 'settings', label: 'Configuração' }, { id: 'offers', label: 'Catálogo' }, { id: 'combos', label: 'Combos' },
+  const tabs = [{ id: 'settings', label: 'Configuração' }, { id: 'offers', label: 'Ofertas para eventos' }, { id: 'combos', label: 'Combos' },
     { id: 'orders', label: 'Pedidos e valores' }, { id: 'custom', label: 'Personalizados / 3D' }, { id: 'rentals', label: 'Aluguel' }];
   const hasModule = data.settings.events_enabled || data.settings.combos_enabled || data.settings.rentals_enabled || data.settings.custom_enabled;
   if(!master&&canManage&&business?.profile?.primary_segment==='printing3d'&&new URLSearchParams(location.search).get('tab')==='custom')return <Navigate to="/admin/impressao-3d/orcamentos" replace/>;
@@ -105,12 +106,12 @@ export default function ModulesPage({ master = false }: { master?: boolean }) {
       {tab === 'offers' && canManage && <OffersPanel key={store} settings={data.settings} offers={data.offers} command={command} busy={busy} />}
       {tab === 'combos' && canManage && !master && <OwnCombosPanel store={store} offers={data.offers} versions={data.versions} command={command} busy={busy}/>}
       {tab === 'combos' && canManage && <details><summary>Combos anteriores e parceiros</summary><CombosPanel directory={data.directory} approvals={data.approvals} versions={data.versions} command={command} busy={busy} canApprove={!master || membership?.storeId === store} /></details>}
-      {(tab === 'orders' || !canManage) && <ModuleOrdersPanel orders={data.orders} parts={data.parts} items={data.items} receivables={data.receivables} refunds={data.refunds} command={command} busy={busy || !canManage} master={master} storeId={store} onDetail={loadDetail} />}
+      {(tab === 'orders' || !canManage) && <ModuleOrdersPanel selectedOrderId={master?undefined:rentalOrderId} onClearSelection={()=>setRentalOrderId(undefined)} onBackToRental={!master&&rentalOrderId?()=>{setTab("rentals");setRentalOrderId(undefined);}:undefined} orders={data.orders} parts={data.parts} items={data.items} receivables={data.receivables} refunds={data.refunds} command={command} busy={busy || !canManage} master={master} storeId={store} onDetail={loadDetail} />}
       {tab === 'custom' && canManage && (businessLoading ? <p role="status">Carregando recursos da loja...</p> : businessError ? <p role="alert">{businessError}</p> : business?.profile?.primary_segment === 'printing3d'
         ? <PrintingWorkspace key={store} store={store} requests={data.customs} files={data.files} command={command} busy={busy} urgencyBps={data.settings.urgency_bps} reload={reload} onError={setError}/>
         : <CustomPanel key={store} requests={data.customs} files={data.files} command={command} busy={busy} urgencyBps={data.settings.urgency_bps} reload={reload} onError={setError} />)}
       {tab === 'rentals' && canManage && !master && <section className="module-card"><h2>Quando a data fica garantida?</h2><p>Reservas antigas são preservadas. A escolha se aplica somente a novas solicitações.</p><label className="module-check"><input type="checkbox" disabled={busy} checked={!!data.settings.rental_requires_deposit} onChange={e=>void command('rental_policy',{requires_deposit:e.target.checked})}/>Confirmar a data somente após conferir o sinal recebido</label></section>}
-      {tab === 'rentals' && canManage && <RentalsPanel key={store} orders={data.rentalOrders} storeId={store} refresh={reload} onOrder={() => setTab('orders')} offers={data.offers} assets={data.assets} reservations={data.reservations} command={command} busy={busy} />}
+      {canManage && data.settings.rentals_enabled && <div hidden={tab!=='rentals'}><RentalsPanel active={tab==='rentals'} key={store} orders={data.rentalOrders} storeId={store} refresh={reload} onOrder={orderId=>{setRentalOrderId(orderId);setTab('orders');}} offers={data.offers} assets={data.assets} reservations={data.reservations} command={command} busy={busy} /></div>}
       {hasModule && <p><a href={`/modulos/eventos/${store}`} target="_blank" rel="noreferrer">Abrir catálogo de eventos desta loja</a></p>}
       <p className="module-caption">As seções gerais exibem até 200 registros; personalizados, arquivos, equipamentos e reservas de aluguel são paginados integralmente. Todas as consultas permanecem sujeitas às permissões da loja.</p>
     </>}

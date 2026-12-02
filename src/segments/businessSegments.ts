@@ -38,6 +38,17 @@ export function getBusinessSegment(theme: unknown): SegmentProfile {
   return BUSINESS_SEGMENTS.find(segment => segment.id === normalizeBusinessSegment(value))!;
 }
 
+/** Shared storefront wording; presentation never changes the selling rules. */
+export function catalogNavigationLabels(theme: unknown): { back: string; browse: string; empty: string; changed: string } {
+  const catalog = getBusinessSegment(theme).catalogLabel.toLocaleLowerCase('pt-BR');
+  return {
+    back: /^(catálogo|cardápio)/.test(catalog) ? `Voltar ao ${catalog}` : `Voltar para ${catalog}`,
+    browse: `Ver ${catalog}`,
+    empty: `Escolha seus itens em ${catalog} e volte aqui para finalizar.`,
+    changed: `Os itens do último pedido mudaram ou não estão disponíveis. Escolha novamente em ${catalog}.`,
+  };
+}
+
 /** Presentation only: never enables operational modules or changes selling rules. */
 export function resolveBusinessTheme(theme: unknown): StoreVisualTheme {
   const safe = normalizeStoreVisualTheme(theme);
@@ -52,3 +63,4 @@ export function selectBusinessSegment(theme: unknown, segment: BusinessSegment):
   if (safe.preset === 'foodweb' && selected === 'food') return {...STORE_VISUAL_THEME_PRESETS.foodweb,businessSegment:selected};
   return resolveBusinessTheme({...safe, businessSegment:selected});
 }
+
