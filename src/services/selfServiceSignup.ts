@@ -6,6 +6,8 @@ import type { BusinessSegment } from '../segments/businessSegments';
 import { saveNewStorePresentation } from './businessPresentation';
 
 export type SelfServiceSignupInput = {
+  businessOffering?: string;
+  catalogCategories?: string[];
   businessSegment?: BusinessSegment;
   storeName: string;
   ownerName: string;
@@ -102,6 +104,9 @@ const authError = (error: unknown) => {
 };
 
 const completionBody = (input?: Partial<SelfServiceSignupInput>) => ({
+  p_segment: input?.businessSegment || 'food',
+  p_offering: input?.businessOffering || null,
+  p_categories: input?.catalogCategories || null,
   p_store_name: input?.storeName || null,
   p_owner_name: input?.ownerName || null,
   p_plan_code: input?.planCode || null,
@@ -130,7 +135,7 @@ const createAccountWithoutEmail = async (input: SelfServiceSignupInput) => {
 };
 
 export async function completeFoodSelfServiceSignup(input?: Partial<SelfServiceSignupInput>) {
-  try { return await rpc<SelfServiceCompletion>('food_complete_self_service_signup_v2', completionBody(input)); }
+  try { return await rpc<SelfServiceCompletion>(input ? 'food_complete_self_service_signup_v3' : 'food_complete_self_service_signup_v2', input ? completionBody(input) : {}); }
   catch (error) { throw authError(error); }
 }
 

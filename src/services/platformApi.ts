@@ -84,6 +84,8 @@ const mapPlatformSettings = (row?: PlatformSettingsRow): PlatformSettings => row
 } : DEFAULT_PLATFORM_SETTINGS;
 
 export type CreatePlatformStoreInput = {
+  businessOffering?: string;
+  catalogCategories?: string[];
   businessSegment?: import('../segments/businessSegments').BusinessSegment;
   name:string;
   slug:string;
@@ -308,7 +310,8 @@ export const platformApi = {
       if (input.billingExempt && !result.billingExempt) throw new Error('A loja foi criada, mas a isenção não foi confirmada. Revise a assinatura antes de continuar.');
       return result;
     }
-    const {saveNewStorePresentation} = await import('./businessPresentation');
+      if (result.businessSegmentConfigured) return result;
+      const {saveNewStorePresentation} = await import('./businessPresentation');
     const warning = await saveNewStorePresentation(result.storeId,input.businessSegment);
     return {...result, warning:[result.warning,warning].filter(Boolean).join(' ') || undefined};
   },

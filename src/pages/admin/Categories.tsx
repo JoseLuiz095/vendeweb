@@ -8,6 +8,8 @@ import { useToast } from '../../contexts/ToastContext';
 import type { Category } from '../../types';
 import { slugify } from '../../utils/format';
 import { createId } from '../../utils/id';
+import { getBusinessSegment } from '../../segments/businessSegments';
+import { catalogExamples } from '../../segments/CatalogSetupFields';
 
 const empty = (storeId: string, sortOrder: number): Category => ({ id: createId(), storeId, name: '', slug: '', description: '', active: true, sortOrder });
 
@@ -18,6 +20,10 @@ export default function CategoriesAdmin() {
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState('');
   const form = selected ?? empty(settings.id, (categories.length + 1) * 10);
+  const segment = getBusinessSegment(settings.visualTheme);
+  const legacyFoodCategories = !['food','confectionery'].includes(segment.id) ? categories.filter(category =>
+    category.active && ['lanches','porcoes','bebidas','sobremesas'].includes(category.slug) &&
+    !products.some(product => product.categoryId === category.id)) : [];
 
   const stats = useMemo(() => ({
     total: categories.length,
@@ -83,6 +89,12 @@ export default function CategoriesAdmin() {
       <button className="primary-button category-new-mobile" type="button" onClick={() => setSelected(null)}><Plus size={18}/>Nova categoria</button>
     </div>
 
+    {legacyFoodCategories.length > 0 && <section className="admin-card" aria-label="Revisar categorias iniciais">
+      <h2>Confira as categorias do seu negócio</h2>
+      <p>Estas categorias estão vazias e podem ter vindo da configuração antiga: {legacyFoodCategories.map(category=>category.name).join(', ')}.</p>
+      <p>Revise os nomes ou oculte as que não usa. Seus produtos e categorias personalizados serão preservados.</p>
+      {legacyFoodCategories.map(category=><button type="button" className="secondary-button" key={category.id} onClick={()=>setSelected(structuredClone(category))}>Revisar {category.name}</button>)}
+    </section>}
     <div className="category-stat-grid">
       <article><span><Layers size={18}/></span><div><small>Total</small><strong>{stats.total}</strong></div></article>
       <article><span><CheckCircle2 size={18}/></span><div><small>Ativas</small><strong>{stats.active}</strong></div></article>
@@ -121,7 +133,7 @@ export default function CategoriesAdmin() {
           {selected && <button className="icon-button" type="button" onClick={() => setSelected(null)} aria-label="Cancelar edição"><X size={18}/></button>}
         </div>
         <form className="stack-form category-form" key={selected?.id ?? 'new'} onSubmit={submit}>
-          <label>Nome<input name="name" required defaultValue={form.name} placeholder="Ex.: Orquídeas" /></label>
+          <label>Nome<input name="name" required defaultValue={form.name} placeholder={`Ex.: ${catalogExamples[segment.id].split(',')[0]}`} /></label>
           <label className="switch-row category-active-switch"><span><strong>Visível na vitrine</strong></span><input name="active" type="checkbox" defaultChecked={form.active}/></label>
           <details className="admin-secondary-details"><summary>Mais detalhes (opcional)</summary><div className="stack-form">
             <label>Endereço da categoria (slug)<input name="slug" defaultValue={form.slug} placeholder="Gerado automaticamente" /></label>

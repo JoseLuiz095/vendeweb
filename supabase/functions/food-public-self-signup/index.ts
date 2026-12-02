@@ -2,6 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.112.4';
 
 type TurnstileResult = { success: boolean; hostname?: string; action?: string };
 type SignupInput = {
+  businessSegment?: string; businessOffering?: string; catalogCategories?: string[];
   storeName?: string; ownerName?: string; email?: string; password?: string; planCode?: string;
   city?: string; state?: string; contactPhone?: string; businessDocument?: string; captchaToken?: string;
 };
@@ -53,6 +54,11 @@ Deno.serve(async (request) => {
 
   try {
     const body = await request.json().catch(() => ({})) as SignupInput;
+    const segment = String(body.businessSegment || 'food');
+    const hasCatalogSetup = body.businessOffering !== undefined || body.catalogCategories !== undefined;
+    const offering = String(body.businessOffering || '').trim();
+    const categories = body.catalogCategories;
+    if (hasCatalogSetup && (!['food','confectionery','retail','printing3d','rentals','services','florist','personal','fitness','nutrition','creator'].includes(segment) || offering.length < 2 || offering.length > 500 || !Array.isArray(categories) || categories.length < 1 || categories.length > 12 || categories.some(name=>typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 80))) throw new Error('Confira o ramo, o que será vendido e as categorias iniciais.');
     const email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '');
     const storeName = String(body.storeName || '').trim();
@@ -93,7 +99,8 @@ Deno.serve(async (request) => {
       if (message.includes('already') || message.includes('registered') || message.includes('exists')) return json(origin, { error: 'Este e-mail já possui uma conta. Use “Já tenho conta” para continuar.', code: 'EMAIL_ALREADY_REGISTERED' }, 409);
       throw new Error('Não foi possível criar a conta agora. Confira os dados e tente novamente.');
     }
-    const { data: completion, error: completionError } = await admin.rpc('food_complete_self_service_signup_for_user_v1', {
+    const { data: completion, error: completionError } = await admin.rpc(hasCatalogSetup ? 'food_complete_self_service_signup_for_user_v2' : 'food_complete_self_service_signup_for_user_v1', {
+      ...(hasCatalogSetup ? {p_segment: segment, p_offering: offering, p_categories: categories!.map(name=>name.trim())} : {}),
       p_user_id: data.user.id, p_store_name: storeName, p_owner_name: ownerName, p_plan_code: planCode,
       p_city: city, p_state: state, p_contact_phone: phone, p_business_document: cnpj || null,
     });

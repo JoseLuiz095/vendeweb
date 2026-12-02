@@ -11,6 +11,7 @@ import { currency, slugify } from '../../utils/format';
 import { copyText } from '../../utils/clipboard';
 import { emailValidationMessage, normalizeEmail, temporaryPasswordValidationMessage } from '../../utils/email';
 import { BusinessSegmentPicker } from '../../segments/BusinessSegmentPicker';
+import { CatalogSetupFields } from '../../segments/CatalogSetupFields';
 import { BUSINESS_SEGMENTS, getBusinessSegment, type BusinessSegment } from '../../segments/businessSegments';
 import { saveNewStorePresentation } from '../../services/businessPresentation';
 import { platformOrigin } from '../../lib/brand';
@@ -83,6 +84,7 @@ export default function MasterStores(){
   const[confirmTemporaryPassword,setConfirmTemporaryPassword]=useState('');
   const[editAccessForm,setEditAccessForm]=useState({email:'',password:'',confirmPassword:'',forcePasswordChange:true,linkOwner:false});
   const[createForm,setCreateForm]=useState({
+    businessOffering:'',catalogCategories:[] as string[],
     businessSegment:'food' as BusinessSegment,
     name:'',slug:'',city:'',state:'',ownerName:'',ownerEmail:'',planId:'',accessStatus:'online' as StoreAccessStatus,
     dueDay:10,customDomain:'',credentialMode:'invite' as StoreCredentialMode,temporaryPassword:'',forcePasswordChange:true,billingExempt:false,
@@ -281,7 +283,7 @@ export default function MasterStores(){
       else if(result.invited)showToast('Loja criada e convite enviado ao responsável.','success');
       else showToast('Loja criada.','success');
       setCreating(false);setConfirmTemporaryPassword('');setSlugEdited(false);setServerSlugConflict('');
-      setCreateForm((f)=>({...f,name:'',slug:'',ownerName:'',ownerEmail:'',customDomain:'',temporaryPassword:'',credentialMode:'invite',forcePasswordChange:true,billingExempt:false}));
+      setCreateForm((f)=>({...f,businessOffering:'',catalogCategories:[],name:'',slug:'',ownerName:'',ownerEmail:'',customDomain:'',temporaryPassword:'',credentialMode:'invite',forcePasswordChange:true,billingExempt:false}));
       await reload();
     }catch(err){if(err instanceof Error&&err.message===STORE_SLUG_TAKEN)setServerSlugConflict(createForm.slug);showToast(err instanceof Error?err.message:'Falha ao criar loja.','error')}
     finally{setSaving(false)}
@@ -317,6 +319,7 @@ export default function MasterStores(){
       <div className="form-grid">
         <label className="full">Nome da loja<input required minLength={2} maxLength={120} value={createForm.name} onChange={(e)=>{const name=e.target.value;setCreateForm((f)=>({...f,name,slug:slugEdited?f.slug:slugify(name).slice(0,80).replace(/-+$/,'')}))}}/></label>
         <div className="full"><BusinessSegmentPicker compact value={createForm.businessSegment} onChange={(businessSegment)=>setCreateForm((current)=>({...current,businessSegment,credentialMode:businessSegment==='fitness'?'invite':current.credentialMode,planId:businessSegment==='fitness'?(selectableCreatePlans.find(plan=>plan.code==='PROFESSIONAL')?.id||current.planId):current.planId,billingExempt:businessSegment==='fitness'?true:false}))}/></div>
+        <CatalogSetupFields segment={createForm.businessSegment} offering={createForm.businessOffering} categories={createForm.catalogCategories} onChange={(businessOffering,catalogCategories)=>setCreateForm(current=>({...current,businessOffering,catalogCategories}))}/>
         <label>Endereço da loja<input required maxLength={80} value={createForm.slug} aria-invalid={Boolean(slugError)} aria-describedby="create-slug-help" onChange={(e)=>{setSlugEdited(true);setCreateForm((f)=>({...f,slug:slugify(e.target.value)}))}}/><small id="create-slug-help">{slugError||`Endereço da vitrine: /${createForm.slug||'nome-da-loja'}. Você pode personalizá-lo.`}</small>{slugEdited&&<button type="button" className="secondary-button" onClick={()=>{setSlugEdited(false);setServerSlugConflict('');setCreateForm(f=>({...f,slug:slugify(f.name).slice(0,80).replace(/-+$/,'')}))}}>Usar nome da loja</button>}</label>
         <label>Plano<select value={createForm.planId} onChange={(e)=>{const plan=plans.find((p)=>p.id===e.target.value);setCreateForm((f)=>({...f,planId:e.target.value,customDomain:plan?.customDomain?f.customDomain:''}))}}>{selectableCreatePlans.map((p)=><option value={p.id} key={p.id}>{p.name} · {p.code==='DEMO'?'grátis':`${currency.format(p.monthlyPrice||0)}/mês`}</option>)}</select></label>
         {!platformSettings.demoEnabled&&<div className="full demo-plan-create-note demo-disabled-note"><strong>Novas Demos estão desabilitadas</strong><span>Você pode habilitar novamente em Admin Master → Planos. Clientes que já estão em Demo continuam normalmente.</span></div>}

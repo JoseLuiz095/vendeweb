@@ -12,6 +12,7 @@ import {
 } from '../../services/selfServiceSignup';
 import { currency } from '../../utils/format';
 import { BusinessSegmentPicker } from '../../segments/BusinessSegmentPicker';
+import { CatalogSetupFields } from '../../segments/CatalogSetupFields';
 import { normalizeBusinessSegment } from '../../segments/businessSegments';
 import { PLATFORM_BRAND } from '../../lib/brand';
 import './self-signup.css';
@@ -59,6 +60,7 @@ export default function SelfSignup(){
   const setField=<K extends keyof SelfServiceSignupInput>(key:K,value:SelfServiceSignupInput[K])=>setForm((current)=>({...current,[key]:value}));
 
   const advance=()=>{
+    if(!form.businessOffering?.trim() || !form.catalogCategories?.some(name=>name.trim())){setError('Informe o que será vendido e confira as categorias iniciais.');return;}
     if(storeNameValidation(form.storeName)){setError(storeNameValidation(form.storeName));return;}
     if(form.ownerName.trim().length<2){setError('Informe o nome do responsável.');return;}
     if(!/^\S+@\S+\.\S+$/.test(form.email.trim())){setError('Informe um e-mail válido.');return;}
@@ -134,6 +136,8 @@ export default function SelfSignup(){
           <fieldset className="self-signup-step" hidden={stage!==1} disabled={stage!==1}><legend>1. Seu negócio</legend>
             <label>Nome do estabelecimento<input required maxLength={120} value={form.storeName} onChange={e=>setField('storeName',e.target.value)} placeholder="Ex.: Sua loja ou ateliê"/></label>
             <BusinessSegmentPicker value={form.businessSegment || 'food'} onChange={segment=>setField('businessSegment',segment)}/>
+            <CatalogSetupFields segment={form.businessSegment || 'food'} offering={form.businessOffering || ''} categories={form.catalogCategories || []}
+              onChange={(businessOffering,catalogCategories)=>setForm(current=>({...current,businessOffering,catalogCategories}))}/>
             {mode==='existing'&&<p className="business-picker__note">Se sua conta já tem uma loja, os dados atuais serão preservados.</p>}
             <div className="self-signup-grid"><label>Responsável<input required value={form.ownerName} onChange={e=>setField('ownerName',e.target.value)} placeholder="Seu nome"/></label><label>E-mail<input required type="email" autoComplete="email" value={form.email} onChange={e=>setField('email',e.target.value)} placeholder="voce@empresa.com"/></label></div>
             <label>WhatsApp comercial<input required inputMode="tel" value={form.contactPhone} onChange={e=>setField('contactPhone',e.target.value)} placeholder="(27) 99999-9999"/></label>
