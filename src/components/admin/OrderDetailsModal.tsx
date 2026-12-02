@@ -33,7 +33,6 @@ type DraftItem = OrderItem & { replacementProductId?: string };
 
 export function OrderDetailsModal({ order, products, settings, onClose, onSave, onCancelOrder, saving }: OrderDetailsModalProps) {
   const [editing, setEditing] = useState(false);
-  const [detailsExpanded, setDetailsExpanded] = useState(false);
   const [points,setPoints]=useState<Array<{id:string;name:string;stock_location_id:string}>>([]);
   const [pointsError,setPointsError]=useState('');
   const [auditOpen,setAuditOpen]=useState(false);
@@ -185,16 +184,16 @@ export function OrderDetailsModal({ order, products, settings, onClose, onSave, 
         <span className={`order-details-modal__payment-status ${order.paymentStatus === 'paid' ? 'is-paid' : ''}`}>{order.paymentStatus === 'paid' ? order.paymentReportedByCustomer?'Pago informado pelo cliente':'Recebido' : 'A receber'}</span>
       </div>
 
-      <button type="button" className="order-details-modal__expand-all" aria-expanded={detailsExpanded} onClick={() => setDetailsExpanded(value => !value)}>{detailsExpanded ? 'Recolher detalhes' : 'Ver detalhes do pedido'}</button>
-      {detailsExpanded && <div className="order-details-modal__contact"><strong>Cliente:</strong> {order.customerName}{order.customerPhone && <> · <strong>Telefone:</strong> {order.customerPhone}</>}</div>}
-      <details open={detailsExpanded} onToggle={event => setDetailsExpanded(event.currentTarget.open)} className="order-details-modal__section order-details-modal__expand">
-        <summary><span><Store size={17} /> Produtos <small>· {order.items?.length || 0} item(ns)</small></span><strong>{currency.format(order.total)}</strong></summary>
+      <div className="order-details-modal__contact"><strong>Cliente:</strong> {order.customerName}{order.customerPhone && <> · <strong>Telefone:</strong> {order.customerPhone}</>}</div>
+      <section className="order-details-modal__section order-details-modal__products" aria-labelledby="order-products-title">
+        <div className="order-details-modal__products-heading"><h3 id="order-products-title"><Store size={17} /> Produtos <small>· {order.items?.length || 0} item(ns)</small></h3><strong>{currency.format(order.total)}</strong></div>
         {order.items?.length ? <div className="order-details-modal__items">{order.items.map((item) => <article className="order-details-modal__item" key={item.id}>
           <div><strong>{item.quantity}x {item.productName}</strong>{item.variantName && <small>{item.variantName}</small>}{item.options.length > 0 && <ul>{item.options.map((option) => <li key={option.id}>{option.quantity > 1 ? `${option.quantity}x ` : ''}{option.groupName}: {option.optionName}{option.priceDelta ? ` · ${option.priceDelta > 0 ? '+' : ''}${currency.format(option.priceDelta)}` : ''}</li>)}</ul>}</div>
           <strong>{currency.format(item.itemTotal)}</strong>
         </article>)}</div> : <p className="order-details-modal__empty">Este pedido não possui itens detalhados disponíveis.</p>}
         <div className="order-details-modal__summary"><span>Subtotal<strong>{currency.format(order.subtotal)}</strong></span>{order.deliveryFee ? <span>Entrega<strong>{currency.format(order.deliveryFee)}</strong></span> : null}<span className="is-total">Total<strong>{currency.format(order.total)}</strong></span></div>
-      </details>
+      </section>
+      {!editing && order.notes && <section className="order-details-modal__section order-details-modal__instructions"><h3>Observações para atender este pedido</h3><p className="order-details-modal__notes">{order.notes}</p></section>}
 
       <section className="order-details-modal__section order-details-modal__facts">
         <div className="order-details-modal__quick-facts"><span><CreditCard size={16} /> {paymentLabel(order)}</span><span>{order.deliveryType === 'delivery' ? <Truck size={16} /> : <Store size={16} />} {order.deliveryType === 'delivery' ? 'Delivery' : 'Retirada'}{order.deliveryZoneName ? ` · ${order.deliveryZoneName}` : ''}</span></div>
@@ -225,7 +224,7 @@ export function OrderDetailsModal({ order, products, settings, onClose, onSave, 
           <label>Agendamento<input type="datetime-local" value={draft.scheduledFor || ''} onChange={(event) => setDraft((current) => ({ ...current, scheduledFor: event.target.value }))} /></label>
           <label className="full">Observação<textarea rows={3} maxLength={500} value={draft.notes || ''} onChange={(event) => setDraft((current) => ({ ...current, notes: event.target.value }))} /></label>
         </div>
-      </section> : detailsExpanded && order.notes ? <section className="order-details-modal__section"><div className="order-details-modal__section-title"><Pencil size={17} /><h3>Observações</h3></div><p className="order-details-modal__notes">{order.notes}</p></section> : null}
+      </section> : null}
 
       {orderConversationEnabled && !editing && <StaffConversation storeId={order.storeId} orderId={order.id}/>}
 
@@ -239,3 +238,4 @@ export function OrderDetailsModal({ order, products, settings, onClose, onSave, 
 function paymentLabel(order: Order) {
   return { confirm: 'Combinar com a loja', pix: 'PIX', card: 'Cartão', cash: 'Dinheiro' }[order.paymentMethod];
 }
+

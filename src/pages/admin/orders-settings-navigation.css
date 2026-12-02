@@ -63,3 +63,9 @@
 #settings-receipts>.admin-card,#settings-password>.admin-card{margin:0;padding:0;border:0;box-shadow:none;background:transparent}
 @media(max-width:760px){.settings-index__group>div{flex-wrap:wrap;overflow:visible}.settings-index button{flex:0 1 auto;min-width:0;min-height:44px}.settings-results ul{grid-template-columns:minmax(0,1fr)}}
 .settings-results__sections{margin-top:12px!important}
+
+
+/* Atalhos de configuração completos, legíveis e alcançáveis sem arrasto lateral. */
+.settings-index button{min-height:44px;font-size:.875rem;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:760px){.settings-index__group>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex-wrap:wrap;overflow:visible;gap:8px}.settings-index button{width:100%;min-width:0;align-items:flex-start;padding:12px;text-align:left}}
+@media(max-width:380px){.settings-index__group>div{grid-template-columns:minmax(0,1fr)}}

@@ -1,3 +1,4 @@
+import './ux-task-clarity.css';
 import './catalog-quick.css';
 import { ArrowLeft, ChevronDown, ImagePlus, Plus, Star, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
@@ -297,7 +298,7 @@ export default function ProductForm() {
   if (duplicateId && !duplicateSource) return <div className="admin-card"><h2>Produto para duplicar não encontrado</h2><p>Abra a cópia a partir do catálogo da loja selecionada.</p><Link to="/admin/produtos">Voltar ao catálogo</Link></div>;
 
   return <>
-    <div className="admin-page-title"><div><Link to="/admin/produtos" className="back-link"><ArrowLeft size={16}/>Produtos</Link><h1>{existing ? 'Editar produto' : duplicateSource ? 'Duplicar produto' : 'Novo produto'}</h1><p>{duplicateSource ? 'Revise a cópia antes de salvar. Ela começa oculta, sem estoque, reservas, imagens ou código interno. As opções são independentes do produto original.' : 'Comece com nome, categoria, preço e foto. Abra Mais detalhes apenas quando precisar.'}</p></div></div>
+    <div className="admin-page-title"><div><Link to="/admin/produtos" className="back-link"><ArrowLeft size={16}/>Produtos</Link><h1>{existing ? 'Editar produto' : duplicateSource ? 'Duplicar produto' : 'Novo produto'}</h1><p>{duplicateSource ? 'Revise a cópia antes de salvar. Ela começa oculta, sem estoque, reservas, imagens ou código interno. As opções são independentes do produto original.' : 'Comece com nome, categoria, preço e foto. Descrição, regras de encomenda e opções ficam em grupos separados abaixo.'}</p></div></div>
     <form id="product-form" className="admin-form-layout" onSubmit={submit} onInvalid={(event) => { const section = (event.target as HTMLElement).closest('details'); if (section) section.open = true; }}>
       <section className="admin-card form-section">
         <div className="admin-card__header"><div><span className="eyebrow">INFORMAÇÕES</span><h2>Dados principais</h2></div></div>
@@ -311,11 +312,20 @@ export default function ProductForm() {
         </div>
 
         <details className="catalog-disclosure">
-          <summary><strong>Mais detalhes e personalização</strong><span>Descrição, promoção, visual sem foto, opções e regras de encomenda</span></summary>
+          <summary><strong>Descrição e divulgação</strong><span>Descrição, promoção, código interno e visual sem foto</span></summary>
           <div className="catalog-disclosure__body"><div className="form-grid">
           <label>Código interno<input value={product.internalCode || ''} onChange={(event) => update('internalCode', event.target.value)} placeholder="Ex.: XB001"/></label>
           <label className="full product-emoji-field-v060"><span>Visual sem foto</span><div className="product-emoji-input-v060"><input value={product.visualEmoji || ''} onChange={(event) => update('visualEmoji', event.target.value.slice(0, 16))} placeholder={foodPresentation ? 'Ex.: 🍔' : 'Ex.: 📦'}/><div className="product-emoji-picker-v060" role="group" aria-label="Sugestões de emoji">{emojiChoices.map((emoji) => <button type="button" key={emoji} className={product.visualEmoji === emoji ? 'selected' : ''} onClick={() => update('visualEmoji', emoji)}>{emoji}</button>)}</div></div><small>Se o produto não tiver imagem, a VendeWeb usa este emoji no {businessProfile.catalogLabel.toLowerCase()}.</small></label>
           <label>Preço promocional<input type="number" min="0" step="0.01" value={product.promotionalPrice ?? ''} onChange={(event) => update('promotionalPrice', event.target.value ? Number(event.target.value) : undefined)}/></label>
+          <label className="full">Descrição (opcional)<textarea rows={3} value={product.description} onChange={(event) => update('description', event.target.value)} placeholder="Informações que ajudam o cliente a escolher."/></label>
+        </div>
+
+          </div>
+        </details>
+
+        <details className="catalog-disclosure">
+          <summary><strong>Prazo e regras de encomenda</strong><span>{partyConfig.enabled ? `Encomenda por peso · mínimo ${partyConfig.minimumPackages} pacote(s)` : 'Preparo, status inicial e encomendas por peso'}</span></summary>
+          <div className="catalog-disclosure__body"><div className="form-grid">
           <label>Tempo adicional de preparo (min)<input type="number" min="0" step="1" value={product.preparationTimeMinutes} onChange={(event) => update('preparationTimeMinutes', Number(event.target.value))}/></label>
           <label>Status inicial do pedido<select value={product.defaultOrderStatus || 'received'} onChange={(event) => update('defaultOrderStatus', event.target.value as Product['defaultOrderStatus'])}><option value="received">Recebido</option><option value="confirmed">Confirmado</option><option value="preparing">Em preparo</option><option value="ready">Pronto</option><option value="out_for_delivery">Saiu para entrega</option></select><small>Usado como sugestão em lançamentos deste produto. Pedidos existentes não são alterados.</small></label>
           <div className="party-order-editor full">
@@ -328,11 +338,14 @@ export default function ProductForm() {
               <label className="full">Arte ou referência da festa<textarea rows={3} value={partyConfig.artworkInstructions} onChange={(event) => setPartyConfig((current) => ({ ...current, artworkInstructions: event.target.value }))} placeholder="Ex.: informe tema, cores e data. Para detalhes, fale com a loja pelo Instagram."/><small>O cliente verá essa orientação no produto e poderá enviar os detalhes pelo Instagram.</small></label>
             </div>}
           </div>
-          <label className="full">Descrição (opcional)<textarea rows={3} value={product.description} onChange={(event) => update('description', event.target.value)} placeholder="Informações que ajudam o cliente a escolher."/></label>
-        </div>
+          </div></div>
+        </details>
 
+        <details className="catalog-disclosure">
+          <summary><strong>Opções do produto</strong><span>{product.optionGroups.length ? `${product.optionGroups.length} grupo(s) de personalização` : 'Tamanhos, escolhas e adicionais, quando necessários'}</span></summary>
+          <div className="catalog-disclosure__body">
         <div className="subform-section">
-          <div className="subform-title"><div><span className="eyebrow">PERSONALIZAÇÃO</span><h3>Grupos de opções</h3><p className="muted">Um único modelo atende tamanho, ponto da carne, adicionais e remoções.</p></div><button type="button" className="secondary-button" onClick={addGroup}><Plus size={16}/>Adicionar grupo</button></div>
+          <div className="subform-title"><div><span className="eyebrow">PERSONALIZAÇÃO</span><h3>Grupos de opções</h3><p className="muted">{foodPresentation ? 'Configure tamanho, ponto de preparo, adicionais e remoções.' : businessProfile.id === 'florist' ? 'Configure tamanho do arranjo, embalagem e cartão do presente.' : businessProfile.id === 'printing3d' ? 'Configure material, cor e acabamento da peça.' : 'Configure tamanhos, cores, escolhas e serviços adicionais.'}</p></div><button type="button" className="secondary-button" onClick={addGroup}><Plus size={16}/>Adicionar grupo</button></div>
           <div className="option-preset-bar-v060"><span>Adicionar rapidamente:</span><div>{optionPresets.map((preset) => <button type="button" key={preset.label} onClick={() => addPresetGroup(preset)}><Plus size={14}/>{preset.label}</button>)}</div></div>
                     {product.optionGroups.length === 0 ? <div className="option-builder-empty"><p>Este produto não possui personalizações.</p><button type="button" className="secondary-button" onClick={addGroup}><Plus size={16}/>Criar primeiro grupo</button></div> : <div className="option-builder-list">
             {product.optionGroups.map((group) => <section className="option-builder-group" key={group.id}>
@@ -349,7 +362,7 @@ export default function ProductForm() {
                   <div className="option-builder-items__head"><strong>Opções</strong><button type="button" className="secondary-button" onClick={() => addOption(group)}><Plus size={15}/>Adicionar opção</button></div>
                   {group.items.length === 0 && <p className="muted">Adicione pelo menos uma opção.</p>}
                   {group.items.map((item, index) => <div className="variation-row option-item-row option-item-row-v060" key={item.id}>
-                    <input aria-label={`Opção ${index + 1}`} value={item.name} onChange={(event) => updateOption(group.id, item.id, { name: event.target.value })} placeholder={group.kind === 'removal' ? 'Ex.: Cebola' : 'Ex.: Bacon'}/>
+                    <input aria-label={`Opção ${index + 1}`} value={item.name} onChange={(event) => updateOption(group.id, item.id, { name: event.target.value })} placeholder={foodPresentation ? (group.kind === 'removal' ? 'Ex.: Cebola' : 'Ex.: Bacon') : businessProfile.id === 'florist' ? 'Ex.: Papel kraft' : businessProfile.id === 'printing3d' ? 'Ex.: PLA branco' : 'Ex.: Azul'}/>
                     <input className="option-item-description-v060" aria-label={`Descrição da opção ${index + 1}`} value={item.description || ''} onChange={(event) => updateOption(group.id, item.id, { description: event.target.value })} placeholder="Descrição opcional"/>
                     <div className="money-input"><span>R$</span><input aria-label={`Preço da opção ${index + 1}`} type="number" step="0.01" disabled={group.kind === 'removal'} value={group.kind === 'removal' ? 0 : item.priceDelta} onChange={(event) => updateOption(group.id, item.id, { priceDelta: Number(event.target.value) })}/></div>
                     <label className="mini-check"><input type="checkbox" checked={item.active} onChange={(event) => updateOption(group.id, item.id, { active: event.target.checked })}/>Ativa</label>
@@ -375,3 +388,4 @@ export default function ProductForm() {
     {hasUnsavedChanges && <FloatingSaveBar label="Salvar produto" description="O produto tem alterações pendentes." saving={saving} onSave={() => { const form = document.getElementById('product-form'); if (form instanceof HTMLFormElement) form.requestSubmit(); }} onCancel={() => { setFiles([]); setProduct(existing ? productForEditor(existing) : duplicateSource ? productForEditor(createProductCopy(duplicateSource, products)) : emptyProduct(settings.id,businessProfile.id)); const source = existing || duplicateSource; setPartyConfig(source?.partyOrderConfig || (source ? readPartyConfig(source.optionGroups) : defaultPartyConfig())); }} />}
   </>;
 }
+

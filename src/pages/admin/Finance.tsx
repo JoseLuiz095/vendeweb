@@ -1,3 +1,4 @@
+import './ux-task-clarity.css';
 import './admin-clarity.css';
 import WorkspaceList from '../../workbench/WorkspaceList';
 import { InfoHint } from '../../components/ui/InfoHint';
@@ -390,10 +391,10 @@ export default function Finance(){
       <div className="pending"><span>Próximos compromissos</span><strong>{currency.format(summary.pendingExpense)}</strong><small>A receber: {currency.format(summary.pendingIncome)}</small></div>
     </section>
 
-    <section className="finance-daily-actions" aria-label="Ações do dia">
-      <button type="button" className="primary-button" onClick={()=>void openPurchase()}><ShoppingCart size={17}/>Compra de insumos</button>
-      <button type="button" className="secondary-button" onClick={openQuickExpense}><WalletCards size={17}/>Despesa rápida</button>
-      <button type="button" className="secondary-button" onClick={()=>startEntry('income')}><ArrowUpRight size={17}/>Entrada</button>
+    <section className="finance-daily-actions" aria-label="O que você precisa registrar?">
+      <button type="button" className="primary-button" onClick={()=>void openPurchase()}><ShoppingCart size={17}/><span>Compra de material<small>Atualiza estoque e registra a despesa juntos</small></span></button>
+      <button type="button" className="secondary-button" onClick={openQuickExpense}><WalletCards size={17}/><span>Outro gasto<small>Registra só a despesa, sem entrada no estoque</small></span></button>
+      <button type="button" className="secondary-button" onClick={()=>startEntry('income')}><ArrowUpRight size={17}/><span>Outra entrada<small>Recebimento manual fora dos pedidos</small></span></button>
     </section>
     {purchaseOpen&&<section className="admin-card finance-purchase-panel" aria-labelledby="finance-purchase-title">
       <div className="finance-quick-expense__heading"><div><span className="eyebrow">UMA AÇÃO, DOIS REGISTROS</span><h2 id="finance-purchase-title">Compra recebida</h2><InfoHint>Confirme o item e o custo real. O saldo de insumos e a despesa são salvos juntos.</InfoHint></div><button type="button" className="icon-button" aria-label="Fechar compra" onClick={()=>setPurchaseOpen(false)}><X size={18}/></button></div>
@@ -438,7 +439,7 @@ export default function Finance(){
     </section></details>
 
     {quickExpenseOpen&&<section className="finance-quick-expense" id="finance-quick-expense" aria-labelledby="finance-quick-expense-title">
-      <div className="finance-quick-expense__heading"><div><span className="eyebrow">LANÇAMENTO OPERACIONAL</span><h2 id="finance-quick-expense-title">Registrar despesa rápida</h2><InfoHint>Registre um gasto do dia sem abrir todos os campos do financeiro.</InfoHint></div><button type="button" className="icon-button" aria-label="Fechar despesa rápida" onClick={()=>setQuickExpenseOpen(false)}><X size={18}/></button></div>
+      <div className="finance-quick-expense__heading"><div><span className="eyebrow">LANÇAMENTO OPERACIONAL</span><h2 id="finance-quick-expense-title">Registrar outro gasto</h2><p className="finance-intent-note">Este registro não movimenta estoque. Para material recebido, use Compra de material e registre uma única vez.</p></div><button type="button" className="icon-button" aria-label="Fechar despesa rápida" onClick={()=>setQuickExpenseOpen(false)}><X size={18}/></button></div>
       <form className="finance-quick-expense__form" onSubmit={submitQuickExpense}>
         <label>Descrição<input value={quickExpense.description} onChange={(event)=>setQuickExpense((current)=>({...current,description:event.target.value}))} placeholder="Ex.: Leite em pó" required/></label>
         <label>Valor (R$)<input type="number" min="0.01" step="0.01" value={quickExpense.amount||''} onChange={(event)=>setQuickExpense((current)=>({...current,amount:Number(event.target.value)}))} placeholder="0,00" required/></label>
@@ -512,3 +513,4 @@ export default function Finance(){
     </section>
   </>;
 }
+

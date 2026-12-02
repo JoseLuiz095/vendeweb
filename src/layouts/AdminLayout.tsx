@@ -269,7 +269,7 @@ export default function AdminLayout() {
             });
             const active=visibleItems.some(item=>{const path=item.to.split(/[?#]/)[0];return path===location.pathname||(path!=='/admin'&&location.pathname.startsWith(path+'/'));});
             const essential=fitnessOffice ? sectionIndex===0 : isPrintingOffice ? sectionIndex===0 : section.label==='Seu dia a dia';
-            if(!essential) return <NavFolder key={`${membership?.storeId}:${section.label}:${location.pathname}`} label={section.label} active={active} collapsed={sidebarCollapsed}>{links}</NavFolder>;
+            if(!essential) return <NavFolder key={`${membership?.storeId}:${membership?.role}:${section.label}`} scope={`${membership?.storeId||''}:${membership?.role||''}:${segment.id}`} label={section.label} active={active} collapsed={sidebarCollapsed}>{links}</NavFolder>;
             return <div className="admin-nav__group" key={section.label}><span className="admin-nav__label">{section.label}</span>{links}</div>;
           })}
         </nav>
@@ -328,4 +328,5 @@ export default function AdminLayout() {
     </div>
   );
 }
+
 

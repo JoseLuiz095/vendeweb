@@ -157,8 +157,9 @@ export function FitnessOffersAdmin({ store, offersOnly=false }: { store: string;
     {visibleOrders.length === 0 ? <p className="business-muted">{orderFilter === 'pending' ? 'Nenhum pagamento aguardando conferência.' : 'Nenhum pedido recebido.'}</p> : <div className="fitness-workout-list">{visibleOrders.map(order => <article className="fitness-workout-card" key={order.id}>
       <div className="business-card-heading"><h4>{order.offer_name}</h4><span className="business-badge">{order.state}</span></div>
       <p>{order.student_name} · {money(order.price_cents)} · Ref. {order.id}</p>
-      {order.state === 'pending' && <button className="primary-button" disabled={busy} onClick={() => void confirm(order, 'confirm')}>Conferi o Pix: liberar acesso</button>}
+      {order.state === 'pending' && <button className="primary-button" disabled={busy} onClick={() => void confirm(order, 'confirm')}>Confirmar recebimento</button>}
       {order.state === 'paid' && <button className="secondary-button" disabled={busy} onClick={() => void confirm(order, 'refund')}>Registrar reembolso e revogar</button>}
     </article>)}</div>}</>}</>}
   </section>;
 }
+

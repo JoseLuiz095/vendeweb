@@ -14,7 +14,7 @@ import '../../segments/product-detail-mobile.css';
 import { PickupPointSelector, PointStockNotice } from './PickupPointSelector';
 import { pointStock, usePickupAvailability } from './usePickupAvailability';
 import { cartLineLimit } from '../../utils/cartAvailability';
-import { getBusinessSegment } from '../../segments/businessSegments';
+import { catalogNavigationLabels, getBusinessSegment } from '../../segments/businessSegments';
 import { FitnessProductDetail } from '../../platform/FitnessCatalog';
 
 const groupInstruction = (group: OptionGroup) => {
@@ -69,6 +69,7 @@ function CommerceProductDetail() {
   const [searchParams] = useSearchParams();
   const quickMode = searchParams.get('compra') === 'rapida';
   const { products, categories, settings, loading, storeBasePath } = useStore();
+  const catalogLabels = catalogNavigationLabels(settings.visualTheme);
   const { addItem, items } = useCart();
   const pickup = usePickupAvailability();
   const { showToast } = useToast();
@@ -125,7 +126,7 @@ function CommerceProductDetail() {
   }, [product, partyConfig, partyPackageWeightGrams, selectedOptions, quantity]);
 
   if (loading) return <div className="page-center"><LoadingState label="Carregando produto..." /></div>;
-  if (!product) return <div className="not-found"><h2>Produto não encontrado</h2><Link to={storefrontPath(storeBasePath)}>Voltar ao cardápio</Link></div>;
+  if (!product) return <div className="not-found"><h2>Produto não encontrado</h2><Link to={storefrontPath(storeBasePath)}>{catalogLabels.back}</Link></div>;
 
   const category = categories.find((item) => item.id === product.categoryId);
   const storeInstagramHref = instagramHref(settings.instagram);
@@ -238,7 +239,7 @@ function CommerceProductDetail() {
   };
 
   return <div className="simple-page storefront-product-page">
-    <header className="simple-topbar container"><Link to={storefrontPath(storeBasePath)}><ArrowLeft size={19}/>Voltar ao cardápio</Link><strong className="storefront-page-brand">VendeWeb</strong><button onClick={() => void share()}><Share2 size={18}/>Compartilhar</button></header>
+    <header className="simple-topbar container"><Link to={storefrontPath(storeBasePath)}><ArrowLeft size={19}/>{catalogLabels.back}</Link><strong className="storefront-page-brand">VendeWeb</strong><button onClick={() => void share()}><Share2 size={18}/>Compartilhar</button></header>
     <div className="container product-detail-layout">
       <section className="product-gallery">
         <div className="product-main-image">
@@ -309,3 +310,4 @@ function CommerceProductDetail() {
     </div>
   </div>;
 }
+

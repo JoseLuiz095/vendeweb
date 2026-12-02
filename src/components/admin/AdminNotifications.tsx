@@ -292,8 +292,9 @@ export function AdminNotifications() {
   const permissionLabel = permission === 'granted' ? 'Permitida' : permission === 'denied' ? 'Bloqueada' : permission === 'default' ? 'Aguardando escolha' : 'Indisponível';
   const statusIcon = permission === 'granted' ? <CheckCircle2 size={15}/> : permission === 'denied' ? <CircleAlert size={15}/> : <Info size={15}/>;
   const diagnostic = diagnosticOpen && typeof document !== 'undefined' ? createPortal(
-    <div className="dismissible-panel-overlay" onPointerDown={event=>{if(event.target===event.currentTarget){event.preventDefault();setDiagnosticOpen(false);}}}><section ref={diagnosticRef} tabIndex={-1} className="admin-notification-diagnostic" id="admin-notification-diagnostic" role="dialog" aria-modal="true" aria-label="Diagnóstico de notificações">
-      <div className="admin-notification-diagnostic__heading"><div><span className="eyebrow">CENTRAL DE AVISOS</span><strong>Notificações do painel</strong></div><button ref={closeButtonRef} type="button" className="icon-button" onClick={() => setDiagnosticOpen(false)} aria-label="Fechar diagnóstico"><X size={16}/></button></div>
+    <div className="dismissible-panel-overlay" onPointerDown={event=>{if(event.target===event.currentTarget){event.preventDefault();setDiagnosticOpen(false);}}}><section ref={diagnosticRef} tabIndex={-1} className="admin-notification-diagnostic" id="admin-notification-diagnostic" role="dialog" aria-modal="true" aria-label="Estado das notificações">
+      <div className="admin-notification-diagnostic__heading"><div><span className="eyebrow">NESTE DISPOSITIVO</span><strong>Estado das notificações</strong></div><button ref={closeButtonRef} type="button" className="icon-button" onClick={() => setDiagnosticOpen(false)} aria-label="Fechar estado das notificações"><X size={16}/></button></div>
+      <p>Confira se este navegador pode receber avisos. Para acompanhar os pedidos e suas pendências, abra a operação da loja.</p>
       <div className="admin-notification-diagnostic__status"><span>{statusIcon} Permissão do navegador</span><strong className={permission === 'granted' ? 'is-ok' : permission === 'denied' ? 'is-error' : ''}>{permissionLabel}</strong></div>
       <div className="admin-notification-diagnostic__status"><span><Bell size={15}/> Push em segundo plano</span><strong>{pushStatus === 'available' ? pushRegistered ? 'Assinatura registrada' : 'Aguardando ativação' : pushStatus === 'not_configured' ? 'Ainda não configurado' : pushStatus === 'blocked' ? 'Bloqueado' : 'Indisponível'}</strong></div>
       {lastSignalAt && <small className="admin-notification-diagnostic__last">Último sinal recebido nesta sessão: {formatDateTimeBR(lastSignalAt)}</small>}
@@ -308,7 +309,8 @@ export function AdminNotifications() {
   ) : null;
 
   return <div className="admin-notification-center">
-    <button type="button" className={`admin-notification-badge${unread ? ' has-unread' : ''}`} onClick={() => { setUnread(0); setDiagnosticOpen((value) => !value); refreshNotificationStatus(); }} title="Abrir diagnóstico de notificações" aria-expanded={diagnosticOpen} aria-controls="admin-notification-diagnostic" aria-label={unread ? `${unread} alerta${unread === 1 ? '' : 's'} nova${unread === 1 ? '' : 's'}; abrir diagnóstico` : 'Abrir diagnóstico de notificações'}><Bell size={16}/>{unread ? <span>{unread > 9 ? '9+' : unread}</span> : null}</button>
+    <button type="button" className={`admin-notification-badge${unread ? ' has-unread' : ''}`} onClick={() => { setUnread(0); setDiagnosticOpen((value) => !value); refreshNotificationStatus(); }} title="Estado das notificações neste dispositivo" aria-expanded={diagnosticOpen} aria-controls="admin-notification-diagnostic" aria-label={unread ? `${unread} aviso${unread === 1 ? '' : 's'} nesta sessão; abrir estado das notificações` : 'Estado das notificações neste dispositivo'}><Bell size={16}/>{unread ? <span>{unread > 9 ? '9+' : unread}</span> : null}</button>
     {diagnostic}
   </div>;
 }
+

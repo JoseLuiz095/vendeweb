@@ -10,10 +10,11 @@ type FooterOffer = {
   trialDays: number;
 };
 
-export function StorePlatformFooter() {
+export function StorePlatformFooter({ compact = false }: { compact?: boolean }) {
   const [offer, setOffer] = useState<FooterOffer>({ enabled: true, trialDays: FALLBACK_TRIAL_DAYS });
 
   useEffect(() => {
+    if (compact) return;
     let active = true;
 
     void loadPublicLanding()
@@ -31,7 +32,15 @@ export function StorePlatformFooter() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [compact]);
+
+  if (compact) return <footer className="store-platform-footer store-platform-footer--compact" aria-label={PLATFORM_BRAND}>
+    <div className="store-platform-footer__base container">
+      <span>{PLATFORM_BRAND} · Pedido direto com o estabelecimento</span>
+      <a href="https://portifolio-jl095.netlify.app/" target="_blank" rel="noopener noreferrer">Feito por Joseluiz095</a>
+      <a href="/admin/login">Área do estabelecimento</a>
+    </div>
+  </footer>;
 
   const trialMessage = offer.enabled ? ` Teste grátis por ${offer.trialDays} dias.` : '';
 
@@ -54,3 +63,4 @@ export function StorePlatformFooter() {
     </footer>
   );
 }
+

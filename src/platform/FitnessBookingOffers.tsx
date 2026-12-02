@@ -1,3 +1,4 @@
+import { groupFitnessSlots } from '../fitness/uxNavigation';
 import { professionalCredential } from '../utils/professionalCredential';
 import { InfoHint } from '../components/ui/InfoHint';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
@@ -43,6 +44,7 @@ export function FitnessBookingOffers({query='',type='all'}:{query?:string;type?:
   const [notice,setNotice]=useState('');
   const [refresh,setRefresh]=useState(0);
   const [selected,setSelected]=useState('');
+  const [slotDay,setSlotDay]=useState('');
   const [slot,setSlot]=useState<FitnessSlot|null>(null);
   const [accepted,setAccepted]=useState(false);
   const [studentName,setStudentName]=useState('');
@@ -53,6 +55,9 @@ export function FitnessBookingOffers({query='',type='all'}:{query?:string;type?:
   const [studentBlockedReason,setStudentBlockedReason]=useState('');
   const [busy,setBusy]=useState(false);
   const chosen=offers.find(item=>item.service.id===selected);
+  const slotDays=groupFitnessSlots(chosen?.availability.slots||[]);
+  const activeDay=slotDays.some(group=>group.day===slotDay)?slotDay:slotDays[0]?.day||'';
+  const daySlots=slotDays.find(group=>group.day===activeDay)?.slots||[];
   const isStoreStaff=studentSession?.user.id===user?.id&&memberships.some(item=>item.storeId===store);
   const currentStudentToken=useCallback(async()=>{
     if(!studentAuth)throw new Error('Supabase não configurado.');
@@ -219,8 +224,8 @@ export function FitnessBookingOffers({query='',type='all'}:{query?:string;type?:
     {error&&<div className="business-message business-message--error" role="alert"><strong>Agenda indisponível</strong><p>{error}</p><button type="button" onClick={()=>setRefresh(value=>value+1)}>Tentar novamente</button></div>}
     {notice&&<div className="business-message" role="status">{notice}</div>}
     {showAppointments&&(loading?<p role="status">Consultando horários no servidor…</p>:visibleOffers.length===0&&visibleConsultations.length===0?<p role="status" className="business-muted">{query?'Nenhuma consulta corresponde à busca.':'Não há consultas publicadas e disponíveis neste momento.'}</p>:<>
-      <div className="business-public-grid">{visibleOffers.map(({service,availability})=><article className="business-card" key={service.id}><span className="business-badge">{service.duration_minutes} min por sessão</span><h3>{service.name}</h3><p>{service.description}</p><p className="business-provider">Atendimento: <strong>{service.professional!.name}</strong>{professionalCredential(service.professional!.council, service.professional!.registration)}</p><strong>{money(service.price_cents)}</strong><small>Pagamento não habilitado nesta etapa.</small><button className="primary-button" type="button" onClick={()=>{setSelected(service.id);setSlot(null);setAccepted(false);}}>{selected===service.id?'Horários exibidos':'Ver horários'}</button><small>{availability.slots.length} horário(s) disponíveis nos próximos 14 dias</small></article>)}{visibleConsultations.map(service=><article className="business-card" key={service.id}><span className="business-badge">Consulta · {service.duration_minutes} min</span><h3>{service.name}</h3><p>{service.description}</p><p className="business-provider">Atendimento: <strong>{service.professional!.name}</strong>{professionalCredential(service.professional!.council, service.professional!.registration)}</p><strong>{money(service.price_cents)}</strong><small>Agendamento e pagamento online ainda não disponíveis para esta consulta.</small></article>)}</div>
-      {chosen&&<div className="business-card fitness-booking-panel"><h3>{chosen.service.name}</h3><div className="fitness-slot-grid" role="group" aria-label="Horários disponíveis">{chosen.availability.slots.map(item=><button key={`${item.starts_at}:${item.professional_id}`} type="button" aria-pressed={slot?.starts_at===item.starts_at&&slot.professional_id===item.professional_id} onClick={()=>{setSlot(item);setAccepted(false);}}>{dateTime(item.starts_at)}</button>)}</div>
+      <div className="business-public-grid">{visibleOffers.map(({service,availability})=><article className="business-card" key={service.id}><span className="business-badge">{service.duration_minutes} min por sessão</span><h3>{service.name}</h3><p>{service.description}</p><p className="business-provider">Atendimento: <strong>{service.professional!.name}</strong>{professionalCredential(service.professional!.council, service.professional!.registration)}</p><strong>{money(service.price_cents)}</strong><small>Pagamento não habilitado nesta etapa.</small><button className="primary-button" type="button" onClick={()=>{setSelected(service.id);setSlotDay('');setSlot(null);setAccepted(false);}}>{selected===service.id?'Horários exibidos':'Ver horários'}</button><small>{availability.slots.length} horário(s) disponíveis nos próximos 14 dias</small></article>)}{visibleConsultations.map(service=><article className="business-card" key={service.id}><span className="business-badge">Consulta · {service.duration_minutes} min</span><h3>{service.name}</h3><p>{service.description}</p><p className="business-provider">Atendimento: <strong>{service.professional!.name}</strong>{professionalCredential(service.professional!.council, service.professional!.registration)}</p><strong>{money(service.price_cents)}</strong><small>Agendamento e pagamento online ainda não disponíveis para esta consulta.</small></article>)}</div>
+      {chosen&&<div className="business-card fitness-booking-panel"><h3>{chosen.service.name}</h3><p>Escolha o dia e depois o horário · Horário de Brasília.</p><div className="fitness-slot-days" role="group" aria-label="Dias com horários disponíveis">{slotDays.map(group=><button type="button" key={group.day} aria-pressed={activeDay===group.day} onClick={()=>{setSlotDay(group.day);setSlot(null);setAccepted(false);}}>{new Date(group.day+'T12:00:00-03:00').toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit',timeZone:'America/Sao_Paulo'})}<small>{group.slots.length} horários</small></button>)}</div><div className="fitness-slot-grid" role="group" aria-label="Horários do dia selecionado">{daySlots.map(item=><button key={`${item.starts_at}:${item.professional_id}`} type="button" aria-pressed={slot?.starts_at===item.starts_at&&slot.professional_id===item.professional_id} onClick={()=>{setSlot(item);setAccepted(false);}}>{new Date(item.starts_at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'})}</button>)}</div>
         <div className="fitness-policies"><h4>Regras antes da reserva</h4><p><strong>Cancelamento:</strong> {chosen.availability.cancel_policy}</p><p><strong>Reagendamento:</strong> {chosen.availability.reschedule_policy}</p></div>
         {!studentAuth?<p role="alert">O acesso ao Supabase não está configurado.</p>
           :isStoreStaff?<p className="business-muted">Esta conta administra a loja. Use a entrada de aluno para uma conta pessoal separada.</p>
@@ -254,3 +259,4 @@ export function FitnessBookingOffers({query='',type='all'}:{query?:string;type?:
     {studentSession&&studentAccess&&!isStoreStaff&&<FitnessStudentPreferences store={store} userId={studentSession.user.id} token={studentSession.access_token}/>}
   </section>;
 }
+

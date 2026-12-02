@@ -26,7 +26,7 @@ const groups = [
   { title: '4. Sua margem de lucro', keys: ['margin_bps'] },
 ];
 const extraFields = new Set(['loss_bps','packaging_cents','other_cents','fixed_fee_cents','payment_fee_bps','tax_bps']);
-export default function PrintCalculator({ urgencyBps, onApply, initialCosts, onSaveDefaults, extended=false, items=[], allowImport=false, initialUnknown=[] }: { initialUnknown?:string[]; items?: InventoryItem[]; allowImport?:boolean; urgencyBps: number; initialCosts?: Partial<PrintCosts>; extended?:boolean; onSaveDefaults?: (costs: PrintCosts) => Promise<boolean>; onApply: (costs: PrintCosts, finalCents: number, urgent: boolean) => void }) {
+export default function PrintCalculator({ urgencyBps, onApply, initialCosts, onSaveDefaults, extended=false, items=[], allowImport=false, initialUnknown=[], applyLabel="Usar no orçamento" }: { applyLabel?:string; initialUnknown?:string[]; items?: InventoryItem[]; allowImport?:boolean; urgencyBps: number; initialCosts?: Partial<PrintCosts>; extended?:boolean; onSaveDefaults?: (costs: PrintCosts) => Promise<boolean>; onApply: (costs: PrintCosts, finalCents: number, urgent: boolean) => void }) {
   const [costs, setCosts] = useState({...defaultPrintCosts,...initialCosts});
   const [known,setKnown]=useState(new Set(initialCosts?['grams','hours','cents_per_gram'].filter(k=>!initialUnknown.includes(k)&&Number.isFinite(initialCosts[k as keyof PrintCosts])):[]));
   const [sources,setSources]=useState<Record<string,string>>(()=>Object.fromEntries(fields.map(({key})=>[key,initialCosts&&Object.hasOwn(initialCosts,key)&&!initialUnknown.includes(key)?'Referência do orçamento / padrão da loja':['grams','hours','cents_per_gram'].includes(key)?'Não informado':'Exemplo inicial — revise antes de usar'])));
@@ -67,7 +67,8 @@ export default function PrintCalculator({ urgencyBps, onApply, initialCosts, onS
     {onSaveDefaults&&detailed&&<><button type="button" className="button" disabled={!result.price||saving} onClick={async()=>{setSaving(true);setSaved('');try{if(await onSaveDefaults(costs))setSaved('Padrões salvos nesta loja para os próximos orçamentos.');}catch(e){setInputError((e as Error).message);}finally{setSaving(false);}}}>Salvar padrões de custo da loja</button>{saved&&<p role="status">{saved}</p>}</>}
     <label className="module-check"><input type="checkbox" checked={reviewed} onChange={e=>setReviewed(e.target.checked)}/>Conferi peso, tempo, fontes e todos os custos desta estimativa.</label>
     <button type="button" className="button button-primary" disabled={!result.price || !validChosen || !reviewed || (imported&&(!Number.isInteger(units)||units<1||units>100000)) || !validFinal}
-      onClick={() => reviewed && validChosen && validFinal && !missing.length && result.price && onApply(costs, final === '' ? result.price.suggestedCents : finalCents!, urgent)}>Usar no orçamento</button>
+      onClick={() => reviewed && validChosen && validFinal && !missing.length && result.price && onApply(costs, final === '' ? result.price.suggestedCents : finalCents!, urgent)}>{applyLabel}</button>
   </section>;
 }
+
 

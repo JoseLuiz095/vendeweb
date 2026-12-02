@@ -13,10 +13,12 @@ import type { SelectedOption } from '../../types';
 import { PickupPointSelector, PointStockNotice } from './PickupPointSelector';
 import { pointStock, usePickupAvailability } from './usePickupAvailability';
 import { canAddWithoutOptions, cartLineLimit } from '../../utils/cartAvailability';
+import { catalogNavigationLabels } from '../../segments/businessSegments';
 
 export default function Cart() {
   const { items, subtotal, totalItems, addItem, updateQuantity, removeItem, validateAgainstProducts } = useCart();
   const { products, settings, loading, storeBasePath } = useStore();
+  const catalogLabels = catalogNavigationLabels(settings.visualTheme);
   const pickup = usePickupAvailability();
   const insufficient = pickup.selectedPoint && pickup.availability ? items.filter((item) => {
     const product = products.find((candidate) => candidate.id === item.productId);
@@ -62,14 +64,14 @@ export default function Cart() {
       addItem(product, saved.quantity, options);
       added += 1;
     }
-    if (!added) window.alert('Os itens do último pedido mudaram ou não estão disponíveis. Escolha novamente pelo cardápio.');
+    if (!added) window.alert(catalogLabels.changed);
   };
 
   if (loading) return <div className="page-center"><LoadingState label="Carregando carrinho..." /></div>;
 
   if (!items.length) return <div className="simple-page">
-    <header className="simple-topbar container cart-navigation-layer"><Link className="cart-nav-button" to={storefrontPath(storeBasePath)}><ArrowLeft size={19}/>Voltar ao cardápio</Link></header>
-    <div className="cart-empty"><ShoppingBag size={48}/><h1>Seu carrinho está vazio</h1><p>Escolha seus produtos no cardápio e volte aqui para finalizar.</p><div className="cart-empty-actions"><Link className="primary-button" to={storefrontPath(storeBasePath)}>Ver cardápio</Link>{settings.repeatOrderEnabled && recentOrder && <button type="button" className="secondary-button" onClick={restoreRecentOrder}><RotateCcw size={17}/>Pedir novamente</button>}</div>{settings.repeatOrderEnabled && recentOrder && <small className="recent-order-note">Último pedido salvo neste dispositivo em {new Date(recentOrder.createdAt).toLocaleDateString('pt-BR')}.</small>}</div>
+    <header className="simple-topbar container cart-navigation-layer"><Link className="cart-nav-button" to={storefrontPath(storeBasePath)}><ArrowLeft size={19}/>{catalogLabels.back}</Link></header>
+    <div className="cart-empty"><ShoppingBag size={48}/><h1>Seu carrinho está vazio</h1><p>{catalogLabels.empty}</p><div className="cart-empty-actions"><Link className="primary-button" to={storefrontPath(storeBasePath)}>{catalogLabels.browse}</Link>{settings.repeatOrderEnabled && recentOrder && <button type="button" className="secondary-button" onClick={restoreRecentOrder}><RotateCcw size={17}/>Pedir novamente</button>}</div>{settings.repeatOrderEnabled && recentOrder && <small className="recent-order-note">Último pedido salvo neste dispositivo em {new Date(recentOrder.createdAt).toLocaleDateString('pt-BR')}.</small>}</div>
   </div>;
 
   const minimumMissing = Math.max(0, settings.minimumOrder - subtotal);
@@ -95,7 +97,7 @@ export default function Cart() {
           <button type="button" className="row-delete" onClick={() => removeItem(item.id)} aria-label={`Remover ${item.productName}`}><Trash2 size={18}/></button>
         </article>)}</div>
 
-        {suggestions.length > 0 && <section className="cart-upsell-v061"><div className="cart-upsell-v061__heading"><span className="eyebrow">COMPLETE O PEDIDO</span><h2>Que tal levar também?</h2><p>Sugestões disponíveis no cardápio para aumentar seu pedido sem complicar a escolha.</p></div><div className="cart-upsell-v061__grid">{suggestions.map((product) => {
+        {suggestions.length > 0 && <section className="cart-upsell-v061"><div className="cart-upsell-v061__heading"><span className="eyebrow">COMBINE COM SEU PEDIDO</span><h2>Que tal levar também?</h2><p>Confira estas sugestões se quiser completar sua escolha.</p></div><div className="cart-upsell-v061__grid">{suggestions.map((product) => {
           const canQuickAdd = canAddWithoutOptions(product);
           const price = product.promotionalPrice ?? product.price;
           return <article key={product.id}><ProductMedia src={product.imageUrl} emoji={product.visualEmoji} alt={product.name}/><div><strong>{product.name}</strong><span>{currency.format(price)}</span></div>{canQuickAdd ? <button type="button" disabled={lineLimit(product.id,`${product.id}|base`)<1} onClick={() => addItem(product, 1, [])}><Plus size={16}/>Adicionar</button> : <Link to={storefrontPath(storeBasePath, `/produto/${product.slug}`)}>Personalizar <ArrowRight size={15}/></Link>}</article>;
@@ -112,3 +114,4 @@ export default function Cart() {
     </div>
   </div>;
 }
+
