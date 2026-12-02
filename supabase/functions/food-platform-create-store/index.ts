@@ -121,6 +121,10 @@ Deno.serve(async (req) => {
     const ownerEmail = validateEmail(String(body.ownerEmail||''));
     await validateMailDomain(ownerEmail);
     const businessSegment = String(body.businessSegment||'').trim();
+    const businessOffering = String(body.businessOffering || '').trim();
+    const hasCatalogSetup = body.businessOffering !== undefined || body.catalogCategories !== undefined;
+    const catalogCategories = body.catalogCategories;
+    if (hasCatalogSetup && (!['food','confectionery','retail','printing3d','rentals','services','florist','personal','fitness','nutrition','creator'].includes(businessSegment) || businessOffering.length < 2 || businessOffering.length > 500 || !Array.isArray(catalogCategories) || catalogCategories.length < 1 || catalogCategories.length > 12 || catalogCategories.some((name:unknown)=>typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 80))) throw new Error('Confira o ramo, o que será vendido e as categorias iniciais.');
     const billingExempt = body.billingExempt === true;
     const planId = String(body.planId||'').trim();
     const accessStatus = body.accessStatus === 'suspended' ? 'suspended' : 'online';
@@ -169,7 +173,7 @@ Deno.serve(async (req) => {
       suspension_reason:accessStatus==='suspended'?'Criada inicialmente com acesso suspenso':null,
       delivery_enabled:businessSegment!=='fitness', pickup_enabled:businessSegment!=='fitness',
       confirmation_payment_enabled:businessSegment!=='fitness', pix_enabled:false,
-      ...(businessSegment==='fitness' ? { visual_theme:{businessSegment:'fitness'} } : {}),
+      visual_theme:{businessSegment},
     }).select('id,slug').single();
     if (storeError || !store) throw new Error(storeError?.message || 'Não foi possível criar a loja.');
 
@@ -192,11 +196,17 @@ Deno.serve(async (req) => {
 
       const { error: seedError } = await adminClient.rpc('food_platform_seed_new_store',{p_store_id:store.id,p_city:city,p_state:state});
       if (seedError) throw seedError;
-      if (businessSegment === 'fitness') {
+      if (hasCatalogSetup) {
+        const { error: catalogError } = await adminClient.rpc('food_catalog_initialize_v1', {p_store:store.id,p_segment:businessSegment,p_offering:businessOffering,p_categories:catalogCategories.map((name:string)=>name.trim())});
+        if (catalogError) throw catalogError;
+      }
+      {
         const { error: segmentError } = await userClient.rpc('food_business_master', {
-          p_action:'set_segment', p_store:store.id, p_data:{segment:'fitness'},
+          p_action:'set_segment', p_store:store.id, p_data:{segment:businessSegment},
         });
-        if (segmentError) throw new Error(`Não foi possível inicializar Fitness/Academia: ${segmentError.message}`);
+        if (segmentError) throw new Error(`Não foi possível inicializar o ramo: ${segmentError.message}`);
+      }
+      if (businessSegment === 'fitness') {
         const { error: workoutError } = await userClient.rpc('food_fitness_seed_workouts',{p_store:store.id});
         if (workoutError) throw new Error(`Não foi possível preparar as fichas em rascunho: ${workoutError.message}`);
       }
@@ -252,17 +262,18 @@ Deno.serve(async (req) => {
         invited,
         createdWithPassword,
         existingUser:Boolean(existingUser),
-        businessSegmentConfigured:businessSegment==='fitness',
+        businessSegmentConfigured:true,
         billingExempt,
         warning:warning || undefined,
         expiresAt:expiresAt || undefined,
       }), { status:200, headers:{...corsHeaders,'Content-Type':'application/json'} });
     } catch (inner) {
       let cleanupError = '';
-      if (businessSegment === 'fitness') {
+      {
         // O seed Fitness cria referências sem cascade. Remova somente os dados da
         // loja recém-criada, em ordem de dependência, antes do rollback usual.
-        for (const table of ['food_fitness_exercises','food_fitness_workouts','food_fitness_professionals','food_business_audit','food_business_entitlements','food_business_profiles'] as const) {
+        const cleanupTables = businessSegment === 'fitness' ? ['food_fitness_exercises','food_fitness_workouts','food_fitness_professionals','food_business_audit','food_business_entitlements','food_business_profiles'] : ['food_business_audit','food_business_entitlements','food_business_profiles'];
+        for (const table of cleanupTables) {
           const { error } = await adminClient.from(table).delete().eq('store_id',store.id);
           if (error) { cleanupError = `${table}: ${error.message}`; break; }
         }

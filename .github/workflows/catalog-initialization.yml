@@ -1,0 +1,23 @@
+name: Catálogo inicial e regressão Mercado Pago
+on:
+ pull_request:
+  paths: ['src/segments/**','src/pages/store/SelfSignup.tsx','src/pages/master/Stores.tsx','src/pages/admin/Categories.tsx','src/services/selfServiceSignup.ts','src/services/platformApi.ts','supabase/functions/food-public-self-signup/**','supabase/functions/food-platform-create-store/**','supabase/migrations/*catalog_initialization*','scripts/catalog-initialization-db-test.mjs','qa/*catalog*','qa/tests/modules/catalog-initialization.spec.ts','.github/workflows/catalog-initialization.yml']
+ workflow_dispatch:
+jobs:
+ catalog:
+  runs-on: ubuntu-latest
+  steps:
+   - uses: actions/checkout@v4
+   - uses: actions/setup-node@v4
+     with:
+      node-version: '24'
+      cache: npm
+   - run: npm ci
+   - run: npm run typecheck
+   - run: npm run build
+   - run: node scripts/catalog-initialization-db-test.mjs
+   - run: node scripts/segment-platform-db-test.mjs && npm run test:segments
+   - run: node scripts/mercadopago-regression-local.mjs
+   - run: npm --prefix qa ci
+   - run: npx --prefix qa playwright install --with-deps chromium
+   - run: npx --prefix qa playwright test --config qa/catalog-initialization.config.ts
