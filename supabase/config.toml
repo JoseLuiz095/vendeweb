@@ -48,6 +48,11 @@ verify_jwt = false
 # The handler verifies a staff session or a scoped conversation capability.
 verify_jwt = false
 
+[functions.food-customer-support]
+# Staff JWT + MFA and conversation capability are verified inside the handler.
+# Both frontend and backend flags are opt-in until release validation.
+verify_jwt = false
+
 # HMAC-authenticated provider callback; disabled by application gates by default.
 [functions.food-mercadopago-webhook-test]
 verify_jwt = false
@@ -56,3 +61,4 @@ verify_jwt = false
 # Production release enabled; PRINTING3D_PUBLIC_ENABLED=false disables requests.
 [functions.food-printing3d-public]
 verify_jwt = false
+

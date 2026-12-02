@@ -1,4 +1,6 @@
 import {NavFolder} from '../components/admin/NavFolder';
+import { MessageCircle } from 'lucide-react';
+import { customerSupportEnabled } from '../services/customerSupportApi';
 import FitnessOfficeGate from '../fitness/FitnessOfficeGate';
 import {isFitnessOffice,officePaths} from '../fitness/officeModel';
 import {HeartPulse} from 'lucide-react';
@@ -247,6 +249,7 @@ export default function AdminLayout() {
         )}
 
         <nav id="admin-navigation" className="admin-nav" aria-label="Navegação do negócio">
+          {customerSupportEnabled&&!membership?.limitedAccess&&['owner','admin','manager'].includes(membership?.role||'')&&<div className="admin-nav__group"><NavLink to="/admin/atendimento" onClick={()=>setOpen(false)}><MessageCircle size={18}/><span className="admin-nav-text">Atendimento</span></NavLink></div>}
           {business?.profile?.primary_segment==='rentals'&&moduleIsActive(business,'rentals')&&!membership?.limitedAccess&&['owner','admin','manager'].includes(membership?.role||'')&&<div className="admin-nav__group"><span className="admin-nav__label">Locações</span><NavLink to="/admin/modulos?tab=rentals" onClick={()=>setOpen(false)}><Boxes size={18}/><span className="admin-nav-text">Reservas e equipamentos</span></NavLink></div>}
           {!isPrintingOffice&&business?.profile?.primary_segment==='printing3d'&&moduleIsActive(business,'custom')&&!membership?.limitedAccess&&<div className="admin-nav__group"><span className="admin-nav__label">Impressão 3D</span><NavLink to="/admin/modulos?tab=custom" onClick={()=>setOpen(false)}><Boxes size={18}/><span className="admin-nav-text">Orçamentos e personalizados</span></NavLink></div>}
           {!fitnessOffice&&segment.id==='fitness'&&!membership?.limitedAccess&&business?.profile&&['clients','training','appointments'].some(code=>moduleIsActive(business,code as 'clients'|'training'|'appointments'))&&<div className="admin-nav__group"><span className="admin-nav__label">Academia</span>{moduleIsActive(business,'clients')&&<NavLink to="/admin/operacao?tab=clients" onClick={()=>setOpen(false)}><LayoutDashboard size={18}/><span className="admin-nav-text">Alunos</span></NavLink>}{moduleIsActive(business,'training')&&<NavLink to="/admin/fitness#treinos" onClick={()=>setOpen(false)}><Boxes size={18}/><span className="admin-nav-text">Treinos</span></NavLink>}{moduleIsActive(business,'appointments')&&<NavLink to="/admin/fitness" onClick={()=>setOpen(false)}><Clock3 size={18}/><span className="admin-nav-text">Agenda e horários</span></NavLink>}</div>}
