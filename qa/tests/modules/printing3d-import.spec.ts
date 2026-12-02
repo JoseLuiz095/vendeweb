@@ -30,7 +30,7 @@ test('calculadora rateia mesa, usa preço do rolo e invalida aceite quando dados
  await page.getByLabel('Arquivo fatiado',{exact:true}).setInputFiles({name:'teste.gcode',mimeType:'text/plain',buffer:Buffer.from('; model printing time: 2h\n; total filament weight [g] : 40')});
  await page.getByRole('button',{name:'Preencher previsão com esta mesa'}).click();await expect(page.getByLabel('Filamento (g)',{exact:true})).toHaveValue('20');await expect(page.getByLabel('Tempo de máquina (h)',{exact:true})).toHaveValue('1');
  await page.getByText('2. Calcular o custo pelo rolo ou estoque',{exact:true}).click();await page.getByLabel('Preço pago no rolo (R$)').fill('90');await page.getByRole('button',{name:'Usar custo deste rolo'}).click();await expect(page.getByLabel('Custo do filamento por grama (R$)',{exact:true})).toHaveValue('0.09');
- const apply=page.getByRole('button',{name:'Usar no orçamento',exact:true});await expect(apply).toBeDisabled();await page.getByLabel('Conferi peso, tempo, fontes e todos os custos desta estimativa.').check();await expect(apply).toBeEnabled();
+ const apply=page.getByRole('button',{name:'Conferir preço sugerido',exact:true});await expect(apply).toBeDisabled();await page.getByLabel('Conferi peso, tempo, fontes e todos os custos desta estimativa.').check();await expect(apply).toBeEnabled();
  await page.getByLabel('Peças produzidas na mesa').fill('4');await expect(page.getByLabel('Filamento (g)',{exact:true})).toHaveValue('10');await expect(apply).toBeDisabled();
  await page.getByLabel('Preço final por unidade (R$)',{exact:true}).fill('1000000000000000');await expect(page.getByRole('alert')).toContainText('preço final entre');await expect(apply).toBeDisabled();await page.getByLabel('Preço final por unidade (R$)',{exact:true}).fill('');
  await page.getByText('1. Preencher pelo arquivo do projeto',{exact:true}).click();await page.getByText('2. Calcular o custo pelo rolo ou estoque',{exact:true}).click();await page.screenshot({path:'qa/test-results/preview-calculadora-390.png',fullPage:true});
@@ -38,7 +38,7 @@ test('calculadora rateia mesa, usa preço do rolo e invalida aceite quando dados
 test('arquivo sem tempo exige completar o dado; divergência de filamentos bloqueia aplicação',async({page})=>{
  await setup(page);await page.goto('/admin/impressao-3d/custos');await page.getByText('1. Preencher pelo arquivo do projeto',{exact:true}).click();
  await page.getByLabel('Arquivo fatiado',{exact:true}).setInputFiles({name:'sem-tempo.gcode',mimeType:'text/plain',buffer:Buffer.from('; total filament weight [g] : 40')});await page.getByRole('button',{name:'Preencher previsão com esta mesa'}).click();
- await expect(page.getByText(/Dados insuficientes: Tempo de impressão/)).toBeVisible();await expect(page.getByRole('button',{name:'Usar no orçamento',exact:true})).toBeDisabled();
+ await expect(page.getByText(/Dados insuficientes: Tempo de impressão/)).toBeVisible();await expect(page.getByRole('button',{name:'Conferir preço sugerido',exact:true})).toBeDisabled();
  await page.getByLabel('Arquivo fatiado',{exact:true}).setInputFiles({name:'cores.gcode',mimeType:'text/plain',buffer:Buffer.from('; model printing time: 1h\n; total filament weight [g] : 40\n; filament used [g] = 10, 10')});
  await expect(page.getByText(/O peso dos filamentos difere/)).toBeVisible();await expect(page.getByRole('button',{name:'Preencher previsão com esta mesa'})).toBeDisabled();
  await page.getByLabel('Arquivo fatiado',{exact:true}).setInputFiles({name:'modelo.obj',mimeType:'text/plain',buffer:Buffer.from('v 0 0 0')});await expect(page.getByRole('alert')).toContainText('Use 3MF fatiado ou G-code');
@@ -48,8 +48,43 @@ test('importar previsão no orçamento não aplica custo sem revisão do lojista
  await setup(page);const writes:any[]=[];
  await page.route('**/rpc/food_printing3d_command_v1',r=>{writes.push(r.request().postDataJSON());return r.fulfill({json:{id:'quote-test'}});});
  await page.goto('/admin/impressao-3d/orcamentos');await page.getByRole('button',{name:'Novo orçamento',exact:true}).click();
+ await page.getByRole('button',{name:'2. Calcular preço',exact:true}).click();await page.getByText('Trazer dados do arquivo',{exact:true}).click();
  await page.getByLabel('Arquivo fatiado',{exact:true}).setInputFiles({name:'previsao.gcode',mimeType:'text/plain',buffer:Buffer.from('; model printing time: 1h\n; total filament weight [g] : 20')});await page.getByRole('button',{name:'Preencher previsão com esta mesa'}).click();
- await page.getByLabel('Cliente ou empresa').fill('Cliente fictício');await page.getByLabel('WhatsApp',{exact:true}).fill('11999999999');await page.getByLabel('Tamanho / dimensões').fill('5 cm');await page.getByLabel('Material',{exact:true}).fill('PLA');await page.getByLabel('Cor',{exact:true}).fill('Azul');await page.getByLabel('Prazo',{exact:true}).fill('2027-01-10T10:00');
- await page.getByRole('form',{name:'Orçamento personalizado'}).getByLabel('Preço final por unidade (R$)',{exact:true}).fill('20');await page.getByRole('button',{name:'Salvar orçamento',exact:true}).click();
+ await page.getByRole('button',{name:'1. Cliente e peça',exact:true}).click();
+ await page.getByLabel('Cliente ou empresa').fill('Cliente fictício');await page.getByLabel('WhatsApp',{exact:true}).fill('11999999999');await page.getByLabel('Tamanho / dimensões').fill('5 cm');await page.getByLabel('Material',{exact:true}).fill('PLA');await page.getByLabel('Cor',{exact:true}).fill('Azul');await page.getByRole('button',{name:'4. Conferir e salvar',exact:true}).click();await page.getByLabel('Prazo de entrega').fill('2027-01-10T10:00');
+ await page.getByRole('form',{name:'Orçamento personalizado'}).getByLabel('Preço final por unidade (R$)',{exact:false}).filter({visible:true}).fill('20');await page.getByRole('button',{name:'Salvar orçamento',exact:true}).click();
  await expect.poll(()=>writes.length).toBe(1);expect(writes[0].p_data.quote).toBeUndefined();expect(writes[0].p_data.final_cents).toBe(2000);
+});
+
+for(const width of [320,390,768,1366])test(`orçamento guiado valida campos, mantém dados e confere total em ${width}px`,async({page})=>{
+ await setup(page);await page.setViewportSize({width,height:900});const writes:any[]=[];
+ await page.route('**/rpc/food_printing3d_command_v1',r=>{writes.push(r.request().postDataJSON());return r.fulfill({json:{id:'guided-quote'}});});
+ await page.goto('/admin/impressao-3d/orcamentos');await page.getByRole('button',{name:'Novo orçamento',exact:true}).click();
+ const dialog=page.getByRole('dialog');
+ await dialog.getByRole('button',{name:'Continuar',exact:true}).click();await expect(dialog.getByRole('alert')).toContainText('Cliente ou empresa');expect(writes).toHaveLength(0);
+ await dialog.getByLabel('Cliente ou empresa').fill('Ana Teste');await dialog.getByLabel('WhatsApp',{exact:true}).fill('11999999999');await dialog.getByLabel('Descrição da peça / projeto (opcional)').fill('Chaveiros personalizados');
+ await dialog.getByLabel('Quantidade de peças').fill('3');await dialog.getByLabel('Tamanho / dimensões').fill('5 × 3 cm');await dialog.getByLabel('Material',{exact:true}).fill('PLA');await dialog.getByLabel('Cor',{exact:true}).fill('Azul');
+ await dialog.getByRole('navigation',{name:'Etapas do orçamento'}).scrollIntoViewIfNeeded();await page.screenshot({path:`qa/test-results/orcamento-cliente-${width}.png`,fullPage:true});
+ await dialog.getByRole('button',{name:'Continuar',exact:true}).click();await expect(dialog.getByRole('heading',{name:'Como deseja definir o preço?'})).toBeFocused();
+ await dialog.getByLabel('Filamento (g)',{exact:true}).fill('-1'); // A calculadora opcional incompleta não bloqueia um preço manual.
+ await dialog.getByRole('button',{name:'Continuar',exact:true}).click();await expect(dialog.getByText('Organize a previsão do lote',{exact:true})).toBeVisible();
+ await dialog.getByRole('button',{name:'Continuar',exact:true}).click();await dialog.getByLabel('Preço final por unidade (R$)',{exact:false}).filter({visible:true}).fill('12.50');
+ await expect(dialog.getByRole('complementary',{name:'Resumo do orçamento'})).toContainText('R$ 37,50');
+ await dialog.getByRole('button',{name:'Salvar orçamento',exact:true}).click();await expect(dialog.getByRole('alert')).toContainText('Prazo de entrega');expect(writes).toHaveLength(0);
+ await dialog.getByLabel('Prazo de entrega').fill('2027-01-10T10:00');
+ await dialog.getByRole('button',{name:'Editar cliente e peça'}).click();await expect(dialog.getByLabel('Cliente ou empresa')).toHaveValue('Ana Teste');
+ await dialog.getByRole('button',{name:'4. Conferir e salvar',exact:true}).click();
+ await page.screenshot({path:`qa/test-results/orcamento-revisao-${width}.png`,fullPage:true});
+ expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ await dialog.getByRole('button',{name:'Salvar orçamento',exact:true}).click();await expect.poll(()=>writes.length).toBe(1);
+ expect(writes[0]).toMatchObject({p_action:'quote_save',p_data:{customer_name:'Ana Teste',quantity:3,final_cents:1250,status:'quote',description:'Chaveiros personalizados'}});
+});
+
+test('orçamento sem preço e validação de campo em etapa oculta',async({page})=>{
+ await setup(page);const writes:any[]=[];await page.route('**/rpc/food_printing3d_command_v1',r=>{writes.push(r.request().postDataJSON());return r.fulfill({json:{id:'draft'}});});
+ await page.goto('/admin/impressao-3d/orcamentos');await page.getByRole('button',{name:'Novo orçamento',exact:true}).click();const dialog=page.getByRole('dialog');
+ await dialog.getByRole('button',{name:'4. Conferir e salvar',exact:true}).click();await dialog.getByLabel('Prazo de entrega').fill('2027-01-10T10:00');await dialog.getByRole('button',{name:'Salvar orçamento',exact:true}).click();
+ await expect(dialog.getByRole('heading',{name:'O que vamos imprimir?'})).toBeVisible();expect(writes).toHaveLength(0);
+ await dialog.getByLabel('Cliente ou empresa').fill('Ana Teste');await dialog.getByLabel('WhatsApp',{exact:true}).fill('11999999999');await dialog.getByLabel('Tamanho / dimensões').fill('5 cm');await dialog.getByLabel('Material',{exact:true}).fill('PLA');await dialog.getByLabel('Cor',{exact:true}).fill('Azul');
+ await dialog.getByRole('button',{name:'4. Conferir e salvar',exact:true}).click();await dialog.getByRole('button',{name:'Salvar orçamento',exact:true}).click();await expect.poll(()=>writes.length).toBe(1);expect(writes[0].p_data.final_cents).toBeNull();
 });
