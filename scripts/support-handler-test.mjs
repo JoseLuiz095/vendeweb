@@ -52,3 +52,15 @@ test('private links and credentials accidentally pasted are masked before the pr
 test('order token is hashed separately and never sent to the model',async()=>{
  const s=setup();const token='b'.repeat(43);assert.equal((await s.req({action:'order_status',orderToken:token})).status,200);assert.equal(s.intents,0);assert.match(s.calls[0].p_payload.orderHash,/^[a-f0-9]{64}$/);assert.ok(!JSON.stringify(s.calls).includes(token));
 });
+test('standard purchase and order help works without Gemini or a knowledge lookup', async () => {
+ const s=setup({facts:async()=>{throw Error('unexpected lookup')}});
+ for(const [message,expected] of [
+  ['Como faço para comprar ou contratar?', /Escolher produtos/],
+  ['Como acompanho um pedido?', /link privado/],
+ ]){
+  const response=await s.req({action:'send',message,requestId:crypto.randomUUID()});
+  assert.equal(response.status,200);
+  assert.match(s.calls.at(-2).p_body,expected);
+ }
+ assert.equal(s.intents,0);
+});

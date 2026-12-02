@@ -1,5 +1,5 @@
 import {conversationTokenDigest} from '../_shared/orderConversationToken.ts';
-import {renderSupportAnswer,type SupportFacts,type SupportIntent} from './grounding.ts';
+import {renderSupportAnswer,supportQuickIntent,type SupportFacts,type SupportIntent} from './grounding.ts';
 type Thread={id:string;state:string;revision:number;respond?:boolean;messages:Array<{sender:string;body:string}>;summary:string};
 type RpcInput={p_store:string;p_action:string;p_token_hash?:string;p_actor?:string;p_session?:string;p_body?:string;p_request?:string;p_revision?:number;p_payload?:Record<string,unknown>};
 type Deps={enabled:boolean;allowedOrigins:Set<string>;authenticate:(jwt:string)=>Promise<string|null>;
@@ -43,8 +43,9 @@ export function createSupportHandler(deps:Deps){return async(req:Request):Promis
   let thread=await deps.rpc(input) as Thread;
   if(action==='send'&&thread.respond){
    try{
-    const facts=await deps.facts(input.p_store);
-    const intent=await deps.intent(input.p_body!,thread,facts);
+    const shortcut=supportQuickIntent(input.p_body!);
+    const facts=shortcut?{products:[],knowledge:[]}:await deps.facts(input.p_store);
+    const intent=shortcut??await deps.intent(input.p_body!,thread,facts);
     if(intent.kind==='human'){
      await deps.rpc({...input,p_action:'human',p_revision:thread.revision});
      thread=await deps.rpc({...input,p_action:'list'}) as Thread;

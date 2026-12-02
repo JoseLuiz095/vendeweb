@@ -12,12 +12,15 @@ import { SupportMessages, supportStateLabel } from './SupportMessages';
 import { SupportOrders } from './SupportOrders';
 import { isPlatformDomain, isLocalPlatformHost } from '../lib/brand';
 
+import { SupportCatalog } from './SupportCatalog';
+
 const Checkout=lazy(()=>import('../pages/store/Checkout'));
 export default function CustomerSupport({storeId,storeName,onClose}:{storeId:string;storeName:string;onClose:()=>void}){
  const {storeBasePath,settings}=useStore();const {items,subtotal}=useCart();
  const segment=getBusinessSegment(settings.visualTheme).id;
  const [token,setToken]=useState(()=>supportCustomerToken(storeId));
  const [thread,setThread]=useState<SupportThread|null>(null);const [text,setText]=useState('');
+ const [showCatalog,setShowCatalog]=useState(false);
  const [orderLink,setOrderLink]=useState('');const [orderError,setOrderError]=useState('');
  const [error,setError]=useState('');const [busy,setBusy]=useState(false);const [checkout,setCheckout]=useState(false);const [restartConfirm,setRestartConfirm]=useState(false);
  const pending=useRef<{text:string;id:string}|null>(null);const active=useRef(false);const inFlight=useRef(false);
@@ -61,7 +64,12 @@ export default function CustomerSupport({storeId,storeName,onClose}:{storeId:str
   <header className="support-header"><div><Dialog.Title>Converse com {storeName}</Dialog.Title><Dialog.Description>{thread?supportStateLabel[thread.state]:'Atendimento da loja'}</Dialog.Description></div><Dialog.Close className="support-icon-button" disabled={busy} aria-label="Fechar atendimento"><X size={22}/></Dialog.Close></header>
   {checkout?<div className="support-checkout"><button type="button" className="secondary-button" onClick={()=>setCheckout(false)}><ArrowLeft size={18}/>Voltar à conversa</button><p>Revise os dados e confirme no formulário da loja. A conversa, sozinha, não registra o pedido.</p><Suspense fallback={<p role="status">Carregando finalização…</p>}><Checkout embedded/></Suspense></div>:<>
    <div className="support-scroll"><p className="support-notice">Consulte o catálogo, tire dúvidas ou peça ajuda à loja. Não envie senhas, códigos bancários ou dados de cartão.</p>
+    {thread&&thread.messages.length===0&&<div className="support-quick-actions" aria-label="Opções de atendimento">
+      <button type="button" className="secondary-button" onClick={()=>setText('Como faço para comprar ou contratar?')}>Como comprar?</button>
+      <button type="button" className="secondary-button" onClick={()=>setText('Como acompanho um pedido?')}>Como acompanho meu pedido?</button>
+    </div>}
     {!thread&&!error?<p role="status">Abrindo conversa…</p>:thread&&<SupportMessages messages={thread.messages}/>}
+    {thread&&segment!=='fitness'&&<><button type="button" className="secondary-button" aria-expanded={showCatalog} onClick={()=>setShowCatalog(value=>!value)}>{showCatalog?'Ocultar produtos':'Escolher produtos'}</button>{showCatalog&&<SupportCatalog/>}</>}
     {thread&&<section className="support-cart" aria-label="Resumo do carrinho"><h3>Seu pedido em preparação</h3>{items.length?<><ul>{items.map(item=><li key={item.id}><span>{item.quantity} × {item.productName}{item.options.length>0&&<small>{item.options.map(option=>`${option.quantity} × ${option.itemName}`).join(', ')}</small>}</span><strong>{currency.format(cartItemUnitTotal(item)*item.quantity)}</strong></li>)}</ul><p>Subtotal <strong>{currency.format(subtotal)}</strong></p><small>Entrega, disponibilidade e demais condições serão conferidas na finalização.</small>{segment==='fitness'?<Link to={storefrontPath(storeBasePath)} onClick={onClose} className="primary-button">Ver ofertas e condições na loja</Link>:<button type="button" className="primary-button" onClick={()=>setCheckout(true)}>Revisar e confirmar pedido</button>}</>:<p>Escolha os itens no catálogo para revisar seu carrinho por aqui.</p>}<Link to={storefrontPath(storeBasePath)} onClick={onClose}>Abrir catálogo da loja</Link></section>}
     <SupportOrders orders={thread?.orders||[]}/><details className="support-order-help"><summary>Acompanhar um pedido</summary><p>Para proteger seus dados, use o link privado de conversa do pedido recebido da loja. Não buscamos pedidos apenas por nome ou telefone.</p><label htmlFor="support-order-link">Link privado do pedido<input id="support-order-link" type="password" autoComplete="off" value={orderLink} onChange={event=>setOrderLink(event.target.value)} placeholder="Cole o link enviado pela loja"/></label><button type="button" className="secondary-button" disabled={busy||!thread} onClick={()=>void orderStatus()}>{orderLink.trim()?'Consultar este pedido':'Atualizar pedidos vinculados'}</button>{orderError&&<p role="alert">{orderError}</p>}<small>Se você não tem o link ou ele expirou, solicite atendimento humano. O link não será enviado ao assistente automático.</small></details>
    </div>

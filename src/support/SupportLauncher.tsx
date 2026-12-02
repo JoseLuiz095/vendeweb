@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { MessageCircle } from 'lucide-react';
 import { customerSupportEnabled } from '../services/customerSupportApi';
 import { useStore } from '../contexts/StoreContext';
@@ -11,6 +12,12 @@ export default function SupportLauncher(){
   return <Launcher key={settings.id} storeId={settings.id} storeName={settings.name}/>;
 }
 function Launcher({storeId,storeName}:{storeId:string;storeName:string}){
+  const [params,setParams]=useSearchParams();
   const [open,setOpen]=useState(false);
-  return <><button type="button" className="support-launcher" onClick={()=>setOpen(true)} aria-haspopup="dialog" aria-label={`Conversar com ${storeName}`}><MessageCircle size={22}/><span>Conversar</span></button>{open&&<Suspense fallback={<div className="support-loading" role="status">Abrindo atendimento… <button type="button" onClick={()=>setOpen(false)}>Cancelar</button></div>}><CustomerSupport storeId={storeId} storeName={storeName} onClose={()=>setOpen(false)}/></Suspense>}</>;
+  const linked=params.get('atendimento')==='1';
+  const close=()=>{
+    setOpen(false);
+    if(linked)setParams(current=>{const next=new URLSearchParams(current);next.delete('atendimento');next.delete('canal');return next;},{replace:true});
+  };
+  return <><button type="button" className="support-launcher" onClick={()=>setOpen(true)} aria-haspopup="dialog" aria-label={`Conversar com ${storeName}`}><MessageCircle size={22}/><span>Conversar</span></button>{(open||linked)&&<Suspense fallback={<div className="support-loading" role="status">Abrindo atendimento… <button type="button" onClick={close}>Cancelar</button></div>}><CustomerSupport storeId={storeId} storeName={storeName} onClose={close}/></Suspense>}</>;
 }
