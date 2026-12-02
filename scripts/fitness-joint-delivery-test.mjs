@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+export async function testJointDelivery({db,rpc,session,store,other,owner,nutritionist,student,student2,manager}){
+ await db.exec('reset role');await db.query('update auth.users set email_confirmed_at=now() where id in ($1,$2)',[owner,nutritionist]);
+ await session(student);await rpc('food_fitness_student_authorize_professional',[store,owner,'training',true]);await rpc('food_fitness_student_authorize_professional',[store,nutritionist,'nutrition',true]);
+ await session(owner,'authenticated','aal2');
+ const workout=await rpc('food_fitness_save_workout',[store,null,'basic','Base do acompanhamento integrado','Fictício',JSON.stringify([{name:'Exercício de teste conjunto',sets:1,repetitions:'10',rest_seconds:30,load_or_effort:'Profissional',instructions:'Teste',alternative:'Teste',day:'A'}]),'custom']);await rpc('food_fitness_approve_workout',[store,workout.id]);
+ const offer=await rpc('food_fitness_offer_save_v1',[store,null,'workout','Acompanhamento conjunto teste','Duas entregas independentes',22000,workout.id,null,owner,false]);await rpc('food_fitness_offer_delivery_v1',[store,offer.id,'personalized','Preparação individual.','','onsite','',60]);
+ await assert.rejects(()=>rpc('food_fitness_offer_joint_v1',[other,offer.id,nutritionist,'Plano individual']),'cross tenant config');
+ await assert.rejects(()=>rpc('food_fitness_offer_joint_v1',[store,offer.id,owner,'Plano individual']),'training is not nutrition');
+ await rpc('food_fitness_offer_joint_v1',[store,offer.id,nutritionist,'Entrega nutricional própria revisada.']);
+ await rpc('food_fitness_offer_save_v1',[store,offer.id,'workout','Acompanhamento conjunto teste','Duas entregas independentes',22000,workout.id,null,owner,true]);
+ const pub=(await rpc('food_fitness_offers_v1',[store,false])).find(o=>o.id===offer.id);assert.equal(pub.nutrition_professional_user_id,nutritionist);
+ await session(student);const order=await rpc('food_fitness_order_v1',[store,offer.id,randomUUID()]);assert.ok(order.id);assert.equal((await rpc('food_fitness_joint_tasks_v1',[store,order.id])).length,2);
+ await session(student2);assert.deepEqual(await rpc('food_fitness_joint_tasks_v1',[store,order.id]),[],'other student cannot read');
+ await session(owner,'authenticated','aal2');await assert.rejects(()=>rpc('food_fitness_offer_joint_v1',[store,offer.id,null,'']),'order freezes components');
+ await rpc('food_fitness_confirm_order_v1',[store,order.id,'confirm']);
+ await rpc('food_fitness_deliver_order_workout_v1',[store,order.id,workout.id,true]);
+ assert.equal((await rpc('food_fitness_admin_orders_v1',[store])).find(o=>o.id===order.id).fulfillment_state,'review_pending','one delivery does not close package');
+ assert.equal((await rpc('food_fitness_deliver_order_workout_v1',[store,order.id,workout.id,true])).state,'review_pending','retry preserved');
+ await session(manager,'authenticated','aal2');const adminTasks=await rpc('food_fitness_joint_tasks_v1',[store,order.id]);assert.equal(adminTasks.length,2);assert.ok(adminTasks.every(t=>!t.can_deliver&&!t.student_user_id),'manager receives status, no clinical linkage');
+ await assert.rejects(()=>rpc('food_fitness_deliver_order_nutrition_v1',[store,order.id,randomUUID(),true]),'manager not clinician');
+ await session(nutritionist);
+ const meals=[{day:'Segunda',name:'Refeição teste',time:'12:00',instructions:'Conforme profissional',seasonings:'Teste',items:[{name:'Alimento fictício',group:'Teste',amount:80,unit:'g',weight_state:'cooked',household_measure:'Teste',alternatives:'Teste'}]}];
+ const plan=await rpc('food_fitness_nutrition_save_v1',[store,null,student,'Plano do acompanhamento conjunto','2030-12-31',JSON.stringify(meals),'','']);
+ await assert.rejects(()=>rpc('food_fitness_deliver_order_nutrition_v1',[store,order.id,plan.id,true]),'draft not delivered');await rpc('food_fitness_nutrition_approve_v1',[store,plan.id]);
+ await session(student);await rpc('food_fitness_student_authorize_professional',[store,nutritionist,'nutrition',false]);
+ await session(nutritionist);await assert.rejects(()=>rpc('food_fitness_deliver_order_nutrition_v1',[store,order.id,plan.id,true]),'revocation blocks delivery');
+ await session(student);await rpc('food_fitness_student_authorize_professional',[store,nutritionist,'nutrition',true]);await session(nutritionist);
+ await rpc('food_fitness_deliver_order_nutrition_v1',[store,order.id,plan.id,true]);await rpc('food_fitness_deliver_order_nutrition_v1',[store,order.id,plan.id,true]);
+ await session(student);assert.equal((await rpc('food_fitness_my_orders_v1',[store])).find(o=>o.id===order.id).fulfillment_state,'delivered');assert.equal((await rpc('food_fitness_order_notifications_v1',[store])).filter(n=>n.order_id===order.id&&n.event_kind==='delivered').length,1);
+ // The pilot may attach an immutable final original. Only its actual linked CRN author can acknowledge this delivery.
+ await session(owner,'authenticated','aal2');const originalOrder=await rpc('food_fitness_assisted_sale_v1',[store,adminTasks[0].client_id,offer.id,randomUUID()]);await rpc('food_fitness_confirm_order_v1',[store,originalOrder.order_id,'confirm']);
+ await db.exec('reset role');const originalId=randomUUID(),wrongId=randomUUID();const registration=(await db.query('select registration from food_service_professionals where store_id=$1 and user_id=$2',[store,nutritionist])).rows[0].registration;
+ for(const [id,reg] of [[originalId,registration],[wrongId,'CRN OUTRA AUTORIA']])await db.query("insert into food_fitness_private.nutrition_documents(id,store_id,client_id,student_user_id,uploaded_by,title,author_name,author_registration,original_name,mime_type,size_bytes,sha256,object_path,status) values($1,$2,$3,$4,$5,'Original final de teste','Nutricionista de teste',$6,'original.pdf','application/pdf',100,$7,$8,'ready')",[id,store,adminTasks[0].client_id,student,manager,reg,'a'.repeat(64),'joint-test/'+id+'.pdf']);
+ await session(manager,'authenticated','aal2');await assert.rejects(()=>rpc('food_fitness_joint_nutrition_sources_v1',[store,originalOrder.order_id]),'management cannot inspect clinical sources');
+ await session(nutritionist);const sources=await rpc('food_fitness_joint_nutrition_sources_v1',[store,originalOrder.order_id]);assert.ok(sources.some(p=>p.id===originalId&&p.kind==='original'));assert.ok(!sources.some(p=>p.id===wrongId));
+ await assert.rejects(()=>rpc('food_fitness_deliver_order_nutrition_v1',[store,originalOrder.order_id,wrongId,true]),'different CRN original denied');await rpc('food_fitness_deliver_order_nutrition_v1',[store,originalOrder.order_id,originalId,true]);
+ await db.exec('reset role');assert.equal((await db.query('select accepted_at from food_fitness_private.nutrition_documents where id=$1',[originalId])).rows[0].accepted_at,null,'delivery does not create student acceptance');
+ await session(owner,'authenticated','aal2');await rpc('food_fitness_deliver_order_workout_v1',[store,originalOrder.order_id,workout.id,true]);
+ // Existing followup receives a private context link; save/replay never creates a second agenda row.
+ await session(student);const started=await rpc('food_fitness_training_session_v1',[store,workout.id,'A',randomUUID(),'open']);const ex=started.prescription.exercises[0].id;await rpc('food_fitness_training_set_v1',[store,started.id,ex,1,10,10,'expected','save']);await rpc('food_fitness_training_session_v1',[store,workout.id,'A',started.id,'finish']);
+ await session(owner,'authenticated','aal2');const due=new Date(Date.now()+86400000).toISOString();const review=await rpc('food_fitness_review_followup_save_v1',[store,student,'training','session',started.id,due,'Orientação privada de teste']);assert.equal((await rpc('food_fitness_review_followup_save_v1',[store,student,'training','session',started.id,due,'Orientação privada de teste'])).id,review.id);
+ assert.equal((await rpc('food_fitness_review_followups_v1',[store])).filter(i=>i.id===review.id).length,1);
+ await assert.rejects(()=>rpc('food_fitness_review_followup_save_v1',[other,student,'training','session',started.id,due,null]),'tenant isolation');
+ await session(manager,'authenticated','aal2');await assert.rejects(()=>rpc('food_business_operate',[store,'followups.status',JSON.stringify({id:review.id,status:'done'})]),'administration cannot close clinician review');
+ await session(student);let own=await rpc('food_fitness_review_followups_v1',[store]);assert.ok(own.some(i=>i.id===review.id));assert.ok(!JSON.stringify(own).includes('Orientação privada'),'task does not leak review content');await assert.rejects(()=>rpc('food_fitness_review_followup_complete_v1',[store,review.id]));
+ await rpc('food_fitness_student_authorize_professional',[store,owner,'training',false]);assert.ok(!(await rpc('food_fitness_review_followups_v1',[store])).some(i=>i.id===review.id));
+ await session(owner,'authenticated','aal2');await assert.rejects(()=>rpc('food_fitness_review_followup_complete_v1',[store,review.id]));
+ await session(student);await rpc('food_fitness_student_authorize_professional',[store,owner,'training',true]);await session(owner,'authenticated','aal2');await rpc('food_fitness_review_followup_complete_v1',[store,review.id]);assert.ok(!(await rpc('food_fitness_review_followups_v1',[store])).some(i=>i.id===review.id));
+ await session(nutritionist);const assessment=await rpc('food_fitness_assessment_save_v1',[store,randomUUID(),student,'nutrition','Avaliação nutricional de teste',new Date().toISOString().slice(0,10),JSON.stringify([{name:'Medida de teste',value:'1',unit:'unidade'}]),'Interpretação de teste',true]);
+ const nr=await rpc('food_fitness_review_followup_save_v1',[store,student,'nutrition','assessment',assessment.id,due,null]);
+ await session(owner,'authenticated','aal2');await assert.rejects(()=>rpc('food_fitness_review_followup_save_v1',[store,student,'training','assessment',assessment.id,due,null]),'training cannot take nutrition assessment context');
+ await session(student);assert.ok((await rpc('food_fitness_review_followups_v1',[store])).some(i=>i.id===nr.id&&i.purpose==='nutrition'));
+ await session(student2);await assert.rejects(()=>db.query('select * from food_fitness_private.joint_deliveries'));await assert.rejects(()=>db.query('select * from food_fitness_private.review_followups'));
+ console.log('OK Fitness conjunto: snapshot, dois responsáveis, entrega parcial, repetição, consentimento, pagamento separado e próxima revisão no acompanhamento existente.');
+}

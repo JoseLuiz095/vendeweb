@@ -8,6 +8,7 @@ export type FitnessOffer = {
   id: string; kind: FitnessOfferKind; name: string; description: string; price_cents: number;
   workout_id: string | null; service_id: string | null; professional_user_id: string;
   professional_name: string; professional_council: string; published: boolean;
+  nutrition_professional_user_id?:string|null; nutrition_professional_name?:string|null; nutrition_registration?:string|null; nutrition_delivery_terms?:string;
   professional_registration?:string; delivery_mode?:'ready'|'personalized'; delivery_terms?:string; location_label?:string; modality?:'onsite'|'online'; arrival_instructions?:string; lead_minutes?:number;
 };
 export type FitnessOfferOrder = {

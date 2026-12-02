@@ -8,6 +8,7 @@ import { disabledModules } from './types';
 import ModuleSettingsForm from './components/ModuleSettingsForm';
 import OffersPanel from './components/OffersPanel';
 import CombosPanel from './components/CombosPanel';
+import OwnCombosPanel,{CatalogSourceForm} from './components/OwnCombosPanel';
 import ModuleOrdersPanel from './components/ModuleOrdersPanel';
 import CustomPanel from './components/CustomPanel';
 import PrintingWorkspace from './components/PrintingWorkspace';
@@ -100,12 +101,15 @@ export default function ModulesPage({ master = false }: { master?: boolean }) {
     {loading ? <p role="status">Carregando módulos...</p> : store && <>
       <nav className="module-tabs" aria-label="Seções dos módulos">{tabs.filter(t => t.id === 'orders' || (t.id === 'settings' && canManage) || (t.id === 'offers' && hasModule && canManage) || (t.id === 'combos' && data.settings.combos_enabled && canManage) || (t.id === 'custom' && data.settings.custom_enabled && canManage) || (t.id === 'rentals' && data.settings.rentals_enabled && canManage)).map(t => <button type="button" key={t.id} aria-pressed={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>)}</nav>
       {tab === 'settings' && canManage && <ModuleSettingsForm settings={data.settings} busy={busy} canToggle={master||business?.legacy===true} save={value => void command('settings', value)} />}
+      {tab === 'offers' && canManage && !master && <CatalogSourceForm store={store} settings={data.settings} command={command} busy={busy}/>}
       {tab === 'offers' && canManage && <OffersPanel key={store} settings={data.settings} offers={data.offers} command={command} busy={busy} />}
-      {tab === 'combos' && canManage && <CombosPanel directory={data.directory} approvals={data.approvals} versions={data.versions} command={command} busy={busy} canApprove={!master || membership?.storeId === store} />}
+      {tab === 'combos' && canManage && !master && <OwnCombosPanel store={store} offers={data.offers} versions={data.versions} command={command} busy={busy}/>}
+      {tab === 'combos' && canManage && <details><summary>Combos anteriores e parceiros</summary><CombosPanel directory={data.directory} approvals={data.approvals} versions={data.versions} command={command} busy={busy} canApprove={!master || membership?.storeId === store} /></details>}
       {(tab === 'orders' || !canManage) && <ModuleOrdersPanel orders={data.orders} parts={data.parts} items={data.items} receivables={data.receivables} refunds={data.refunds} command={command} busy={busy || !canManage} master={master} storeId={store} onDetail={loadDetail} />}
       {tab === 'custom' && canManage && (businessLoading ? <p role="status">Carregando recursos da loja...</p> : businessError ? <p role="alert">{businessError}</p> : business?.profile?.primary_segment === 'printing3d'
         ? <PrintingWorkspace key={store} store={store} requests={data.customs} files={data.files} command={command} busy={busy} urgencyBps={data.settings.urgency_bps} reload={reload} onError={setError}/>
         : <CustomPanel key={store} requests={data.customs} files={data.files} command={command} busy={busy} urgencyBps={data.settings.urgency_bps} reload={reload} onError={setError} />)}
+      {tab === 'rentals' && canManage && !master && <section className="module-card"><h2>Quando a data fica garantida?</h2><p>Reservas antigas são preservadas. A escolha se aplica somente a novas solicitações.</p><label className="module-check"><input type="checkbox" disabled={busy} checked={!!data.settings.rental_requires_deposit} onChange={e=>void command('rental_policy',{requires_deposit:e.target.checked})}/>Confirmar a data somente após conferir o sinal recebido</label></section>}
       {tab === 'rentals' && canManage && <RentalsPanel key={store} orders={data.rentalOrders} storeId={store} refresh={reload} onOrder={() => setTab('orders')} offers={data.offers} assets={data.assets} reservations={data.reservations} command={command} busy={busy} />}
       {hasModule && <p><a href={`/modulos/eventos/${store}`} target="_blank" rel="noreferrer">Abrir catálogo de eventos desta loja</a></p>}
       <p className="module-caption">As seções gerais exibem até 200 registros; personalizados, arquivos, equipamentos e reservas de aluguel são paginados integralmente. Todas as consultas permanecem sujeitas às permissões da loja.</p>

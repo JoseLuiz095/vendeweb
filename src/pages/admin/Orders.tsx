@@ -1,3 +1,5 @@
+import PartyPreparationPanel from '../../components/admin/PartyPreparationPanel';
+import {getBusinessSegment} from '../../segments/businessSegments';
 import './orders-settings-navigation.css';
 import './food-order-actions.css';
 import {orderSchedulePresentation} from '../../utils/orderSchedulePresentation';
@@ -994,6 +996,7 @@ export default function OrdersAdmin() {
   if (error) return <ErrorState message={error} onRetry={() => void reloadAdmin()} />;
 
   return <>
+    {['food','confectionery'].includes(getBusinessSegment(settings.visualTheme).id)&&<PartyPreparationPanel/>}
     <div className="admin-page-title"><div><span className="eyebrow">OPERAÇÃO</span><h1>Pedidos</h1><InfoHint label="Sobre Pedidos">Comece pelos pagamentos a conferir, acompanhe as entregas e prepare os agendados.</InfoHint></div><button type="button" className="primary-button" onClick={openManualOrder} disabled={!manualProducts.length}><Plus size={17}/>Lançar pedido avulso</button></div>
 
     <nav className="orders-priority-nav" aria-label="Filtros de pedidos">

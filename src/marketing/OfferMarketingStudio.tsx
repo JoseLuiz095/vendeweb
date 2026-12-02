@@ -1,0 +1,36 @@
+import {useEffect,useRef,useState} from 'react';
+import {Download,Link as LinkIcon,Copy} from 'lucide-react';
+import type {StoreSettings} from '../types';
+import WorkbenchDialog from '../workbench/WorkbenchDialog';
+import CounterPosterCanvas from '../components/admin/CounterPosterCanvas';
+import type {PosterPage} from '../components/admin/counterPosterScene';
+import {businessApi} from '../platform/api';
+import {marketingCaption,marketingFormatSize,marketingLink,type MarketingCampaign,type MarketingSource} from './offerMarketing';
+import {buildMarketingArtwork} from './offerMarketingScene';
+import './offer-marketing.css';
+
+export default function OfferMarketingStudio({source,settings,close}:{source:MarketingSource;settings:StoreSettings;close:()=>void}){
+ const [format,setFormat]=useState<keyof typeof marketingFormatSize>('feed'),[campaign,setCampaign]=useState(''),[campaigns,setCampaigns]=useState<MarketingCampaign[]>([]),[campaignError,setCampaignError]=useState('');
+ const [page,setPage]=useState<PosterPage|null>(null),[busy,setBusy]=useState(true),[error,setError]=useState(''),[warnings,setWarnings]=useState<string[]>([]),[notice,setNotice]=useState(''),[caption,setCaption]=useState(''),[reviewed,setReviewed]=useState(false),[rights,setRights]=useState(false),[editing,setEditing]=useState(false);
+ const active=useRef(settings.id);active.current=settings.id;
+ const selected=campaigns.find(item=>item.id===campaign),link=marketingLink(source,selected);
+ const signature=JSON.stringify({source,store:settings.id,name:settings.name,color:settings.visualTheme.primaryColor,format,link});
+ useEffect(()=>{let live=true;setCampaigns([]);setCampaign('');setCampaignError('');void businessApi.operate(settings.id,'campaigns.list').then(result=>{if(!live)return;if(!Array.isArray(result.items))throw new Error('Resposta inválida.');const now=Date.now();setCampaigns(result.items.filter(item=>item.status==='active'&&item.active!==false&&(!item.starts_at||new Date(String(item.starts_at)).getTime()<=now)&&(!item.ends_at||new Date(String(item.ends_at)).getTime()>=now)).map(item=>({id:item.id,title:String(item.title||'Campanha')})));}).catch(()=>{if(live)setCampaignError('Campanhas indisponíveis. Você pode preparar o material sem identificar uma campanha.');});return()=>{live=false;};},[settings.id]);
+ useEffect(()=>{const abort=new AbortController();setBusy(true);setPage(null);setError('');setNotice('');setWarnings([]);setReviewed(false);setRights(false);setEditing(false);setCaption(marketingCaption(source,settings.name,link));void buildMarketingArtwork(source,settings,format,link,abort.signal).then(result=>{if(!abort.signal.aborted){setPage(result.page);setWarnings(result.warnings);}}).catch(cause=>{if(!abort.signal.aborted)setError(cause instanceof Error?cause.message:'Não foi possível preparar a arte.');}).finally(()=>{if(!abort.signal.aborted)setBusy(false);});return()=>abort.abort();/* signature captures all trusted commercial and visual inputs. */},[signature]);
+ const copy=async(value:string,label:string)=>{const scope=settings.id;try{await navigator.clipboard.writeText(value);if(active.current===scope)setNotice(`${label} copiado. A publicação continua manual.`);}catch{if(active.current===scope)setNotice('Seu navegador não permitiu copiar. Selecione o texto e copie manualmente.');}};
+ const ready=Boolean(page&&!busy&&!error&&reviewed&&rights);
+ return <WorkbenchDialog title="Divulgar oferta da loja" close={close} className="offer-marketing-dialog">
+  <p>Prepare uma imagem, revise a legenda e compartilhe pelo seu aplicativo. Nenhuma conta é conectada e nada é publicado automaticamente.</p>
+  <div className="om-source"><strong>{source.name}</strong><small>Origem: {source.kind==='product'?'produto do catálogo':'serviço público'} · valores e condições atuais da loja.</small></div>
+  <div className="om-grid"><section><label>Formato<select value={format} onChange={event=>setFormat(event.target.value as typeof format)}>{Object.entries(marketingFormatSize).map(([id,size])=><option key={id} value={id}>{size.label}</option>)}</select></label>
+   <label>Identificar campanha (opcional)<select value={campaign} onChange={event=>setCampaign(event.target.value)}><option value="">Sem campanha</option>{campaigns.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</select></label>{campaignError&&<p role="status">{campaignError}</p>}
+   <label>Legenda<textarea value={caption} maxLength={2200} rows={8} onChange={event=>{setCaption(event.target.value);setReviewed(false);}}/></label>
+   <label>Link público da oferta<input readOnly value={link}/></label>
+   <label className="om-check"><input type="checkbox" checked={rights} onChange={event=>setRights(event.target.checked)}/>Tenho autorização para usar a imagem e o conteúdo comercial desta oferta.</label>
+   <label className="om-check"><input type="checkbox" checked={reviewed} onChange={event=>setReviewed(event.target.checked)}/>Conferi imagem, preço, condições, legenda e destino antes de compartilhar.</label>
+   <div className="om-actions">{ready&&page&&<a className="primary-button" href={page.data} download={`oferta-${source.kind}-${source.id}-${format}.png`}><Download size={17}/>Baixar imagem</a>}<button type="button" className="secondary-button" disabled={!ready} onClick={()=>void copy(caption,'Legenda')}><Copy size={17}/>Copiar legenda</button><button type="button" className="secondary-button" disabled={!ready} onClick={()=>void copy(link,'Link')}><LinkIcon size={17}/>Copiar link</button></div>
+   {notice&&<p role="status">{notice}</p>}<p className="om-note">A imagem é uma cópia dos dados conferidos agora. Se preço ou disponibilidade mudarem depois, gere uma nova arte. O QR abre a oferta; ele não cobra nem reserva.</p>
+  </section><section aria-label="Prévia do material">{busy?<p role="status">Preparando a imagem…</p>:error?<p role="alert">{error}</p>:page&&<><button type="button" className="secondary-button" aria-pressed={editing} onClick={()=>setEditing(value=>!value)}>{editing?'Ver arte final':'Ajuste visual opcional'}</button>{editing?<CounterPosterCanvas key={signature} page={page} overrides={{}} onChange={(_,png)=>{setPage(current=>current?{...current,data:png}:null);setReviewed(false);}}/>:<img className="om-preview" src={page.data} alt={`Prévia ${format==='feed'?'Feed':'Story'} de ${source.name}`}/>}</>}{warnings.map(warning=><p key={warning} role="status" className="om-warning">{warning}</p>)}</section></div>
+  <details className="om-note"><summary>Campanhas, métricas e Instagram</summary><p>O identificador da campanha permite contar aberturas da vitrine/produto enquanto ele estiver na URL atual, quando o Analytics estiver ativo e a estrutura de visitas instalada. Consulte Campanhas para as sessões anônimas no período escolhido. Não há acompanhamento nas páginas seguintes nem atribuição de pedidos, receita ou cliques do Instagram.</p><p>Instagram: sem conta conectada. Publique manualmente no aplicativo e consulte os resultados por lá. A integração oficial exige configuração e permissões próprias; métricas indisponíveis não são zero.</p><p>Campanhas, links e o ramo Influencer são preservados. Divulgação é opcional para lojas com este módulo habilitado; documentos de alunos e conteúdos clínicos não entram nesta ferramenta.</p></details>
+ </WorkbenchDialog>;
+}

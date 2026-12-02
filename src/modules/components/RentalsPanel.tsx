@@ -1,6 +1,7 @@
 import { InfoHint } from '../../components/ui/InfoHint';
 import { useEffect, useRef, useState } from 'react';
 import { moduleMoney } from '../calculator';
+import RentalEventLogistics from './RentalEventLogistics';
 import { modulesApi } from '../api';
 import { rentalInPeriod, rentalSituation, rentalSituationLabels } from '../rentals';
 import type { RentalSituation } from '../rentals';
@@ -71,6 +72,7 @@ function ReservationForm({ reservation: r, command, busy, storeId, onOrder }: { 
         <button className="button" disabled={busy}>Salvar dados e checklists</button>
       </fieldset>
     </form>
+    {r.status==='requested'&&<section className="module-card"><h3>Conferir sinal e confirmar o conjunto</h3><p>A solicitação ainda não garante a data. A confirmação revalida todos os equipamentos do pedido e registra o sinal uma única vez.</p><button type="button" className="button button-primary" disabled={busy||!r.order_id||form.deposit_cents<=0||!form.deposit_reference?.trim()} onClick={()=>void command('rental_confirm',{order_id:r.order_id,deposit_cents:form.deposit_cents,reference:form.deposit_reference})}>Conferi o recebimento: confirmar equipamentos</button><p>Preencha o valor e a referência nos campos acima. Isso não confirma pagamento bancário automaticamente.</p></section>}
     <div className="module-actions">
       {!r.checked_out_at && r.status === 'reserved' && <button className="button button-primary" disabled={busy} onClick={() => setEvent(event === 'checkout' ? '' : 'checkout')}>Registrar retirada ou entrega</button>}
       {r.checked_out_at && !r.returned_at && <button className="button button-primary" disabled={busy} onClick={() => setEvent(event === 'return' ? '' : 'return')}>Registrar devolução</button>}
@@ -153,6 +155,7 @@ export default function RentalsPanel({ assets, offers, orders, reservations, com
       <button type="button" className="button" aria-expanded={selected === r.id} aria-controls="rental-reservation-detail" onClick={() => openReservation(r.id)}>Abrir reserva</button>
     </article>; })}</div>
     {current && <div id="rental-reservation-detail" className="module-card" ref={detailRef} tabIndex={-1}><div className="module-row"><div><h3>{name(current.offer_id)} · Reserva {current.id.slice(0, 8)}</h3><p>{date(current.starts_at)} até {date(current.ends_at)} · {rentalSituationLabels[rentalSituation(current, now)]}</p></div><button type="button" className="button" onClick={() => setSelected('')}>Fechar detalhes</button></div>
+      {current.order_id&&<RentalEventLogistics store={storeId} order={current.order_id} equipment={reservations.filter(r=>r.order_id===current.order_id).map(r=>name(r.offer_id))} command={command} busy={busy}/>}
       <ReservationForm key={JSON.stringify(current)} reservation={current} command={command} busy={busy} storeId={storeId} onOrder={onOrder} />
     </div>}
     <details className="rental-maintenance"><summary>Equipamentos e manutenção ({assets.length})</summary><p>Um cadastro por equipamento físico. Unidades iguais precisam de ofertas separadas.</p>{assets.map(a => <AssetForm key={`${a.offer_id}:${a.maintenance}:${a.maintenance_notes}`} asset={a} name={name(a.offer_id)} storeId={storeId} command={command} busy={busy} />)}{!assets.length && <p>Cadastre uma oferta de aluguel na aba Catálogo para começar.</p>}</details>

@@ -2,7 +2,7 @@ import {restFetch} from '../lib/supabaseRest';
 import type {PrintSource} from '../modules/printing3d';
 import type {PrintCosts} from '../modules/types';
 
-export type ExternalModel = {product_id:string;store_id:string;source_url:string;author:string;license_name:string;permission:'unknown'|'confirmed'|'prohibited';evidence_url:string;attribution:string;own_images:boolean;price_reviewed:boolean;reviewed_at:string|null;metadata:PrintSource|null;costs:PrintCosts|null};
+export type ExternalModel = {product_id:string;store_id:string;source_url:string;author:string;license_name:string;permission:'unknown'|'confirmed'|'prohibited';evidence_url:string;attribution:string;own_images:boolean;price_reviewed:boolean;reviewed_at:string|null;next_review_on?:string|null;metadata:PrintSource|null;costs:PrintCosts|null};
 export const emptyExternalModel=():Omit<ExternalModel,'product_id'|'store_id'|'reviewed_at'>=>({source_url:'',author:'',license_name:'',permission:'unknown',evidence_url:'',attribution:'',own_images:false,price_reviewed:false,metadata:null,costs:null});
 export function makerWorldModelUrl(value:string) {
  try{const u=new URL(value);if(u.protocol!=='https:'||u.hostname!=='makerworld.com'||u.username||u.password||!/^\/(?:[a-z]{2}\/)?models\/\d+(?:[-/]|$)/i.test(u.pathname))return null;u.search='';u.hash='';return u.href;}catch{return null;}

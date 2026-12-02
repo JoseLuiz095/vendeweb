@@ -1,6 +1,7 @@
 import { appConfig, isDemoMode } from '../lib/config';
 import { restFetch } from '../lib/supabaseRest';
 import type { AnalyticsProductStat, AnalyticsReport, PublicAnalyticsEventName } from '../types';
+import {trackCampaignVisit} from '../marketing/campaignVisitsApi';
 
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const sessionKeyFor = (storeId: string) => `foodservice_analytics_session_v1:${storeId}`;
@@ -38,6 +39,7 @@ export const trackPublicEvent = async (
 ): Promise<void> => {
   if (!appConfig.analyticsEnabled || isDemoMode || !storeId) return;
   const sessionId = getAnalyticsSessionId(storeId);
+  if((eventName==='storefront_view'||eventName==='product_view')&&typeof window!=='undefined')void trackCampaignVisit(storeId,sessionId,window.location.search);
   try {
     await restFetch<unknown>('rpc/food_track_public_event_v1', {
       method: 'POST',

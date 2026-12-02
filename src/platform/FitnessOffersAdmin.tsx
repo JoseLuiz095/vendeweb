@@ -1,3 +1,4 @@
+import { fitnessJointApi } from '../services/fitnessJointApi';
 import { professionalCredential } from '../utils/professionalCredential';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAuth } from '../contexts/AuthContext';
@@ -74,6 +75,8 @@ export function FitnessOffersAdmin({ store, offersOnly=false }: { store: string;
       const original=offers.find(offer=>offer.id===draft.id);
       const fields=['delivery_mode','delivery_terms','location_label','modality','arrival_instructions','lead_minutes'] as const;
       if(!original||fields.some(key=>original[key]!==item[key]))await fitnessOffersApi.delivery(store,result.id,item);
+      const jointProfessional=item.kind==='workout'&&item.delivery_mode==='personalized'?item.nutrition_professional_user_id||null:null;
+      if(jointProfessional!== (original?.nutrition_professional_user_id||null)||(item.nutrition_delivery_terms||'')!==(original?.nutrition_delivery_terms||''))await fitnessJointApi.configure(store,result.id,jointProfessional,item.nutrition_delivery_terms||'');
       if(item.published)await fitnessOffersApi.save(store,{...item,id:result.id});
       try { await reload(); } catch { setError('A operação foi concluída, mas a lista não atualizou. Recarregue antes de repetir.'); setReviewing(false); return; }
       if(activeStore.current!==store)return;
@@ -131,6 +134,7 @@ export function FitnessOffersAdmin({ store, offersOnly=false }: { store: string;
       {needsService && draft.professional_user_id && activeServices.length === 0 && <p className="fitness-wide business-message">Nenhum serviço ativo foi encontrado para este responsável. <a href="/admin/operacao?tab=services">Gerenciar serviços</a></p>}
       {needsWorkout && <label>Ficha aprovada *<select required value={draft.workout_id || ''} onChange={e => setDraft({ ...draft, workout_id: e.target.value || null })}><option value="">Selecione</option>{approvedWorkouts.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>}
       {needsService && <label>Serviço da agenda *<select required value={draft.service_id || ''} onChange={e => setDraft({ ...draft, service_id: e.target.value || null })}><option value="">Selecione</option>{activeServices.map(item => <option key={item.id} value={item.id}>{String(item.name)}</option>)}</select></label>}
+      {draft.kind==='workout'&&<fieldset className="fitness-wide"><legend>Treinamento e Nutrição na mesma contratação (opcional)</legend><p>Uma cobrança, duas entregas. Cada profissional exige autorização própria do aluno. Somente vínculos ativos desta loja podem ser escolhidos.</p><label>Nutricionista responsável<select value={draft.nutrition_professional_user_id||''} onChange={e=>setDraft({...draft,nutrition_professional_user_id:e.target.value||null,delivery_mode:e.target.value?'personalized':draft.delivery_mode})}><option value="">Somente treinamento</option>{staff.filter(p=>p.kind==='nutrition'&&p.council==='CRN'&&Boolean(p.registration?.trim())).map(p=><option key={p.user_id} value={p.user_id}>{p.name} · CRN {p.registration}</option>)}</select></label>{draft.nutrition_professional_user_id&&<label>Condições da entrega nutricional<textarea required minLength={3} maxLength={1000} value={draft.nutrition_delivery_terms||''} onChange={e=>setDraft({...draft,nutrition_delivery_terms:e.target.value})}/></label>}</fieldset>}
       <label className="fitness-wide">Descrição *<textarea required minLength={10} maxLength={2000} rows={3} value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })}/></label>
       <p className="fitness-wide business-muted">Campos com * são obrigatórios. O servidor também confere os requisitos de publicação, como módulo, profissional e condições do serviço.</p>
       <label>Entrega<select value={draft.delivery_mode||'ready'} onChange={e=>setDraft({...draft,delivery_mode:e.target.value as 'ready'|'personalized'})}><option value="ready">Ficha pronta aprovada</option><option value="personalized">Revisão individual após compra/atendimento</option></select></label>
@@ -148,7 +152,7 @@ export function FitnessOffersAdmin({ store, offersOnly=false }: { store: string;
     <h3>Ofertas da loja</h3>
     {offers.length === 0 ? <p className="business-muted">Nenhuma oferta cadastrada.</p> : <div className="fitness-workout-list">{offers.map(item => <article className="fitness-workout-card" key={item.id}>
       <div className="business-card-heading"><h4>{item.name}</h4><span className="business-badge">{item.published ? 'Publicada' : 'Rascunho'}</span></div>
-      <p>{kindLabels[item.kind]} · {money(item.price_cents)} · {item.professional_name}</p>
+      {item.nutrition_professional_user_id&&<p>Treinamento + Nutrição · {item.nutrition_professional_name} · CRN {item.nutrition_registration}</p>}<p>{kindLabels[item.kind]} · {money(item.price_cents)} · {item.professional_name}</p>
       <button type="button" className="secondary-button" onClick={() => { setFormOpen(true); setDraft({ ...item }); setPrice(String(item.price_cents / 100)); setReviewing(false); }}>Editar</button>
     </article>)}</div>}
     {!offersOnly&&<><div className="business-card-heading"><h3>Pagamentos a conferir</h3><span className="business-badge">{pendingOrders.length} pendente{pendingOrders.length === 1 ? '' : 's'}</span></div>

@@ -1,0 +1,33 @@
+import {PGlite} from '@electric-sql/pglite';
+import {readFileSync,readdirSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+const db=new PGlite(),store=randomUUID(),other=randomUUID(),user=randomUUID(),point=randomUUID(),second=randomUUID(),product=randomUUID(),order=randomUUID(),order2=randomUUID();
+try{
+await db.exec(`create role authenticated;create role anon;create schema auth;create schema food_modules_private;
+create function auth.uid() returns uuid language sql as $$select nullif(current_setting('test.user',true),'')::uuid$$;
+create table food_stores(id uuid primary key,owner uuid);create function food_is_store_admin(uuid) returns boolean language sql security definer as $$select exists(select 1 from public.food_stores where id=$1 and owner=auth.uid())$$;
+create table food_products(id uuid primary key,store_id uuid,name text,active boolean default true);
+create table food_stock_locations(id uuid primary key,store_id uuid,active boolean default true,is_default boolean default false);
+create table food_business_profiles(store_id uuid,primary_segment text);
+create table food_orders(id uuid primary key,store_id uuid,status text default 'received',stock_location_id uuid,pickup_location_id uuid,scheduled_for timestamptz,desired_date date);
+create table food_order_items(id uuid primary key,order_id uuid,product_id uuid,quantity integer,party_package_weight_grams numeric);
+create table food_module_offers(id uuid primary key,store_id uuid);
+create table food_module_orders(id uuid primary key,status text,scheduled_for timestamptz);
+create table food_module_order_items(id uuid primary key,store_id uuid,offer_id uuid,order_id uuid,quantity integer,status text);
+create table food_module_catalog_sources(offer_id uuid,product_id uuid,location_id uuid);
+grant usage on schema auth to authenticated;`);
+await db.exec(readFileSync('supabase/migrations/'+readdirSync('supabase/migrations').find(f=>f.endsWith('_food_party_capacity.sql')),'utf8'));
+await db.query('insert into food_stores values($1,$2),($3,$2)',[store,user,other]);await db.query('insert into food_stock_locations values($1,$2,true,true),($3,$2,true,false)',[point,store,second]);await db.query("insert into food_products values($1,$2,'Pipoca',true)",[product,store]);await db.query("select set_config('test.user',$1,false)",[user]);
+const plan=(s=store,p=point,units=null)=>db.query('select food_party_plan_v1($1,$2,$3,$4,$5) result',[s,'2030-12-20',p,units===null?null:product,units]);
+await db.exec('set role authenticated');await plan(store,point,3);await db.exec('reset role');
+await db.query("insert into food_orders values($1,$2,'received',$3,null,'2030-12-20T14:00:00Z','2030-12-20'),($4,$2,'received',$3,null,'2030-12-20T16:00:00Z','2030-12-20')",[order,store,point,order2]);
+await db.query('insert into food_order_items values($1,$2,$3,2,100)',[randomUUID(),order,product]);
+await assert.rejects(()=>db.query('insert into food_order_items values($1,$2,$3,2,100)',[randomUUID(),order2,product]));
+await db.query('insert into food_order_items values($1,$2,$3,1,100)',[randomUUID(),order2,product]);
+await db.exec('set role authenticated');const p=(await plan()).rows[0].result.items[0];assert.equal(Number(p.units),3);assert.equal(Number(p.known_grams),300);await assert.rejects(()=>plan(store,point,2));await assert.rejects(()=>plan(other,point,3));await db.exec('reset role');
+await db.query("update food_orders set status='cancelled' where id=$1",[order]);await db.query('update food_order_items set quantity=3 where order_id=$1',[order2]);await assert.rejects(()=>db.query("update food_orders set status='received' where id=$1",[order]));
+await db.exec('set role authenticated');await plan(store,second,0);await db.exec('reset role');await assert.rejects(()=>db.query('update food_orders set stock_location_id=$1 where id=$2',[second,order2]));
+await db.exec('set role anon');await assert.rejects(()=>plan());await assert.rejects(()=>db.query('select * from food_party_capacity_windows'));
+console.log('OK preparo: capacidade por produto/dia/ponto, gramatura conhecida, cancelamento, reabertura/reagendamento, outro ponto/tenant e acesso anônimo.');
+}finally{await db.close()}

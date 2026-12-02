@@ -24,7 +24,7 @@ export const modulesApi = {
     const data = await rows<ModuleSettings>('food_module_settings', storeId);
     return data[0] || disabledModules(storeId);
   },
-  command: (storeId: string, action: string, data: unknown) => restFetch<{ id: string; already_paid?: boolean }>(action.startsWith('rental_') ? 'rpc/food_rental_command_v1' : 'rpc/food_modules_command',
+  command: (storeId: string, action: string, data: unknown) => restFetch<{ id: string; already_paid?: boolean }>(['own_combo_save','catalog_offer','rental_logistics','rental_policy','rental_confirm','catalog_fulfill','catalog_return'].includes(action) ? 'rpc/food_evolution_command_v1' : action.startsWith('rental_') ? 'rpc/food_rental_command_v1' : 'rpc/food_modules_command',
     { method: 'POST', body: { p_store: storeId, p_action: action, p_data: data } }),
   offers: (storeId: string) => rows<Offer>('food_module_offers', storeId),
   versions: (storeId: string) => rows<ComboVersion>('food_combo_versions', storeId, 'seller_store_id'),

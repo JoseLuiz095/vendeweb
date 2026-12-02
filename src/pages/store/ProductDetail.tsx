@@ -1,3 +1,4 @@
+import {restFetch} from '../../lib/supabaseRest';
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Clock3, Minus, Package, Plus, Share2, ShoppingBag, Zap } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -73,6 +74,9 @@ function CommerceProductDetail() {
   const pickup = usePickupAvailability();
   const { showToast } = useToast();
   const product = products.find((item) => item.slug === slug && item.active);
+  const [rentalLink,setRentalLink]=useState<{store_id:string;offer_id:string}|null>(null);
+  const [rentalLinkError,setRentalLinkError]=useState('');
+  useEffect(()=>{let live=true;setRentalLink(null);setRentalLinkError('');if(!product||getBusinessSegment(settings.visualTheme).id!=='rentals')return;void restFetch<{store_id:string;offer_id:string}|null>('rpc/food_catalog_rental_link_v1',{method:'POST',body:{p_product:product.id}}).then(value=>{if(live)setRentalLink(value)}).catch(()=>{if(live)setRentalLinkError('Não foi possível conferir o vínculo de aluguel. Atualize antes de contratar.')});return()=>{live=false}},[product?.id,settings.id,settings.visualTheme]);
   const partyConfig = product?.partyOrderConfig?.enabled ? product.partyOrderConfig : product ? readPartyConfig(product.optionGroups) : undefined;
   const [quantity, setQuantity] = useState(1);
   const [partyPackageWeightGrams, setPartyPackageWeightGrams] = useState(100);
@@ -301,8 +305,8 @@ function CommerceProductDetail() {
         <div className="buy-box">
           <div className="quantity-control"><small>{partyConfig ? 'Pacotes' : 'Quantidade'}</small><button onClick={() => setQuantity((value) => Math.max(partyConfig?.minimumPackages ?? 1, value - 1))} disabled={quantity <= (partyConfig?.minimumPackages ?? 1)} aria-label="Diminuir quantidade"><Minus size={17}/></button><span>{quantity}</span><button onClick={() => setQuantity((value) => Math.min(MAX_CART_ITEM_QUANTITY, value + 1))} disabled={quantity >= MAX_CART_ITEM_QUANTITY} aria-label="Aumentar quantidade"><Plus size={17}/></button></div>
           <div className="buy-total"><small>Total</small><strong>{currency.format(total)}</strong></div>
-          <button className="primary-button" disabled={unavailable || (insufficientAtPoint && !settings.deliveryEnabled)} onClick={() => add()}><ShoppingBag size={18}/>{unavailable || (insufficientAtPoint && !settings.deliveryEnabled) ? 'Indisponível neste ponto' : insufficientAtPoint ? 'Adicionar para delivery' : 'Adicionar ao carrinho'}</button>
-          {!unavailable && !outOfStock && !insufficientAtPoint && <button type="button" className="secondary-button" onClick={() => add(true)}><Zap size={18}/>Comprar agora</button>}
+          {rentalLinkError&&<p role="alert">{rentalLinkError}</p>}{rentalLink?<Link className="primary-button" to={`/modulos/eventos/${rentalLink.store_id}?offer=${rentalLink.offer_id}`}>Consultar data e solicitar aluguel</Link>:<button className="primary-button" disabled={!!rentalLinkError || unavailable || (insufficientAtPoint && !settings.deliveryEnabled)} onClick={() => add()}><ShoppingBag size={18}/>{unavailable || (insufficientAtPoint && !settings.deliveryEnabled) ? 'Indisponível neste ponto' : insufficientAtPoint ? 'Adicionar para delivery' : 'Adicionar ao carrinho'}</button>}
+          {!rentalLink && !rentalLinkError && !unavailable && !outOfStock && !insufficientAtPoint && <button type="button" className="secondary-button" onClick={() => add(true)}><Zap size={18}/>Comprar agora</button>}
           {quickMode && <small>Confirme a quantidade e as opções. Você seguirá direto para a finalização deste item.</small>}
         </div>
       </section>

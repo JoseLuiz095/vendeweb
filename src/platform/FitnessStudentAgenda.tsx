@@ -1,3 +1,4 @@
+import {FitnessReviewQueue} from '../fitness/FitnessReviewQueue';
 import { useEffect, useState } from 'react';
 import { fitnessApi, type FitnessAppointment } from '../services/fitnessApi';
 
@@ -25,7 +26,7 @@ export function FitnessStudentAgenda({ store, token }: { store: string; token: s
     return () => { active = false; };
   }, [store, token, retry]);
   return <section id="fitness-portal-agenda" className="business-card" aria-labelledby="fitness-portal-agenda-title">
-    <h2 id="fitness-portal-agenda-title">Minha agenda</h2>
+    <h2 id="fitness-portal-agenda-title">Minha agenda</h2><FitnessReviewQueue store={store} token={token}/>
     {loading ? <p role="status">Consultando seus atendimentos…</p>
       : error ? <div role="alert">Não foi possível consultar a agenda: {error} <button type="button" className="secondary-button" onClick={() => setRetry(value => value + 1)}>Tentar novamente</button></div>
       : appointments.length ? <ul className="fitness-records">{appointments.map(item => <li key={item.id}>

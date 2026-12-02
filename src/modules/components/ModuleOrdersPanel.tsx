@@ -1,3 +1,4 @@
+import CatalogFulfillment from './CatalogFulfillment';
 import { InfoHint } from '../../components/ui/InfoHint';
 import { useState } from 'react';
 import { moduleMoney } from '../calculator';
@@ -17,6 +18,7 @@ export default function ModuleOrdersPanel({ orders, parts, items, receivables, r
       <h3>FW-E{code} {order ? `· ${order.status}` : ''}</h3>
       {master && <button className="button" disabled={busy} onClick={() => void onDetail(id)}>Consultar composição completa</button>}
       {order && <p>{order.customer_name} · Cobrança: {moduleMoney(order.charged_cents)} · Pago: {moduleMoney(order.paid_cents)} · Total vigente: {moduleMoney(order.total_cents)}</p>}
+      {!master&&order?.seller_store_id===storeId&&<CatalogFulfillment store={storeId} order={id} command={command} busy={busy}/>}
       {orderParts.map(p => <div className="module-row" key={p.id}><div><strong>Parte {p.store_id === storeId ? 'desta loja' : p.store_id.slice(0,8)} · {moduleMoney(p.total_cents)}</strong><p>{p.status} · Urgência: {p.urgency}</p>
         {items.filter(i => i.part_id === p.id).map(i => <p key={i.id}>{i.quantity} × {i.snapshot.name} · {moduleMoney(i.total_cents)} · {i.status}</p>)}</div>
         {p.store_id === storeId && p.urgency === 'pending' && <div className="module-actions"><button className="button" disabled={busy} onClick={() => void command('urgency', { order_id: id, accept: true })}>Aceitar urgência</button><button className="button" disabled={busy} onClick={() => void command('urgency', { order_id: id, accept: false })}>Recusar urgência</button></div>}

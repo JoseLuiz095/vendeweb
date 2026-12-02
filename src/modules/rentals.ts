@@ -1,8 +1,8 @@
 import type { RentalReservation } from './types';
 
-export type RentalSituation = 'prepare' | 'in_use' | 'overdue' | 'return_due' | 'returned' | 'cancelled' | 'unrecorded';
+export type RentalSituation = 'requested' | 'prepare' | 'in_use' | 'overdue' | 'return_due' | 'returned' | 'cancelled' | 'unrecorded';
 export const rentalSituationLabels: Record<RentalSituation, string> = {
-  prepare: 'Preparar saída', in_use: 'Em uso', overdue: 'Devolução atrasada', return_due: 'Devolução hoje',
+  requested: 'Solicitação sem garantia de data', prepare: 'Preparar saída', in_use: 'Em uso', overdue: 'Devolução atrasada', return_due: 'Devolução hoje',
   returned: 'Devolvida', cancelled: 'Cancelada', unrecorded: 'Saída não registrada',
 };
 export function rentalSituation(r: RentalReservation, now = new Date()): RentalSituation {
@@ -14,6 +14,7 @@ export function rentalSituation(r: RentalReservation, now = new Date()): RentalS
     return 'in_use';
   }
   if (r.status === 'cancelled') return 'cancelled';
+  if (r.status === 'requested') return 'requested';
   if (r.status === 'returned') return 'unrecorded'; // legado sem evento comprovado
   return Date.parse(r.starts_at) < now.getTime() ? 'unrecorded' : 'prepare';
 }

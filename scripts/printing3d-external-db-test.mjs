@@ -51,5 +51,18 @@ await db.exec('reset role');await q("select set_config('test.user',$1,false)",[r
 check((await q('select * from food_print_external_models')).length===0);await rejects(()=>call(allowed,null));
 await db.exec('reset role');await db.exec('set role anon');await rejects(()=>q('select * from food_print_external_models'));await rejects(()=>call());
 await db.exec('reset role');await q("select set_config('test.user',$1,false)",[user]);await q('update food_stores set enabled=false where id=$1',[store]);await db.exec('set role authenticated');await rejects(()=>call(allowed,null));
+await db.exec('reset role');await q('update food_stores set enabled=true where id=$1',[store]);
+await db.exec(`create table public.food_print_jobs(id uuid primary key,store_id uuid,quantity integer,plan jsonb,status text);`);
+await db.exec(readFileSync('supabase/migrations/20261202120048_printing_capacity_review.sql','utf8'));
+await db.exec('set role authenticated');await call({...allowed,next_review_on:'2030-12-15'},null);
+check((await q('select next_review_on::text as review_day from food_print_external_models where product_id=$1',[product]))[0].review_day==='2030-12-15');
+const cap=(action,hours=null,job=null)=>q('select food_print_capacity_v1($1,$2,$3,$4,$5) result',[store,action,'2030-12-20',hours,job]);
+await cap('set_capacity',8);await db.exec('reset role');
+const jobA=randomUUID(),jobB=randomUUID();await q("insert into food_print_jobs values($1,$2,1,$3,'waiting'),($4,$2,1,$5,'waiting')",[jobA,store,JSON.stringify({hours:6,time_basis:'batch'}),jobB,JSON.stringify({hours:4,time_basis:'batch'})]);
+await db.exec('set role authenticated');await cap('schedule',null,jobA);await rejects(()=>cap('schedule',null,jobB));await rejects(()=>cap('set_capacity',5));
+check(Number((await cap('get'))[0].result.used_hours)===6);await cap('schedule',null,jobA);check(Number((await cap('get'))[0].result.used_hours)===6);
+await db.exec('reset role');await rejects(()=>q("update food_print_jobs set plan=$1 where id=$2",[JSON.stringify({hours:9,time_basis:'batch'}),jobA]));
+await q("update food_print_jobs set status='completed' where id=$1",[jobA]);await db.exec('set role authenticated');check(Number((await cap('get'))[0].result.used_hours)===6);await rejects(()=>cap('unschedule',null,jobA));
+await db.exec('reset role');await q("select set_config('test.user',$1,false)",[randomUUID()]);await db.exec('set role authenticated');await rejects(()=>cap('get'));await rejects(()=>call({...allowed,next_review_on:'2030-12-16'},null));
 console.log(`${checks} verificações: rascunho atômico, permissão, imagens, idempotência, RLS, ramo e módulo.`);
 }finally{await db.close();}

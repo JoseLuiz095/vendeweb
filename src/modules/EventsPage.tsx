@@ -33,7 +33,7 @@ export default function EventsPage() {
     let active = true; setError(''); setLoading(true); setOrder(undefined); setCatalog(undefined);
     if (sellerId) { pending.current = null; setChoice(''); setQuantity(1); }
     const promise = eventOrderId ? modulesApi.customer('get', { order_id: eventOrderId, token: capability }).then(value => { if (active) setOrder(value); })
-      : sellerId ? modulesApi.catalog(sellerId).then(value => { if (active) setCatalog(value); }) : Promise.reject(new Error('Loja não informada.'));
+      : sellerId ? modulesApi.catalog(sellerId).then(value => { if (active) {setCatalog(value);const requested=new URLSearchParams(window.location.search).get('offer');if(requested&&value.offers.some(o=>o.id===requested))setChoice(`offer:${requested}`);} }) : Promise.reject(new Error('Loja não informada.'));
     void promise.catch(e => { if (active) setError((e as Error).message); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [sellerId, eventOrderId, capability]);
@@ -50,6 +50,7 @@ export default function EventsPage() {
   const lead = selectedOffer?.lead_hours ?? Math.max(0,...(selectedCombo?.items.map(i => i.lead_hours) || []));
   const scheduleUrgent = !!form.starts && new Date(form.starts).getTime() < Date.now() + lead * 3600000;
   const pix = useMemo(() => {
+    if (order?.rentals?.some(r=>r.status==='requested'||(r.deposit_cents||0)>0)) return { code: '', error: '' };
     if (!order?.pix || order.status !== 'payment_pending' || order.charged_cents !== order.total_cents || new Date(order.expires_at).getTime() <= Date.now()) return { code: '', error: '' };
     try { return { code: buildPixPayloadWithAmount({ ...order.pix, amount: order.charged_cents / 100, txid: `FWE${order.code}` }), error: '' }; }
     catch (e) { return { code: '', error: (e as Error).message }; }
@@ -80,13 +81,14 @@ export default function EventsPage() {
     try { setOrder(await modulesApi.customer(action, { order_id: order.id, token: capability, item_id: itemId, expected_cents: order.total_cents })); }
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
-  return <main className="food-modules module-public"><header><h1>{catalog?.store?.name || 'VendeWeb'} · Eventos e encomendas</h1><p>Escolha produtos e serviços para uma data. O pedido reúne os fornecedores em uma cobrança.</p></header>
+  return <main className="food-modules module-public"><header><h1>{catalog?.store?.name || 'VendeWeb'} · Eventos e encomendas</h1><p>Escolha produtos e serviços para uma data. Confira a composição e as condições antes de solicitar.</p></header>
     {error && <p role="alert" className="module-message module-error">{error}</p>}{loading && <p role="status">Carregando...</p>}
     {catalog && <>
+      {catalog.rental_requires_deposit&&<p className="module-message">Aluguel: esta etapa envia uma solicitação sem garantia da data. A loja confirma os equipamentos após conferir o sinal e revalidar a disponibilidade.</p>}
       {!catalog.offers.length && !catalog.combos.length ? <p>Esta loja ainda não disponibilizou ofertas para eventos.</p> : <form onSubmit={e => { e.preventDefault(); void create(); }}>
         <fieldset className="module-card"><legend>Escolha uma oferta ou combo</legend>
           {catalog.offers.map(o => <label className="module-check module-row" key={o.id}><input type="radio" name="offer" required checked={effectiveChoice === `offer:${o.id}`} onChange={() => { setChoice(`offer:${o.id}`); setQuantity(1); }} /><span><strong>{o.name} · {moduleMoney(o.price_cents)}</strong><br />{offerKindLabels[o.kind]} · {o.kind === 'rental' ? 'Disponibilidade verificada ao criar a reserva' : o.ready_now ? 'Pronta entrega' : 'Requer agendamento'} · Prazo mínimo: {o.lead_hours} h</span></label>)}
-          {catalog.combos.map(c => <label className="module-check module-row" key={c.id}><input type="radio" name="offer" required checked={effectiveChoice === `combo:${c.id}`} onChange={() => setChoice(`combo:${c.id}`)} /><span><strong>{c.name}</strong><br />{c.items.map(i => `${i.quantity} × ${i.name}`).join(' + ')}<br />Valor inicial: {moduleMoney(c.items.reduce((sum,i) => sum + Math.round(i.price_cents * i.quantity * (10000 - i.discount_bps) / 10000),0))}<br />Você poderá remover itens na revisão.</span></label>)}
+          {catalog.combos.map(c => <label className="module-check module-row" key={c.id}><input type="radio" name="offer" required checked={effectiveChoice === `combo:${c.id}`} onChange={() => setChoice(`combo:${c.id}`)} /><span><strong>{c.name}</strong><br />{c.items.map(i => `${i.quantity} × ${i.name}`).join(' + ')}<br />Valor inicial: {moduleMoney(c.items.reduce((sum,i) => sum + Math.round(i.price_cents * i.quantity * (10000 - i.discount_bps) / 10000),0))}<br />{c.store_only?'Combo fechado, somente desta loja.':'Você poderá remover itens na revisão.'}</span></label>)}
         </fieldset>
         <section className="module-card"><h2>Dados e agendamento</h2><div className="module-grid">
           <label>Seu nome<input required minLength={2} maxLength={120} autoComplete="name" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label>
@@ -104,11 +106,13 @@ export default function EventsPage() {
     </>}
     {order && <section className="module-card"><h2>Pedido FW-E{order.code}</h2><p>Situação: {order.status} · Reserva válida até {new Date(order.expires_at).toLocaleString('pt-BR')}</p>
       <p>Guarde o endereço desta página para acompanhar o pedido. Ele contém sua chave privada de acesso.</p>
-      {order.items.map(i => <article className="module-row" key={i.id}><div><strong>{i.quantity} × {i.name}</strong><p>{moduleMoney(i.total_cents)} · {i.status}</p>{i.urgent && <p>Urgência: {i.urgency} · Acréscimo: {i.urgency_bps / 100}%</p>}</div>{order.status === 'draft' && i.status === 'active' && <button className="button" disabled={busy} onClick={() => void mutate('remove',i.id)}>Remover item</button>}</article>)}
+      {order.items.map(i => <article className="module-row" key={i.id}><div><strong>{i.quantity} × {i.name}</strong><p>{moduleMoney(i.total_cents)} · {i.status}</p>{i.urgent && <p>Urgência: {i.urgency} · Acréscimo: {i.urgency_bps / 100}%</p>}</div>{order.status === 'draft' && !order.store_only && i.status === 'active' && <button className="button" disabled={busy} onClick={() => void mutate('remove',i.id)}>Remover item</button>}</article>)}
+      {order.rentals&&order.rentals.length>0&&<section><h3>Equipamentos e garantia da data</h3>{order.rentals.map((r,index)=><p key={index}><strong>{r.name}</strong> · {r.returned?'Devolução registrada':r.checked_out?'Equipamento em uso':r.status==='requested'?'Solicitação sem garantia da data':r.status==='reserved'?'Reserva confirmada':r.status==='cancelled'?'Reserva cancelada':r.status}</p>)}</section>}
       <h3>Total vigente: {moduleMoney(order.total_cents)}</h3>{order.paid_cents > 0 && <p>Pagamento registrado: {moduleMoney(order.paid_cents)}</p>}
       {order.refund_due_cents > 0 && <p>Reembolso a conferir com a loja: {moduleMoney(order.refund_due_cents)}</p>}
       <div className="module-actions"><button className="button" disabled={busy} onClick={() => void refresh()}>Atualizar situação</button>{order.status === 'draft' && order.total_cents > 0 && <button className="button button-primary" disabled={busy} onClick={() => void mutate('freeze')}>Concluir revisão e gerar Pix</button>}</div>
       {order.status === 'draft' && <p>Confira os itens antes de concluir a revisão. Depois de gerar o Pix, alterações dependem da loja.</p>}
+      {order.rentals?.some(r=>r.status==='requested'||(r.deposit_cents||0)>0)&&<p className="module-message">Confirme com a loja o sinal e o saldo restante antes de pagar. A solicitação só garante a data após a confirmação da reserva pela loja.</p>}
       {pix.error && <p role="alert">{pix.error}</p>}
       {pix.code && <div className="module-card"><h3>Pix para {order.pix?.receiver}</h3><p>Valor único: {moduleMoney(order.charged_cents)}. A loja conferirá o crédito manualmente.</p>{qr && <img className="module-pix" src={qr} alt={`QR Code Pix de ${moduleMoney(order.charged_cents)}`} />}
         <label>Pix Copia e Cola<textarea readOnly value={pix.code} /></label><button className="button button-primary" onClick={() => void navigator.clipboard.writeText(pix.code).then(() => setCopyStatus('Pix copiado.')).catch(() => setCopyStatus('Selecione e copie o código acima.'))}>Copiar Pix</button><p role="status">{copyStatus}</p></div>}
