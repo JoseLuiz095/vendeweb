@@ -1,0 +1,12 @@
+
+.finance-daily-actions>button{align-items:center;text-align:left;min-height:64px;white-space:normal}
+.finance-daily-actions>button>span{display:grid;gap:4px}.finance-daily-actions>button small{display:block;font-size:.875rem;font-weight:400;line-height:1.4}
+.finance-intent-note{font-size:.9375rem;line-height:1.5;max-width:65ch;margin:8px 0}
+.analytics-period-scope{display:block;font-size:.875rem;line-height:1.5;font-weight:400;color:var(--muted,#53605a)}
+.plan-renewal-action{display:grid;justify-items:start;gap:8px;margin:16px 0 24px}.plan-renewal-action p{margin:0;font-size:.9375rem;color:var(--muted,#53605a)}
+.plan-comparison-details>summary,.inventory-task-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;min-height:48px;cursor:pointer}
+.plan-comparison-details>summary{margin-bottom:8px}.plan-comparison-details>summary span,.inventory-task-summary span{font-size:.875rem;font-weight:400;line-height:1.4;color:var(--muted,#53605a)}
+.inventory-recipe-disclosure:not([open])>summary{margin-bottom:0}.inventory-recipe-disclosure>summary{padding:16px}
+.catalog-disclosure>summary{min-height:48px}.catalog-disclosure>summary>span{font-size:.875rem;line-height:1.4}
+.orders-priority-nav:has(>button:nth-child(5)){grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr))}
+@media(max-width:760px){.finance-daily-actions{display:grid;grid-template-columns:minmax(0,1fr)}.finance-daily-actions>button{width:100%;padding:14px}.orders-priority-nav:has(>button:nth-child(5)){grid-template-columns:repeat(2,minmax(0,1fr))}.orders-priority-nav>button:last-child:nth-child(5){grid-column:1/-1}.plan-renewal-action>button{width:100%;min-height:48px}.inventory-task-summary{align-items:flex-start}.inventory-task-summary span{flex-basis:100%}}

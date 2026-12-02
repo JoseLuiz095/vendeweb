@@ -1,3 +1,4 @@
+import {moduleStateLabel,urgencyLabel,moduleOrderNextStep} from './presentation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import QRCode from 'qrcode';
@@ -102,10 +103,10 @@ export default function EventsPage() {
         </section>
       </form>}
     </>}
-    {order && <section className="module-card"><h2>Pedido FW-E{order.code}</h2><p>Situação: {order.status} · Reserva válida até {new Date(order.expires_at).toLocaleString('pt-BR')}</p>
+    {order && <section className="module-card"><h2>Pedido FW-E{order.code}</h2><p>Situação: {moduleStateLabel(order.status)} · Reserva válida até {new Date(order.expires_at).toLocaleString('pt-BR')}</p>
       <p>Guarde o endereço desta página para acompanhar o pedido. Ele contém sua chave privada de acesso.</p>
-      {order.items.map(i => <article className="module-row" key={i.id}><div><strong>{i.quantity} × {i.name}</strong><p>{moduleMoney(i.total_cents)} · {i.status}</p>{i.urgent && <p>Urgência: {i.urgency} · Acréscimo: {i.urgency_bps / 100}%</p>}</div>{order.status === 'draft' && i.status === 'active' && <button className="button" disabled={busy} onClick={() => void mutate('remove',i.id)}>Remover item</button>}</article>)}
-      <h3>Total vigente: {moduleMoney(order.total_cents)}</h3>{order.paid_cents > 0 && <p>Pagamento registrado: {moduleMoney(order.paid_cents)}</p>}
+      {order.items.map(i => <article className="module-row" key={i.id}><div><strong>{i.quantity} × {i.name}</strong><p>{moduleMoney(i.total_cents)} · {moduleStateLabel(i.status)}</p>{i.urgent && <p>Urgência: {urgencyLabel(i.urgency)} · Acréscimo: {i.urgency_bps / 100}%</p>}</div>{order.status === 'draft' && i.status === 'active' && <button className="button" disabled={busy} onClick={() => void mutate('remove',i.id)}>Remover item</button>}</article>)}
+      <p className="module-next-step" role="status">{moduleOrderNextStep(order.status)}</p><h3>Total vigente: {moduleMoney(order.total_cents)}</h3>{order.paid_cents > 0 && <p>Pagamento registrado: {moduleMoney(order.paid_cents)}</p>}
       {order.refund_due_cents > 0 && <p>Reembolso a conferir com a loja: {moduleMoney(order.refund_due_cents)}</p>}
       <div className="module-actions"><button className="button" disabled={busy} onClick={() => void refresh()}>Atualizar situação</button>{order.status === 'draft' && order.total_cents > 0 && <button className="button button-primary" disabled={busy} onClick={() => void mutate('freeze')}>Concluir revisão e gerar Pix</button>}</div>
       {order.status === 'draft' && <p>Confira os itens antes de concluir a revisão. Depois de gerar o Pix, alterações dependem da loja.</p>}
@@ -117,3 +118,4 @@ export default function EventsPage() {
     </section>}
   </main>;
 }
+

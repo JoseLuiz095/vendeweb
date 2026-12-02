@@ -17,11 +17,13 @@ import { buildPostOrderWhatsAppMessage, getWhatsAppUrl } from '../../utils/whats
 import { storefrontPath } from '../../utils/storefrontRoute';
 import { getStorefrontThemeStyle } from '../../utils/storeVisualTheme';
 import { customerOrderNotificationStatus, enableCustomerOrderNotifications, type CustomerOrderNotificationStatus } from '../../services/pwaNotifications';
+import { catalogNavigationLabels } from '../../segments/businessSegments';
 
 export default function OrderSuccess() {
   const { orderId = '' } = useParams();
   const location = useLocation();
   const { markOrderWhatsAppClicked, settings, storeBasePath } = useStore();
+  const catalogLabels = catalogNavigationLabels(settings.visualTheme);
   const { showToast } = useToast();
   const [sharingPix, setSharingPix] = useState(false);
   const [pixQrCode, setPixQrCode] = useState('');
@@ -63,7 +65,7 @@ export default function OrderSuccess() {
           <div className="success-icon"><CheckCircle2 size={50} /></div>
           <h1>Pedido não disponível nesta sessão</h1>
           <p>Por segurança, os dados de confirmação ficam somente nesta sessão do navegador.</p>
-          <Link className="primary-button" to={storefrontPath(storeBasePath)}><ArrowLeft size={18} />Voltar para o cardápio</Link>
+          <Link className="primary-button" to={storefrontPath(storeBasePath)}><ArrowLeft size={18} />{catalogLabels.back}</Link>
         </section>
       </main>
     );
@@ -248,8 +250,9 @@ export default function OrderSuccess() {
         {isCard && <p className="order-success-hint">A loja fará a cobrança por cartão na entrega ou retirada. Nunca envie número completo do cartão, CVV ou senha pelo WhatsApp.</p>}
         {isCash && <p className="order-success-hint">{confirmation.changeAmount != null ? `Troco previsto: ${currency.format(confirmation.changeAmount)}.` : 'Pagamento em dinheiro sem troco solicitado.'}</p>}
 
-        {(!isPix || pixStep === 'receipt') && <Link className="order-success-back" to={storefrontPath(storeBasePath)}><ArrowLeft size={19} />Voltar para o cardápio</Link>}
+        {(!isPix || pixStep === 'receipt') && <Link className="order-success-back" to={storefrontPath(storeBasePath)}><ArrowLeft size={19} />{catalogLabels.back}</Link>}
       </section>
     </main>
   );
 }
+

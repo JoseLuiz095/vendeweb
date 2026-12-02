@@ -27,6 +27,7 @@ import { loadFulfillmentPreference } from '../../utils/fulfillmentPreference';
 import { PickupPointSelector } from './PickupPointSelector';
 import { pointStock, usePickupAvailability } from './usePickupAvailability';
 import '../../components/checkout/checkout-refinements.css';
+import { catalogNavigationLabels } from '../../segments/businessSegments';
 
 const initial: CheckoutData = {
   customerName: '', customerPhone: '', customerEmail: '', fulfillment: 'delivery', zipCode: '', street: '', addressNumber: '', complement: '',
@@ -73,6 +74,7 @@ export default function Checkout({ embedded = false }: { embedded?: boolean } = 
   const items = quickId ? allItems.filter((item) => item.id === quickId).map((item) => ({ ...item, quantity: Math.min(item.quantity, quickQuantity) })) : allItems;
   const subtotal = calculateCartSubtotal(items);
   const { settings, products, deliveryZones, registerOrder, loading, storeBasePath } = useStore();
+  const catalogLabels = catalogNavigationLabels(settings.visualTheme);
   const checkoutRequestKey = `${requestKey(settings.id)}:${quickId || 'cart'}`;
   const { showToast } = useToast();
   const navigate = useNavigate();
@@ -500,7 +502,7 @@ export default function Checkout({ embedded = false }: { embedded?: boolean } = 
   };
 
   if (loading) return <div className="page-center"><LoaderCircle className="spin"/>Carregando checkout...</div>;
-  if (!items.length) return <div className="simple-page"><header className="simple-topbar container"><Link to={storefrontPath(storeBasePath)}><ArrowLeft size={19}/>Voltar ao cardápio</Link></header><div className="cart-empty"><ShoppingBag size={48}/><h1>Seu carrinho está vazio</h1><Link className="primary-button" to={storefrontPath(storeBasePath)}>Ver cardápio</Link></div></div>;
+  if (!items.length) return <div className="simple-page"><header className="simple-topbar container"><Link to={storefrontPath(storeBasePath)}><ArrowLeft size={19}/>{catalogLabels.back}</Link></header><div className="cart-empty"><ShoppingBag size={48}/><h1>Seu carrinho está vazio</h1><Link className="primary-button" to={storefrontPath(storeBasePath)}>{catalogLabels.browse}</Link></div></div>;
 
   return <div className={`simple-page checkout-page checkout-page-v44${embedded ? ' checkout-embedded' : ''}`}>
     {!embedded && <header className="simple-topbar checkout-topbar-v44 container"><Link to={storefrontPath(storeBasePath, '/carrinho')}><ArrowLeft size={19}/>Voltar ao carrinho</Link><strong>{PLATFORM_BRAND}</strong><span>{settings.name}</span></header>}
@@ -545,7 +547,7 @@ export default function Checkout({ embedded = false }: { embedded?: boolean } = 
           <button type="button" className="secondary-button" onClick={() => changeStep(0)}>Alterar dados ou entrega</button>
         </section>
 
-        <section className="checkout-card checkout-security-panel-v44"><div className="checkout-card__title"><ShieldCheck size={20}/><div><strong>Verificação de segurança</strong><span>Proteção contra pedidos automatizados e abusivos.</span></div></div><div className="checkout-security-check"><div><strong>Confirme que esta ação é humana</strong><span>Nenhum dado do pedido é enviado ao Turnstile. A validação retorna apenas um token de segurança.</span></div>{appConfig.turnstileSiteKey?<TurnstileWidget siteKey={appConfig.turnstileSiteKey} action="checkout" onToken={onTurnstileToken} resetSignal={turnstileReset}/>:<div className="checkout-security-missing"><AlertCircle size={17}/><span>Proteção anti-robô não configurada neste build.</span></div>}</div></section>
+        <section className="checkout-card checkout-security-panel-v44"><div className="checkout-card__title"><ShieldCheck size={20}/><div><strong>Verificação de segurança</strong><span>Conclua a verificação para registrar seu pedido.</span></div></div><div className="checkout-security-check">{appConfig.turnstileSiteKey?<TurnstileWidget siteKey={appConfig.turnstileSiteKey} action="checkout" onToken={onTurnstileToken} resetSignal={turnstileReset}/>:<div className="checkout-security-missing"><AlertCircle size={17}/><span>Verificação indisponível. Tente novamente mais tarde ou entre em contato com a loja.</span></div>}</div><details className="checkout-security-help"><summary>Por que essa verificação?</summary><p>Ela ajuda a proteger a loja de pedidos automáticos. O serviço Turnstile devolve uma confirmação de segurança; os dados do pedido não são enviados a ele por este formulário.</p></details></section>
         </>}
         </div>
         {(!embedded || fulfillmentChosen) && <div className="checkout-step-actions">{step > 0 && <button className="secondary-button" type="button" onClick={() => changeStep(0)}>Voltar</button>}{step === 0 ? <button key="next" className="primary-button" type="button" onClick={() => changeStep(1)}>Continuar <span aria-hidden="true">→</span></button> : <button key="submit" className="primary-button checkout-mobile-final" type="submit" disabled={saving}>{saving ? 'Registrando...' : `Registrar pedido · ${currency.format(total)}`}</button>}</div>}
@@ -578,3 +580,4 @@ export default function Checkout({ embedded = false }: { embedded?: boolean } = 
     </form>
   </div>;
 }
+

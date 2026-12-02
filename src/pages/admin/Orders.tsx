@@ -1,3 +1,4 @@
+import './ux-task-clarity.css';
 import './orders-settings-navigation.css';
 import './food-order-actions.css';
 import {orderSchedulePresentation} from '../../utils/orderSchedulePresentation';
@@ -136,7 +137,7 @@ export default function OrdersAdmin() {
   const { orders, products, loading, error, reloadAdmin, reloadOrders, updateOrderStatus, updateOrderStatuses, updateOrderDetails, confirmOrderPayment, returnReceiptToReceivable, createManualOrder, settings } = useStore();
   const { showToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
-  const queue = ['payment','fulfillment','scheduled'].includes(searchParams.get('queue')||'') ? searchParams.get('queue') : null;
+  const queue = ['payment','fulfillment','scheduled','kitchen'].includes(searchParams.get('queue')||'') ? searchParams.get('queue') : null;
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | OrderStatus>('all');
   const [paymentFilter, setPaymentFilter] = useState<'all' | 'pending' | 'paid'>('all');
@@ -810,6 +811,10 @@ export default function OrdersAdmin() {
     if (id === 'orders-scheduled') setFutureOpen(true);
     window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
   };
+  useEffect(()=>{
+    if (queue !== 'kitchen' || settings.kdsEnabled) return;
+    const params=new URLSearchParams(searchParams);params.delete('queue');setSearchParams(params,{replace:true});
+  },[queue,settings.kdsEnabled,searchParams,setSearchParams]);
   const selectQueue=(next:string|null)=>{
     const params=new URLSearchParams(searchParams);
     if(next)params.set('queue',next);else params.delete('queue');
@@ -1001,6 +1006,7 @@ export default function OrdersAdmin() {
       <button type="button" aria-pressed={queue==='payment'} onClick={() => selectQueue('payment')}><CircleDollarSign size={22}/><span><strong>Conferir pagamentos</strong><small>Verificar antes de confirmar</small></span><b>{workCounts.payment}</b></button>
       <button type="button" aria-pressed={queue==='fulfillment'} onClick={() => selectQueue('fulfillment')}><ShoppingBag size={22}/><span><strong>Entregas pendentes</strong><small>Pagos e em andamento</small></span><b>{workCounts.fulfillment}</b></button>
       <button type="button" aria-pressed={queue==='scheduled'} onClick={() => selectQueue('scheduled')}><CalendarDays size={22}/><span><strong>Agendados</strong><small>Preparar na data combinada</small></span><b>{workCounts.scheduled}</b></button>
+      {settings.kdsEnabled && <button type="button" aria-pressed={queue==='kitchen'} onClick={() => selectQueue('kitchen')}><ChefHat size={22}/><span><strong>Cozinha</strong><small>Preparo em uma visão focada</small></span><b>{kdsOrders.length}</b></button>}
     </nav>
 
     {(!queue||queue==='payment')&&<section id="orders-payment" className="admin-card orders-payment-inbox" aria-labelledby="orders-payment-inbox-title">
@@ -1011,7 +1017,7 @@ export default function OrdersAdmin() {
     </section>}
 
     {overdueOrders.length > 0 && <section className="orders-overdue-banner" role="alert" aria-live="assertive"><div className="orders-overdue-banner__title"><AlertTriangle size={19}/><strong>{overdueOrders.length} pedido{overdueOrders.length === 1 ? '' : 's'} atrasado{overdueOrders.length === 1 ? '' : 's'}</strong><span>Priorize a produção ou entre em contato com o cliente.</span></div><div className="orders-overdue-banner__list">{overdueOrders.slice(0, 4).map((order) => <button type="button" key={order.id} onClick={() => setDetailsOrderId(order.id)}><strong>#{formatOrderNumber(order.orderNumber)} · {order.customerName}</strong><span>Agendado para {formatDateTimeBR(order.scheduledFor!)}</span></button>)}{overdueOrders.length > 4 && <small>+ {overdueOrders.length - 4} pedido(s)</small>}</div></section>}
-    <section className="admin-card no-padding orders-workspace">
+    {queue!=='kitchen'&&<section className="admin-card no-padding orders-workspace">
       <div className="table-toolbar orders-toolbar orders-toolbar--filters">
         <div className="admin-search"><Search size={18}/><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar pedido, cliente ou telefone..."/></div>
         <details className="orders-compact-filters"><summary><SlidersHorizontal size={17}/> Filtros e data {(statusFilter !== 'all' || paymentFilter !== 'all' || scheduledDateFilter || sortBy !== 'newest') && <b>Ativos</b>}</summary><div className="toolbar-selects"><label><span>Status</span><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as 'all' | OrderStatus)}><option value="all">Todos</option>{statusOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label><label><span>Recebimento</span><select value={paymentFilter} onChange={(event) => setPaymentFilter(event.target.value as 'all' | 'pending' | 'paid')}><option value="all">Todos</option><option value="pending">A receber do cliente</option><option value="paid">Recebido</option></select></label><label><span>Ordenar por</span><select value={sortBy} onChange={(event) => setSortBy(event.target.value as SortMode)}>{sortOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label></div>
@@ -1046,10 +1052,10 @@ export default function OrdersAdmin() {
           {historyOrders.length ? renderOrderCollection(historyOrders, 'Histórico de pedidos') : <div className="orders-collection-empty"><CheckCircle2 size={18}/>Nenhum pedido finalizado com estes filtros.</div>}
         </details>}
 
-    </section>
-    <PickupPointOrderSummary key={settings.id} storeId={settings.id} orders={orders} products={products} onOpenOrder={setDetailsOrderId}/>
+    </section>}
+    {queue!=='kitchen'&&<PickupPointOrderSummary key={settings.id} storeId={settings.id} orders={orders} products={products} onOpenOrder={setDetailsOrderId}/>}
 
-    <div className="sales-ops-grid-v061">
+    {queue!=='kitchen'&&<div className="sales-ops-grid-v061">
       <details className="sales-ops-panel-v061" open={recoveryOpen} onToggle={(event) => setRecoveryOpen(event.currentTarget.open)}>
         <summary><span><RotateCcw size={18}/><strong>Recuperação de vendas</strong></span><b>{recoveryOrders.length}</b></summary>
         <p>Há {recoveryOrders.length} oportunidade{recoveryOrders.length === 1 ? '' : 's'} pendente{recoveryOrders.length === 1 ? '' : 's'}. Expiram após {settings.salesRecoveryWindowHours ?? 48} h. Abra para enviar ou dispensar um teste.</p>
@@ -1061,9 +1067,9 @@ export default function OrdersAdmin() {
         <p>Clientes sem comprar há pelo menos {settings.crmComeBackDays ?? 21} dias, com frequência, valor acumulado e última compra.</p>
         {comeBackCustomers.length ? <div className="sales-ops-list-v061">{comeBackCustomers.map((customer) => <article key={customer.key}><div><strong>{customer.name}</strong><span>{customer.orders} pedido{customer.orders === 1 ? '' : 's'} · {currency.format(customer.total)} · último {new Date(customer.lastAt).toLocaleDateString('pt-BR')}</span></div><button type="button" className="order-whatsapp-action-v061" onClick={() => openCustomerWhatsapp(customer.phone, buildComeBackMessage(settings.name, customer.name, settings.messageTemplates))}><MessageCircle size={15}/>Mensagem de recompra</button></article>)}</div> : <div className="sales-ops-empty-v061">Os clientes aparecerão aqui conforme os pedidos forem chegando.</div>}
       </details>}
-    </div>
+    </div>}
 
-    {settings.kdsEnabled && <section className="kds-board-v061"><div className="kds-board-v061__heading"><div><span className="eyebrow">COZINHA / KDS</span><h2><ChefHat size={21}/>Fila operacional</h2><InfoHint>O quadro é opcional e usa os mesmos pedidos da operação, sem uma nova tela ou permissão.</InfoHint></div><span>{kdsOrders.length} em andamento</span></div><div className="kds-columns-v061">{kdsStatuses.map((status) => <section key={status}><header><strong>{statusLabel[status]}</strong><span>{kdsOrders.filter((order) => order.status === status).length}</span></header><div>{kdsOrders.filter((order) => order.status === status).map((order) => <article key={order.id}><strong>#{formatOrderNumber(order.orderNumber)} · {order.customerName}</strong><span>{currency.format(order.total)} · {order.deliveryType === 'delivery' ? 'Delivery' : 'Retirada'}</span><div className="kds-status-buttons-v062">{operationalStatuses(order).filter((option)=>option.value !== 'cancelled').map((option)=><button type="button" key={option.value} className={order.status===option.value?'active':''} disabled={updatingId===order.id || order.status===option.value} onClick={()=>void changeStatusWithCustomerDraft(order,option.value)}>{option.label}</button>)}</div><button type="button" className="kds-cancel-v062" disabled={updatingId===order.id || order.status==='cancelled'} onClick={()=>void changeStatus(order.id,'cancelled')}>Cancelar</button>{settings.kdsNotifyCustomer && whatsappButton(order, 'status')}</article>)}</div></section>)}</div></section>}
+    {settings.kdsEnabled && queue==='kitchen' && <section className="kds-board-v061"><div className="kds-board-v061__heading"><div><span className="eyebrow">COZINHA / KDS</span><h2><ChefHat size={21}/>Fila da cozinha</h2><InfoHint>O quadro é opcional e usa os mesmos pedidos da operação, sem uma nova tela ou permissão.</InfoHint></div><span>{kdsOrders.length} em andamento</span></div><div className="kds-columns-v061">{kdsStatuses.map((status) => <section key={status}><header><strong>{statusLabel[status]}</strong><span>{kdsOrders.filter((order) => order.status === status).length}</span></header><div>{kdsOrders.filter((order) => order.status === status).map((order) => <article key={order.id}><strong>#{formatOrderNumber(order.orderNumber)} · {order.customerName}</strong><span>{currency.format(order.total)} · {order.deliveryType === 'delivery' ? 'Delivery' : 'Retirada'}</span><button type="button" className="secondary-button" onClick={()=>setDetailsOrderId(order.id)}>Ver pedido</button><div className="kds-status-buttons-v062">{operationalStatuses(order).filter((option)=>option.value !== 'cancelled').map((option)=><button type="button" key={option.value} className={order.status===option.value?'active':''} disabled={updatingId===order.id || order.status===option.value} onClick={()=>void changeStatusWithCustomerDraft(order,option.value)}>{option.label}</button>)}</div><button type="button" className="kds-cancel-v062" disabled={updatingId===order.id || order.status==='cancelled'} onClick={()=>void changeStatus(order.id,'cancelled')}>Cancelar</button>{settings.kdsNotifyCustomer && whatsappButton(order, 'status')}</article>)}</div></section>)}</div></section>}
 
     {selectedOrderIds.length > 0 && !detailsOrder && <aside className="orders-batch-status-bar" aria-live="polite">
       <div><strong>{selectedOrderIds.length} {selectedOrderIds.length === 1 ? 'pedido selecionado' : 'pedidos selecionados'}</strong><span>{pendingStatusChanges.length ? `${pendingStatusChanges.length} alteração${pendingStatusChanges.length === 1 ? '' : 'ões'} de status pendente${pendingStatusChanges.length === 1 ? '' : 's'}.` : 'Escolha o novo status nos pedidos selecionados.'}</span></div>
@@ -1179,3 +1185,4 @@ export default function OrdersAdmin() {
     </div>}
   </>;
 }
+
