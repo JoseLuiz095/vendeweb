@@ -347,77 +347,35 @@ export default function MasterStores(){
     <div className="form-grid">
       <label>Plano<select value={editing.planId||''} onChange={(e)=>{const plan=plans.find((p)=>p.id===e.target.value);setEditing((s)=>s?{...s,planId:e.target.value,planName:plan?.name,planCode:plan?.code,billingMode:'standard',introFreeMonths:undefined,introFirstChargeOn:undefined,billingAmount:plan?.monthlyPrice??s.billingAmount,expiresAt:plan?.code==='DEMO'?addDaysDate(platformSettings.demoDurationDays):undefined,customDomain:plan?.customDomain?s.customDomain:''}:s)}}>{plans.filter((p)=>platformSettings.demoEnabled||p.code!=='DEMO'||p.id===editing.planId).map((p)=><option value={p.id} key={p.id}>{p.name}</option>)}</select></label>
       <label>Acesso<select value={editing.accessStatus} onChange={(e)=>setEditing((s)=>s?{...s,accessStatus:e.target.value as StoreAccessStatus}:s)}><option value="online">Online</option><option value="suspended">Desativada / sem acesso</option></select></label>
-      {editing.planCode==='DEMO'?<label className="full">Fim da demonstração<input type="date" value={dateOnly(editing.expiresAt)} onChange={(e)=>setEditing((s)=>s?{...s,expiresAt:e.target.value}:s)}/><small>Prazo global atual: {platformSettings.demoDurationDays} dias. Você pod…12577 tokens truncated…reatedWithPassword?:boolean;warning?:string;expiresAt?:string;businessSegmentConfigured?:boolean;billingExempt?:boolean}> {
-    if (input.businessSegment === 'fitness' && isDemoMode) throw new Error('O modo de demonstração não provisiona lojas Fitness/Academia. Nenhuma operação foi executada.');
-    if (isDemoMode) return {storeId:'demo-new-store',slug:input.slug,invited:false,createdWithPassword:input.credentialMode==='temporary_password'};
-    if (input.businessSegment === 'fitness') {
-      const health = await edgeFunctionHealth('food-platform-create-store');
-      if (health.version !== 'foodweb-fitness-1') throw new Error('A criação de Fitness/Academia aguarda a atualização segura do provisionamento. Nenhuma loja foi criada.');
-    }
-    const result = await invokeFunction<{storeId:string;slug:string;invited:boolean;existingUser?:boolean;createdWithPassword?:boolean;warning?:string;expiresAt?:string;businessSegmentConfigured?:boolean;billingExempt?:boolean}>('food-platform-create-store', input).catch(error => { if (isStoreNameConflict(error)) throw new Error(STORE_NAME_TAKEN); if (isStoreSlugConflict(error)) throw new Error(STORE_SLUG_TAKEN); throw error; });
-    if (input.businessSegment === 'fitness') {
-      if (!result.businessSegmentConfigured) throw new Error('A loja foi criada, mas o segmento Fitness/Academia não foi confirmado. Revise esta loja no Admin Master antes de continuar.');
-      if (input.billingExempt && !result.billingExempt) throw new Error('A loja foi criada, mas a isenção não foi confirmada. Revise a assinatura antes de continuar.');
-      return result;
-    }
-      if (result.businessSegmentConfigured) return result;
-      const {saveNewStorePresentation} = await import('./businessPresentation');
-    const warning = await saveNewStorePresentation(result.storeId,input.businessSegment);
-    return {...result, warning:[result.warning,warning].filter(Boolean).join(' ') || undefined};
-  },
-
-  async updateStoreCredentials(input: { storeId:string; email:string; password?:string; forcePasswordChange?:boolean; linkOwner?:boolean }): Promise<{ok:boolean;email:string;emailChanged:boolean;passwordChanged:boolean;linkedStoreCount?:number}> {
-    if (isDemoMode) return {ok:true,email:input.email,emailChanged:true,passwordChanged:Boolean(input.password),linkedStoreCount:1};
-    return invokeFunction<{ok:boolean;email:string;emailChanged:boolean;passwordChanged:boolean;linkedStoreCount?:number}>('food-platform-manage-store-user', input);
-  },
-
-  async manageStoreUserFunctionHealth() {
-    if (isDemoMode) return {ok:true,function:'food-platform-manage-store-user',version:'foodweb-0.5.0-demo',configured:true};
-    return edgeFunctionHealth('food-platform-manage-store-user');
-  },
-
-  async listSubscriptionPayments(): Promise<SubscriptionPayment[]> {
-    if(isDemoMode)return [];
-    const result=await restFetch<{payments?:SubscriptionPayment[]}>('rpc/food_platform_get_billing_dashboard_v1',{method:'POST',body:{}});
-    return (result.payments||[]).map((payment)=>({...payment,amount:toNumber(payment.amount)}));
-  },
-
-  async confirmSubscriptionPayment(paymentId:string):Promise<void>{
-    if(isDemoMode)return;
-    await restFetch<unknown>('rpc/food_confirm_subscription_payment',{method:'POST',body:{p_payment_id:paymentId,p_paid_at:new Date().toISOString(),p_provider_event_id:null}});
-  },
-
-  async rejectSubscriptionPayment(paymentId:string,reason:string):Promise<void>{
-    if(isDemoMode)return;
-    await restFetch<unknown>('rpc/food_platform_reject_subscription_payment_v1',{method:'POST',body:{p_payment_id:paymentId,p_reason:reason}});
-  },
-
-
-  async listPlatformEvents(input: { limit?: number; result?: PlatformEventResult; kind?: PlatformEventKind } = {}): Promise<PlatformEventLog[]> {
-    if (isDemoMode) return [];
-    const rows = await restFetch<PlatformEventLog[]>('rpc/food_platform_list_event_log_v1', {
-      method: 'POST',
-      body: {
-        p_limit: Math.max(1, Math.min(input.limit || 100, 300)),
-        p_result: input.result || null,
-        p_kind: input.kind || null,
-      },
-    });
-    return rows || [];
-  },
-
-  async systemCheck(): Promise<PlatformSystemCheck> {
-    if (isDemoMode) return {version:'foodweb-0.4.0-demo',platformAdmin:true,stores:1,storesOnline:1,storesSuspended:0,plans:4,subscriptions:1,users:1,products:6,orders:0,deliveryZones:5,domains:0,analyticsEvents:0,analyticsReady:true,demoEnabled:true,demoTrials:1,demoTrialsExpiringSoon:0,demoDurationDays:30,demoWarningDays:7,demoCronScheduled:true,demoCronExists:true,demoCronActive:true,demoCronSchedule:'15 * * * *'};
-    return restFetch<PlatformSystemCheck>('rpc/food_platform_system_check', {method:'POST', body:{}});
-  },
-
-  async createStoreFunctionHealth() {
-    if (isDemoMode) return {ok:true,function:'food-platform-create-store',version:'foodweb-0.4.0-demo',configured:true};
-    return edgeFunctionHealth('food-platform-create-store');
-  },
-
-  async publicCheckoutFunctionHealth() {
-    if (isDemoMode) return {ok:true,function:'food-public-checkout',version:'foodweb-0.4.0-demo',configured:true,turnstileConfigured:true,turnstileRequired:true,originAllowed:true,originsConfigured:true};
-    return edgeFunctionHealth('food-public-checkout');
-  },
-};
+      {editing.planCode==='DEMO'?<label className="full">Fim da demonstração<input type="date" value={dateOnly(editing.expiresAt)} onChange={(e)=>setEditing((s)=>s?{...s,expiresAt:e.target.value}:s)}/><small>Prazo global atual: {platformSettings.demoDurationDays} dias. Você pode estender ou reduzir este cliente individualmente.</small></label>:<>
+        <label className="full">Regra de cobrança<select value={editing.billingMode||'standard'} onChange={(e)=>setEditing((s)=>{if(!s)return s;const billingMode=e.target.value as NonNullable<PlatformStoreSummary['billingMode']>;const plan=plans.find((item)=>item.id===s.planId);return {...s,billingMode,introFreeMonths:billingMode==='introductory'?(s.introFreeMonths||2):undefined,introFirstChargeOn:billingMode==='introductory'?s.introFirstChargeOn:undefined,billingAmount:billingMode==='complimentary'?0:(s.billingAmount||plan?.monthlyPrice||0)};})}>
+          <option value="standard">Valor padrão do plano</option><option value="negotiated">Valor negociado para esta loja</option><option value="introductory">Meses grátis, depois valor negociado</option><option value="complimentary">Isenta / não cobrar esta loja</option>
+        </select><small>A regra comercial vale só para esta loja e não altera os valores públicos.</small></label>
+        {editing.billingMode==='introductory'&&<div className="full master-intro-offer" role="group" aria-label="Cortesia temporária">
+          <div><span className="eyebrow">ACORDO DE ENTRADA</span><strong>Cortesia com cobrança programada</strong><p>A loja usa o plano durante o período gratuito. O valor negociado passa a ser cobrado na primeira data indicada abaixo.</p></div>
+          <label>Meses grátis<input type="number" min="1" max="24" value={editing.introFreeMonths||''} onChange={(e)=>setEditing((s)=>s?{...s,introFreeMonths:Number(e.target.value)}:s)}/></label>
+          <div className="master-intro-offer__preview"><span>Primeira cobrança</span><strong>{introPreview?dateBr(introPreview):'Revise meses e vencimento'}</strong><small>Sem cobrança antes desta data</small></div>
+        </div>}
+        {editing.billingMode!=='complimentary'&&<label>Mensalidade {editing.billingMode==='introductory'?'após a cortesia':''}<input type="number" min="0.01" step="0.01" value={editing.billingAmount||0} onChange={(e)=>setEditing((s)=>s?{...s,billingAmount:Number(e.target.value),billingMode:s.billingMode==='introductory'?'introductory':'negotiated'}:s)}/><small>O valor será usado nas renovações deste plano.</small></label>}
+        <label>Dia de vencimento<input type="number" min="1" max={editing.billingMode==='introductory'?28:31} disabled={editing.billingMode==='complimentary'} value={editing.dueDay??10} onChange={(e)=>setEditing((s)=>s?{...s,dueDay:Number(e.target.value)}:s)}/><small>{editing.billingMode==='complimentary'?'Sem vencimento enquanto houver isenção.':editing.billingMode==='introductory'?'O primeiro vencimento será neste dia, após completar os meses grátis.':'O próximo vencimento será realinhado para este dia.'}</small></label>
+      </>}
+      <label className="full">Domínio próprio <span className="optional-label">{selectedEditPlan?.customDomain?'opcional':'não incluído no plano'}</span><input value={editing.customDomain||''} disabled={!selectedEditPlan?.customDomain} onChange={(e)=>setEditing((s)=>s?{...s,customDomain:e.target.value}:s)} placeholder="pedidos.sualoja.com.br"/><small>{selectedEditPlan?.customDomain?'Domínio provisionado manualmente no Cloudflare nesta primeira versão.':'Ao salvar um plano sem este recurso, o domínio próprio ativo será removido.'}</small></label>
+      {editing.accessStatus==='suspended'&&<label className="full">Motivo interno da suspensão<textarea value={editing.suspensionReason||''} onChange={(e)=>setEditing((s)=>s?{...s,suspensionReason:e.target.value}:s)} placeholder="Visível somente para o Admin Master."/></label>}
+    </div>
+    <details className="operational-details master-segment-details"><summary>Segmento da loja: {getBusinessSegment(editing.businessSegment).label}</summary><div className="master-segment-disclosure"><BusinessSegmentPicker compact value={editing.businessSegment || 'food'} onChange={(businessSegment)=>setEditing(current=>current?{...current,businessSegment}:current)}/></div></details>
+    <details className="operational-details master-access-details"><summary>Alterar e-mail ou senha do lojista</summary><div className="credential-setup-card master-credential-edit-v048">
+      <div className="master-credential-edit-head-v048"><KeyRound size={21}/><div><span className="eyebrow">ACESSO DO LOJISTA</span><strong>E-mail e senha de acesso</strong><small>Use esta área quando o lojista perder o acesso ou precisar trocar o e-mail. A senha só será alterada se você preencher os dois campos de nova senha.</small></div></div>
+      {editing.adminUserCount===0&&<div className="master-warning"><TriangleAlert size={18}/><span>Esta loja não tem usuário ativo vinculado. Confirme que o e-mail acima pertence ao responsável cadastrado; ao salvar, a conta existente receberá acesso de proprietário.</span></div>}
+      {credentialFunctionReady===false&&<div className="master-warning"><TriangleAlert size={18}/><span>{credentialFunctionError||'Publique food-platform-manage-store-user antes de alterar o acesso.'}</span></div>}
+      <div className="master-credential-grid-v048">
+        <label className="full">E-mail de acesso<input type="email" value={editAccessForm.email} onChange={(e)=>setEditAccessForm((f)=>({...f,email:e.target.value}))}/><small className={editEmailError?'field-help-error':''}>{editEmailError||'Este será o e-mail usado no login do painel do lojista.'}</small></label>
+        {editing.adminUserCount===0&&<label className="full checkbox-row"><input type="checkbox" checked={editAccessForm.linkOwner} onChange={(e)=>setEditAccessForm((f)=>({...f,linkOwner:e.target.checked}))}/>Confirmo que devo vincular este e-mail como proprietário desta loja</label>}
+        <label>Nova senha <span className="optional-label">opcional</span><div className="input-with-icon"><KeyRound size={17}/><input minLength={10} value={editAccessForm.password} onChange={(e)=>setEditAccessForm((f)=>({...f,password:e.target.value}))} type={showEditPassword?'text':'password'} autoComplete="new-password" placeholder="Deixe vazio para manter a atual"/><button type="button" onClick={()=>setShowEditPassword((v)=>!v)} aria-label="Mostrar nova senha">{showEditPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></div><small className={editPasswordError?'field-help-error':''}>{editPasswordError||'Mínimo 10 caracteres, com maiúscula, minúscula e número.'}</small></label>
+        <label>Confirmar nova senha<input minLength={10} value={editAccessForm.confirmPassword} onChange={(e)=>setEditAccessForm((f)=>({...f,confirmPassword:e.target.value}))} type={showEditPassword?'text':'password'} autoComplete="new-password" disabled={!editAccessForm.password}/></label>
+        <label className="full checkbox-row"><input type="checkbox" checked={editAccessForm.forcePasswordChange} onChange={(e)=>setEditAccessForm((f)=>({...f,forcePasswordChange:e.target.checked}))} disabled={!editAccessForm.password}/>Exigir troca da senha no próximo acesso</label>
+      </div>
+      <div className="master-credential-edit-action-v048"><button type="button" className="primary-button" disabled={credentialSaving||credentialFunctionReady===false||Boolean(editEmailError)||Boolean(editPasswordError)||Boolean(editAccessForm.password&&editAccessForm.password!==editAccessForm.confirmPassword)} onClick={()=>void saveCredentials()}>{credentialSaving?'Atualizando acesso...':'Salvar e-mail / senha'}</button></div>
+    </div></details>
+    <div className="master-modal-actions"><button className="secondary-button" onClick={()=>setEditing(null)}>Cancelar</button><button className="primary-button" disabled={saving} onClick={()=>void saveEdit()}>{saving?'Salvando...':'Salvar alterações'}</button></div></div></div>}
+  </>;
+}
