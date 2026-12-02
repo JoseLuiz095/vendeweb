@@ -55,6 +55,7 @@ const BusinessOperations=lazy(()=>import('./platform/OperationsPage'));
 const FitnessAdmin=lazy(()=>import('./platform/FitnessAdminPage'));
 const ProfessionalPortal=lazy(()=>import('./platform/ProfessionalPortal'));
 const StoreAI=lazy(()=>import('./pages/admin/StoreAI'));
+const SupportInbox=lazy(()=>import('./support/SupportInbox'));
 
 function ProtectedAdmin() {
   const { user, membership, loading } = useAuth();
@@ -155,6 +156,7 @@ export default function App() {
       <Route path="/admin/fitness" element={<FitnessAdmin />} />
       <Route path="/admin/fitness/:officeArea" element={<Navigate to="/admin" replace/>} />
       <Route path="/admin/ia" element={<StoreAI />} />
+      <Route path="/admin/atendimento" element={<SupportInbox />} />
     </Route>
 
     <Route path="/admin-master/login" element={<MasterLogin />} />
@@ -177,4 +179,5 @@ export default function App() {
     <Route path="*" element={<NotFound />} />
   </Routes></Suspense>;
 }
+
 

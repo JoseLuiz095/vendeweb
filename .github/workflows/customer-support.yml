@@ -1,0 +1,48 @@
+name: Atendimento ao cliente
+on:
+  pull_request:
+    paths:
+      - 'src/support/**'
+      - 'src/services/customerSupportApi.ts'
+      - 'src/layouts/StoreLayout.tsx'
+      - 'src/layouts/AdminLayout.tsx'
+      - 'src/App.tsx'
+      - 'supabase/functions/food-customer-support/**'
+      - 'supabase/patches/customer_support_v1.sql'
+      - 'scripts/support-*'
+      - 'qa/support.config.ts'
+      - 'qa/tests/modules/customer-support.spec.ts'
+      - '.github/workflows/customer-support.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  support:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+      - run: npm ci
+      - name: Preparar PostgreSQL isolado
+        run: |
+          npm install --prefix "$RUNNER_TEMP/vendeweb-db-runtime" --ignore-scripts embedded-postgres@17.12.0-beta.19 pg@8.23.1
+          node "$RUNNER_TEMP/vendeweb-db-runtime/node_modules/@embedded-postgres/linux-x64/scripts/hydrate-symlinks.js"
+      - name: Concorrência PostgreSQL
+        run: FOOD_DB_TEST_RUNTIME="$RUNNER_TEMP/vendeweb-db-runtime" node scripts/support-postgres-test.mjs
+      - run: node --test scripts/support-handler-test.mjs scripts/support-adapter-test.mjs scripts/support-db-test.mjs scripts/order-conversation-handler-test.mjs scripts/order-conversation-schema-test.mjs scripts/order-conversation-token-test.mjs scripts/gemini-diagnostic-test.mjs
+      - run: npm run test:cart && npm run test:critical && npm run test:segments && npm run test:security
+      - run: npm run build
+      - run: npm --prefix qa ci
+      - run: npm exec --prefix qa -- playwright install --with-deps chromium
+      - run: qa/node_modules/.bin/playwright test -c qa/support.config.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: customer-support-validation
+          path: |
+            qa/test-results/customer-support
+            qa/playwright-report/customer-support
