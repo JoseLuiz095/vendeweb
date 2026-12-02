@@ -1,3 +1,5 @@
+import {FitnessJointTasks} from '../fitness/FitnessJointTasks';
+import {FitnessReviewQueue} from '../fitness/FitnessReviewQueue';
 import { useSearchParams } from 'react-router-dom';
 import { professionalArea,type ProfessionalArea } from '../fitness/uxNavigation';
 import { FitnessProfessionalDeliveries } from '../fitness/FitnessProfessionalDeliveries';
@@ -25,14 +27,14 @@ export function FitnessProfessionalWorkspace({store,kind,messages}:{store:string
  if(kind==='general'||available===false)return <>{messages}</>;
  if(contextError)return <p role="alert">{contextError}</p>;
  if(available===null)return <p role="status">Conferindo áreas de atendimento…</p>;
- const tabs=[{id:'routine',label:'Minha rotina',icon:Home},{id:'students',label:kind==='nutrition'?'Pacientes e avaliações':'Alunos e avaliações',icon:Users},{id:'agenda',label:'Minha agenda',icon:CalendarDays},{id:'content',label:kind==='nutrition'?'Planos alimentares':'Treinos e modelos',icon:kind==='nutrition'?Salad:Dumbbell},...(kind==='training'?[{id:'deliveries',label:'Fichas para entregar',icon:ClipboardCheck}]:[]),{id:'messages',label:'Mensagens',icon:MessageSquare}];
+ const tabs=[{id:'routine',label:'Minha rotina',icon:Home},{id:'students',label:kind==='nutrition'?'Pacientes e avaliações':'Alunos e avaliações',icon:Users},{id:'agenda',label:'Minha agenda',icon:CalendarDays},{id:'content',label:kind==='nutrition'?'Planos alimentares':'Treinos e modelos',icon:kind==='nutrition'?Salad:Dumbbell},{id:'deliveries',label:kind==='nutrition'?'Planos para entregar':'Fichas para entregar',icon:ClipboardCheck},{id:'messages',label:'Mensagens',icon:MessageSquare}];
  return <section className="fitness-professional-workspace fitness-office fo-professional-layout"><nav className="fo-professional-nav fitness-area-nav" aria-label="Atendimento profissional">{tabs.map(({id,label,icon:Icon})=><button type="button" key={id} aria-pressed={area===id} onClick={()=>setArea(id as ProfessionalArea)}><Icon size={19} aria-hidden="true"/>{label}</button>)}</nav><div className="fo-professional-body">
+ {area==='routine'&&<FitnessReviewQueue store={store}/>}
  {area==='routine'&&<section className="business-card"><h2>Atendimento individual</h2><p>Prepare o conteúdo e acompanhe apenas alunos que autorizaram seu perfil.</p><div className="fitness-journey-start">{kind==='training'&&<a href="#" onClick={e=>{e.preventDefault();setArea('deliveries')}}><strong>Fichas para entregar</strong><span>Preparar e disponibilizar os atendimentos atribuídos ao seu perfil.</span></a>}<a href="#" onClick={e=>{e.preventDefault();setArea('content')}}><strong>{kind==='nutrition'?'Preparar plano alimentar':'Criar e atribuir treino'}</strong><span>Rascunho, revisão e aprovação separados.</span></a><a href="#" onClick={e=>{e.preventDefault();setArea('students')}}><strong>Acompanhar aluno</strong><span>Consulte autorizações e resultados do atendimento.</span></a><a href="#" onClick={e=>{e.preventDefault();setArea('students','assessment')}}><strong>Avaliações da pessoa</strong><span>Selecione a pessoa autorizada e continue sua avaliação.</span></a></div></section>}
- <div hidden={area!=='deliveries'}>{kind==='training'&&<FitnessProfessionalDeliveries store={store}/>}</div>
+ <div hidden={area!=='deliveries'}>{kind==='training'?<FitnessProfessionalDeliveries store={store}/>:<FitnessJointTasks store={store} nutrition/>}</div>
  <div hidden={area!=='content'}>{kind==='nutrition'?<FitnessNutrition store={store} editor/>:<FitnessWorkouts store={store} professional professionalPortal/>}</div>
  <div hidden={area!=='students'}><FitnessProfessionalFollowup store={store} kind={kind} syncNavigation/></div>
  <div hidden={area!=='messages'}>{messages}</div>
  {area==='agenda'&&<section className="business-card"><h2>Minha agenda</h2><p>Horário de Brasília · somente atendimentos atribuídos à sua conta.</p>{loading?<p role="status">Consultando agenda…</p>:error?<p role="alert">{error} <button type="button" onClick={()=>setRevision(v=>v+1)}>Tentar novamente</button></p>:!appointments.length?<p>Nenhum atendimento encontrado.</p>:<ul className="fitness-records">{appointments.map(a=><li key={a.id}><strong>{a.service_name}</strong><span>{new Date(a.starts_at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})} · {appointmentLabels[a.status]||a.status}</span></li>)}</ul>}</section>}
  </div></section>;
 }
-

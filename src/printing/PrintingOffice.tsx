@@ -11,6 +11,8 @@ import PrintCalculator from '../modules/components/PrintCalculator';
 import PrintingWorkspace from '../modules/components/PrintingWorkspace';
 import CustomPanel from '../modules/components/CustomPanel';
 import PrintingCatalog from './PrintingCatalog';
+import PrintingCapacity from './PrintingCapacity';
+import PrintingEventKits from './PrintingEventKits';
 import PrintingOrders from './PrintingOrders';
 import PrintingFinance from './PrintingFinance';
 import PrintingMaterials from './PrintingMaterials';
@@ -27,6 +29,7 @@ export default function PrintingOffice({section,business}:{section:PrintingSecti
  const office=usePrintingOfficeData(settings.id,enabled&&needsProduction&&Boolean(settings.id)),meta=printingSections[section];
  const [error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);const lock=useRef(false),attempt=useRef<{fingerprint:string;key:string}|undefined>(undefined);
  const [metricRevision,setMetricRevision]=useState(0);
+ const [productionRevision,setProductionRevision]=useState(0);
  const [metrics,setMetrics]=useState<DashboardMetrics>(),[metricError,setMetricError]=useState('');
  useEffect(()=>{if(section!=='overview'||!settings.id)return;let active=true;void dashboardApi.getMetrics(settings.id).then(m=>{if(active)setMetrics(m);}).catch(e=>{if(active)setMetricError((e as Error).message);});return()=>{active=false;};},[section,settings.id,metricRevision]);
  const command=async(action:string,payload:unknown,print=false)=>{
@@ -53,7 +56,9 @@ export default function PrintingOffice({section,business}:{section:PrintingSecti
  {enabled&&office.loading&&requiresModule&&!office.snapshot&&<p role="status">Carregando os dados da sua oficina…</p>}
  {section==='costs'&&office.snapshot&&<div className="p3-two-columns p3-cost-layout"><div className="food-modules"><PrintCalculator applyLabel="Conferir preço sugerido" key={settings.id} allowImport items={office.snapshot.items} extended initialCosts={office.snapshot.costDefaults} urgencyBps={office.projects?.settings.urgency_bps||0} onSaveDefaults={office.snapshot.workflowAvailable?costs=>command('cost_defaults',{costs},true):undefined} onApply={(_,price)=>setNotice('Preço sugerido por unidade: '+currency.format(price/100)+'. Abra um orçamento para aplicar o valor ao projeto.')}/></div><aside className="p3-panel"><span className="p3-eyebrow">SEU PREÇO, COM CRITÉRIO</span><h2>Do custo à proposta</h2><ol className="p3-instructions"><li>Importe peso e tempo do arquivo fatiado, incluindo suportes e purga.</li><li>Confira o custo do filamento e da hora de máquina.</li><li>Inclua acabamento, embalagem e taxas.</li><li>Revise o resultado e defina o preço com o cliente.</li></ol><p>Os padrões salvos pertencem somente a esta loja. A revisão manual continua sendo o caminho recomendado.</p><Link className="secondary-button" to={printingSections.quotes.path}>Preparar orçamento <ArrowRight size={16}/></Link></aside></div>}
  {section==='quotes'&&office.projects&&office.snapshot&&<div className="food-modules p3-project-workspace"><CustomPanel printingOffice errorMessage={error} requests={office.projects.requests} files={office.projects.files} command={(a,d)=>command(a,d)} busy={busy} urgencyBps={office.projects.settings.urgency_bps} reload={office.reload} onError={setError} printTools={{items:office.snapshot.items,orders:office.snapshot.orders,extendedCosts:office.snapshot.workflowAvailable,costDefaults:office.snapshot.costDefaults,saveDefaults:office.snapshot.workflowAvailable?costs=>command('cost_defaults',{costs},true):undefined,save:d=>command('quote_save',d,true)}}/></div>}
- {section==='production'&&office.projects&&<div className="food-modules"><PrintingWorkspace view="production" store={settings.id} requests={office.projects.requests} files={office.projects.files} command={(a,d)=>command(a,d)} busy={busy} urgencyBps={office.projects.settings.urgency_bps} reload={office.reload} onError={setError}/></div>}
+ {section==='production'&&<PrintingEventKits store={settings.id} onCreated={()=>{setProductionRevision(v=>v+1);void office.reload()}}/>}
+ {section==='production'&&office.snapshot&&<PrintingCapacity store={settings.id} jobs={office.snapshot.jobs}/>}
+ {section==='production'&&office.projects&&<div className="food-modules"><PrintingWorkspace key={productionRevision} view="production" store={settings.id} requests={office.projects.requests} files={office.projects.files} command={(a,d)=>command(a,d)} busy={busy} urgencyBps={office.projects.settings.urgency_bps} reload={office.reload} onError={setError}/></div>}
  {section==='materials'&&office.snapshot&&<PrintingMaterials store={settings.id} data={office.snapshot} reload={office.reload}><div className="food-modules"><PrintingWorkspace view="purchases" store={settings.id} requests={office.projects?.requests||[]} files={office.projects?.files||[]} command={(a,d)=>command(a,d)} busy={busy} urgencyBps={0} reload={office.reload} onError={setError}/></div></PrintingMaterials>}
  </>}
  <footer className="p3-office-footer"><span>{settings.name} · Oficina de impressão 3D</span><a href={publicStorefrontPath(settings.slug)} target="_blank" rel="noreferrer">Ver catálogo online <ExternalLink size={14}/></a></footer>

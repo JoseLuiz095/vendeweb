@@ -1,6 +1,6 @@
 export type ModuleSettings = {
   store_id: string; organization_id?: string; events_enabled: boolean; combos_enabled: boolean;
-  rentals_enabled: boolean; custom_enabled: boolean; max_quantity: number; lead_hours: number; urgency_bps: number;
+  rentals_enabled: boolean; rental_requires_deposit?: boolean; custom_enabled: boolean; max_quantity: number; lead_hours: number; urgency_bps: number;
 };
 export const disabledModules = (storeId: string): ModuleSettings => ({ store_id: storeId, events_enabled: false,
   combos_enabled: false, rentals_enabled: false, custom_enabled: false, max_quantity: 100, lead_hours: 24, urgency_bps: 0 });
@@ -9,7 +9,7 @@ export const offerKindLabels: Record<OfferKind, string> = { product: 'Produto', 
 export type Offer = { id: string; store_id: string; organization_id: string; name: string; kind: OfferKind;
   price_cents: number; published: boolean; active: boolean; ready_now: boolean; max_quantity: number; lead_hours: number;
   stock_quantity: number | null; reserved_quantity: number; store_name?: string };
-export type ComboVersion = { id: string; combo_id: string; seller_store_id: string; version: number; name: string; published: boolean };
+export type ComboVersion = { id: string; combo_id: string; seller_store_id: string; version: number; name: string; published: boolean; store_only?:boolean };
 export type ComboItem = { id: string; version_id: string; store_id: string; offer_id: string; quantity: number; discount_bps: number;
   approval: 'pending' | 'approved' | 'rejected'; snapshot: { name: string; kind: OfferKind; price_cents: number } };
 export type OrderPart = { id: string; order_id: string; store_id: string; code: number; total_cents: number; status: string; urgency: string; scheduled_for: string };
@@ -34,10 +34,10 @@ export type RentalAvailability = { checked_at: string; assets: { offer_id: strin
 export type PrintCosts = { grams: number; cents_per_gram: number; watts: number; energy_cents_kwh: number; hours: number;
   machine_cents_hour: number; labor_cents: number; finishing_cents: number; margin_bps: number;
   loss_bps?: number; packaging_cents?: number; other_cents?: number; fixed_fee_cents?: number; payment_fee_bps?: number; tax_bps?: number };
-export type PublicCatalog = { store?: { name: string; logo_url: string | null }; offers: Pick<Offer, 'id' | 'name' | 'kind' | 'price_cents' | 'store_id' | 'max_quantity' | 'lead_hours' | 'ready_now'>[];
-  combos: { id: string; combo_id: string; version: number; name: string; items: { id: string; name: string; quantity: number; price_cents: number; discount_bps: number; lead_hours: number; ready_now: boolean }[] }[] };
+export type PublicCatalog = { rental_requires_deposit?:boolean; store?: { name: string; logo_url: string | null }; offers: Pick<Offer, 'id' | 'name' | 'kind' | 'price_cents' | 'store_id' | 'max_quantity' | 'lead_hours' | 'ready_now'>[];
+  combos: { id: string; combo_id: string; version: number; name: string; store_only?:boolean; items: { id: string; name: string; quantity: number; price_cents: number; discount_bps: number; lead_hours: number; ready_now: boolean }[] }[] };
 export type CustomerOrder = { id: string; code: number; seller_store_id: string; status: string; total_cents: number; charged_cents: number;
-  paid_cents: number; expires_at: string; refund_due_cents: number;
+  paid_cents: number; expires_at: string; refund_due_cents: number; store_only?:boolean; rentals?:{name:string;status:string;starts_at:string;ends_at:string;checked_out:boolean;returned:boolean;deposit_cents?:number}[];
   pix: null | { receiptMode: 'key' | 'copy_paste'; key: string; copyPaste: string; receiver: string; city: string };
   items: { id: string; name: string; kind: OfferKind; store_id: string; quantity: number; total_cents: number; status: string; urgent: boolean;
     urgency_bps: number; urgency: string; ready_now: boolean; lead_hours: number }[] };

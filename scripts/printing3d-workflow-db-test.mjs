@@ -78,4 +78,24 @@ await runPrinting3dTests(new PGlite(),async({db,q,one,check,rejects,cmd,user,sto
   await db.exec('reset role');await db.exec('set role anon');
   await rejects(()=>q('select * from food_custom_requests'),'anonymous requests remain unreadable');
   await rejects(()=>q('select * from food_modules_private.print_public_capabilities'),'capability hashes remain private');
+  await db.exec('reset role');
+  await db.exec(`create table public.food_module_catalog_sources(offer_id uuid primary key,store_id uuid,product_id uuid);`);
+  await db.exec(readFileSync('supabase/migrations/20261202163106_printing_event_kits.sql','utf8'));
+  const eventOffer=randomUUID(),eventOrder=randomUUID(),eventPart=randomUUID(),eventItem=randomUUID();
+  const org=(await one('select organization_id from food_module_settings where store_id=$1',[store])).organization_id;
+  await q("insert into food_module_offers(id,organization_id,store_id,name,kind,price_cents,active,published,max_quantity,lead_hours) values($1,$2,$3,'Lembrança 3D','printing3d',1000,true,true,100,0)",[eventOffer,org,store]);
+  await q('insert into food_module_catalog_sources values($1,$2,$3)',[eventOffer,store,product]);
+  await q("insert into food_module_orders(id,organization_id,seller_store_id,customer_name,customer_phone,scheduled_for,ends_at,capability_hash,request_id) values($1,$2,$3,'Cliente fictício','11999999999',now()+interval '10 days',now()+interval '11 days',decode('abcd','hex'),$4)",[eventOrder,org,store,randomUUID()]);
+  await q(`insert into food_module_order_parts(id,order_id,organization_id,store_id,code,scheduled_for) values($1,$2,$3,$4,1,now()+interval '10 days')`,[eventPart,eventOrder,org,store]);
+  await q("insert into food_module_order_items(id,order_id,part_id,organization_id,store_id,offer_id,quantity,snapshot,total_cents) values($1,$2,$3,$4,$5,$6,2,jsonb_build_object('name','Lembrança 3D'),2000)",[eventItem,eventOrder,eventPart,org,store,eventOffer]);
+  await db.exec('set role authenticated');
+  const eventCall=async(item=null,s=store)=>(await one('select food_print_event_jobs_v1($1,$2) result',[s,item])).result;
+  const eventJob=await eventCall(eventItem);check((await eventCall(eventItem)).id===eventJob.id,'evento prepara um único lote mesmo após reenvio');
+  const prepared=await one('select * from food_print_jobs where id=$1',[eventJob.id]);
+  check(prepared.quantity===2&&prepared.status==='waiting'&&prepared.plan.hours===0,'lote reaproveita quantidade sem inventar cálculo ou iniciar produção');
+  check((await eventCall()).some(i=>i.id===eventItem&&i.job_id===eventJob.id),'lista operacional preserva vínculo do componente');
+  await rejects(()=>eventCall(eventItem,outside),'não prepara componente de outra loja');
+  await db.exec('reset role');await q("update food_module_orders set status='cancelled' where id=$1",[eventOrder]);await db.exec('set role authenticated');
+  await rejects(()=>eventCall(eventItem),'pedido cancelado não gera outro lote');
+
 });

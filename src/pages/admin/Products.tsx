@@ -2,7 +2,7 @@ import { InfoHint } from '../../components/ui/InfoHint';
 import './products-mobile.css';
 import './catalog-quick.css';
 import { Copy, Edit3, Eye, EyeOff, Plus, Search, Trash2 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ProductMedia } from '../../components/ProductMedia';
 import { ErrorState, LoadingState } from '../../components/ui/AsyncState';
@@ -13,6 +13,8 @@ import { currency } from '../../utils/format';
 import { getBusinessSegment } from '../../segments/businessSegments';
 import { useBusinessStatus } from '../../platform/useBusinessStatus';
 import { moduleIsActive } from '../../platform/api';
+import { productMarketingSource } from '../../marketing/offerMarketing';
+const OfferMarketingStudio=lazy(()=>import('../../marketing/OfferMarketingStudio'));
 
 type QuickDraft = { id: string; storeId: string; price: string; promotion: string; availability: Product['availabilityStatus'] };
 
@@ -24,6 +26,7 @@ export default function ProductsAdmin() {
   const canCreateContent = moduleIsActive(business, 'creator');
   const segmentPresentation = segment.id !== 'food' && settings.visualTheme.preset !== 'doce_lua';
   const { showToast } = useToast();
+  const [marketingId,setMarketingId]=useState('');
   const [query, setQuery] = useState('');
   const [visualCatalog, setVisualCatalog] = useState(true);
   const [status, setStatus] = useState('all');
@@ -34,7 +37,7 @@ export default function ProductsAdmin() {
   const [saveError, setSaveError] = useState('');
   const activeStoreRef = useRef(settings.id);
   activeStoreRef.current = settings.id;
-  useEffect(() => { setDraft(null); setSaveError(''); setQuery(''); setStatus('all'); }, [settings.id]);
+  useEffect(() => { setMarketingId(''); setDraft(null); setSaveError(''); setQuery(''); setStatus('all'); }, [settings.id]);
   useEffect(() => { if (draft) editorRef.current?.querySelector<HTMLInputElement>('input')?.focus(); }, [draft?.id]);
   const filtered = useMemo(() => products.filter(product => product.name.toLocaleLowerCase('pt-BR').includes(query.trim().toLocaleLowerCase('pt-BR'))
     && (status === 'all' || (status === 'active' ? product.active : status === 'hidden' ? !product.active : product.availabilityStatus !== 'available' || product.stockStatus === 'unavailable'))), [products, query, status]);
@@ -90,8 +93,10 @@ export default function ProductsAdmin() {
   const activeCount = products.filter(product => product.active).length;
   const limit = planUsage.plan.productLimit;
   const editedProduct = draft && products.find(product => product.id === draft.id && product.storeId === settings.id);
+  const marketingProduct=products.find(product=>product.id===marketingId&&product.storeId===settings.id);
   const actions = (product: Product) => <>
     <button disabled={Boolean(busyId) || (segment.id === 'fitness' && !product.active)} className={`status-toggle ${product.active ? 'on' : 'off'}`} onClick={() => void toggle(product)} title={segment.id === 'fitness' && !product.active ? 'Publicação Fitness depende da revisão comercial.' : undefined}>{product.active ? <Eye size={14}/> : <EyeOff size={14}/>} {product.active ? 'Ocultar' : 'Publicar'}</button>
+    {canCreateContent&&product.active&&product.availabilityStatus==='available'&&product.stockStatus!=='unavailable'&&<button type="button" className="secondary-button" disabled={Boolean(busyId)} onClick={()=>setMarketingId(product.id)} aria-label={`Divulgar ${product.name}`}>Divulgar</button>}
     <button className="secondary-button" disabled={Boolean(busyId)} onClick={() => openEditor(product)} aria-label={`Editar preço e disponibilidade de ${product.name}`}>Ajuste rápido</button>
   </>;
   return <>
@@ -115,5 +120,6 @@ export default function ProductsAdmin() {
         return <article className="products-mobile-card" key={product.id}><div className="products-mobile-card__top"><ProductMedia src={product.imageUrl} emoji={product.visualEmoji} imageCount={product.images.length} alt={product.name} emojiClassName="admin-product-emoji-v060"/><div><strong>{product.name}</strong><small>{categories.find(category => category.id === product.categoryId)?.name ?? 'Sem categoria'}</small></div><span className={`products-mobile-card__state ${product.active ? 'is-active' : 'is-hidden'}`}>{product.active ? 'Publicado' : 'Oculto'}</span></div><div className="products-mobile-card__meta"><span><small>Preço</small><strong>{currency.format(product.promotionalPrice ?? product.price)}</strong></span><span><small>Disponibilidade</small><strong>{unavailable ? 'Indisponível' : product.trackStock ? `${Number(product.stockQuantity || 0) - Number(product.stockReservedQuantity || 0)} disponíveis` : 'Disponível'}</strong>{product.trackStock && <small>{Number(product.stockQuantity || 0)} físico · {-Number(product.stockReservedQuantity || 0)} reservado(s)</small>}</span></div><div className="products-mobile-card__actions">{actions(product)}<Link className="secondary-button" to={`/admin/produtos/${product.id}`}><Edit3 size={15}/>Editar</Link><Link className="icon-button" to={`/admin/produtos/novo?duplicar=${encodeURIComponent(product.id)}`} aria-label={`Duplicar ${product.name}`} title="Duplicar produto"><Copy size={16}/></Link><button className="icon-button" disabled={Boolean(busyId)} onClick={() => void remove(product)} aria-label={`Excluir ${product.name}`}><Trash2 size={16}/></button></div></article>;
       })}</div>
     </section>
+    {canCreateContent&&marketingProduct&&marketingProduct.active&&marketingProduct.availabilityStatus==='available'&&marketingProduct.stockStatus!=='unavailable'&&<Suspense fallback={<p role="status">Abrindo divulgação…</p>}><OfferMarketingStudio key={settings.id+':'+marketingProduct.id} source={productMarketingSource(marketingProduct,settings)} settings={settings} close={()=>setMarketingId('')}/></Suspense>}
   </>;
 }

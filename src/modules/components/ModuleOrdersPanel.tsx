@@ -1,3 +1,4 @@
+import CatalogFulfillment from './CatalogFulfillment';
 import { InfoHint } from '../../components/ui/InfoHint';
 import { useState,useEffect,useRef } from 'react';
 import { moduleStateLabel,urgencyLabel } from '../presentation';
@@ -21,6 +22,7 @@ export default function ModuleOrdersPanel({ orders, parts, items, receivables, r
       <h3>FW-E{code} {order ? `· ${moduleStateLabel(order.status)}` : ''}</h3>
       {master && <button className="button" disabled={busy} onClick={() => void onDetail(id)}>Consultar composição completa</button>}
       {order && <p>{order.customer_name} · Cobrança: {moduleMoney(order.charged_cents)} · Pago: {moduleMoney(order.paid_cents)} · Total vigente: {moduleMoney(order.total_cents)}</p>}
+      {!master&&order?.seller_store_id===storeId&&<CatalogFulfillment store={storeId} order={id} command={command} busy={busy}/>}
       {orderParts.map(p => <div className="module-row" key={p.id}><div><strong>Parte {p.store_id === storeId ? 'desta loja' : p.store_id.slice(0,8)} · {moduleMoney(p.total_cents)}</strong><p>{moduleStateLabel(p.status)} · Urgência: {urgencyLabel(p.urgency)}</p>
         {items.filter(i => i.part_id === p.id).map(i => <p key={i.id}>{i.quantity} × {i.snapshot.name} · {moduleMoney(i.total_cents)} · {moduleStateLabel(i.status)}</p>)}</div>
         {p.store_id === storeId && p.urgency === 'pending' && <div className="module-actions"><button className="button" disabled={busy} onClick={() => void command('urgency', { order_id: id, accept: true })}>Aceitar urgência</button><button className="button" disabled={busy} onClick={() => void command('urgency', { order_id: id, accept: false })}>Recusar urgência</button></div>}
@@ -34,4 +36,3 @@ export default function ModuleOrdersPanel({ orders, parts, items, receivables, r
     <h3>Reembolsos</h3>{refunds.filter(r=>!selectedOrderId||r.order_id===selectedOrderId).map(r => <div className="module-row" key={r.id}><span>{moduleMoney(r.amount_cents)} · {moduleStateLabel(r.status)}</span>{r.status === 'pending' && (master || orders.find(o => o.id === r.order_id)?.seller_store_id === storeId) && <form className="module-inline" onSubmit={e => { e.preventDefault(); void command('refund', { order_id: r.order_id, refund_id: r.id, reference: references[r.id] }); }}><label>Referência do reembolso<input required minLength={3} value={references[r.id] || ''} onChange={e => setReferences({ ...references, [r.id]: e.target.value })} /></label><button className="button" disabled={busy}>Registrar reembolso feito</button></form>}</div>)}
   </section>;
 }
-

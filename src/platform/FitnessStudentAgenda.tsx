@@ -1,3 +1,4 @@
+import {FitnessReviewQueue} from '../fitness/FitnessReviewQueue';
 import { useEffect, useState } from 'react';
 import { Link,useLocation } from 'react-router-dom';
 import { fitnessApi, type FitnessAppointment } from '../services/fitnessApi';
@@ -33,7 +34,7 @@ export function FitnessStudentAgenda({ store, token }: { store: string; token: s
     return () => { active = false; };
   }, [store, token, retry]);
   return <section id="fitness-portal-agenda" className="business-card" aria-labelledby="fitness-portal-agenda-title">
-    <h2 id="fitness-portal-agenda-title">Minha agenda</h2>
+    <h2 id="fitness-portal-agenda-title">Minha agenda</h2><FitnessReviewQueue store={store} token={token}/>
     {orderError&&<p role="status">{orderError} <button type="button" className="secondary-button" onClick={()=>setRetry(value=>value+1)}>Conferir compras novamente</button></p>}
     {loading ? <p role="status">Consultando seus atendimentos…</p>
       : error ? <div role="alert">Não foi possível consultar a agenda: {error} <button type="button" className="secondary-button" onClick={() => setRetry(value => value + 1)}>Tentar novamente</button></div>
@@ -44,4 +45,3 @@ export function FitnessStudentAgenda({ store, token }: { store: string; token: s
       </li>})}</ul> : <p>Nenhum atendimento aparece para esta conta. Horários de uma oferta paga só serão exibidos após escolha e confirmação no servidor.</p>}
   </section>;
 }
-
