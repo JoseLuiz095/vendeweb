@@ -4,7 +4,7 @@ type Method='pix'|'card';
 type PixResult={id:string;status:string;statusDetail:string;qrCode:string|null};
 export type TestCardToken={cardToken:string;paymentMethodId:string;paymentType:'credit_card'|'debit_card';installments:number;buyerEmail:string};
 async function invoke(body:{action:string;[key:string]:unknown}):Promise<unknown>{
- const {data,error}=await getSupabaseClient().functions.invoke('food-mercadopago-isolated-test',{body,timeout:body.action==='compare_pix'||body.action==='compare_oauth_pix'?45000:20000});
+ const {data,error}=await getSupabaseClient().functions.invoke('food-mercadopago-isolated-test',{body,timeout:body.action==='compare_pix'||body.action==='compare_oauth_pix'||body.action==='compare_payments_pix'?45000:20000});
  if(error){
   if(error.context instanceof Response){try{const detail:unknown=await error.context.clone().json();if(object(detail)&&detail.error==='test_buyer_mismatch')throw new Error('Use o e-mail da conta compradora de teste configurada para o piloto.');}catch(cause){if(cause instanceof Error&&cause.message==='Use o e-mail da conta compradora de teste configurada para o piloto.')throw cause;}}
   throw new Error(body.action==='pay'?'Não foi possível confirmar o resultado. Confira a tentativa antes de repetir.':'Não foi possível concluir a consulta de teste.');
@@ -55,4 +55,13 @@ export async function payIsolatedCard(storeId:string,orderId:string,card:TestCar
  const data=await invoke({action:'pay',storeId,orderId,card:{cardToken:card.cardToken,paymentMethodId:card.paymentMethodId,paymentType:card.paymentType,installments:card.installments,buyerEmail:card.buyerEmail}});
  if(!object(data)||typeof data.id!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(data.id))throw new Error('Não foi possível enviar o cartão de teste.');
  return data.status==='failed'?'failed':'submitted';
+}
+
+
+export async function comparePaymentsPix(storeId:string,orderId:string):Promise<string>{
+ const data=await invoke({action:'compare_payments_pix',storeId,orderId});
+ if(!object(data))throw Error('Resposta de comparação inválida.');
+ if(data.result==='provider_rejected'&&['invalid_users_involved','invalid_credentials','other'].includes(String(data.category))&&Number.isInteger(data.httpStatus))return `Payments API: HTTP ${data.httpStatus} (${data.category}). Nenhum pedido da loja foi confirmado.`;
+ if(data.result!=='provider_payment'||typeof data.id!=='string'||!/^\d{1,32}$/.test(data.id)||!['approved','pending','in_process','rejected','cancelled','refunded','charged_back','authorized','unknown'].includes(String(data.status)))throw Error('Resposta de comparação inválida.');
+ return `Payments API: pagamento de teste ${data.id}, status ${data.status}. Nenhum pedido da loja foi confirmado.`;
 }

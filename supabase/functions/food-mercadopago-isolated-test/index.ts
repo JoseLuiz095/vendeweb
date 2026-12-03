@@ -7,6 +7,7 @@ import {isVerifiedTestSeller} from '../_shared/mercadoPagoTestSeller.ts';
 import {testOrigins} from '../_shared/mpTestPreviewOrigin.ts';
 import {testBuyerEmail} from '../_shared/mercadoPagoTestBuyer.ts';
 import {inspectComparisonCredential} from '../_shared/mercadoPagoCredentialComparison.ts';
+import {probePaymentsPix} from '../_shared/mercadoPagoPaymentsProbe.ts';
 import {runControlPix,runOAuthControlPix} from '../_shared/mercadoPagoControlPix.ts';
 
 // Disabled by default. Experimental local adapter: do not deploy until the
@@ -26,7 +27,7 @@ Deno.serve(async(req:Request)=>{
  const admin=createClient(url,service,options);
  const rpc=async(name:string,args:Record<string,unknown>)=>{const {data,error}=await admin.rpc(name,args);if(error)throw new Error('unavailable');return data;};
  const transport=async(endpoint:string,init:RequestInit)=>{
-  if(!/^https:\/\/api\.mercadopago\.com\/v1\/orders(?:\/[A-Za-z0-9_-]{1,128})?$/.test(endpoint))throw new Error('destination');
+  if(!/^https:\/\/api\.mercadopago\.com\/v1\/(?:orders(?:\/[A-Za-z0-9_-]{1,128})?|payments(?:\/\d{1,32})?)$/.test(endpoint))throw new Error('destination');
   const response=await fetch(endpoint,{...init,redirect:'error',signal:AbortSignal.timeout(10000)});
   const reader=response.body?.getReader();if(!reader)throw new Error('response');
   let size=0;const chunks:Uint8Array[]=[];
@@ -46,6 +47,10 @@ Deno.serve(async(req:Request)=>{
    const accessToken=Deno.env.get('MP_TEST_COMPARISON_ACCESS_TOKEN')||'',publicKey=Deno.env.get('MP_TEST_COMPARISON_PUBLIC_KEY')||'';
    if(store!==DUOFORMA_PILOT_STORE||!await rpc('food_mp_test_oauth_authorize_v1',{p_actor:actor,p_store:store})||!/^[A-Za-z0-9_-]{1,256}$/.test(publicKey)||!await verifyTestSeller(accessToken,'3835760583'))throw new Error('unavailable');
    return {publicKey,amount:'50.00'};
+  },
+  comparePaymentsPix:async(store,actor,_order,attempt)=>{
+   if(store!==DUOFORMA_PILOT_STORE||await rpc('food_mp_test_oauth_authorize_v1',{p_actor:actor,p_store:store})!==true)throw Error('unavailable');
+   return await probePaymentsPix(attempt.connection,attempt.snapshot,transport,verifyTestSeller);
   },
   compareOAuthPix:async(store,actor,order,attempt)=>{
    if(store!==DUOFORMA_PILOT_STORE||!await rpc('food_mp_test_oauth_authorize_v1',{p_actor:actor,p_store:store}))throw new Error('unavailable');
@@ -104,3 +109,4 @@ Deno.serve(async(req:Request)=>{
  const out=await handler(req),combined=new Headers(out.headers);for(const [name,value] of Object.entries(headers))combined.set(name,value);
  return new Response(out.body,{status:out.status,headers:combined});
 });
+
