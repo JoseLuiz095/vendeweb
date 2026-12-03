@@ -96,3 +96,23 @@ test('pilot shows account guidance and separates training and nutrition assessme
  await page.getByRole('button',{name:'Revisar para liberar'}).click();
  await expect(page.getByRole('checkbox',{name:/Revisei e quero liberar/})).toBeVisible();
 });
+
+test('a workout opened from a person stays scoped to that recipient and shows saved delivery',async({page})=>{
+ await office(page);
+ const workout='90000000-0000-4000-8000-000000000001';
+ await page.route('**/rpc/food_professional_authorized_students',route=>route.fulfill({json:[{client_id:CLIENT,student_user_id:USER,name:'Ana de teste',purpose:'training'}]}));
+ await page.route('**/rpc/food_fitness_list_workouts',route=>route.fulfill({json:[{id:workout,title:'Ficha de teste',level:'basic',source:'custom',status:'approved',description:'',approved_at:'2026-12-02',exercises:[]}]}));
+ await page.route('**/rpc/food_fitness_list_students',route=>route.fulfill({json:{students:[{client_id:CLIENT,name:'Ana de teste'},{client_id:'90000000-0000-4000-8000-000000000002',name:'Outra pessoa'}]}}));
+ await page.route('**/rest/v1/food_fitness_workout_assignments?*',route=>{
+  const params=new URL(route.request().url()).searchParams;
+  expect(params.get('store_id')).toBe(`eq.${STORE}`);
+  expect(params.get('client_id')).toBe(`eq.${CLIENT}`);
+  return route.fulfill({json:[{workout_id:workout}]});
+ });
+ await page.goto(`/admin/fitness/pessoas?person=${CLIENT}`);
+ await page.getByRole('link',{name:'Usar modelo',exact:true}).click();
+ await expect(page.getByText('Preparando treino para')).toContainText('Ana de teste');
+ await expect(page.getByText('Entregue',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Atribuir ficha',exact:true})).toBeDisabled();
+ await expect(page.getByRole('combobox',{name:'Aluno',exact:true})).toHaveCount(0);
+});
