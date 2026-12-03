@@ -7,7 +7,7 @@ async function office(page:Page,segment='fitness'){
  await page.route('**/rest/v1/food_business_clients?*',route=>route.fulfill({json:[{id:CLIENT,store_id:STORE,name:'Ana de teste',email:'ana@example.invalid',active:true}]}));
  await page.route('**/rpc/food_business_status',route=>route.fulfill({json:{profile:{store_id:STORE,primary_segment:segment},legacy:false,modules:['clients','training','appointments'].map(code=>({code,effective:true}))}}));
  await page.route('**/rpc/food_business_operate',route=>{const b=route.request().postDataJSON();calls.push({action:b.p_action,body:b});return route.fulfill({json:{items:b.p_action==='clients.list'?[{id:CLIENT,name:'Ana de teste',email:'ana@example.invalid',active:true}]:[]}})});
- for(const [path,json] of Object.entries({food_fitness_ensure_owner_training:{available:true,created:false},food_fitness_professional_areas_v1:{fitness:true,training:true,nutrition:false,needs_mfa:false},food_professional_authorized_students:[],food_fitness_list_workouts:[],food_fitness_list_students:{students:[]},food_fitness_status:{professionals:[],windows:[],blocks:[],terms:[],appointments:[]},food_fitness_admin_orders_v1:[{id:CONTRACT,client_id:CLIENT,student_name:'Ana de teste',offer_name:'Acompanhamento individual',state:'pending',fulfillment_state:'awaiting_payment',price_cents:15000,created_at:'2026-11-28T12:00:00Z'}],food_fitness_offers_catalog_v1:[],food_service_professional_staff:[],food_fitness_student_session_admin_list_v1:{students:[]}}))await page.route(`**/rpc/${path}`,route=>route.fulfill({json}));
+ for(const [path,json] of Object.entries({food_fitness_ensure_owner_training:{available:true,created:false},food_fitness_professional_areas_v1:{fitness:true,training:true,nutrition:false,needs_mfa:false},food_professional_authorized_students:[],food_fitness_list_workouts:[],food_fitness_list_students:{students:[]},food_fitness_status:{professionals:[],windows:[],blocks:[],terms:[],appointments:[]},food_fitness_admin_orders_v1:[{id:CONTRACT,client_id:CLIENT,student_name:'Ana de teste',offer_name:'Acompanhamento individual',state:'pending',fulfillment_state:'awaiting_payment',price_cents:15000,created_at:'2026-11-28T12:00:00Z'}],food_fitness_offers_catalog_v1:[],food_service_professional_staff:[],food_fitness_student_session_admin_list_v1:{students:[{client_id:CLIENT,name:'Ana de teste',session_active:false}]}}))await page.route(`**/rpc/${path}`,route=>route.fulfill({json}));
  await page.route('**/rest/v1/food_store_subscriptions?*',route=>route.fulfill({json:[{id:'s',store_id:STORE,plan_id:'p',status:'active',expires_at:null,started_at:'2026-11-01'}]}));
  await page.route('**/rest/v1/food_plans?*',route=>route.fulfill({json:[{id:'p',code:'PROFESSIONAL',name:'Teste',active:true}]}));
  await page.route('**/rest/v1/food_plan_features?*',route=>route.fulfill({json:[{plan_id:'p',feature_code:'finance',enabled:true}]}));
@@ -70,4 +70,49 @@ test('returning to a person preserves the selected dossier and unfinished docume
  await office(page);await page.goto(`/admin/fitness/pessoas?person=${CLIENT}`);await page.getByRole('button',{name:'Fichas da nutricionista',exact:true}).click();await page.getByRole('button',{name:'Anexar ficha final',exact:true}).click();await page.getByRole('textbox',{name:'Título da ficha'}).fill('Documento ainda não enviado');
  const nav=page.getByRole('navigation',{name:'Navegação do negócio'});await nav.getByRole('link',{name:'Financeiro',exact:true}).click();await expect(page.getByRole('heading',{name:'Seu financeiro, sem trabalho duplicado'})).toBeVisible();await nav.getByRole('link',{name:'Alunos e pacientes',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Ana de teste',exact:true})).toBeVisible();await expect(page.getByRole('textbox',{name:'Título da ficha'})).toHaveValue('Documento ainda não enviado');await expect(page.getByRole('textbox',{name:'Nutricionista autora'})).toBeVisible();
+});
+
+test('pilot shows account guidance and separates training and nutrition assessments', async ({page})=>{
+ await office(page);
+ await page.setViewportSize({width:390,height:844});
+ await page.goto('/admin');
+ await page.getByRole('link',{name:'Cadastrar aluno',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Cadastro de aluno',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Cancelar',exact:true}).click();
+ await page.getByRole('button',{name:'Abrir atendimento',exact:true}).click();
+ await expect(page.getByRole('link',{name:'Abrir portal de autorizações'})).toHaveAttribute('href', `/fitness/${STORE}/treinos#fitness-portal-authorizations`);
+ await expect(page.getByRole('button',{name:'Avaliação de treino',exact:true})).toHaveCount(0);
+
+ await page.route('**/rpc/food_fitness_professional_areas_v1', route=>route.fulfill({json:{fitness:true,training:true,nutrition:true,needs_mfa:false}}));
+ await page.route('**/rpc/food_professional_authorized_students', route=>route.fulfill({json:['training','nutrition'].map(purpose=>({client_id:CLIENT,student_user_id:USER,name:'Ana de teste',purpose}))}));
+ await page.getByRole('button',{name:'Atualizar',exact:true}).click();
+ await page.getByRole('button',{name:'Avaliação de treino',exact:true}).click();
+ await page.getByRole('button',{name:'Nova avaliação'}).click();
+ await expect(page.getByRole('textbox',{name:'Título',exact:true})).toHaveValue('Avaliação de treino');
+ page.once('dialog',dialog=>dialog.accept());
+ await page.getByRole('button',{name:'Avaliação nutricional',exact:true}).click();
+ await page.getByRole('button',{name:'Nova avaliação'}).click();
+ await expect(page.getByRole('textbox',{name:'Título',exact:true})).toHaveValue('Avaliação nutricional');
+ await page.getByRole('button',{name:'Revisar para liberar'}).click();
+ await expect(page.getByRole('checkbox',{name:/Revisei e quero liberar/})).toBeVisible();
+});
+
+test('a workout opened from a person stays scoped to that recipient and shows saved delivery',async({page})=>{
+ await office(page);
+ const workout='90000000-0000-4000-8000-000000000001';
+ await page.route('**/rpc/food_professional_authorized_students',route=>route.fulfill({json:[{client_id:CLIENT,student_user_id:USER,name:'Ana de teste',purpose:'training'}]}));
+ await page.route('**/rpc/food_fitness_list_workouts',route=>route.fulfill({json:[{id:workout,title:'Ficha de teste',level:'basic',source:'custom',status:'approved',description:'',approved_at:'2026-12-02',exercises:[]}]}));
+ await page.route('**/rpc/food_fitness_list_students',route=>route.fulfill({json:{students:[{client_id:CLIENT,name:'Ana de teste'},{client_id:'90000000-0000-4000-8000-000000000002',name:'Outra pessoa'}]}}));
+ await page.route('**/rest/v1/food_fitness_workout_assignments?*',route=>{
+  const params=new URL(route.request().url()).searchParams;
+  expect(params.get('store_id')).toBe(`eq.${STORE}`);
+  expect(params.get('client_id')).toBe(`eq.${CLIENT}`);
+  return route.fulfill({json:[{workout_id:workout}]});
+ });
+ await page.goto(`/admin/fitness/pessoas?person=${CLIENT}`);
+ await page.getByRole('link',{name:'Usar modelo',exact:true}).click();
+ await expect(page.getByText('Preparando treino para')).toContainText('Ana de teste');
+ await expect(page.getByText('Entregue',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Atribuir ficha',exact:true})).toBeDisabled();
+ await expect(page.getByRole('combobox',{name:'Aluno',exact:true})).toHaveCount(0);
 });

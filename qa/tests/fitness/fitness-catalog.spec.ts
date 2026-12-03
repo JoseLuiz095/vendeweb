@@ -171,7 +171,9 @@ for (const width of [320,390,768,1366]) test(`student can configure and disable 
     await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(result)});
   });
   await page.goto(`/fitness/${store}/treinos#fitness-portal-profile`);
-  await expect(page.getByRole('heading',{name:'Meus lembretes e permissões'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Autorizações e minha rotina'})).toBeVisible();
+  await page.getByText(/^Mensagens profissionais ·/).click();
+  await page.getByText(/^Meus lembretes ·/).click();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
   await expect(page.getByText('Comunicado de teste')).toBeVisible();
   await page.getByRole('button',{name:'Marcar como lida'}).click();
@@ -181,7 +183,7 @@ for (const width of [320,390,768,1366]) test(`student can configure and disable 
   await expect(messagePermission).toBeChecked();
   expect(calls.find(call=>call.path.endsWith('/food_fitness_student_message_permission_set'))?.body).toMatchObject({p_professional:nutritionist,p_enabled:true});
   if(width===390){const accessibility=await new AxeBuilder({page}).include('.fitness-student-preferences').withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();expect(accessibility.violations.filter(item=>item.impact==='critical'||item.impact==='serious').map(item=>item.id)).toEqual([]);}
-  await page.getByLabel('Rotina').selectOption('hydration');
+  await page.getByRole('combobox',{name:'Rotina',exact:true}).selectOption('hydration');
   await page.getByLabel('Nome do lembrete').fill('Minha pausa para água');
   await page.getByLabel('Horário (São Paulo)').fill('07:30');
   await page.getByLabel('Canal').selectOption('in_app');
