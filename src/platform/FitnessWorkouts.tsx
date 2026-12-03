@@ -12,7 +12,8 @@ const newWorkout=():FitnessWorkout=>({id:'',title:'',level:'basic',source:'custo
 
 const levels: Record<FitnessWorkout['level'],string> = { basic:'Básico',medium:'Médio',advanced:'Avançado' };
 
-export function FitnessWorkouts({store,professional,professionalPortal=false,contextClient,startNew=false,deliveryOrder,onDelivered}:{store:string;professional:boolean;professionalPortal?:boolean;contextClient?:string;startNew?:boolean;deliveryOrder?:Pick<FitnessOfferOrder,'id'|'client_id'|'student_name'|'offer_name'>;onDelivered?:()=>Promise<void>}) {
+export function FitnessWorkouts({store,professional,professionalPortal=false,contextClient:requestedClient,startNew=false,deliveryOrder,onDelivered}:{store:string;professional:boolean;professionalPortal?:boolean;contextClient?:string;startNew?:boolean;deliveryOrder?:Pick<FitnessOfferOrder,'id'|'client_id'|'student_name'|'offer_name'>;onDelivered?:()=>Promise<void>}) {
+  const contextClient=professionalPortal||deliveryOrder?undefined:requestedClient;
   const [deliveryReceipts,setDeliveryReceipts]=useState<Record<string,boolean>>({});
   const [deliveryReadFailed,setDeliveryReadFailed]=useState(false);
   const [reviewed,setReviewed]=useState<Record<string,boolean>>({});
