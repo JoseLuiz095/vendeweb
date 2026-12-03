@@ -20,5 +20,10 @@ test('reject mismatched response and never expose QR or private response',async(
  }
 });
 test('provider rejection returns only safe bounded information',async()=>{
- assert.deepEqual(await probePaymentsPix(connection,snapshot,async()=>Response.json({message:'invalid_users_involved',token:'secret'},{status:400}),async()=>true),{result:'provider_rejected',httpStatus:400,category:'invalid_users_involved'});
+ assert.deepEqual(await probePaymentsPix(connection,snapshot,async()=>Response.json({message:'invalid_users_involved',token:'secret'},{status:400}),async()=>true),{result:'provider_rejected',httpStatus:400,category:'invalid_users_involved',providerCodes:[],fields:[]});
+});
+
+test('returns numeric cause codes and known fields without exposing private values',async()=>{
+ const r=await probePaymentsPix(connection,snapshot,async()=>Response.json({error:'bad_request',message:'private@example.invalid',cause:[{code:4006,description:'payer.identification private document 12345678901'},{code:'secret_token'}]},{status:400}),async()=>true);
+ assert.deepEqual(r,{result:'provider_rejected',httpStatus:400,category:'other',providerCodes:['bad_request','4006'],fields:['payer.identification']});
 });
