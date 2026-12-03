@@ -113,3 +113,15 @@ test('comparação OAuth exige autenticação e seller verificado e não vincula
  deps.verifyTestSeller=async()=>false;assert.equal((await h(req(body))).status,409);assert.equal(calls,1);
  deps.verifyTestSeller=async()=>true;deps.authorize=async()=>false;assert.equal((await h(req(body))).status,403);assert.equal(calls,1);
 });
+
+
+test('Payments probe requires pilot authorization and never binds or settles',async()=>{
+ const f=fixture();let calls=0;
+ const deps={...f.deps,comparePaymentsPix:async()=>{calls++;return {result:'provider_payment',status:'approved'}},bind:async()=>{throw Error('must not bind')},reconcile:async()=>{throw Error('must not apply')}};
+ const h=makeIsolatedTestHandler(deps),body={action:'compare_payments_pix',storeId:store,orderId:order};
+ assert.equal((await h(req(body))).status,200);
+ assert.equal((await h(req({...body,card:{}}))).status,409);
+ deps.verifyTestSeller=async()=>false;assert.equal((await h(req(body))).status,409);
+ deps.authorize=async()=>false;assert.equal((await h(req(body))).status,403);
+ assert.equal(calls,1);assert.equal(f.calls(),0);
+});
