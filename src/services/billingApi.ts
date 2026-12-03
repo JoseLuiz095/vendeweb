@@ -1,3 +1,4 @@
+import type { BusinessSegment } from '../segments/businessSegments';
 import { isDemoMode } from '../lib/config';
 import { restFetch, SupabaseHttpError } from '../lib/supabaseRest';
 import type { SubscriptionBillingMode, SubscriptionCharge, SubscriptionPayment } from '../types';
@@ -62,7 +63,28 @@ const normalizeOverview=(raw:OverviewRaw):StoreBillingOverview=>({
   payments:(raw.payments||[]).map((payment)=>({...payment,amount:num(payment.amount)})),
 });
 
+export type SegmentRenewalSelection = {
+  activeSegments: BusinessSegment[];
+  nextSegments: BusinessSegment[] | null;
+  monthlyCents: number;
+};
+
 export const billingApi={
+  async getSegmentRenewal(storeId:string):Promise<SegmentRenewalSelection|null>{
+    if(isDemoMode)return null;
+    try {
+      return await restFetch<SegmentRenewalSelection|null>('rpc/food_segment_renewal_status_v1',{method:'POST',body:{p_store_id:storeId}});
+    } catch (error) {
+      if(error instanceof SupabaseHttpError && error.status===404 && error.details==='PGRST202')return null;
+      throw error;
+    }
+  },
+
+  async scheduleSegmentRenewal(storeId:string,segments:BusinessSegment[]):Promise<SegmentRenewalSelection>{
+    if(isDemoMode)throw new Error('O modo demonstração não altera assinaturas.');
+    return restFetch<SegmentRenewalSelection>('rpc/food_schedule_segment_renewal_v1',{method:'POST',body:{p_store_id:storeId,p_segments:segments}});
+  },
+
   async getSettings(storeId:string):Promise<StoreBillingSettings>{
     if(isDemoMode)return {provider:'manual',pixKeyType:'CNPJ',pixKey:'12.345.678/0001-90',pixHolderName:'FoodWeb',pixCity:'Linhares',pixCopyPaste:'',whatsapp:'5527999999999',proofRequired:true,autoRenew:false,graceDays:3};
     const result=await restFetch<StoreBillingSettings>('rpc/food_get_billing_settings_for_store',{method:'POST',body:{p_store_id:storeId}});

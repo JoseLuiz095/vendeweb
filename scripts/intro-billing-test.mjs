@@ -57,6 +57,7 @@ test('migration preserves negotiated values and blocks charges during the free p
     assert.equal(changed.intro_first_charge_on,null);
     assert.equal(Number(changed.billing_amount),150);
     await db.exec(readFileSync('supabase/migrations/20261203120000_food_segment_billing_schedule.sql','utf8'));
+    await db.exec(readFileSync('supabase/migrations/20261203121000_food_segment_billing_status.sql','utf8'));
     const pricing=await build({entryPoints:['src/segments/segmentPricing.ts'],bundle:true,platform:'node',format:'esm',write:false});
     const {PROPOSED_MONTHLY_CENTS_BY_SEGMENT}=await import(`data:text/javascript;base64,${Buffer.from(pricing.outputFiles[0].text).toString('base64')}`);
     for(const [segment,cents] of Object.entries(PROPOSED_MONTHLY_CENTS_BY_SEGMENT)){
@@ -66,6 +67,8 @@ test('migration preserves negotiated values and blocks charges during the free p
     const store='00000000-0000-4000-8000-000000000030';
     const plan='00000000-0000-4000-8000-000000000011';
     const schedule=(segments)=>db.query('select food_schedule_segment_renewal_v1($1,$2) result',[store,segments]);
+    const status=async()=>(await db.query('select food_segment_renewal_status_v1($1) result',[store])).rows[0].result;
+    assert.equal(await status(),null);
     const renew=()=>db.query('select food_create_manual_subscription_payment($1,$2) result',[store,plan]);
     assert.equal((await renew()).rows[0].result.payment.amount,150);
     await assert.rejects(()=>schedule(['retail','rentals']),/não está habilitada/);
@@ -74,6 +77,7 @@ test('migration preserves negotiated values and blocks charges during the free p
     await assert.rejects(()=>schedule(['retail','rentals']),/cobrança em aberto/);
     await db.exec("update food_subscription_payments set status='cancelled' where status='pending'");
     assert.equal((await schedule(['retail','rentals'])).rows[0].result.monthlyCents,7990);
+    assert.deepEqual(await status(),{activeSegments:['retail'],nextSegments:['retail','rentals'],monthlyCents:7990});
     await assert.rejects(renew,/data de renovação/);
     await db.exec('update food_store_subscriptions set next_due_date=current_date-1');
     const paymentBySegment=(await renew()).rows[0].result.payment;
@@ -89,6 +93,7 @@ test('migration preserves negotiated values and blocks charges during the free p
     assert.equal(Number(amount),79.90);
     await db.exec('create or replace function public.food_is_store_admin(uuid) returns boolean language sql as $$select false$$;');
     await assert.rejects(()=>schedule(['nutrition']),/Sem permissão/);
+    await assert.rejects(status,/Sem permissão/);
 
   }finally{await db.close()}
 });
