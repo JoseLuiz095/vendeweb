@@ -12,7 +12,7 @@ import { copyText } from '../../utils/clipboard';
 import { emailValidationMessage, normalizeEmail, temporaryPasswordValidationMessage } from '../../utils/email';
 import { BusinessSegmentPicker } from '../../segments/BusinessSegmentPicker';
 import { CatalogSetupFields } from '../../segments/CatalogSetupFields';
-import { BUSINESS_SEGMENTS, getBusinessSegment, type BusinessSegment } from '../../segments/businessSegments';
+import { BUSINESS_SEGMENTS, getBusinessSegment, getStoreOnboardingStatus, type BusinessSegment } from '../../segments/businessSegments';
 import { saveNewStorePresentation } from '../../services/businessPresentation';
 import { platformOrigin } from '../../lib/brand';
 import { customStorefrontUrl, publicStorefrontUrl } from '../../utils/storefrontRoute';
@@ -46,7 +46,7 @@ const storeCommercialStage=(store:PlatformStoreSummary,warningDays:number)=>{
   if(store.planCode==='DEMO'&&store.subscriptionStatus==='trial'&&(trialExpired(store.expiresAt)||daysUntil(store.expiresAt)<=warningDays))return {key:'attention' as const,label:'Atenção comercial',tone:'warning'};
   if(store.billingMode==='complimentary')return {key:'courtesy' as const,label:'Isenção comercial',tone:'info'};
   if(store.billingMode==='introductory'&&store.introFirstChargeOn&&store.introFirstChargeOn>new Date().toISOString().slice(0,10))return {key:'courtesy' as const,label:'Cortesia temporária',tone:'info'};
-  if(store.activeProductCount===0)return {key:'onboarding' as const,label:'Implantação',tone:'neutral'};
+  if(getStoreOnboardingStatus(store).pending)return {key:'onboarding' as const,label:'Implantação',tone:'neutral'};
   if(store.planCode==='DEMO'&&store.subscriptionStatus==='trial')return {key:'trial' as const,label:'Demonstração',tone:'info'};
   return {key:'paying' as const,label:'Cliente ativo',tone:'success'};
 };

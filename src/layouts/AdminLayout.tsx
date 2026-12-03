@@ -11,6 +11,7 @@ import {
   AlertTriangle,
   BadgeDollarSign,
   BarChart3,
+  BellRing,
   Boxes,
   CircleCheckBig,
   Clock3,
@@ -51,6 +52,7 @@ import { getBillingVisualStatus } from '../utils/billingStatus';
 import { planHasFeature } from '../utils/plan';
 import { publicStorefrontPath } from '../utils/storefrontRoute';
 import { getBusinessSegment, resolveBusinessTheme, isDefaultStoreImage } from '../segments/businessSegments';
+import { getSegmentPlaybook, type PlaybookDockIconKey } from '../segments/segmentPlaybooks';
 import { PLATFORM_BRAND } from '../lib/brand';
 import '../segments/segments.css';
 import { useBusinessStatus } from '../platform/useBusinessStatus';
@@ -63,6 +65,7 @@ import { useCounterSalesMode } from '../hooks/useCounterSalesMode';
 import '../components/admin/admin-navigation.css';
 import './operational-navigation.css';
 import './fitness-mobile-navigation.css';
+import './mobile-bottom-nav.css';
 
 const navSections: Array<{ label: string; items: Array<{ to: string; label: string; icon: LucideIcon; end?: boolean; requiresFeature?: string }> }> = [
   {
@@ -140,9 +143,18 @@ function segmentSections(segment:string): typeof navSections {
   {label:catalog[segment]||'Catálogo e estoque',items:pick(['/admin/produtos','/admin/estoque','/admin/categorias'])},
   {label:'Financeiro e resultados',items:pick(['/admin/financeiro','/admin/analytics'])},
   {label:'Loja e recebimentos',items:pick(['/admin/configuracoes','/admin/configuracoes#settings-pix','/admin/entregas','/admin/plano'])},
-  {label:'Ferramentas e configuração',items:pick(['/admin/primeiros-passos','/admin/ia','/admin/modulos','/admin/negocio'])},
+  {label:'Ferramentas e configuração',items:[...pick(['/admin/primeiros-passos','/admin/ia']),{to:'/admin/automacoes',label:'Automações',icon:BellRing},...pick(['/admin/modulos','/admin/negocio'])]},
  ];
 }
+const dockIcons: Record<PlaybookDockIconKey, LucideIcon> = {
+  overview: LayoutDashboard,
+  orders: ShoppingBag,
+  catalog: Package,
+  finance: Landmark,
+  schedule: Clock3,
+  production: Printer,
+  clients: Users,
+};
 const BILLING_WARNING_DAYS = 7;
 
 export default function AdminLayout() {
@@ -327,6 +339,25 @@ export default function AdminLayout() {
         {moduleIsActive(business,'appointments')&&<Link to={officePaths.agenda} aria-current={location.pathname === officePaths.agenda ? 'page' : undefined}><Clock3 size={20} aria-hidden="true"/><span>Agenda</span></Link>}
         <button type="button" onClick={()=>setOpen(true)} aria-label="Menu completo" aria-expanded={open} aria-controls="admin-sidebar"><Menu size={20} aria-hidden="true"/><span>Menu</span></button>
       </nav>}
+      {!isPrintingOffice && !showFitnessDock && !membership?.limitedAccess && (
+        <nav className="admin-mobile-dock" aria-label="Atalhos rápidos do negócio">
+          {getSegmentPlaybook(segment.id).mobileDock.map((item) => {
+            const Icon = dockIcons[item.iconKey];
+            const path = item.to.split(/[?#]/)[0];
+            const isCurrent = item.to === '/admin' ? location.pathname === '/admin' : location.pathname === path;
+            return (
+              <Link key={item.to + item.label} to={item.to} aria-current={isCurrent ? 'page' : undefined}>
+                <Icon size={20} aria-hidden="true" />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+          <button type="button" onClick={() => setOpen(true)} aria-label="Menu completo" aria-expanded={open} aria-controls="admin-sidebar">
+            <Menu size={20} aria-hidden="true" />
+            <span>Menu</span>
+          </button>
+        </nav>
+      )}
       {location.pathname!=='/admin/ia'&&<PlatformHelpButton assistant={!membership?.limitedAccess && !membership?.mustChangePassword} />}
     </div>
   );

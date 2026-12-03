@@ -22,8 +22,30 @@ export const BUSINESS_SEGMENTS: SegmentProfile[] = [
   {id:'creator',label:'Influenciador digital',description:'Produtos, campanhas, links e parcerias.',catalogLabel:'Produtos e parcerias',productLabel:'Oferta',searchPlaceholder:'Buscar produtos e serviços...',heroEyebrow:'IDEIAS QUE CONECTAM',heroTitle:'Conteúdo, produtos e novas conexões',heroDescription:'Explore as ofertas, os serviços e os links deste criador.',adminTitle:'Campanhas e conteúdo',primaryColor:'#5743A3',accentColor:'#BD5B48',examples:['Material digital','Consultoria criativa','Parceria comercial']},
 ];
 
-/** Primary registration choices; legacy themes remain valid for existing stores. */
-export const PRIMARY_BUSINESS_SEGMENTS: BusinessSegment[] = ['food','florist','retail','rentals','personal','nutrition','creator'];
+/** Primary registration choices; all supported business segments are selectable. */
+export const PRIMARY_BUSINESS_SEGMENTS: BusinessSegment[] = BUSINESS_SEGMENTS.map(segment => segment.id);
+
+/** Segments whose primary storefront operation requires active catalog products. */
+const PRODUCT_CATALOG_SEGMENTS: ReadonlySet<BusinessSegment> = new Set(['food', 'confectionery', 'retail', 'printing3d', 'florist']);
+
+export function segmentRequiresCatalogProducts(theme: unknown): boolean {
+  return PRODUCT_CATALOG_SEGMENTS.has(getBusinessSegment(theme).id);
+}
+
+export function getStoreOnboardingStatus(store: {
+  accessStatus?: string;
+  businessSegment?: unknown;
+  activeProductCount: number;
+  adminUserCount: number;
+}): { pending: boolean; badge: string; reason: string } {
+  if (store.accessStatus && store.accessStatus !== 'online') return { pending: false, badge: '', reason: '' };
+  if (store.adminUserCount === 0) return { pending: true, badge: 'Sem acesso', reason: 'Nenhum usuário administrativo ativo vinculado' };
+  const profile = getBusinessSegment(store.businessSegment);
+  if (segmentRequiresCatalogProducts(profile.id) && store.activeProductCount === 0) {
+    return { pending: true, badge: '0 ativos', reason: `Nenhum ${profile.productLabel.toLocaleLowerCase('pt-BR')} ativo publicado` };
+  }
+  return { pending: false, badge: '', reason: '' };
+}
 
 export function normalizeBusinessSegment(value: unknown): BusinessSegment {
   return BUSINESS_SEGMENTS.some(segment => segment.id === value) ? value as BusinessSegment : 'food';

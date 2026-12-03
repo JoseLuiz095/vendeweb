@@ -1,4 +1,4 @@
-import { Activity, Building2, ExternalLink, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ShieldCheck, SlidersHorizontal, Sparkles, UserPlus, WalletCards, type LucideIcon, X } from 'lucide-react';
+import { Activity, Building2, ExternalLink, HeartPulse, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Rocket, ShieldCheck, SlidersHorizontal, Sparkles, UserPlus, WalletCards, type LucideIcon, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { PlatformHelpButton } from '../components/PlatformHelpButton';
@@ -14,21 +14,29 @@ import { PwaAccessCard } from '../components/PwaAccessCard';
 
 type MasterNavItem = { to: string; label: string; icon: LucideIcon; end?: boolean };
 const navSections: Array<{ label: string; items: MasterNavItem[] }> = [
-  { label: 'Visão geral', items: [{ to: '/admin-master', label: 'Painel', icon: LayoutDashboard, end: true }] },
-  { label: 'Negócios', items: [
+  { label: 'Visão geral', items: [
+    { to: '/admin-master', label: 'Painel de controle', icon: LayoutDashboard, end: true },
+    { to: '/admin-master/operacao', label: 'Saúde e suporte', icon: HeartPulse },
+  ] },
+  { label: 'Gestão comercial', items: [
     { to: '/admin-master/lojas', label: 'Lojas', icon: Building2 },
-    { to: '/admin-master/indicadores', label: 'Indicadores das lojas', icon: Activity },
-    { to: '/admin-master/demonstracao', label: 'Demonstração', icon: Building2 },
     { to: '/admin-master/solicitacoes', label: 'Solicitações', icon: UserPlus },
+    { to: '/admin-master/demonstracao', label: 'Demonstração', icon: Building2 },
+    { to: '/admin-master/expansao', label: 'Expansão e modelos', icon: Rocket },
+  ] },
+  { label: 'Financeiro SaaS', items: [
     { to: '/admin-master/pagamentos', label: 'Pagamentos', icon: WalletCards },
-  ] },
-  { label: 'Configuração', items: [
     { to: '/admin-master/planos', label: 'Planos', icon: SlidersHorizontal },
-    { to: '/admin-master/ia', label: 'Central de IA', icon: Sparkles },
-    { to: '/admin-master/modulos', label: 'Módulos opcionais', icon: Building2 },
-    { to: '/admin-master/segmentos', label: 'Segmentos e permissões', icon: SlidersHorizontal },
+    { to: '/admin-master/indicadores', label: 'Indicadores das lojas', icon: Activity },
   ] },
-  { label: 'Plataforma', items: [{ to: '/admin-master/diagnostico', label: 'Diagnóstico', icon: Activity }] },
+  { label: 'Produto', items: [
+    { to: '/admin-master/segmentos', label: 'Segmentos e permissões', icon: SlidersHorizontal },
+    { to: '/admin-master/modulos', label: 'Módulos opcionais', icon: Building2 },
+  ] },
+  { label: 'Tecnologia e IA', items: [
+    { to: '/admin-master/diagnostico', label: 'Diagnóstico', icon: Activity },
+    { to: '/admin-master/ia', label: 'Central de IA', icon: Sparkles },
+  ] },
 ];
 const nav: MasterNavItem[] = navSections.flatMap(({ items }) => items);
 
