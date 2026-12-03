@@ -1,42 +1,246 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { platformApi } from '../../services/platformApi';
 import { loadAnalyticsReport } from '../../services/analyticsApi';
 import { restFetch } from '../../lib/supabaseRest';
+import { BUSINESS_SEGMENTS, getBusinessSegment, type BusinessSegment } from '../../segments/businessSegments';
+import { buildPlatformSegmentOverview, mergeAnalyticsReports } from '../../utils/masterIndicators';
 import type { AnalyticsReport, PlatformStoreSummary } from '../../types';
 import { currency } from '../../utils/format';
 import './store-indicators.css';
 
 type Paid = { paidOrders: number; paidValue: number; cancelledOrders: number };
+const ALL_SEGMENT_STORES = '__segment_all__';
+const MAX_CONSOLIDATED_STORES = 15;
 
 export default function StoreIndicators() {
   const [stores, setStores] = useState<PlatformStoreSummary[]>([]);
+  const [segmentFilter, setSegmentFilter] = useState<BusinessSegment | 'all'>('all');
   const [store, setStore] = useState('');
   const [days, setDays] = useState(30);
   const [report, setReport] = useState<AnalyticsReport | null>(null);
   const [paid, setPaid] = useState<Paid | null>(null);
+  const [consultedCount, setConsultedCount] = useState<number>(0);
+  const [consultedLabel, setConsultedLabel] = useState<string>('');
   const [error, setError] = useState('');
   const [paidError, setPaidError] = useState(false);
   const [loading, setLoading] = useState(false);
-  useEffect(() => { let active = true; platformApi.listStores().then(items => { if (active) setStores(items); }).catch(() => { if (active) setError('Não foi possível carregar as lojas.'); }); return () => { active = false; }; }, []);
+
+  useEffect(() => {
+    let active = true;
+    platformApi.listStores()
+      .then(items => { if (active) setStores(items); })
+      .catch(() => { if (active) setError('Não foi possível carregar as lojas.'); });
+    return () => { active = false; };
+  }, []);
+
+  const overview = useMemo(() => buildPlatformSegmentOverview(stores), [stores]);
+  const filteredStores = useMemo(
+    () => segmentFilter === 'all' ? stores : stores.filter(item => getBusinessSegment(item.businessSegment).id === segmentFilter),
+    [stores, segmentFilter],
+  );
+
+  const resetReport = () => {
+    setReport(null);
+    setPaid(null);
+    setPaidError(false);
+    setConsultedCount(0);
+    setConsultedLabel('');
+  };
+
   const load = async () => {
     if (!store || loading) return;
-    setLoading(true); setError(''); setReport(null); setPaid(null); setPaidError(false);
-    const to = new Date().toISOString(), from = new Date(Date.now() - days * 86400000).toISOString();
+    setLoading(true);
+    setError('');
+    resetReport();
+    const to = new Date().toISOString();
+    const from = new Date(Date.now() - days * 86400000).toISOString();
+
     try {
-      const [analytics, summary] = await Promise.all([loadAnalyticsReport(store, from, to), restFetch<Paid>('rpc/food_master_store_order_summary_v1', { method:'POST', body:{ p_store:store, p_from:from, p_to:to } }).catch(() => null)]);
-      setReport(analytics); setPaid(summary); setPaidError(!summary);
-    } catch { setError('Não foi possível carregar os indicadores desta loja.'); }
-    finally { setLoading(false); }
+      if (store === ALL_SEGMENT_STORES) {
+        const targets = filteredStores.slice(0, MAX_CONSOLIDATED_STORES);
+        if (!targets.length) {
+          setError('Nenhuma loja disponível neste recorte para consolidar.');
+          return;
+        }
+        const results = await Promise.all(
+          targets.map(async (item) => {
+            const [analytics, summary] = await Promise.all([
+              loadAnalyticsReport(item.id, from, to),
+              restFetch<Paid>('rpc/food_master_store_order_summary_v1', { method: 'POST', body: { p_store: item.id, p_from: from, p_to: to } }).catch(() => null),
+            ]);
+            return { analytics, summary };
+          }),
+        );
+        setReport(mergeAnalyticsReports(results.map(item => item.analytics), from, to));
+        const validSummaries = results.map(item => item.summary).filter((item): item is Paid => Boolean(item));
+        if (validSummaries.length === results.length) {
+          setPaid(validSummaries.reduce(
+            (acc, item) => ({
+              paidOrders: acc.paidOrders + item.paidOrders,
+              paidValue: acc.paidValue + item.paidValue,
+              cancelledOrders: acc.cancelledOrders + item.cancelledOrders,
+            }),
+            { paidOrders: 0, paidValue: 0, cancelledOrders: 0 },
+          ));
+        } else {
+          setPaidError(true);
+        }
+        setConsultedCount(targets.length);
+        setConsultedLabel(segmentFilter === 'all' ? 'Consolidado geral' : `Consolidado · ${getBusinessSegment(segmentFilter).label}`);
+        return;
+      }
+
+      const selectedStore = stores.find(item => item.id === store);
+      const [analytics, summary] = await Promise.all([
+        loadAnalyticsReport(store, from, to),
+        restFetch<Paid>('rpc/food_master_store_order_summary_v1', { method: 'POST', body: { p_store: store, p_from: from, p_to: to } }).catch(() => null),
+      ]);
+      setReport(analytics);
+      setPaid(summary);
+      setPaidError(!summary);
+      setConsultedCount(1);
+      setConsultedLabel(selectedStore?.name || 'Loja selecionada');
+    } catch {
+      setError('Não foi possível carregar os indicadores deste recorte.');
+    } finally {
+      setLoading(false);
+    }
   };
-  const funnel = report ? [['Visitas', report.storefrontSessions], ['Carrinho', report.addToCartSessions], ['Checkout', report.checkoutSessions], ['Pedidos do funil', report.orderSessions]] as const : [];
+
+  const funnel = report
+    ? [['Visitas', report.storefrontSessions], ['Carrinho', report.addToCartSessions], ['Checkout', report.checkoutSessions], ['Pedidos do funil', report.orderSessions]] as const
+    : [];
   const max = Math.max(1, ...funnel.map(([, value]) => value));
-  return <div className="master-indicators"><header><h1>Indicadores das lojas</h1><p>Selecione uma loja para acompanhar seus pedidos e a jornada dos clientes.</p></header>
-    <section className="admin-card master-indicators-filter"><label>Loja<select value={store} disabled={loading} onChange={event => { setStore(event.target.value); setReport(null); setPaid(null); setPaidError(false); }}><option value="">Selecione uma loja</option>{stores.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label>Período<select value={days} disabled={loading} onChange={event => { setDays(Number(event.target.value)); setReport(null); setPaid(null); setPaidError(false); }}><option value={7}>Últimos 7 dias</option><option value={30}>Últimos 30 dias</option><option value={90}>Últimos 90 dias</option></select></label><button type="button" className="primary-button" disabled={!store || loading} onClick={() => void load()}>{loading ? 'Consultando…' : 'Consultar indicadores'}</button></section>
-    {error && <p role="alert">{error}</p>}{paidError && <p role="alert">Resumo de pagamentos indisponível para esta consulta.</p>}
-    {report && <div aria-live="polite"><div className="master-indicator-cards"><article><span>Pedidos não cancelados</span><strong>{report.orders}</strong></article><article><span>Valor dos pedidos</span><strong>{currency.format(report.revenue)}</strong></article><article><span>Ticket médio</span><strong>{currency.format(report.averageTicket)}</strong></article><article><span>Conversão de visitas</span><strong>{report.conversionRate}%</strong></article></div><p>Os valores dos pedidos registrados não confirmam recebimento.</p>
-      <section className="admin-card"><h2>Jornada dos clientes</h2><p>Quantidade de sessões em cada etapa.</p><div className="master-funnel">{funnel.map(([label, value]) => <div key={label}><span>{label}</span><div className="master-funnel-track"><div style={{width:`${value / max * 100}%`}} /></div><strong>{value}</strong></div>)}</div><p>Abandono no checkout: {report.checkoutAbandonmentRate}%</p></section>
-      <section className="admin-card"><h2>Produtos com mais interesse</h2><p>Visualizações por produto no período.</p>{report.topProducts.length ? <div className="master-funnel">{report.topProducts.slice(0, 5).map(item => <div key={item.productId}><span>{item.name}</span><div className="master-funnel-track"><div style={{width:`${item.views / Math.max(1, ...report.topProducts.map(product => product.views)) * 100}%`}} /></div><strong>{item.views}</strong></div>)}</div> : <p>Sem dados de produtos no período.</p>}</section>
+
+  return <div className="master-indicators">
+    <header>
+      <h1>Indicadores das lojas</h1>
+      <p>Acompanhe a visão consolidada da plataforma por ramo e consulte o funil detalhado por loja ou segmento.</p>
+    </header>
+
+    <section className="admin-card" aria-labelledby="master-consolidated-title">
+      <h2 id="master-consolidated-title">Visão consolidada da plataforma</h2>
+      <div className="master-indicator-cards">
+        <article><span>Lojas cadastradas</span><strong>{overview.totalStores}</strong></article>
+        <article><span>Lojas online</span><strong>{overview.onlineStores}</strong></article>
+        <article><span>Pagantes ativas</span><strong>{overview.payingStores}</strong></article>
+        <article><span>Em demonstração</span><strong>{overview.trialStores}</strong></article>
+        <article><span>MRR estimado</span><strong>{currency.format(overview.mrr)}</strong></article>
+        <article><span>Configuração pendente</span><strong>{overview.onboardingPending}</strong></article>
+      </div>
+
+      <h3>Comparativo por ramo</h3>
+      {overview.bySegment.length ? <div className="master-indicators-table-wrap">
+        <table className="master-indicators-table">
+          <thead>
+            <tr>
+              <th scope="col">Ramo</th>
+              <th scope="col">Lojas</th>
+              <th scope="col">Online</th>
+              <th scope="col">Pagantes</th>
+              <th scope="col">Demo</th>
+              <th scope="col">MRR</th>
+              <th scope="col">Pendências</th>
+              <th scope="col">Ação</th>
+            </tr>
+          </thead>
+          <tbody>
+            {overview.bySegment.map(row => <tr key={row.segment}>
+              <th scope="row">{row.label}</th>
+              <td>{row.totalStores}</td>
+              <td>{row.onlineStores}</td>
+              <td>{row.payingStores}</td>
+              <td>{row.trialStores}</td>
+              <td>{currency.format(row.mrr)}</td>
+              <td>{row.onboardingPending}</td>
+              <td>
+                <button
+                  type="button"
+                  className="secondary-button compact-button"
+                  disabled={loading}
+                  onClick={() => {
+                    setSegmentFilter(row.segment);
+                    setStore(ALL_SEGMENT_STORES);
+                    resetReport();
+                  }}
+                >
+                  Filtrar ramo
+                </button>
+              </td>
+            </tr>)}
+          </tbody>
+        </table>
+      </div> : <p>Nenhuma loja cadastrada para consolidar por ramo.</p>}
+    </section>
+
+    <section className="admin-card master-indicators-filter">
+      <label>Ramo
+        <select
+          value={segmentFilter}
+          disabled={loading}
+          onChange={event => {
+            setSegmentFilter(event.target.value as BusinessSegment | 'all');
+            setStore('');
+            resetReport();
+          }}
+        >
+          <option value="all">Todos os ramos</option>
+          {BUSINESS_SEGMENTS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+        </select>
+      </label>
+      <label>Loja ou consolidação
+        <select value={store} disabled={loading} onChange={event => { setStore(event.target.value); resetReport(); }}>
+          <option value="">Selecione uma loja ou consolidação</option>
+          {filteredStores.length > 1 && (
+            <option value={ALL_SEGMENT_STORES}>
+              Consolidar {segmentFilter === 'all' ? 'todas as lojas' : getBusinessSegment(segmentFilter).label} (até {Math.min(filteredStores.length, MAX_CONSOLIDATED_STORES)} de {filteredStores.length})
+            </option>
+          )}
+          {filteredStores.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </select>
+      </label>
+      <label>Período
+        <select value={days} disabled={loading} onChange={event => { setDays(Number(event.target.value)); resetReport(); }}>
+          <option value={7}>Últimos 7 dias</option>
+          <option value={30}>Últimos 30 dias</option>
+          <option value={90}>Últimos 90 dias</option>
+        </select>
+      </label>
+      <button type="button" className="primary-button" disabled={!store || loading} onClick={() => void load()}>
+        {loading ? 'Consultando…' : 'Consultar indicadores'}
+      </button>
+    </section>
+
+    {error && <p role="alert">{error}</p>}
+    {paidError && <p role="alert">Resumo de pagamentos indisponível para parte ou totalidade desta consulta.</p>}
+
+    {report && <div aria-live="polite">
+      <p><strong>{consultedLabel}</strong> · {consultedCount} {consultedCount === 1 ? 'loja consultada' : 'lojas consolidadas'} nos últimos {days} dias.</p>
+      <div className="master-indicator-cards">
+        <article><span>Pedidos não cancelados</span><strong>{report.orders}</strong></article>
+        <article><span>Valor dos pedidos</span><strong>{currency.format(report.revenue)}</strong></article>
+        <article><span>Ticket médio</span><strong>{currency.format(report.averageTicket)}</strong></article>
+        <article><span>Conversão de visitas</span><strong>{report.conversionRate}%</strong></article>
+      </div>
+      <p>Os valores dos pedidos registrados não confirmam recebimento.</p>
+      <section className="admin-card">
+        <h2>Jornada dos clientes</h2>
+        <p>Quantidade de sessões em cada etapa.</p>
+        <div className="master-funnel">
+          {funnel.map(([label, value]) => <div key={label}><span>{label}</span><div className="master-funnel-track"><div style={{ width: `${value / max * 100}%` }} /></div><strong>{value}</strong></div>)}
+        </div>
+        <p>Abandono no checkout: {report.checkoutAbandonmentRate}%</p>
+      </section>
+      <section className="admin-card">
+        <h2>Produtos com mais interesse</h2>
+        <p>Visualizações por produto no período.</p>
+        {report.topProducts.length
+          ? <div className="master-funnel">{report.topProducts.slice(0, 5).map((item, idx) => <div key={`${item.productId}-${idx}`}><span>{item.name}</span><div className="master-funnel-track"><div style={{ width: `${item.views / Math.max(1, ...report.topProducts.map(product => product.views)) * 100}%` }} /></div><strong>{item.views}</strong></div>)}</div>
+          : <p>Sem dados de produtos no período.</p>}
+      </section>
       {paid && <section className="admin-card"><h2>Pedidos marcados como pagos</h2><p><strong>{paid.paidOrders}</strong> pedidos · {currency.format(paid.paidValue)} · {paid.cancelledOrders} cancelados</p><p>A marcação pode incluir declarações do cliente; confira comprovantes e recebimento bancário.</p></section>}
-      <details className="admin-card"><summary>Produtos com mais interesse</summary>{report.topProducts.length ? <ul>{report.topProducts.map(item => <li key={item.productId}>{item.name}: {item.views} visualizações · {item.soldUnits} unidades vendidas</li>)}</ul> : <p>Sem dados no período.</p>}</details><details className="admin-card"><summary>Produtos vistos sem venda</summary>{report.viewedNotSold.length ? <ul>{report.viewedNotSold.map(item => <li key={item.productId}>{item.name}: {item.views} visualizações</li>)}</ul> : <p>Sem produtos nessa situação no período.</p>}</details></div>}
+      <details className="admin-card"><summary>Produtos com mais interesse</summary>{report.topProducts.length ? <ul>{report.topProducts.map((item, idx) => <li key={`${item.productId}-${idx}`}>{item.name}: {item.views} visualizações · {item.soldUnits} unidades vendidas</li>)}</ul> : <p>Sem dados no período.</p>}</details>
+      <details className="admin-card"><summary>Produtos vistos sem venda</summary>{report.viewedNotSold.length ? <ul>{report.viewedNotSold.map((item, idx) => <li key={`${item.productId}-${idx}`}>{item.name}: {item.views} visualizações</li>)}</ul> : <p>Sem produtos nessa situação no período.</p>}</details>
+    </div>}
   </div>;
 }

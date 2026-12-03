@@ -13,7 +13,7 @@ import {
 import { currency } from '../../utils/format';
 import { BusinessSegmentPicker } from '../../segments/BusinessSegmentPicker';
 import { CatalogSetupFields } from '../../segments/CatalogSetupFields';
-import { normalizeBusinessSegment } from '../../segments/businessSegments';
+import { getBusinessSegment, normalizeBusinessSegment } from '../../segments/businessSegments';
 import { PLATFORM_BRAND } from '../../lib/brand';
 import './self-signup.css';
 import { BusinessJourneyPreview } from '../../components/marketing/BusinessJourneyPreview';
@@ -143,7 +143,7 @@ export default function SelfSignup(){
             <label>WhatsApp comercial<input required inputMode="tel" value={form.contactPhone} onChange={e=>setField('contactPhone',e.target.value)} placeholder="(27) 99999-9999"/></label>
           </fieldset>
           <fieldset className="self-signup-step" hidden={stage!==2} disabled={stage!==2}><legend>2. Plano e segurança</legend>
-            <p>{form.storeName} · {form.businessSegment}. O Admin Master revisará seu cadastro antes da publicação.</p>
+            <p>{form.storeName} · {getBusinessSegment(form.businessSegment).label}. O Admin Master revisará seu cadastro antes da publicação.</p>
             <details className="self-signup-optional"><summary>Adicionar cidade, UF ou CNPJ (opcional)</summary><div className="self-signup-grid"><label>Cidade<input value={form.city||''} onChange={e=>setField('city',e.target.value)} placeholder="Cidade"/></label><label>UF<input maxLength={2} value={form.state||''} onChange={e=>setField('state',e.target.value.toUpperCase())} placeholder="ES"/></label></div><label>CNPJ<input inputMode="numeric" value={form.businessDocument||''} onChange={e=>setField('businessDocument',e.target.value)} placeholder="00.000.000/0001-00"/></label></details>
           <label>Senha<div className="self-signup-password"><input required minLength={8} type={showPassword?'text':'password'} autoComplete={mode==='new'?'new-password':'current-password'} value={form.password} onChange={(e)=>setField('password',e.target.value)} placeholder="Mínimo de 8 caracteres"/><button type="button" onClick={()=>setShowPassword((value)=>!value)} aria-label="Mostrar ou ocultar senha">{showPassword?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></label>
 

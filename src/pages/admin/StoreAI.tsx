@@ -2,14 +2,16 @@ import { ArrowUp, FileText, MessageSquarePlus, Paperclip, Sparkles, X } from 'lu
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
+import { useStore } from '../../contexts/StoreContext';
 import { getSupabaseClient } from '../../lib/supabase';
+import { getBusinessSegment } from '../../segments/businessSegments';
+import { getSegmentPlaybook } from '../../segments/segmentPlaybooks';
 import { loadAdminSupportContact } from '../../services/supportApi';
 import './store-ai.css';
 
 type Message={role:'user'|'assistant';text:string;fileName?:string;actions?:{label:string;href:string}[];source?:'consulta'|'orientacao'};
 const formats=['image/jpeg','image/png','image/webp','application/pdf'];
-const suggestions=['Quantos pedidos aguardam conferência?','Quais formas de pagamento estão habilitadas?','Quais módulos minha loja possui?'];
-const allowedLinks=new Set(['/admin/pedidos?queue=payment','/admin/pedidos','/admin/configuracoes','/admin/configuracoes#settings-pedidos-fora-horario','/admin/produtos','/admin/negocio','/admin/estoque','/admin/primeiros-passos','/admin/categorias','/admin/entregas','/admin/plano']);
+const allowedLinks=new Set(['/admin/pedidos?queue=payment','/admin/pedidos','/admin/configuracoes','/admin/configuracoes#settings-pedidos-fora-horario','/admin/produtos','/admin/negocio','/admin/estoque','/admin/primeiros-passos','/admin/categorias','/admin/entregas','/admin/plano','/admin/automacoes']);
 
 function safeActions(value:unknown):{label:string;href:string}[]{
   return (Array.isArray(value)?value:[]).filter((item:unknown):item is {label:string;href:string}=>!!item&&typeof item==='object'&&typeof (item as {label?:unknown}).label==='string'&&typeof (item as {href?:unknown}).href==='string'&&allowedLinks.has((item as {href:string}).href)).slice(0,6).map(item=>({label:item.label.slice(0,80),href:item.href}));
@@ -23,6 +25,9 @@ export default function StoreAI() {
 }
 
 function StoreAIConversation({storeId}:{storeId:string}) {
+  const { settings } = useStore();
+  const segment = getBusinessSegment(settings.visualTheme);
+  const suggestions = getSegmentPlaybook(segment.id).aiSuggestions;
   const [prompt,setPrompt]=useState('');
   const [messages,setMessages]=useState<Message[]>([]);
   const [conversationId,setConversationId]=useState<string|null>(null);

@@ -10,6 +10,7 @@ import type { PlatformEventLog } from '../../services/interactionTelemetry';
 import type { PlatformDashboardStats, PlatformSettings, PlatformStoreSummary, SubscriptionPayment } from '../../types';
 import { currency } from '../../utils/format';
 import { daysUntilBillingDate } from '../../utils/billingStatus';
+import { getBusinessSegment, getStoreOnboardingStatus } from '../../segments/businessSegments';
 
 const daysUntil=(value?:string)=>value?Math.ceil((new Date(value).getTime()-Date.now())/86_400_000):Number.POSITIVE_INFINITY;
 const masterTools = [
@@ -59,7 +60,7 @@ export default function MasterDashboard(){
   const introductoryStores=useMemo(()=>stores.filter(store=>store.billingMode==='introductory'&&store.introFirstChargeOn&&store.introFirstChargeOn>new Date().toISOString().slice(0,10)).sort((a,b)=>(a.introFirstChargeOn||'').localeCompare(b.introFirstChargeOn||'')),[stores]);
   const averageRevenue=payingStores.length?(stats?.monthlyRecurringRevenue||0)/payingStores.length:0;
   const annualRecurringRevenue=(stats?.monthlyRecurringRevenue||0)*12;
-  const onboardingPending=useMemo(()=>stores.filter((store)=>store.accessStatus==='online'&&store.activeProductCount===0),[stores]);
+  const onboardingPending=useMemo(()=>stores.map((store)=>({store,onboarding:getStoreOnboardingStatus(store)})).filter((item)=>item.onboarding.pending),[stores]);
   const upcomingBilling=useMemo(()=>stores.filter((store)=>store.planCode!=='DEMO'&&store.subscriptionStatus==='active'&&store.nextDueDate&&(daysUntilBillingDate(store.nextDueDate)??Number.POSITIVE_INFINITY)>=0&&(daysUntilBillingDate(store.nextDueDate)??Number.POSITIVE_INFINITY)<=7).sort((a,b)=>(daysUntilBillingDate(a.nextDueDate)??Number.POSITIVE_INFINITY)-(daysUntilBillingDate(b.nextDueDate)??Number.POSITIVE_INFINITY)),[stores]);
   const planDistribution=useMemo(()=>{
     const counts=new Map<string,number>();
@@ -119,7 +120,7 @@ export default function MasterDashboard(){
     {introductoryStores.length>0&&<section className="admin-card master-intro-summary"><div className="admin-card__header"><div><span className="eyebrow">ACORDOS DE ENTRADA</span><h2>Cortesias em andamento</h2><p>{introductoryStores.length} {introductoryStores.length===1?'loja usa':'lojas usam'} o plano sem mensalidade até a data combinada. A receita começa no primeiro vencimento.</p></div><Gift size={23}/></div><div className="master-action-list">{introductoryStores.slice(0,8).map(store=><Link key={store.id} to={`/admin-master/lojas?q=${encodeURIComponent(store.name)}`}><div><strong>{store.name}</strong><span>{currency.format(store.billingAmount||0)}/mês após a cortesia</span></div><b>{new Date(`${store.introFirstChargeOn}T12:00:00`).toLocaleDateString('pt-BR')}</b></Link>)}</div></section>}
 
     <div className="master-commercial-grid">
-      <section className="admin-card"><div className="admin-card__header"><div><span className="eyebrow">ONBOARDING</span><h2>Lojas que ainda não publicaram produtos</h2></div><PackageX size={22}/></div>{onboardingPending.length?<div className="master-action-list">{onboardingPending.slice(0,8).map((store)=><Link key={store.id} to={`/admin-master/lojas?q=${encodeURIComponent(store.name)}`}><div><strong>{store.name}</strong><span>{store.ownerEmail||'Responsável sem e-mail'} · {store.planName||'Sem plano'}</span></div><b>0 ativos</b></Link>)}</div>:<p className="analytics-empty">Todas as lojas online possuem pelo menos um produto ativo.</p>}</section>
+      <section className="admin-card"><div className="admin-card__header"><div><span className="eyebrow">ONBOARDING</span><h2>Lojas com configuração pendente</h2></div><PackageX size={22}/></div>{onboardingPending.length?<div className="master-action-list">{onboardingPending.slice(0,8).map(({store,onboarding})=><Link key={store.id} to={`/admin-master/lojas?q=${encodeURIComponent(store.name)}`}><div><strong>{store.name}</strong><span>{getBusinessSegment(store.businessSegment).label} · {onboarding.reason}</span></div><b>{onboarding.badge}</b></Link>)}</div>:<p className="analytics-empty">Todas as lojas online atendem aos critérios iniciais de configuração do seu ramo.</p>}</section>
       <section className="admin-card"><div className="admin-card__header"><div><span className="eyebrow">COBRANÇA</span><h2>Vencimentos nos próximos 7 dias</h2></div><CalendarClock size={22}/></div>{upcomingBilling.length?<div className="master-action-list">{upcomingBilling.slice(0,8).map((store)=><Link key={store.id} to={`/admin-master/lojas?q=${encodeURIComponent(store.name)}`}><div><strong>{store.name}</strong><span>{store.planName||'Plano'} · {currency.format(store.billingAmount||0)}</span></div><b>{(daysUntilBillingDate(store.nextDueDate)??0)===0?'Hoje':`${daysUntilBillingDate(store.nextDueDate)??0}d`}</b></Link>)}</div>:<p className="analytics-empty">Nenhum vencimento cadastrado para os próximos 7 dias.</p>}</section>
     </div>
 

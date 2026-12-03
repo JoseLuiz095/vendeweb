@@ -36,6 +36,8 @@ const MasterSignupRequests=lazy(()=>import('./pages/master/SignupRequests'));
 const MasterPlans=lazy(()=>import('./pages/master/Plans'));
 const MasterPayments=lazy(()=>import('./pages/master/Payments'));
 const MasterDiagnostics=lazy(()=>import('./pages/master/Diagnostics'));
+const MasterOperationsCenter=lazy(()=>import('./pages/master/OperationsCenter'));
+const MasterCommercialExpansion=lazy(()=>import('./pages/master/CommercialExpansion'));
 const MasterAIHistory=lazy(()=>import('./pages/master/AIHistorySettings'));
 const MasterStoreIndicators=lazy(()=>import('./pages/master/StoreIndicators'));
 const DemoProvisioning=lazy(()=>import('./pages/master/DemoProvisioning'));
@@ -55,6 +57,7 @@ const BusinessOperations=lazy(()=>import('./platform/OperationsPage'));
 const FitnessAdmin=lazy(()=>import('./platform/FitnessAdminPage'));
 const ProfessionalPortal=lazy(()=>import('./platform/ProfessionalPortal'));
 const StoreAI=lazy(()=>import('./pages/admin/StoreAI'));
+const AutomationsAdmin=lazy(()=>import('./pages/admin/Automations'));
 const SupportInbox=lazy(()=>import('./support/SupportInbox'));
 
 function ProtectedAdmin() {
@@ -156,6 +159,7 @@ export default function App() {
       <Route path="/admin/fitness" element={<FitnessAdmin />} />
       <Route path="/admin/fitness/:officeArea" element={<Navigate to="/admin" replace/>} />
       <Route path="/admin/ia" element={<StoreAI />} />
+      <Route path="/admin/automacoes" element={<AutomationsAdmin />} />
       <Route path="/admin/atendimento" element={<SupportInbox />} />
     </Route>
 
@@ -163,12 +167,14 @@ export default function App() {
     <Route element={<ProtectedMaster />}>
       <Route path="/admin-master/mfa" element={<MasterMfa />} />
       <Route path="/admin-master" element={<MasterDashboard />} />
+      <Route path="/admin-master/operacao" element={<MasterOperationsCenter />} />
       <Route path="/admin-master/lojas" element={<MasterStores />} />
       <Route path="/admin-master/indicadores" element={<MasterStoreIndicators />} />
       <Route path="/admin-master/solicitacoes" element={<MasterSignupRequests />} />
       <Route path="/admin-master/planos" element={<MasterPlans />} />
       <Route path="/admin-master/pagamentos" element={<MasterPayments />} />
       <Route path="/admin-master/demonstracao" element={<DemoProvisioning />} />
+      <Route path="/admin-master/expansao" element={<MasterCommercialExpansion />} />
       <Route path="/admin-master/diagnostico" element={<MasterDiagnostics />} />
       <Route path="/admin-master/ia" element={<MasterAIHistory />} />
       <Route path="/admin-master/modulos" element={<ModulesPage master />} />

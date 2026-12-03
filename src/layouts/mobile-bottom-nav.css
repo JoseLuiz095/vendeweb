@@ -1,0 +1,62 @@
+.admin-mobile-dock { display: none; }
+
+@media (max-width: 768px) {
+  .admin-shell:not([data-fitness-office]):not([data-printing-office]) {
+    --admin-mobile-dock-space: calc(78px + env(safe-area-inset-bottom));
+  }
+  .admin-shell .admin-mobile-dock {
+    position: fixed;
+    z-index: 30;
+    left: 50%;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    display: flex;
+    align-items: stretch;
+    justify-content: space-around;
+    width: min(460px, calc(100% - 20px));
+    min-height: 56px;
+    padding: 4px;
+    box-sizing: border-box;
+    border: 1px solid #d9e2dc;
+    border-radius: 20px;
+    background: #fff;
+    box-shadow: 0 8px 24px rgba(18, 34, 24, .16);
+  }
+  .admin-mobile-dock :is(a, button) {
+    display: flex;
+    flex: 1 1 0;
+    min-width: 44px;
+    min-height: 48px;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 2px;
+    padding: 4px 2px;
+    border: 0;
+    border-radius: 14px;
+    background: transparent;
+    color: #394840;
+    font: inherit;
+    font-size: .68rem;
+    font-weight: 650;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .admin-mobile-dock a[aria-current="page"] {
+    background: #edf5ef;
+    color: #1c5938;
+  }
+  .admin-mobile-dock :is(a, button):focus-visible {
+    outline: 3px solid #6b997d;
+    outline-offset: -3px;
+  }
+  .admin-shell:not([data-fitness-office]):not([data-printing-office]) .admin-page {
+    padding-bottom: calc(var(--admin-mobile-dock-space) + 28px);
+  }
+  .admin-shell:not([data-fitness-office]):not([data-printing-office]) .foodweb-help-fab {
+    bottom: var(--admin-mobile-dock-space);
+  }
+  .admin-shell:has(.admin-sidebar.is-open) .admin-mobile-dock {
+    visibility: hidden;
+  }
+}

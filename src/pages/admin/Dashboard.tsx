@@ -1,5 +1,6 @@
 import AdminRoutineActions from '../../components/admin/AdminRoutineActions';
 import FitnessDashboard from '../../components/admin/FitnessDashboard';
+import { SegmentDailyFocus } from '../../components/admin/SegmentDailyFocus';
 import { useAuth } from '../../contexts/AuthContext';
 import {useBusinessStatus} from '../../platform/useBusinessStatus';
 import { InfoHint } from '../../components/ui/InfoHint';
@@ -88,6 +89,12 @@ export default function Dashboard(){
 
 
     <AdminRoutineActions key={settings.id} business={business}/>
+    <SegmentDailyFocus
+      segmentId={segment.id}
+      pendingOrders={metrics?.processingOrders ?? 0}
+      lowStockCount={lowStockProducts.length}
+      scheduledToday={metrics?.scheduledToday ?? 0}
+    />
 
     {showCommerce&&<section className="admin-card dashboard-today-card" aria-labelledby="dashboard-today-title">
       <div className="dashboard-today-card__header"><div><span className="eyebrow">CAIXA E OPERAÇÃO</span><h2 id="dashboard-today-title">O que importa hoje</h2><InfoHint>Comece pelo faturamento, recebimentos e pendências antes de entrar no catálogo.</InfoHint></div><div className="dashboard-metrics-actions"><span className="dashboard-today-card__date"><CalendarDays size={15}/>{storeDateLabel(new Date(),timezone)} · horário da loja</span><button type="button" className="secondary-button compact-button" disabled={metricsLoading} onClick={()=>{setMetricRetry((value)=>value+1);void reloadAdmin();}}>Atualizar indicadores</button></div></div>
