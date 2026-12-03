@@ -30,14 +30,26 @@ export function FitnessWorkoutSession({ workout, store, token }: { workout: Fitn
   useEffect(()=>{
     setLoad('');setRepetitions('');setPerception('expected');setSaved(null);setSyncError('');
     const requestScope=`${store}:${workout.id}:${selectedDay}`;if(requestContext.current!==requestScope){requestContext.current=requestScope;requestId.current=crypto.randomUUID();}
-    if(!store||!token)return;
+    if(!store||!token||!selectedDay){setSyncing(false);return;}
     let live=true;setSyncing(true);
     fitnessFollowupApi.session(store,workout.id,selectedDay,requestId.current,'status',token).then(value=>{
       if(value!==null&&(!value.id||!Array.isArray(value.results)))throw new Error('Não foi possível verificar o registro do treino.');
-      if(live){setSaved(value);if(value)requestId.current=value.id;}
+      if(!live)return;
+      setSaved(value);
+      if(!value)return;
+      requestId.current=value.id;
+      if(value.status!=='active')return;
+      const dayExercises=workout.exercises.filter(item=>(item.day||'A')===selectedDay);
+      const pending=dayExercises.findIndex(item=>{
+        const recorded=value.results.filter(result=>result.exercise_id===item.id);
+        return recorded.length<item.sets;
+      });
+      setCurrent(pending<0?Math.max(0,dayExercises.length-1):pending);
+      setRestTrigger(0);
+      setTimerRevision(previous=>previous+1);
     }).catch(e=>{if(live)setSyncError(e.message)}).finally(()=>{if(live)setSyncing(false)});
     return()=>{live=false};
-  },[store,token,workout.id,selectedDay,syncRevision]);
+  },[store,token,workout.id,workout.exercises,selectedDay,syncRevision]);
   const synchronize=async(action:()=>Promise<TrainingSession|null>,rest=false)=>{
     if(syncing)return;const context=activeContext.current;setSyncing(true);setSyncError('');
     try{const result=await action();if(!result?.id||!Array.isArray(result.results))throw new Error('O servidor não confirmou o registro. Tente novamente.');if(activeContext.current===context){setSaved(result);requestId.current=result.id;if(rest)setRestTrigger(v=>v+1);}}
