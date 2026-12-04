@@ -13,6 +13,7 @@
 .fitness-builder [aria-invalid=true]{border-color:#a42f35}
 .fitness-builder .fitness-builder-result button{display:inline-flex;align-items:center;justify-content:center;flex:none}
 .fitness-builder .fitness-builder-quick{font-size:.875rem}
+.fitness-builder-top>div{min-width:0}
 .fitness-builder-top-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .fitness-quick-templates{display:grid;gap:10px;padding:12px;border:1px solid #cfe0d2;border-radius:12px;background:#f4f9f5;min-width:0}
 .fitness-quick-templates__head{display:flex;align-items:center;gap:8px;color:#1e4d36;font-size:.9rem}
@@ -21,7 +22,7 @@
 .fitness-template-card:hover{border-color:#245b41;background:#eef6ef}
 .fitness-template-card strong{font-size:.88rem;color:#245b41}
 .fitness-template-card small{font-size:.78rem;color:#52675a;line-height:1.35}
-.fitness-day-tools{display:grid;gap:10px;padding:10px 12px;margin-top:10px;border:1px solid #dce7df;border-radius:10px;background:#f7faf7;min-width:0}
+.fitness-day-tools{display:grid;gap:10px;padding:10px 12px;margin-top:12px;border:1px solid #dce7df;border-radius:10px;background:#f7faf7;min-width:0}
 .fitness-day-presets{display:grid;gap:6px;min-width:0}
 .fitness-day-tools__label{font-size:.8rem;font-weight:700;color:#245b41}
 .fitness-day-copy{display:flex;align-items:end;gap:8px;flex-wrap:wrap;min-width:0}
@@ -35,6 +36,6 @@
 .fitness-row-status.is-ready{background:#e6f3ea;color:#1d583c}
 .fitness-row-status.is-missing{background:#fff0df;color:#81431f}
 .fitness-added-feedback{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:9px;background:#e6f3ea;color:#1d583c;font-size:.84rem;font-weight:600}
-.fitness-custom-exercise{display:grid;gap:8px;padding-top:10px;border-top:1px solid #dce7df}
+.fitness-custom-exercise{display:grid;gap:8px;padding-top:10px;border-top:1px solid #dce7df;min-width:0}
 @media(max-width:600px){.fitness-builder-top{flex-wrap:wrap}.fitness-builder .fitness-sortable-title{flex-basis:100%}.fitness-builder .fitness-builder-row-heading>div:last-child{margin-left:auto}.fitness-day-copy button{width:100%}}
 @media(prefers-reduced-motion:reduce){.fitness-builder .fitness-sortable-exercise{transition:none!important}}
