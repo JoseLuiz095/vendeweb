@@ -1,8 +1,8 @@
 import './ux-task-clarity.css';
 import './catalog-quick.css';
-import { ArrowLeft, ChevronDown, ImagePlus, Plus, Star, Trash2, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronDown, ExternalLink, ImagePlus, Plus, ShieldCheck, Star, Trash2, X } from 'lucide-react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ImageWithFallback } from '../../components/ui/ImageWithFallback';
 import { LoadingState } from '../../components/ui/AsyncState';
 import { FloatingSaveBar } from '../../components/admin/FloatingSaveBar';
@@ -13,6 +13,23 @@ import { currency, roundMoney, slugify } from '../../utils/format';
 import { createId } from '../../utils/id';
 import { createProductCopy } from '../../utils/productCopy';
 import { getBusinessSegment, type BusinessSegment } from '../../segments/businessSegments';
+import { externalModelsApi, type ExternalModel } from '../../printing/externalModels';
+import { evaluateExternalCompliance } from '../../printing/licenseCompliance';
+
+const ExternalModelDialog = lazy(() => import('../../printing/ExternalModelDialog'));
+
+type CalculatorPrefillState = {
+  fromCalculator?: {
+    name?: string;
+    categoryId?: string;
+    description?: string;
+    price?: number;
+    madeToOrder?: boolean;
+    productionDays?: number;
+    trackStock?: boolean;
+    stockQuantity?: number;
+  };
+} | null;
 
 const emptyProduct = (storeId: string, segment: BusinessSegment = 'food'): Product => ({
   id: createId(), storeId, categoryId: '', name: '', slug: '', description: '', price: 0,
@@ -103,8 +120,12 @@ const mediaFields = (images: ProductImage[]): Pick<Product, 'images' | 'gallery'
 export default function ProductForm() {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const fromCalculator = !id && !searchParams.get('duplicar')
+    ? (location.state as CalculatorPrefillState)?.fromCalculator
+    : undefined;
   const duplicateId = id ? null : searchParams.get('duplicar');
-  const { products, categories, settings, saveProduct, uploadProductImages, deleteProductImage, setPrimaryImage, planUsage, loading } = useStore();
+  const { products, categories, settings, saveProduct, uploadProductImages, deleteProductImage, setPrimaryImage, reloadAdmin, planUsage, loading } = useStore();
   const businessProfile = getBusinessSegment(settings.visualTheme);
   const foodPresentation = businessProfile.id === 'food' || businessProfile.id === 'confectionery';
   const emojiChoices = foodPresentation ? productEmojiOptions : ['📦','🎁','🧩','🔧','🎨','🏷️','🛍️','🎪','🎈','🪑','💡','⭐'];
@@ -118,7 +139,22 @@ export default function ProductForm() {
   const duplicateSource = products.find((product) => product.id === duplicateId && product.storeId === settings.id);
   const editorKey = `${settings.id}:${id || 'novo'}:${duplicateId || ''}`;
   const initializedEditorKey = useRef('');
-  const [product, setProduct] = useState<Product>(() => existing ? productForEditor(existing) : duplicateSource ? productForEditor(createProductCopy(duplicateSource, products)) : emptyProduct(settings.id,businessProfile.id));
+  const makeInitialProduct = () => {
+    const base = emptyProduct(settings.id, businessProfile.id);
+    if (!fromCalculator) return base;
+    return {
+      ...base,
+      name: fromCalculator.name || '',
+      categoryId: fromCalculator.categoryId || '',
+      description: fromCalculator.description || '',
+      price: fromCalculator.price ?? 0,
+      madeToOrder: fromCalculator.madeToOrder ?? true,
+      productionDays: fromCalculator.productionDays ?? 2,
+      trackStock: fromCalculator.trackStock ?? false,
+      stockQuantity: fromCalculator.stockQuantity ?? 0,
+    };
+  };
+  const [product, setProduct] = useState<Product>(() => existing ? productForEditor(existing) : duplicateSource ? productForEditor(createProductCopy(duplicateSource, products)) : makeInitialProduct());
   const [partyConfig, setPartyConfig] = useState<PartyOrderConfig>(() => {
     const source = existing || duplicateSource;
     return source?.partyOrderConfig || (source ? readPartyConfig(source.optionGroups) : defaultPartyConfig());
@@ -126,6 +162,8 @@ export default function ProductForm() {
   const [files, setFiles] = useState<File[]>([]);
   const [saving, setSaving] = useState(false);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+  const [externalSource, setExternalSource] = useState<ExternalModel>();
+  const [externalReviewOpen, setExternalReviewOpen] = useState(false);
 
   useEffect(() => {
     // Background catalog refreshes (including image mutations) must not erase
@@ -141,10 +179,27 @@ export default function ProductForm() {
       // o lojista abre apenas o grupo que deseja editar.
       setOpenGroups({});
     } else {
-      setProduct(emptyProduct(settings.id,businessProfile.id));
+      setProduct(makeInitialProduct());
       setPartyConfig(defaultPartyConfig());
     }
   }, [editorKey, id, existing, duplicateId, duplicateSource, products, settings.id, businessProfile.id]);
+
+  useEffect(() => {
+    if (businessProfile.id !== 'printing3d' || !existing?.id || !settings.id) {
+      setExternalSource(undefined);
+      return;
+    }
+    let active = true;
+    void externalModelsApi
+      .list(settings.id)
+      .then((rows) => {
+        if (active) setExternalSource(rows.find((row) => row.product_id === existing.id));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [businessProfile.id, existing?.id, settings.id]);
 
   useEffect(() => {
     if (!existing || initializedEditorKey.current !== editorKey) return;
@@ -152,6 +207,11 @@ export default function ProductForm() {
     // Merge their server state without replacing the merchant's unsaved draft.
     setProduct((current) => current.id === existing.id ? { ...current, ...mediaFields(structuredClone(existing.images)) } : current);
   }, [existing, editorKey]);
+
+  const externalCompliance = useMemo(
+    () => (externalSource ? evaluateExternalCompliance(externalSource, product.images.length > 0) : null),
+    [externalSource, product.images.length],
+  );
 
   const imageLimit = planUsage.plan.imageLimitPerProduct;
   const totalImages = product.images.length + files.length;
@@ -299,6 +359,34 @@ export default function ProductForm() {
 
   return <>
     <div className="admin-page-title"><div><Link to="/admin/produtos" className="back-link"><ArrowLeft size={16}/>Produtos</Link><h1>{existing ? 'Editar produto' : duplicateSource ? 'Duplicar produto' : 'Novo produto'}</h1><p>{duplicateSource ? 'Revise a cópia antes de salvar. Ela começa oculta, sem estoque, reservas, imagens ou código interno. As opções são independentes do produto original.' : 'Comece com nome, categoria, preço e foto. Descrição, regras de encomenda e opções ficam em grupos separados abaixo.'}</p></div></div>
+    {fromCalculator && <div className="admin-card p3-calc-prefill-banner" role="status"><strong>Preço e dados preenchidos pela Calculadora 3D.</strong><span> Revise o nome, a categoria e adicione suas fotos antes de salvar.</span></div>}
+    {externalSource && externalCompliance && (
+      <section className="admin-card p3-product-shield-card" aria-label="Escudo Anti-Copyright — Origem MakerWorld">
+        <div className="p3-row">
+          <div>
+            <strong><ShieldCheck size={17} aria-hidden="true" /> Origem MakerWorld · Escudo Anti-Copyright ({externalCompliance.completedCount}/5)</strong>
+            <p className="muted">
+              Autor: {externalSource.author || 'não informado'} · Licença: {externalSource.license_name || 'não informada'} ·{' '}
+              <a href={externalSource.source_url} target="_blank" rel="noreferrer">Abrir modelo original <ExternalLink size={13} aria-hidden="true" /></a>
+            </p>
+            {externalCompliance.expiredReview && (
+              <p className="p3-inline-warning"><AlertTriangle size={15} aria-hidden="true" /> Conferência da autorização vencida. Revise a vigência da licença comercial.</p>
+            )}
+          </div>
+          <button type="button" className="secondary-button" onClick={() => setExternalReviewOpen(true)}>
+            Revisar permissão e liberar publicação
+          </button>
+        </div>
+        <ul className="p3-product-shield-list">
+          {externalCompliance.items.map((item) => (
+            <li key={item.id} className={item.ok ? 'is-ok' : 'is-pending'}>
+              {item.ok ? <CheckCircle2 size={14} aria-hidden="true" /> : <AlertTriangle size={14} aria-hidden="true" />}
+              <span>{item.label}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
     <form id="product-form" className="admin-form-layout" onSubmit={submit} onInvalid={(event) => { const section = (event.target as HTMLElement).closest('details'); if (section) section.open = true; }}>
       <section className="admin-card form-section">
         <div className="admin-card__header"><div><span className="eyebrow">INFORMAÇÕES</span><h2>Dados principais</h2></div></div>
@@ -385,7 +473,23 @@ export default function ProductForm() {
         <div className="product-form-save-hint">{hasUnsavedChanges ? 'Alterações pendentes. Use o botão flutuante para salvar.' : existing ? 'Tudo salvo.' : 'Preencha os dados para cadastrar o produto.'}</div>
       </aside>
     </form>
-    {hasUnsavedChanges && <FloatingSaveBar label="Salvar produto" description="O produto tem alterações pendentes." saving={saving} onSave={() => { const form = document.getElementById('product-form'); if (form instanceof HTMLFormElement) form.requestSubmit(); }} onCancel={() => { setFiles([]); setProduct(existing ? productForEditor(existing) : duplicateSource ? productForEditor(createProductCopy(duplicateSource, products)) : emptyProduct(settings.id,businessProfile.id)); const source = existing || duplicateSource; setPartyConfig(source?.partyOrderConfig || (source ? readPartyConfig(source.optionGroups) : defaultPartyConfig())); }} />}
+    {hasUnsavedChanges && <FloatingSaveBar label="Salvar produto" description="O produto tem alterações pendentes." saving={saving} onSave={() => { const form = document.getElementById('product-form'); if (form instanceof HTMLFormElement) form.requestSubmit(); }} onCancel={() => { setFiles([]); setProduct(existing ? productForEditor(existing) : duplicateSource ? productForEditor(createProductCopy(duplicateSource, products)) : makeInitialProduct()); const source = existing || duplicateSource; setPartyConfig(source?.partyOrderConfig || (source ? readPartyConfig(source.optionGroups) : defaultPartyConfig())); }} />}
+    {externalReviewOpen && externalSource && (
+      <Suspense fallback={<p role="status">Abrindo revisão de origem…</p>}>
+        <ExternalModelDialog
+          key={`${settings.id}:${externalSource.product_id}`}
+          model={externalSource}
+          close={() => setExternalReviewOpen(false)}
+          saved={async () => {
+            await reloadAdmin({ silent: true, force: true });
+            if (existing?.id) {
+              const rows = await externalModelsApi.list(settings.id);
+              setExternalSource(rows.find((row) => row.product_id === existing.id));
+            }
+          }}
+        />
+      </Suspense>
+    )}
   </>;
 }
 
