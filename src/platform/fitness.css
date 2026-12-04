@@ -121,3 +121,5 @@
 @media (prefers-reduced-motion:no-preference){.fitness-builder-result,.fitness-builder-days button,.fitness-builder-result button{transition:background-color .18s ease,transform .18s ease}.fitness-builder-result:hover{background:#edf6ee}.fitness-builder-result button:hover:not(:disabled){transform:scale(1.06)}}
 
 .fitness-pose-animation.has-failed-pose img{animation:none!important;opacity:1!important;position:relative!important}
+.fitness-weekday-batch{display:grid;gap:10px;border:1px solid #dce7df;border-radius:10px;padding:12px;margin:0}
+.fitness-weekday-batch legend{font-weight:600;font-size:.88rem;padding:0 6px}

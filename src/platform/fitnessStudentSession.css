@@ -26,3 +26,7 @@
 /* A ficha selecionada ocupa a largura disponível, sem uma coluna vazia ao lado. */
 .fitness-workouts[aria-label="Minhas fichas de treino"] .fitness-workout-list{grid-template-columns:minmax(0,1fr)}
 .fitness-workouts[aria-label="Minhas fichas de treino"] .fitness-workout-list>label{display:grid;gap:6px}
+.fitness-set-chips{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.fitness-set-chip{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:6px 12px;border:1px solid #bfd4c3;border-radius:999px;background:#fff;color:#245b41;font:inherit;font-size:.8rem;font-weight:600;cursor:pointer}
+.fitness-set-chip.is-primary{background:#e7f3ec;border-color:#23714b;font-weight:700}
+.fitness-next-exercise-cta{width:100%;min-height:46px}

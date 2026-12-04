@@ -7,3 +7,7 @@
 .fitness-journey-portal .primary-button{background:#245b41;color:#fff}.fitness-journey-portal .primary-button:hover{background:#1b4833}
 
 .fitness-student-workspace,.fitness-journey-portal .auth-recovery-card,.fitness-journey-portal .fitness-student-preferences{min-width:0;overflow-wrap:anywhere}.fitness-journey-portal .fitness-student-preferences>p{background:#fff;color:#52675a}
+.fitness-preset-chips{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}
+.fitness-preset-chips__label{font-size:.82rem;font-weight:700;color:#245b41}
+.fitness-preset-chip{display:inline-flex;align-items:center;min-height:36px;padding:6px 12px;border:1px solid #b9cdbf;border-radius:999px;background:#fff;color:#245b41;font:inherit;font-size:.8rem;font-weight:600;cursor:pointer}
+.fitness-preset-chip:hover{background:#edf5ee}

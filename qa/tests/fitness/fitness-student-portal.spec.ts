@@ -227,3 +227,20 @@ test('Fitness timers: aviso funciona sem vibração e descanso cancelado não al
   await page.clock.fastForward(2100);
   await expect(page.getByText('✓ Descanso concluído',{exact:true})).toBeVisible();
 });
+
+test('atalhos de meta e ajuste de descanso aceleram a execução do aluno em 390px', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await mockStudent(page, '', [
+    { id: 'ex-1', position: 1, name: 'Agachamento goblet', sets: 2, repetitions: '8 a 10', rest_seconds: 60, load_or_effort: 'Moderada', instructions: 'Postura neutra.', alternative: 'Livre.', media_key: '', day: 'A' },
+  ]);
+  await page.goto(`/fitness/${store}/treinos#fitness-portal-workouts`);
+  await page.getByRole('button',{name:'Iniciar treino com histórico',exact:true}).click();
+  await page.getByRole('button',{name:'+2,5 kg',exact:true}).click();
+  await expect(page.getByLabel('Carga usada (kg, opcional)',{exact:true})).toHaveValue('2.5');
+  await page.getByRole('button',{name:'Usar meta (8 reps)',exact:true}).click();
+  await expect(page.getByLabel('Repetições feitas',{exact:true})).toHaveValue('8');
+  await page.getByRole('button',{name:'Registrar série 1',exact:true}).click();
+  await page.getByRole('button',{name:'+15 s',exact:true}).click();
+  await expect(page.getByRole('timer',{name:/Descanso: 7[345] segundos restantes/})).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBeTruthy();
+});

@@ -53,6 +53,7 @@ export default function FitnessAdminPage({embeddedArea}:{embeddedArea?:'agenda-f
   const [priceConfirmed,setPriceConfirmed]=useState(false);
   const [agendaDate,setAgendaDate]=useState('');
   const [agendaSettingsOpen,setAgendaSettingsOpen]=useState(false);
+  const [extraWeekdays,setExtraWeekdays]=useState<number[]>([]);
   const ownerTraining=membership?.role==='owner'&&business?.profile?.primary_segment==='fitness'&&moduleIsActive(business,'training');
   const prepareOwner=useCallback(async()=>{if(ownerTraining)await fitnessApi.ensureOwnerTraining(store);},[store,ownerTraining]);
   const professional=status?.professionals.some(item=>item.user_id===user?.id&&item.active)===true;
@@ -75,7 +76,7 @@ export default function FitnessAdminPage({embeddedArea}:{embeddedArea?:'agenda-f
 
   useEffect(()=>{
     let current=true;
-    setStatus(null);setServices([]);setError('');setNotice('');setAgendaDate('');setAgendaSettingsOpen(false);setLoading(true);
+    setStatus(null);setServices([]);setError('');setNotice('');setAgendaDate('');setAgendaSettingsOpen(false);setExtraWeekdays([]);setLoading(true);
     if(!store){setLoading(false);return;}
     if(businessLoading)return;
     prepareOwner().then(()=>Promise.all([fitnessApi.status(store),businessApi.operate(store,'services.list',{limit:200})]))
@@ -125,14 +126,19 @@ export default function FitnessAdminPage({embeddedArea}:{embeddedArea?:'agenda-f
   const saveWindow=(event:FormEvent)=>{
     event.preventDefault();
     if(start>=end){setError('O horário de término precisa ser posterior ao início.');return;}
-    void run(()=>fitnessApi.saveWindow({store,id:windowId||null,professional:user!.id,weekday,start,end,timezone,stepMinutes:step,bufferMinutes:buffer}),'Disponibilidade salva no servidor.').then(saved=>{if(saved)setWindowId('');});
+    const targetDays=windowId?[weekday]:[...new Set([weekday,...extraWeekdays])];
+    void run(async()=>{
+      for(const dayIndex of targetDays){
+        await fitnessApi.saveWindow({store,id:windowId||null,professional:user!.id,weekday:dayIndex,start,end,timezone,stepMinutes:step,bufferMinutes:buffer});
+      }
+    },targetDays.length>1?`Disponibilidade salva para ${targetDays.length} dias no servidor.`:'Disponibilidade salva no servidor.').then(saved=>{if(saved){setWindowId('');setExtraWeekdays([]);}});
   };
   const saveBlock=(event:FormEvent)=>{
     event.preventDefault();
     if(!blockStart||!blockEnd||blockStart>=blockEnd){setError('Informe um intervalo válido para o bloqueio.');return;}
     void run(()=>fitnessApi.saveBlock({store,id:blockId||null,professional:user!.id,starts:toUtc(blockStart),ends:toUtc(blockEnd),reason:blockReason.trim()}),'Bloqueio salvo no servidor.').then(saved=>{if(saved){setBlockId('');setBlockStart('');setBlockEnd('');setBlockReason('');}});
   };
-  const editWindow=(item:FitnessWindow)=>{setWindowId(item.id);setWeekday(item.weekday);setStart(item.starts_local.slice(0,5));setEnd(item.ends_local.slice(0,5));setTimezone(item.timezone);setStep(item.step_minutes);setBuffer(item.buffer_minutes);};
+  const editWindow=(item:FitnessWindow)=>{setWindowId(item.id);setWeekday(item.weekday);setExtraWeekdays([]);setStart(item.starts_local.slice(0,5));setEnd(item.ends_local.slice(0,5));setTimezone(item.timezone);setStep(item.step_minutes);setBuffer(item.buffer_minutes);};
   const editBlock=(item:FitnessBlock)=>{setBlockId(item.id);setBlockStart(toLocal(item.starts_at));setBlockEnd(toLocal(item.ends_at));setBlockReason(item.reason);};
   const disableWindow=(item:FitnessWindow)=>{if(!window.confirm('Desativar esta janela? Reservas existentes permanecem no histórico.'))return;void run(()=>fitnessApi.disableWindow(store,item.id),'Janela desativada no servidor.');};
   const deleteBlock=(item:FitnessBlock)=>{if(!window.confirm('Remover este bloqueio? O período poderá voltar a aparecer como disponível.'))return;void run(()=>fitnessApi.deleteBlock(store,item.id),'Bloqueio removido no servidor.');};
@@ -198,7 +204,8 @@ export default function FitnessAdminPage({embeddedArea}:{embeddedArea?:'agenda-f
           <label>Término<input required type="time" value={end} onChange={e=>setEnd(e.target.value)}/></label>
           <label>Passo entre horários (min)<input required type="number" min="5" max="240" value={step} onChange={e=>setStep(Number(e.target.value))}/></label>
           <label>Intervalo após sessão (min)<input required type="number" min="0" max="120" value={buffer} onChange={e=>setBuffer(Number(e.target.value))}/></label>
-          <div className="business-actions"><button className="primary-button" disabled={busy||!professional}>{windowId?'Atualizar disponibilidade':'Salvar disponibilidade'}</button>{windowId&&<button type="button" className="secondary-button" onClick={()=>setWindowId('')}>Cancelar edição</button>}</div>
+          {!windowId&&<fieldset className="fitness-wide fitness-weekday-batch"><legend>Aplicar este mesmo horário também em (opcional)</legend><div className="fitness-student-days">{['D','S','T','Q','Q','S','S'].map((short,index)=><label key={weekDays[index]} title={weekDays[index]}><input type="checkbox" aria-label={`Aplicar também em ${weekDays[index]}`} checked={index===weekday||extraWeekdays.includes(index)} disabled={index===weekday} onChange={e=>setExtraWeekdays(current=>e.target.checked?[...new Set([...current,index])]:current.filter(d=>d!==index))}/><span>{short}</span></label>)}</div><div className="fitness-appointment-actions"><button type="button" className="secondary-button" onClick={()=>setExtraWeekdays([1,2,3,4,5].filter(d=>d!==weekday))}>Seg a Sex</button><button type="button" className="secondary-button" onClick={()=>setExtraWeekdays([1,2,3,4,5,6].filter(d=>d!==weekday))}>Seg a Sáb</button>{extraWeekdays.length>0&&<button type="button" className="secondary-button" onClick={()=>setExtraWeekdays([])}>Só este dia</button>}</div></fieldset>}
+          <div className="business-actions"><button className="primary-button" disabled={busy||!professional}>{windowId?'Atualizar disponibilidade':'Salvar disponibilidade'}</button>{windowId&&<button type="button" className="secondary-button" onClick={()=>{setWindowId('');setExtraWeekdays([]);}}>Cancelar edição</button>}</div>
         </form>
         {status?.windows.some(item=>item.active)?<ul className="fitness-records">{status.windows.filter(item=>item.active).map(item=><li key={item.id}><strong>{weekDays[item.weekday]||`Dia ${item.weekday}`}</strong><span>{item.starts_local.slice(0,5)}–{item.ends_local.slice(0,5)} · {item.timezone} · passo {item.step_minutes} min · intervalo {item.buffer_minutes} min</span><div className="fitness-appointment-actions"><button type="button" className="secondary-button" disabled={busy} onClick={()=>editWindow(item)}>Editar</button><button type="button" className="secondary-button" disabled={busy} onClick={()=>disableWindow(item)}>Desativar</button></div></li>)}</ul>:<p className="business-muted">Nenhum horário configurado.</p>}
       </section>
