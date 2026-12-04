@@ -118,4 +118,5 @@ export const printingTourSteps: Record<PrintingSection, WorkspaceTourStep[]> = {
       description: 'Acompanhe entradas realizadas, saídas e contas a pagar separados da margem estimada dos lotes.',
     },
   ],
+  partnership: [],
 };

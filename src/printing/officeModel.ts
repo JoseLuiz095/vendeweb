@@ -1,6 +1,6 @@
 import type { Order, FinancialEntry } from '../types';
 import type { PrintJob } from '../modules/printing3d';
-export type PrintingSection = 'overview'|'catalog'|'quotes'|'orders'|'production'|'materials'|'costs'|'finance';
+export type PrintingSection = 'overview'|'catalog'|'quotes'|'orders'|'production'|'materials'|'costs'|'finance'|'partnership';
 export const printingSections: Record<PrintingSection,{label:string;title:string;description:string;path:string}> = {
  overview:{label:'Mesa de trabalho',title:'Sua oficina, pronta para o dia',description:'Veja o que precisa de resposta, o que vai para a impressora e o que está pronto para entregar.',path:'/admin'},
  quotes:{label:'Orçamentos e projetos',title:'Da ideia ao orçamento aprovado',description:'Revise os arquivos, calcule o custo e combine o valor com o cliente antes de produzir.',path:'/admin/impressao-3d/orcamentos'},
@@ -10,6 +10,7 @@ export const printingSections: Record<PrintingSection,{label:string;title:string
  catalog:{label:'Catálogo de peças',title:'Uma vitrine organizada para vender',description:'Separe peças prontas e sob encomenda. Ajuste preço e publicação sem abrir a ficha inteira.',path:'/admin/produtos'},
  costs:{label:'Custos e precificação',title:'Um preço que sustenta seu trabalho',description:'Material, máquina, trabalho e margem em um cálculo por unidade, com os padrões da sua loja.',path:'/admin/impressao-3d/custos'},
  finance:{label:'Caixa e resultado',title:'Entenda o dinheiro da oficina',description:'Recebimentos, despesas e contas pendentes. Resultado de caixa separado da estimativa de produção.',path:'/admin/financeiro'},
+ partnership:{label:'Sociedade',title:'Sócios, impressoras e divisão',description:'Cadastre sócios, vincule impressoras e filamentos e acompanhe o acerto.',path:'/admin/impressao-3d/sociedade'},
 };
 export const orderStageLabels: Record<Order['status'],string>={received:'Novo pedido',confirmed:'Confirmado',preparing:'Em produção',ready:'Pronto para retirada / envio',out_for_delivery:'Saiu para entrega',delivered:'Entregue',picked_up:'Retirado',cancelled:'Cancelado'};
 export function orderLane(order:Order) {
