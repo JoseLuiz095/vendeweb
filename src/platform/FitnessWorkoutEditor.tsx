@@ -253,7 +253,7 @@ export function FitnessWorkoutEditor({ workout, busy, onCancel, onSave }: Props)
           </div>}
           <div className="fitness-day-copy">
             <label><span>Copiar dia para</span><select aria-label="Copiar dia para" value={copyTargetDay} onChange={e => setCopyTargetDay(e.target.value)}>{days.filter(d => d !== day).map(d => <option key={d} value={d}>Treino {d}</option>)}</select></label>
-            <button type="button" className="secondary-button" disabled={busy || draft.exercises.length + visible.length > 30} onClick={copyDayTo}>Copiar para Treino {copyTargetDay}</button>
+            <button type="button" className="secondary-button" disabled={busy || draft.exercises.length + visible.length > 30} onClick={copyDayTo}>Copiar dia para {copyTargetDay}</button>
           </div>
         </div>}
         {visible.length === 0 ? <p className="business-muted">Escolha exercícios na biblioteca ou carregue um modelo acima para montar este treino.</p> : <DndContext key={day} sensors={sensors} collisionDetection={closestCenter}

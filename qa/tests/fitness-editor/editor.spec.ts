@@ -179,7 +179,7 @@ test('modelos prontos, busca flexível, preenchimento rápido, duplicação e c�
   await page.getByRole('button', { name: /Full Body · Adaptação/ }).click();
   await expect(page.getByLabel('Nome da ficha')).toHaveValue('Adaptação Full Body');
   await expect(page.getByRole('button', { name: 'Treino A (6)', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: 'Copiar para Treino B', exact: true }).click();
+  await page.getByRole('button', { name: 'Copiar dia para B', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Treino B (6)', exact: true })).toHaveAttribute('aria-pressed', 'true');
 
   await page.getByRole('button', { name: 'Adicionar exercício', exact: true }).click();
