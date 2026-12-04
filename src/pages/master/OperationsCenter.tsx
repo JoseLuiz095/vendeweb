@@ -87,7 +87,7 @@ export default function OperationsCenter() {
       <div>
         <span className="eyebrow">ADMIN MASTER 2.0</span>
         <h1>Saúde, suporte e integrações</h1>
-        <p>Central operacional para detectar lojas com atrito, monitorar conexões e liberar recursos piloto por ramo.</p>
+        <p>Visão resumida para detectar lojas com atrito, monitorar conexões e liberar recursos piloto por ramo.</p>
       </div>
       <button type="button" className="secondary-button" onClick={() => void load()}><RefreshCw size={16} />Atualizar</button>
     </div>
@@ -97,13 +97,15 @@ export default function OperationsCenter() {
         <div><span className="eyebrow">SAÚDE DAS LOJAS</span><h2 id="master-health-title">Monitoramento preventivo</h2></div>
         <HeartPulse size={22} />
       </div>
-      <div className="master-indicator-cards">
-        <article><span>Score médio</span><strong>{health.averageScore}/100</strong></article>
-        <article><span>Saudáveis</span><strong>{health.healthyCount}</strong></article>
-        <article><span>Em atenção</span><strong>{health.attentionCount}</strong></article>
-        <article><span>Críticas</span><strong>{health.criticalCount}</strong></article>
+      <div className="ops-kpi-strip">
+        <article className={`ops-kpi-card ${health.averageScore >= 85 ? 'is-ok' : health.averageScore >= 60 ? 'is-warn' : 'is-danger'}`}>
+          <span>Score médio</span><strong>{health.averageScore}/100</strong>
+        </article>
+        <article className="ops-kpi-card is-ok"><span>Saudáveis</span><strong>{health.healthyCount}</strong></article>
+        <article className={`ops-kpi-card ${health.attentionCount > 0 ? 'is-warn' : 'is-neutral'}`}><span>Em atenção</span><strong>{health.attentionCount}</strong></article>
+        <article className={`ops-kpi-card ${health.criticalCount > 0 ? 'is-danger' : 'is-ok'}`}><span>Críticas</span><strong>{health.criticalCount}</strong></article>
       </div>
-      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '12px', marginBottom: '12px' }}>
+      <div className="ops-toolbar">
         {([['all', 'Todas'], ['critical', 'Críticas'], ['attention', 'Atenção'], ['healthy', 'Saudáveis']] as const).map(([key, label]) => (
           <button key={key} type="button" className={healthFilter === key ? 'primary-button compact-button' : 'secondary-button compact-button'} onClick={() => setHealthFilter(key)}>
             {label}
@@ -111,7 +113,7 @@ export default function OperationsCenter() {
         ))}
       </div>
       {filteredAssessments.length ? (
-        <div className="master-indicators-table-wrap">
+        <div className="ops-table-responsive">
           <table className="master-indicators-table">
             <thead>
               <tr>
@@ -124,16 +126,20 @@ export default function OperationsCenter() {
               </tr>
             </thead>
             <tbody>
-              {filteredAssessments.slice(0, 20).map((item) => (
-                <tr key={item.storeId}>
-                  <th scope="row">{item.storeName}</th>
-                  <td>{item.segmentLabel}</td>
-                  <td>{item.score}/100</td>
-                  <td>{item.level === 'healthy' ? 'Saudável' : item.level === 'attention' ? 'Atenção' : 'Crítica'}</td>
-                  <td>{item.issues.length ? item.issues.join(' · ') : 'Sem pendências'}</td>
-                  <td><Link className="secondary-button compact-button" to={`/admin-master/lojas?q=${encodeURIComponent(item.storeName)}`}>Abrir ficha</Link></td>
-                </tr>
-              ))}
+              {filteredAssessments.slice(0, 20).map((item) => {
+                const tone = item.level === 'healthy' ? 'is-ok' : item.level === 'attention' ? 'is-warn' : 'is-danger';
+                const label = item.level === 'healthy' ? 'Saudável' : item.level === 'attention' ? 'Atenção' : 'Crítica';
+                return (
+                  <tr key={item.storeId}>
+                    <th scope="row">{item.storeName}</th>
+                    <td>{item.segmentLabel}</td>
+                    <td>{item.score}/100</td>
+                    <td><span className={`ops-pill ${tone}`}>{label}</span></td>
+                    <td>{item.issues.length ? item.issues.join(' · ') : 'Sem pendências'}</td>
+                    <td><Link className="secondary-button compact-button" to={`/admin-master/lojas?q=${encodeURIComponent(item.storeName)}`}>Abrir ficha</Link></td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -142,50 +148,52 @@ export default function OperationsCenter() {
 
     <section className="admin-card" aria-labelledby="master-integrations-title">
       <div className="admin-card__header">
-        <div><span className="eyebrow">MONITOR DE INTEGRAÇÕES</span><h2 id="master-integrations-title">Serviços críticos e dependências</h2></div>
+        <div><span className="eyebrow">MONITOR DE INTEGRAÇÕES E SUPORTE</span><h2 id="master-integrations-title">Serviços críticos</h2></div>
         <CloudCog size={22} />
       </div>
-      <div className="master-indicator-cards">
-        <article>
+      <div className="ops-kpi-strip">
+        <article className={`ops-kpi-card ${createHealth?.ok ? 'is-ok' : 'is-danger'}`}>
           <span>Provisionamento de lojas</span>
           <strong>{createHealth?.ok ? 'Online' : 'Verificar'}</strong>
           <small>{createHealth?.version || 'food-platform-create-store'}</small>
         </article>
-        <article>
+        <article className={`ops-kpi-card ${checkoutOk ? 'is-ok' : 'is-warn'}`}>
           <span>Checkout público + Turnstile</span>
           <strong>{checkoutOk ? 'Protegido' : 'Atenção'}</strong>
           <small>{checkoutHealth?.version || 'food-public-checkout'}</small>
         </article>
-        <article>
+        <article className={`ops-kpi-card ${pendingPayments.length > 0 ? 'is-warn' : 'is-ok'}`}>
           <span>Pagamentos a conferir</span>
           <strong>{pendingPayments.length}</strong>
           <small>{currency.format(pendingPayments.reduce((sum, item) => sum + Number(item.amount || 0), 0))}</small>
         </article>
-        <article>
+        <article className={`ops-kpi-card ${events.length > 0 ? 'is-danger' : 'is-ok'}`}>
           <span>Falhas recentes (300 ev.)</span>
           <strong>{events.length}</strong>
           <small><Link to="/admin-master/diagnostico">Abrir diagnóstico</Link></small>
         </article>
       </div>
       {readiness.length > 0 && (
-        <ul>
-          {readiness.map((item) => (
-            <li key={item.code}>
-              {item.ready ? <CheckCircle2 size={15} aria-hidden="true" /> : <AlertTriangle size={15} aria-hidden="true" />}{' '}
-              <strong>{item.label}</strong> · {item.ready ? 'Disponível no banco' : 'Implantação pendente'}
-            </li>
-          ))}
-        </ul>
+        <details className="ops-disclosure">
+          <summary>Dependências estruturais no banco ({readiness.filter(i => i.ready).length}/{readiness.length} prontas)</summary>
+          <ul>
+            {readiness.map((item) => (
+              <li key={item.code}>
+                {item.ready ? <CheckCircle2 size={15} aria-hidden="true" /> : <AlertTriangle size={15} aria-hidden="true" />}{' '}
+                <strong>{item.label}</strong> · {item.ready ? 'Disponível no banco' : 'Implantação pendente'}
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </section>
 
-    <section className="admin-card" aria-labelledby="master-pilot-title">
-      <div className="admin-card__header">
-        <div><span className="eyebrow">CONTROLE DE FUNCIONALIDADES E PILOTOS</span><h2 id="master-pilot-title">Adoção por segmento</h2></div>
-        <Wrench size={22} />
-      </div>
+    <details className="admin-card ops-disclosure">
+      <summary>
+        <span><Wrench size={16} aria-hidden="true" /> Controle de funcionalidades e adoção por segmento ({overview.bySegment.length} ramos ativos)</span>
+      </summary>
       <p>Distribuição atual dos 11 segmentos para liberar módulos piloto com segurança antes da abertura geral.</p>
-      <div className="master-indicators-table-wrap">
+      <div className="ops-table-responsive">
         <table className="master-indicators-table">
           <thead>
             <tr>
@@ -211,11 +219,11 @@ export default function OperationsCenter() {
           </tbody>
         </table>
       </div>
-      <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginTop: '12px' }}>
+      <div className="ops-toolbar">
         <Link className="primary-button compact-button" to="/admin-master/segmentos"><ShieldCheck size={16} />Gerenciar permissões e exceções</Link>
         <Link className="secondary-button compact-button" to="/admin-master/modulos"><Activity size={16} />Módulos opcionais</Link>
         <Link className="secondary-button compact-button" to="/admin-master/ia"><Sparkles size={16} />Governança de IA</Link>
       </div>
-    </section>
+    </details>
   </div>;
 }

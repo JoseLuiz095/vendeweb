@@ -83,25 +83,29 @@ export default function AIHistorySettings() {
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
       {stats && <>
+        <div className="ops-kpi-strip">
+          <article className="ops-kpi-card is-info"><span>Uso atual no banco</span><strong>{size(Number(stats.storage_bytes))}</strong><small>tabelas e índices</small></article>
+          <article className="ops-kpi-card is-neutral"><span>Conversas</span><strong>{stats.conversations}</strong></article>
+          <article className="ops-kpi-card is-neutral"><span>Mensagens</span><strong>{stats.messages}</strong></article>
+          <article className={`ops-kpi-card ${stats.expired_conversations > 0 ? 'is-warn' : 'is-ok'}`}><span>Aguardando limpeza</span><strong>{stats.expired_conversations}</strong></article>
+        </div>
         <div className="form-grid">
           <label>Guardar conversas por (dias)
             <input type="number" min={7} max={365} value={days} onChange={event => setDays(event.target.value)} disabled={busy} />
             <small>De 7 a 365 dias. Prazo atual: {stats.retention_days} dias.</small>
           </label>
         </div>
-        <p><strong>Uso atual:</strong> {size(Number(stats.storage_bytes))} no banco, incluindo tabelas e índices · {stats.conversations} conversas · {stats.messages} mensagens.</p>
         <p><strong>Estimativa para {valid ? candidate : '—'} dias:</strong> {valid ? size(Math.round(Number(stats.recent_text_bytes) * candidate / 30)) : 'informe um prazo válido'} de texto, calculada pelo volume dos últimos 30 dias. O uso real inclui índices, variações de atividade e backups; isto não é preço nem limite contratado.</p>
-        <p>{stats.expired_conversations} conversa(s) já vencida(s) pelo prazo atual aguardam a limpeza.</p>
         <button className="primary-button" type="button" onClick={() => void save()} disabled={busy || !valid || candidate === stats.retention_days}>Salvar prazo</button>
       </>}
       {!stats && !error && <p role="status">Carregando histórico…</p>}
     </section>
 
-    <section className="admin-card">
-      <h2>Governança comercial e limites de referência por plano</h2>
+    <details className="admin-card ops-disclosure">
+      <summary>Governança comercial e limites de referência por plano ({plans.length} plano(s))</summary>
       <p>Referência de operação comercial da IA por plano com isolamento estrito por loja e bloqueio automático de dados pessoais (PII).</p>
       {plans.length ? (
-        <div className="master-indicators-table-wrap">
+        <div className="ops-table-responsive">
           <table className="master-indicators-table">
             <thead>
               <tr>
@@ -117,19 +121,19 @@ export default function AIHistorySettings() {
                   <th scope="row">{plan.name}</th>
                   <td>{plan.code === 'DEMO' ? 'Grátis' : currency.format(plan.monthlyPrice || 0)}</td>
                   <td>{planMonthlyPromptBudget(plan.code)}</td>
-                  <td>Somente loja autorizada · filtro anti-PII ativo</td>
+                  <td><span className="ops-pill is-ok">Isolada · anti-PII ativo</span></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       ) : <p className="analytics-empty">Planos não carregados nesta consulta.</p>}
-    </section>
+    </details>
 
-    <section className="admin-card">
-      <h2>Assistentes especializados por ramo ({BUSINESS_SEGMENTS.length} segmentos)</h2>
+    <details className="admin-card ops-disclosure">
+      <summary>Assistentes especializados por ramo ({BUSINESS_SEGMENTS.length} segmentos)</summary>
       <p>Cada loja recebe sugestões e contexto alinhados ao seu segmento principal sem expor dados de outros estabelecimentos.</p>
-      <div className="master-indicators-table-wrap">
+      <div className="ops-table-responsive">
         <table className="master-indicators-table">
           <thead>
             <tr>
@@ -149,6 +153,6 @@ export default function AIHistorySettings() {
           </tbody>
         </table>
       </div>
-    </section>
+    </details>
   </>;
 }

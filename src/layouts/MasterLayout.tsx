@@ -8,6 +8,7 @@ import { useAdminMobileNavigation } from '../hooks/useAdminMobileNavigation';
 import '../components/admin/admin-navigation.css';
 import '../segments/segments.css';
 import '../pages/master/master-refinements.css';
+import '../styles/operational-summary.css';
 import './operational-navigation.css';
 import { usePwaIdentity } from '../services/pwaIdentity';
 import { PwaAccessCard } from '../components/PwaAccessCard';

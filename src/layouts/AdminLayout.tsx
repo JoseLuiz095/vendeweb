@@ -66,6 +66,7 @@ import '../components/admin/admin-navigation.css';
 import './operational-navigation.css';
 import './fitness-mobile-navigation.css';
 import './mobile-bottom-nav.css';
+import '../styles/operational-summary.css';
 
 const navSections: Array<{ label: string; items: Array<{ to: string; label: string; icon: LucideIcon; end?: boolean; requiresFeature?: string }> }> = [
   {

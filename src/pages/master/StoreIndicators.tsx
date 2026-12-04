@@ -115,62 +115,64 @@ export default function StoreIndicators() {
   return <div className="master-indicators">
     <header>
       <h1>Indicadores das lojas</h1>
-      <p>Acompanhe a visão consolidada da plataforma por ramo e consulte o funil detalhado por loja ou segmento.</p>
+      <p>Resumo consolidado por ramo no topo e funil detalhado por loja ou segmento logo abaixo.</p>
     </header>
 
     <section className="admin-card" aria-labelledby="master-consolidated-title">
       <h2 id="master-consolidated-title">Visão consolidada da plataforma</h2>
-      <div className="master-indicator-cards">
-        <article><span>Lojas cadastradas</span><strong>{overview.totalStores}</strong></article>
-        <article><span>Lojas online</span><strong>{overview.onlineStores}</strong></article>
-        <article><span>Pagantes ativas</span><strong>{overview.payingStores}</strong></article>
-        <article><span>Em demonstração</span><strong>{overview.trialStores}</strong></article>
-        <article><span>MRR estimado</span><strong>{currency.format(overview.mrr)}</strong></article>
-        <article><span>Configuração pendente</span><strong>{overview.onboardingPending}</strong></article>
+      <div className="ops-kpi-strip">
+        <article className="ops-kpi-card is-neutral"><span>Lojas cadastradas</span><strong>{overview.totalStores}</strong></article>
+        <article className="ops-kpi-card is-ok"><span>Lojas online</span><strong>{overview.onlineStores}</strong></article>
+        <article className="ops-kpi-card is-ok"><span>Pagantes ativas</span><strong>{overview.payingStores}</strong></article>
+        <article className="ops-kpi-card is-info"><span>Em demonstração</span><strong>{overview.trialStores}</strong></article>
+        <article className="ops-kpi-card is-ok"><span>MRR estimado</span><strong>{currency.format(overview.mrr)}</strong></article>
+        <article className={`ops-kpi-card ${overview.onboardingPending > 0 ? 'is-warn' : 'is-ok'}`}><span>Configuração pendente</span><strong>{overview.onboardingPending}</strong></article>
       </div>
 
-      <h3>Comparativo por ramo</h3>
-      {overview.bySegment.length ? <div className="master-indicators-table-wrap">
-        <table className="master-indicators-table">
-          <thead>
-            <tr>
-              <th scope="col">Ramo</th>
-              <th scope="col">Lojas</th>
-              <th scope="col">Online</th>
-              <th scope="col">Pagantes</th>
-              <th scope="col">Demo</th>
-              <th scope="col">MRR</th>
-              <th scope="col">Pendências</th>
-              <th scope="col">Ação</th>
-            </tr>
-          </thead>
-          <tbody>
-            {overview.bySegment.map(row => <tr key={row.segment}>
-              <th scope="row">{row.label}</th>
-              <td>{row.totalStores}</td>
-              <td>{row.onlineStores}</td>
-              <td>{row.payingStores}</td>
-              <td>{row.trialStores}</td>
-              <td>{currency.format(row.mrr)}</td>
-              <td>{row.onboardingPending}</td>
-              <td>
-                <button
-                  type="button"
-                  className="secondary-button compact-button"
-                  disabled={loading}
-                  onClick={() => {
-                    setSegmentFilter(row.segment);
-                    setStore(ALL_SEGMENT_STORES);
-                    resetReport();
-                  }}
-                >
-                  Filtrar ramo
-                </button>
-              </td>
-            </tr>)}
-          </tbody>
-        </table>
-      </div> : <p>Nenhuma loja cadastrada para consolidar por ramo.</p>}
+      <details className="ops-disclosure" open>
+        <summary>Comparativo por ramo ({overview.bySegment.length} segmentos)</summary>
+        {overview.bySegment.length ? <div className="ops-table-responsive">
+          <table className="master-indicators-table">
+            <thead>
+              <tr>
+                <th scope="col">Ramo</th>
+                <th scope="col">Lojas</th>
+                <th scope="col">Online</th>
+                <th scope="col">Pagantes</th>
+                <th scope="col">Demo</th>
+                <th scope="col">MRR</th>
+                <th scope="col">Pendências</th>
+                <th scope="col">Ação</th>
+              </tr>
+            </thead>
+            <tbody>
+              {overview.bySegment.map(row => <tr key={row.segment}>
+                <th scope="row">{row.label}</th>
+                <td>{row.totalStores}</td>
+                <td>{row.onlineStores}</td>
+                <td>{row.payingStores}</td>
+                <td>{row.trialStores}</td>
+                <td>{currency.format(row.mrr)}</td>
+                <td><span className={`ops-pill ${row.onboardingPending > 0 ? 'is-warn' : 'is-ok'}`}>{row.onboardingPending}</span></td>
+                <td>
+                  <button
+                    type="button"
+                    className="secondary-button compact-button"
+                    disabled={loading}
+                    onClick={() => {
+                      setSegmentFilter(row.segment);
+                      setStore(ALL_SEGMENT_STORES);
+                      resetReport();
+                    }}
+                  >
+                    Filtrar ramo
+                  </button>
+                </td>
+              </tr>)}
+            </tbody>
+          </table>
+        </div> : <p>Nenhuma loja cadastrada para consolidar por ramo.</p>}
+      </details>
     </section>
 
     <section className="admin-card master-indicators-filter">
@@ -216,11 +218,11 @@ export default function StoreIndicators() {
 
     {report && <div aria-live="polite">
       <p><strong>{consultedLabel}</strong> · {consultedCount} {consultedCount === 1 ? 'loja consultada' : 'lojas consolidadas'} nos últimos {days} dias.</p>
-      <div className="master-indicator-cards">
-        <article><span>Pedidos não cancelados</span><strong>{report.orders}</strong></article>
-        <article><span>Valor dos pedidos</span><strong>{currency.format(report.revenue)}</strong></article>
-        <article><span>Ticket médio</span><strong>{currency.format(report.averageTicket)}</strong></article>
-        <article><span>Conversão de visitas</span><strong>{report.conversionRate}%</strong></article>
+      <div className="ops-kpi-strip">
+        <article className="ops-kpi-card is-info"><span>Pedidos não cancelados</span><strong>{report.orders}</strong></article>
+        <article className="ops-kpi-card is-ok"><span>Valor dos pedidos</span><strong>{currency.format(report.revenue)}</strong></article>
+        <article className="ops-kpi-card is-neutral"><span>Ticket médio</span><strong>{currency.format(report.averageTicket)}</strong></article>
+        <article className="ops-kpi-card is-ok"><span>Conversão de visitas</span><strong>{report.conversionRate}%</strong></article>
       </div>
       <p>Os valores dos pedidos registrados não confirmam recebimento.</p>
       <section className="admin-card">

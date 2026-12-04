@@ -64,6 +64,8 @@ export function MasterStoreTools({
   const onboarding = getStoreOnboardingStatus(store);
   const health = assessStoreHealth(store, storeEvents);
   const activeModules = (businessStatus?.modules || []).filter((item) => item.effective);
+  const healthTone = health.level === 'healthy' ? 'is-ok' : health.level === 'attention' ? 'is-warn' : 'is-danger';
+  const healthLabel = health.level === 'healthy' ? 'Saudável' : health.level === 'attention' ? 'Atenção' : 'Crítica';
 
   const saveSlug = async () => {
     if (busy || locked || slug === store.slug) return;
@@ -111,18 +113,35 @@ export function MasterStoreTools({
       <div className="admin-card__header">
         <div>
           <span className="eyebrow">FICHA COMPLETA DA LOJA</span>
-          <h3>{segment.label} · Saúde {health.score}/100 ({health.level === 'healthy' ? 'Saudável' : health.level === 'attention' ? 'Atenção' : 'Crítica'})</h3>
+          <h3>{segment.label}</h3>
         </div>
+        <span className={`ops-pill ${healthTone}`}>Saúde {health.score}/100 · {healthLabel}</span>
       </div>
-      <div className="master-indicator-cards">
-        <article><span>Plano e cobrança</span><strong>{store.planName || store.planCode || 'Sem plano'}</strong><small>{store.planCode === 'DEMO' ? 'Demonstração' : store.billingMode === 'complimentary' ? 'Isenta' : `${currency.format(store.billingAmount || 0)}/mês`}</small></article>
-        <article><span>Catálogo e acessos</span><strong>{store.activeProductCount} ativos</strong><small>{store.productCount} cadastrados · {store.adminUserCount} acesso(s)</small></article>
-        <article><span>Módulos efetivos</span><strong>{dossierLoading ? '…' : activeModules.length}</strong><small>{activeModules.length ? activeModules.map(m => m.code).join(', ') : 'Padrão do segmento'}</small></article>
-        <article><span>Falhas recentes</span><strong>{dossierLoading ? '…' : health.recentErrorCount}</strong><small>{storeEvents.length} evento(s) no recorte</small></article>
+      <div className="ops-kpi-strip">
+        <article className="ops-kpi-card is-info">
+          <span>Plano e cobrança</span>
+          <strong>{store.planName || store.planCode || 'Sem plano'}</strong>
+          <small>{store.planCode === 'DEMO' ? 'Demonstração' : store.billingMode === 'complimentary' ? 'Isenta' : `${currency.format(store.billingAmount || 0)}/mês`}</small>
+        </article>
+        <article className={`ops-kpi-card ${onboarding.pending ? 'is-warn' : 'is-ok'}`}>
+          <span>Catálogo e acessos</span>
+          <strong>{store.activeProductCount} ativos</strong>
+          <small>{store.productCount} cadastrados · {store.adminUserCount} acesso(s)</small>
+        </article>
+        <article className="ops-kpi-card is-neutral">
+          <span>Módulos efetivos</span>
+          <strong>{dossierLoading ? '…' : activeModules.length}</strong>
+          <small>{activeModules.length ? activeModules.map(m => m.code).join(', ') : 'Padrão do segmento'}</small>
+        </article>
+        <article className={`ops-kpi-card ${health.recentErrorCount > 0 ? 'is-danger' : 'is-ok'}`}>
+          <span>Falhas recentes</span>
+          <strong>{dossierLoading ? '…' : health.recentErrorCount}</strong>
+          <small>{storeEvents.length} evento(s) no recorte</small>
+        </article>
       </div>
       {onboarding.pending && <p role="status"><strong>Configuração pendente:</strong> {onboarding.reason}.</p>}
       {health.issues.length > 0 && <ul>{health.issues.map(issue => <li key={issue}>{issue}</li>)}</ul>}
-      <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginTop: '10px' }}>
+      <div className="ops-toolbar">
         <Link className="secondary-button compact-button" to="/admin-master/segmentos">Gerenciar módulos e exceções</Link>
         <Link className="secondary-button compact-button" to="/admin-master/pagamentos">Ver pagamentos</Link>
         <Link className="secondary-button compact-button" to="/admin-master/diagnostico">Abrir diagnóstico</Link>
