@@ -27,3 +27,10 @@ test('returns numeric cause codes and known fields without exposing private valu
  const r=await probePaymentsPix(connection,snapshot,async()=>Response.json({error:'bad_request',message:'private@example.invalid',cause:[{code:4006,description:'payer.identification private document 12345678901'},{code:'secret_token'}]},{status:400}),async()=>true);
  assert.deepEqual(r,{result:'provider_rejected',httpStatus:400,category:'other',providerCodes:['bad_request','4006'],fields:['payer.identification']});
 });
+
+test('Mercado Pago 2034 is classified as incompatible participants, including numeric and string cause codes',async()=>{
+ for(const code of [2034,'2034']){
+  const r=await probePaymentsPix(connection,snapshot,async()=>Response.json({error:'bad_request',cause:[{code,description:'redacted'}]},{status:400}),async()=>true);
+  assert.deepEqual(r,{result:'provider_rejected',httpStatus:400,category:'invalid_users_involved',providerCodes:['bad_request','2034'],fields:[]});
+ }
+});
