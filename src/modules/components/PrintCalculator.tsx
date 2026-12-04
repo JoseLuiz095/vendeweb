@@ -1,9 +1,11 @@
 import '../../discovery/catalog-discovery.css';
 import { InfoHint } from '../../components/ui/InfoHint';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Layers3, Printer, Store, TrendingUp, Zap } from 'lucide-react';
+import { Coins, ExternalLink, Layers3, Printer, ShoppingBag, Store, TrendingUp, Zap } from 'lucide-react';
 import PrintImportPanel from './PrintImportPanel';
 import { inventoryCostPerGram, missingQuoteInputs, spoolCostPerGram } from '../../printing/quotePreparation';
+import { itemsForPartner, splitUnitProfit } from '../../printing/partnership';
+import { partnershipApi, type PartnershipData } from '../../printing/partnershipApi';
 import {
   CHANNEL_FEE_PRESETS,
   FILAMENT_PRESETS,
@@ -60,6 +62,7 @@ export default function PrintCalculator({
   initialUnknown = [],
   applyLabel = 'Usar no orçamento',
   initialMaterialId = '',
+  storeId,
   onImportedSource,
   onSnapshotChange,
 }: {
@@ -73,6 +76,7 @@ export default function PrintCalculator({
   onSaveDefaults?: (costs: PrintCosts) => Promise<boolean>;
   onApply: (costs: PrintCosts, finalCents: number, urgent: boolean) => void;
   initialMaterialId?: string;
+  storeId?: string;
   onImportedSource?: (info: { filename: string; plateName: string; source: PrintSource }) => void;
   onSnapshotChange?: (state: PrintCalculatorSnapshot) => void;
 }) {
@@ -123,6 +127,36 @@ export default function PrintCalculator({
   const [selectedFilamentPresetId, setSelectedFilamentPresetId] = useState('');
   const [selectedChannelId, setSelectedChannelId] = useState('');
   const [breakEvenReais, setBreakEvenReais] = useState('45');
+  const [partnership, setPartnership] = useState<PartnershipData>();
+  const [selectedPartnerId, setSelectedPartnerId] = useState('');
+
+  useEffect(() => {
+    if (!storeId) return;
+    let active = true;
+    void partnershipApi
+      .load(storeId)
+      .then((res) => {
+        if (!active) return;
+        setPartnership(res);
+        if (res.settings.enabled && res.partners.length > 0 && !selectedPartnerId) {
+          const first = res.partners.find((p) => p.active) || res.partners[0];
+          setSelectedPartnerId(first.id);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [storeId]);
+
+  const activePartners = useMemo(
+    () => (partnership?.settings.enabled ? partnership.partners.filter((p) => p.active) : []),
+    [partnership],
+  );
+  const partnerItems = useMemo(() => {
+    if (!partnership?.settings.enabled || !selectedPartnerId) return items;
+    return itemsForPartner(items, partnership.owners, selectedPartnerId);
+  }, [items, partnership, selectedPartnerId]);
 
   const change = (key: keyof PrintCosts, value: number, source = 'Informado pelo lojista') => {
     setCosts((c) => ({ ...c, [key]: value }));
@@ -276,24 +310,67 @@ export default function PrintCalculator({
         Custos por unidade. Margem sobre o preço de venda. A urgência depende de aceite da loja.
       </InfoHint>
       <p>Estimativa aproximada por peça. Inclua suportes e purga no peso. Revise antes de usar.</p>
+      {activePartners.length > 0 && (
+        <fieldset className="print-cost-group">
+          <legend>
+            <Printer size={16} aria-hidden="true" /> 1. Impressora e sócio
+          </legend>
+          <div className="p3-preset-chips" role="group" aria-label="Sócio e impressora">
+            {activePartners.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className="p3-preset-chip"
+                aria-pressed={selectedPartnerId === p.id}
+                onClick={() => {
+                  setSelectedPartnerId(p.id);
+                  if (p.printer_watts > 0 || p.machine_cents_hour > 0) {
+                    setCosts((c) => ({
+                      ...c,
+                      ...(p.printer_watts > 0 ? { watts: p.printer_watts } : {}),
+                      ...(p.machine_cents_hour > 0 ? { machine_cents_hour: p.machine_cents_hour } : {}),
+                    }));
+                  }
+                }}
+              >
+                {p.name} · {p.printer_label || 'Impressora'}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
+
       {allowImport && (
-        <details className="print-cost-group">
-          <summary>1. Preencher pelo arquivo do projeto</summary>
-          <label>
-            Peças produzidas na mesa
-            <input
-              type="number"
-              min="1"
-              max="100000"
-              value={units}
-              onChange={(e) => {
-                const n = Number(e.target.value);
-                setUnits(n);
-                if (imported && Number.isInteger(n) && n > 0 && n <= 100000) applyImport(imported.grams, imported.hours, n, imported.label);
-                else setReviewed(false);
-              }}
-            />
-          </label>
+        <fieldset className="print-cost-group">
+          <legend>
+            <Layers3 size={16} aria-hidden="true" /> {activePartners.length > 0 ? '2. Importar projeto' : '1. Importar projeto'}
+          </legend>
+          <div className="p3-row">
+            <a
+              className="secondary-button"
+              href="https://makerworld.com/en"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <ExternalLink size={15} aria-hidden="true" />
+              Abrir MakerWorld
+            </a>
+            <label>
+              Quantidade na mesa
+              <input
+                type="number"
+                min="1"
+                max="100000"
+                value={units}
+                onChange={(e) => {
+                  const n = Number(e.target.value);
+                  setUnits(n);
+                  if (imported && Number.isInteger(n) && n > 0 && n <= 100000) applyImport(imported.grams, imported.hours, n, imported.label);
+                  else setReviewed(false);
+                }}
+              />
+            </label>
+          </div>
           <PrintImportPanel
             onApply={(_, source, plateName) => {
               if (!Number.isInteger(units) || units < 1 || units > 100000) {
@@ -311,18 +388,18 @@ export default function PrintCalculator({
               onImportedSource?.({ filename: source.filename, plateName, source });
             }}
           />
-          <p>Os totais da mesa são divididos pela quantidade acima. Trocar a quantidade refaz o rateio.</p>
-        </details>
+          <p>Baixe o .3mf ou .gcode no MakerWorld e solte aqui. Peso e tempo preenchem sozinhos.</p>
+        </fieldset>
       )}
       <details className="print-cost-group">
-        <summary>2. Calcular o custo pelo rolo ou estoque</summary>
-        {items.length > 0 && (
+        <summary>Avançado: custo pelo rolo ou estoque</summary>
+        {partnerItems.length > 0 && (
           <label>
             Usar custo médio de um filamento
             <select
               defaultValue={initialMaterial?.id || ''}
               onChange={(e) => {
-                const item = items.find((i) => i.id === e.target.value);
+                const item = partnerItems.find((i) => i.id === e.target.value);
                 if (item) {
                   const value = inventoryCostPerGram(item);
                   if (value !== null) {
@@ -333,7 +410,7 @@ export default function PrintCalculator({
               }}
             >
               <option value="">Selecione o material</option>
-              {items
+              {partnerItems
                 .filter((i) => i.active && inventoryCostPerGram(i) !== null)
                 .map((i) => (
                   <option key={i.id} value={i.id}>
@@ -372,9 +449,9 @@ export default function PrintCalculator({
         <p>Em projetos com várias cores, informe o custo médio ponderado ou confira o custo de cada material na preparação do lote.</p>
       </details>
 
-      <details className="print-cost-group p3-presets-box" open={allowImport}>
+      <details className="print-cost-group p3-presets-box">
         <summary>
-          <Zap size={16} aria-hidden="true" /> Atalhos rápidos: impressora, material e canal de venda
+          <Zap size={16} aria-hidden="true" /> Avançado: atalhos de impressora, material e canal
         </summary>
         <div className="p3-preset-section">
           <span className="p3-preset-label">
@@ -579,7 +656,17 @@ export default function PrintCalculator({
         </>
       )}
       <label>
-        Preço final por unidade (R$)
+        <ShoppingBag size={14} aria-hidden="true" /> Acessórios compartilhados por peça (sacola, argola… R$)
+        <input
+          type="number"
+          min="0"
+          step="0.01"
+          value={((costs.packaging_cents ?? 0) / 100).toString()}
+          onChange={(e) => change('packaging_cents', Math.round(Number(e.target.value || 0) * 100), 'Acessórios compartilhados')}
+        />
+      </label>
+      <label>
+        <Coins size={14} aria-hidden="true" /> Preço final por unidade (R$)
         <input
           type="number"
           min="0"
@@ -651,6 +738,22 @@ export default function PrintCalculator({
               ` (${(visualInsights.profit.marginBps / 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}% da venda)`}
             . Depende dos custos informados; não comprova lucro real.
           </p>
+          {activePartners.length > 0 && partnership && (
+            <p aria-label="Divisão do lucro por peça">
+              Divisão do lucro:{' '}
+              {(() => {
+                const split = splitUnitProfit(
+                  visualInsights.profit.profitCents,
+                  activePartners,
+                  partnership.settings.company_reserve_bps,
+                );
+                return [
+                  `Empresa ${moduleMoney(split.reserveCents)}`,
+                  ...split.partners.map((p) => `${p.name} ${moduleMoney(p.cents)}`),
+                ].join(' · ');
+              })()}
+            </p>
+          )}
 
           <details className="p3-batch-details">
             <summary>Simular lote (1 a 25 peças) e ponto de equilíbrio</summary>

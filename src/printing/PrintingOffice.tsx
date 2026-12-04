@@ -500,6 +500,7 @@ export default function PrintingOffice({
                 <PrintCalculator
                   applyLabel="Conferir preço sugerido"
                   key={`${settings.id}:${initialMaterialId}`}
+                  storeId={settings.id}
                   allowImport
                   items={office.snapshot.items}
                   initialMaterialId={initialMaterialId}
