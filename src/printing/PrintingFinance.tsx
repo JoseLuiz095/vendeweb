@@ -9,6 +9,7 @@ import { currency } from '../utils/format';
 import { officeFinance, plannedJobMargin } from './officeModel';
 import type { PrintJob } from '../modules/printing3d';
 import PrintingDialog from './PrintingDialog';
+import PartnershipDrePanel from './PartnershipDrePanel';
 
 export default function PrintingFinance({ jobs }: { jobs: PrintJob[] | undefined }) {
   const { settings, planUsage } = useStore();
@@ -139,6 +140,7 @@ export default function PrintingFinance({ jobs }: { jobs: PrintJob[] | undefined
           Documentos e análise detalhada
         </Link>
       </div>
+      <PartnershipDrePanel storeId={settings.id} month={month} entries={entries} />
       {error && (
         <p role="alert" className="p3-error">
           {error}

@@ -8,6 +8,7 @@ import { planPrintMaterials } from '../modules/printPlanning';
 import { currency } from '../utils/format';
 import PrintingDialog from './PrintingDialog';
 import PrintMaterialPlanning from '../modules/components/PrintMaterialPlanning';
+import PrintingPartnership from './PrintingPartnership';
 
 export default function PrintingMaterials({
   store,
@@ -239,6 +240,7 @@ export default function PrintingMaterials({
           </form>
         </PrintingDialog>
       )}
+      <PrintingPartnership storeId={store} items={data.items} />
     </>
   );
 }
