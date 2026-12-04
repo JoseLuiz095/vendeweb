@@ -1,0 +1,277 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { registerHooks } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { deflateRawSync } from 'node:zlib';
+
+// Resolve TypeScript extensionless imports and fall back to node:zlib if `three` is not installed offline.
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier === 'three/examples/jsm/libs/fflate.module.js') {
+      try {
+        return nextResolve(specifier, context);
+      } catch {
+        return {
+          shortCircuit: true,
+          url: 'data:text/javascript,import{inflateRawSync}from"node:zlib";export const inflateSync=(u)=>new Uint8Array(inflateRawSync(u));export const unzlibSync=inflateSync;',
+        };
+      }
+    }
+    if (
+      (specifier.startsWith('./') || specifier.startsWith('../')) &&
+      !/\.[a-z0-9]+$/i.test(specifier) &&
+      context.parentURL?.startsWith('file:')
+    ) {
+      const base = path.dirname(fileURLToPath(context.parentURL));
+      for (const ext of ['.ts', '.tsx', '.js', '.mjs']) {
+        const candidate = path.resolve(base, specifier + ext);
+        if (existsSync(candidate)) {
+          return { shortCircuit: true, url: pathToFileURL(candidate).href };
+        }
+      }
+    }
+    return nextResolve(specifier, context);
+  },
+});
+
+const { parse3mfModelMetadata, inspect3mfProject } = await import('../src/modules/printImport.ts');
+const { assessModelLicense, buildAttributionText, evaluateExternalCompliance } = await import(
+  '../src/printing/licenseCompliance.ts'
+);
+const { costCompositionSlices, calculateBatchMetrics, calculateBreakEvenUnits, draftProductDescription } =
+  await import('../src/printing/printPresets.ts');
+
+function crc32(bytes) {
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) {
+    c ^= bytes[i];
+    for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (c & 1 ? 0xedb88320 : 0);
+  }
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function buildZip(entries) {
+  const chunks = [];
+  const cds = [];
+  let offset = 0;
+  for (const { name, data, compress = false } of entries) {
+    const raw = typeof data === 'string' ? Buffer.from(data, 'utf8') : Buffer.from(data);
+    const body = compress ? deflateRawSync(raw) : raw;
+    const method = compress ? 8 : 0;
+    const crc = crc32(raw);
+    const nameBuf = Buffer.from(name, 'utf8');
+
+    const lfh = Buffer.alloc(30);
+    lfh.writeUInt32LE(0x04034b50, 0);
+    lfh.writeUInt16LE(20, 4);
+    lfh.writeUInt16LE(method, 8);
+    lfh.writeUInt32LE(crc, 14);
+    lfh.writeUInt32LE(body.length, 18);
+    lfh.writeUInt32LE(raw.length, 22);
+    lfh.writeUInt16LE(nameBuf.length, 26);
+    chunks.push(lfh, nameBuf, body);
+
+    const cdh = Buffer.alloc(46);
+    cdh.writeUInt32LE(0x02014b50, 0);
+    cdh.writeUInt16LE(20, 4);
+    cdh.writeUInt16LE(20, 6);
+    cdh.writeUInt16LE(method, 10);
+    cdh.writeUInt32LE(crc, 16);
+    cdh.writeUInt32LE(body.length, 20);
+    cdh.writeUInt32LE(raw.length, 24);
+    cdh.writeUInt16LE(nameBuf.length, 28);
+    cdh.writeUInt32LE(offset, 42);
+    cds.push(cdh, nameBuf);
+    offset += lfh.length + nameBuf.length + body.length;
+  }
+  const cdBuf = Buffer.concat(cds);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(entries.length, 8);
+  eocd.writeUInt16LE(entries.length, 10);
+  eocd.writeUInt32LE(cdBuf.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+  return Buffer.concat([...chunks, cdBuf, eocd]);
+}
+
+function makeFakeFile(name, bytes) {
+  return {
+    name,
+    size: bytes.length,
+    async arrayBuffer() {
+      return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+    },
+  };
+}
+
+const VALID_PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00]);
+
+const SAMPLE_MODEL_XML = `<?xml version="1.0" encoding="UTF-8"?>
+<model unit="millimeter" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
+  <metadata name="Title">Suporte Articulado</metadata>
+  <metadata name="Designer">MakerStudioBR</metadata>
+  <metadata name="License">CC BY 4.0</metadata>
+  <metadata name="Origin">MakerWorld</metadata>
+  <metadata name="DesignModelId">482910</metadata>
+  <metadata name="ProfileTitle">Perfil 0.2mm PLA</metadata>
+  <metadata name="Application">BambuStudio-01.10.01</metadata>
+</model>`;
+
+const SAMPLE_SLICE_XML = `<?xml version="1.0" encoding="UTF-8"?>
+<config>
+  <plate>
+    <metadata key="index" value="1"/>
+    <metadata key="prediction" value="5400"/>
+    <metadata key="weight" value="42.5"/>
+    <metadata key="printer_model_id" value="Bambu Lab A1"/>
+    <filament id="1" type="PLA" color="#4e51ad" used_g="42.5"/>
+  </plate>
+</config>`;
+
+test('parse3mfModelMetadata extracts MakerWorld fields and rejects XML entities', () => {
+  const meta = parse3mfModelMetadata(SAMPLE_MODEL_XML);
+  assert.equal(meta.title, 'Suporte Articulado');
+  assert.equal(meta.designer, 'MakerStudioBR');
+  assert.equal(meta.license, 'CC BY 4.0');
+  assert.equal(meta.makerWorldUrl, 'https://makerworld.com/models/482910');
+  assert.throws(() => parse3mfModelMetadata('<!DOCTYPE x><model/>'), /Metadados XML inválidos/);
+});
+
+test('inspect3mfProject handles sliced 3MF with PNG preview, unsliced 3MF, and invalid PNG signature', async () => {
+  const slicedZip = buildZip([
+    { name: '3D/3dmodel.model', data: SAMPLE_MODEL_XML, compress: true },
+    { name: 'Metadata/slice_info.config', data: SAMPLE_SLICE_XML, compress: true },
+    { name: 'Metadata/plate_1.png', data: VALID_PNG, compress: false },
+  ]);
+  const sliced = await inspect3mfProject(makeFakeFile('suporte.3mf', slicedZip));
+  assert.equal(sliced.sliced, true);
+  assert.equal(sliced.plates.length, 1);
+  assert.equal(sliced.plates[0].hours, 1.5);
+  assert.equal(sliced.plates[0].grams, 42.5);
+  assert.equal(sliced.metadata?.makerWorldUrl, 'https://makerworld.com/models/482910');
+  assert.equal(sliced.previewPlateId, '1');
+  assert.deepEqual(sliced.previewPng, VALID_PNG);
+
+  const unslicedZip = buildZip([
+    { name: '3D/3dmodel.model', data: SAMPLE_MODEL_XML, compress: false },
+    { name: 'Metadata/plate_1.png', data: Buffer.from('NOT_A_PNG_BYTES'), compress: false },
+  ]);
+  const unsliced = await inspect3mfProject(makeFakeFile('bruto.3mf', unslicedZip));
+  assert.equal(unsliced.sliced, false);
+  assert.equal(unsliced.plates.length, 0);
+  assert.equal(unsliced.previewPng, null);
+  assert.equal(unsliced.metadata?.title, 'Suporte Articulado');
+});
+
+test('assessModelLicense classifies risk tiers and buildAttributionText formats credit', () => {
+  const cc0 = assessModelLicense('CC0 Public Domain');
+  assert.equal(cc0.level, 'allowed_public_domain');
+  assert.equal(cc0.tone, 'green');
+  assert.equal(cc0.requiresAttribution, false);
+
+  const ccBy = assessModelLicense('CC BY-SA 4.0');
+  assert.equal(ccBy.level, 'allowed_with_attribution');
+  assert.equal(ccBy.requiresAttribution, true);
+
+  const sdfl = assessModelLicense('MakerWorld Standard Digital File License');
+  assert.equal(sdfl.level, 'requires_commercial_membership');
+  assert.equal(sdfl.tone, 'amber');
+  assert.equal(sdfl.requiresPaidMembershipProof, true);
+
+  const nc = assessModelLicense('CC BY-NC-SA 4.0');
+  assert.equal(nc.level, 'non_commercial_prohibited');
+  assert.equal(nc.tone, 'red');
+  assert.equal(nc.suggestedPermission, 'prohibited');
+
+  const unk = assessModelLicense('');
+  assert.equal(unk.level, 'unknown');
+  assert.equal(unk.tone, 'muted');
+
+  const credit = buildAttributionText({
+    author: 'MakerStudioBR',
+    licenseName: 'CC BY 4.0',
+    sourceUrl: 'https://makerworld.com/models/482910',
+  });
+  assert.match(credit, /MakerStudioBR/);
+  assert.match(credit, /CC BY 4\.0/);
+  assert.match(credit, /https:\/\/makerworld\.com\/models\/482910/);
+});
+
+test('evaluateExternalCompliance enforces 5-point Anti-Copyright Shield before publish', () => {
+  const futureDate = '2099-12-31';
+  const base = {
+    source_url: 'https://makerworld.com/models/482910-suporte',
+    author: 'MakerStudioBR',
+    license_name: 'CC BY 4.0',
+    permission: 'confirmed',
+    evidence_url: 'https://makerworld.com/models/482910-suporte#license',
+    attribution: 'Modelo 3D criado por MakerStudioBR sob licença CC BY 4.0.',
+    own_images: true,
+    price_reviewed: true,
+    next_review_on: futureDate,
+  };
+
+  const blockedWithoutPhoto = evaluateExternalCompliance(base, false);
+  assert.equal(blockedWithoutPhoto.readyToPublish, false);
+  assert.equal(blockedWithoutPhoto.completedCount, 4);
+
+  const blockedUnconfirmed = evaluateExternalCompliance({ ...base, permission: 'unknown' }, true);
+  assert.equal(blockedUnconfirmed.readyToPublish, false);
+
+  const ready = evaluateExternalCompliance(base, true);
+  assert.equal(ready.readyToPublish, true);
+  assert.equal(ready.completedCount, 5);
+  assert.equal(ready.expiredReview, false);
+});
+
+test('printPresets computes cost composition, batch table, break-even, and leak-free customer copy', () => {
+  const costs = {
+    grams: 100,
+    cents_per_gram: 12,
+    hours: 2,
+    machine_cents_hour: 300,
+    energy_cents_kwh: 90,
+    watts: 150,
+    labor_cents: 500,
+    finishing_cents: 200,
+    packaging_cents: 150,
+    other_cents: 0,
+    loss_bps: 1000,
+    payment_fee_bps: 500,
+    tax_bps: 0,
+    fixed_fee_cents: 0,
+    margin_bps: 4000,
+  };
+
+  const profitSlices = costCompositionSlices(costs, 6500);
+  assert.equal(profitSlices.length, 5);
+  assert.ok(profitSlices.find((s) => s.id === 'profit').cents > 0);
+
+  const lossSlices = costCompositionSlices(costs, 1500);
+  const lossSlice = lossSlices.find((s) => s.id === 'profit');
+  assert.ok(lossSlice.cents < 0);
+  assert.equal(lossSlice.percent, 0);
+  assert.match(lossSlice.label, /Prejuízo/);
+
+  const batch = calculateBatchMetrics(costs, 6500);
+  assert.equal(batch.rows.length, 4);
+  assert.equal(batch.rows[1].quantity, 5);
+  assert.equal(batch.rows[1].gramsTotal, 500);
+  assert.ok(batch.profitPerHourCents > 0);
+
+  assert.equal(calculateBreakEvenUnits(2500, 10000), 4);
+  assert.equal(calculateBreakEvenUnits(0, 10000), null);
+
+  const desc = draftProductDescription({
+    name: 'Organizador de Mesa',
+    material: 'PLA Fosco',
+    hours: 3,
+    madeToOrder: true,
+    productionDays: 4,
+  });
+  assert.match(desc, /Organizador de Mesa/);
+  assert.match(desc, /PLA Fosco/);
+  assert.doesNotMatch(desc, /R\$|custo|margem|lucro|filamento_cents/i);
+});

@@ -3,7 +3,30 @@ import { inflateSync } from 'three/examples/jsm/libs/fflate.module.js';
 export type ImportedFilament = { slot: string; type: string; color: string; grams: number | null };
 export type ImportedPlate = { id: string; name: string; hours: number | null; grams: number | null; printer: string; filaments: ImportedFilament[] };
 export type PrintImport = { filename: string; sha256: string; format: '3mf' | 'gcode'; plates: ImportedPlate[] };
-const MAX_FILE = 25 * 1024 * 1024, MAX_META = 2 * 1024 * 1024, MAX_GRAMS = 1_000_000;
+export type Project3mfMetadata = {
+  title: string;
+  designer: string;
+  license: string;
+  copyright: string;
+  description: string;
+  origin: string;
+  designModelId: string;
+  makerWorldUrl: string | null;
+  profileTitle: string;
+  application: string;
+};
+export type Inspected3mfProject = {
+  filename: string;
+  sha256: string;
+  format: '3mf' | 'gcode';
+  metadata: Project3mfMetadata | null;
+  plates: ImportedPlate[];
+  sliced: boolean;
+  previewPng: Uint8Array | null;
+  previewPlateId: string | null;
+};
+
+const MAX_FILE = 25 * 1024 * 1024, MAX_META = 2 * 1024 * 1024, MAX_MODEL_XML = 4 * 1024 * 1024, MAX_GRAMS = 1_000_000;
 const decoder = new TextDecoder();
 const positive = (value: string | undefined, limit = 1_000_000): number | null => {
   if (value === undefined || value.trim() === '') return null;
@@ -32,12 +55,58 @@ export function parseSliceInfo(xml: string): ImportedPlate[] {
   return plates;
 }
 
+const stripHtml = (value: string) => value
+  .replace(/<!--[\s\S]*?-->/g, ' ')
+  .replace(/<br\s*\/?>/gi, '\n')
+  .replace(/<\/(p|div|li|h[1-6])>/gi, '\n')
+  .replace(/<[^>]+>/g, ' ')
+  .replace(/[ \t]+\n/g, '\n')
+  .replace(/\n{3,}/g, '\n\n')
+  .replace(/[ \t]{2,}/g, ' ')
+  .trim();
+
+export function parse3mfModelMetadata(xml: string): Project3mfMetadata {
+  if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new Error('Metadados XML inválidos.');
+  const resourcesIdx = xml.search(/<resources\b/i);
+  const head = (resourcesIdx >= 0 ? xml.slice(0, resourcesIdx) : xml).slice(0, 65_536);
+  const map: Record<string, string> = {};
+  for (const m of head.matchAll(/<metadata\b([^>]*)>([\s\S]*?)<\/metadata>/gi)) {
+    const a = attrs(m[1]);
+    const key = (a.name || a.key || '').trim().toLowerCase();
+    if (key && !(key in map)) map[key] = decode(m[2]).trim();
+  }
+  const rawDescription = map.description || '';
+  const description = stripHtml(rawDescription).slice(0, 1900);
+  const origin = (map.origin || '').slice(0, 500);
+  const designModelId = (map.designmodelid || '').trim().slice(0, 120);
+  const originMatch = /https:\/\/makerworld\.com\/(?:[a-z]{2}\/)?models\/(\d+)/i.exec(origin);
+  const makerWorldUrl = originMatch
+    ? `https://makerworld.com/models/${originMatch[1]}`
+    : /^\d+$/.test(designModelId)
+      ? `https://makerworld.com/models/${designModelId}`
+      : null;
+
+  return {
+    title: (map.title || '').slice(0, 200),
+    designer: (map.designer || map.author || map.creator || '').slice(0, 200),
+    license: (map.license || '').slice(0, 300),
+    copyright: (map.copyright || '').slice(0, 300),
+    description,
+    origin,
+    designModelId,
+    makerWorldUrl,
+    profileTitle: (map.profiletitle || '').slice(0, 200),
+    application: (map.application || '').slice(0, 200),
+  };
+}
+
 function crc32(bytes: Uint8Array) {
   let crc = -1; for (const b of bytes) { crc ^= b; for (let i=0;i<8;i++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1)); } return (crc ^ -1) >>> 0;
 }
 
-// Read just slice_info.config. Bounded output prevents ZIP bombs, including forged sizes.
-export function sliceInfoFromZip(bytes: Uint8Array): string {
+type ZipTargetSpec = { maxSize: number; optional?: boolean };
+
+function readZipEntries(bytes: Uint8Array, matchTarget: (name: string) => ZipTargetSpec | null): Map<string, Uint8Array> {
   if(bytes.length<22 || bytes.length>MAX_FILE)throw new Error('Arquivo ZIP/3MF inválido.');
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let end = bytes.length - 22;
@@ -46,22 +115,49 @@ export function sliceInfoFromZip(bytes: Uint8Array): string {
   if (end+22+v.getUint16(end+20,true)!==bytes.length || v.getUint16(end+8,true)!==v.getUint16(end+10,true)) throw new Error('Diretório 3MF inválido.');
   const count=v.getUint16(end+10,true), centralSize=v.getUint32(end+12,true), centralStart=v.getUint32(end+16,true), centralEnd=centralStart+centralSize; let offset=centralStart;
   if (count > 4096 || !count || offset+centralSize > end) throw new Error('Estrutura 3MF não suportada.');
-  let found: Uint8Array | undefined;
+  const entries = new Map<string, Uint8Array>();
   for (let i=0;i<count;i++) {
     if (offset+46>centralEnd || v.getUint32(offset,true)!==0x02014b50) throw new Error('Diretório 3MF inválido.');
     const flags=v.getUint16(offset+8,true), method=v.getUint16(offset+10,true), crc=v.getUint32(offset+16,true), compressed=v.getUint32(offset+20,true), size=v.getUint32(offset+24,true);
     const length=v.getUint16(offset+28,true), extra=v.getUint16(offset+30,true), comment=v.getUint16(offset+32,true), local=v.getUint32(offset+42,true);
     if (offset+46+length+extra+comment>centralEnd) throw new Error('Diretório 3MF truncado.');
     const name=decoder.decode(bytes.subarray(offset+46,offset+46+length)); offset+=46+length+extra+comment;
-    if (name !== 'Metadata/slice_info.config') continue;
-    if (found || flags & 1 || ![0,8].includes(method) || size>MAX_META || compressed>MAX_META || !size || size>Math.max(1024,compressed*200)) throw new Error('Metadados 3MF excedem os limites de leitura segura.');
-    if (local+30>bytes.length || v.getUint32(local,true)!==0x04034b50) throw new Error('Entrada 3MF inválida.');
+    const spec = matchTarget(name);
+    if (!spec) continue;
+    if (entries.has(name) || flags & 1 || ![0,8].includes(method) || size>spec.maxSize || compressed>spec.maxSize || !size || size>Math.max(1024,compressed*200)) {
+      if (spec.optional) continue;
+      throw new Error('Metadados 3MF excedem os limites de leitura segura.');
+    }
+    if (local+30>bytes.length || v.getUint32(local,true)!==0x04034b50) {
+      if (spec.optional) continue;
+      throw new Error('Entrada 3MF inválida.');
+    }
     const start=local+30+v.getUint16(local+26,true)+v.getUint16(local+28,true);
-    if (start+compressed>centralStart) throw new Error('Entrada 3MF truncada.');
+    if (start+compressed>centralStart) {
+      if (spec.optional) continue;
+      throw new Error('Entrada 3MF truncada.');
+    }
     const data=bytes.subarray(start,start+compressed);
-    found=method===0 ? data : inflateSync(data,{out:new Uint8Array(size+1)});
-    if (found.length!==size || crc32(found)!==crc) throw new Error('Metadados 3MF corrompidos.');
+    let extracted: Uint8Array;
+    try {
+      extracted=method===0 ? data : inflateSync(data,{out:new Uint8Array(size+1)});
+    } catch (err) {
+      if (spec.optional) continue;
+      throw err;
+    }
+    if (extracted.length!==size || crc32(extracted)!==crc) {
+      if (spec.optional) continue;
+      throw new Error('Metadados 3MF corrompidos.');
+    }
+    entries.set(name, extracted);
   }
+  return entries;
+}
+
+// Read just slice_info.config. Bounded output prevents ZIP bombs, including forged sizes.
+export function sliceInfoFromZip(bytes: Uint8Array): string {
+  const entries = readZipEntries(bytes, name => name === 'Metadata/slice_info.config' ? { maxSize: MAX_META, optional: false } : null);
+  const found = entries.get('Metadata/slice_info.config');
   if (!found) throw new Error('Este 3MF não contém estimativas de fatiamento. No Bambu Studio, fatie e exporte o arquivo fatiado (.gcode.3mf).');
   return decoder.decode(found);
 }
@@ -105,4 +201,110 @@ export async function importPrintFile(file: File): Promise<PrintImport> {
   const format=/\.3mf$/i.test(file.name)?'3mf':'gcode';
   const plates=format==='3mf' ? parseSliceInfo(sliceInfoFromZip(bytes)) : [parseGcode(decoder.decode(bytes.subarray(0,MAX_META/2))+'\n'+decoder.decode(bytes.subarray(Math.max(MAX_META/2,bytes.length-MAX_META/2))))];
   return {filename:file.name.slice(0,200),sha256,format,plates};
+}
+
+const isPngBytes = (bytes: Uint8Array | undefined): bytes is Uint8Array => {
+  if (!bytes || bytes.length < 8) return false;
+  const magic = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  return magic.every((byte, idx) => bytes[idx] === byte);
+};
+
+export async function inspect3mfProject(file: File): Promise<Inspected3mfProject> {
+  if (!file.size || file.size > MAX_FILE || !/\.(3mf|gcode)$/i.test(file.name)) {
+    throw new Error('Use arquivo .3mf ou .gcode de até 25 MiB.');
+  }
+  const buffer = await file.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+  const sha256 = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', buffer)), b => b.toString(16).padStart(2, '0')).join('');
+  const format = /\.3mf$/i.test(file.name) ? '3mf' : 'gcode';
+
+  if (format === 'gcode') {
+    const plate = parseGcode(
+      decoder.decode(bytes.subarray(0, MAX_META / 2))
+      + '\n'
+      + decoder.decode(bytes.subarray(Math.max(MAX_META / 2, bytes.length - MAX_META / 2)))
+    );
+    return {
+      filename: file.name.slice(0, 200),
+      sha256,
+      format,
+      metadata: null,
+      plates: [plate],
+      sliced: true,
+      previewPng: null,
+      previewPlateId: null,
+    };
+  }
+
+  const entries = readZipEntries(bytes, (name) => {
+    const lower = name.toLowerCase();
+    if (name === 'Metadata/slice_info.config') return { maxSize: MAX_META, optional: false };
+    if (lower === '3d/3dmodel.model') return { maxSize: MAX_MODEL_XML, optional: true };
+    if (/^metadata\/plate_\d+(?:_small)?\.png$/i.test(name)) return { maxSize: MAX_META, optional: true };
+    return null;
+  });
+
+  const sliceBytes = entries.get('Metadata/slice_info.config');
+  const plates = sliceBytes ? parseSliceInfo(decoder.decode(sliceBytes)) : [];
+  const sliced = plates.length > 0;
+
+  let modelEntry: Uint8Array | undefined;
+  for (const [entryName, entryBytes] of entries) {
+    if (entryName.toLowerCase() === '3d/3dmodel.model') {
+      modelEntry = entryBytes;
+      break;
+    }
+  }
+  const metadata = modelEntry ? parse3mfModelMetadata(decoder.decode(modelEntry)) : null;
+
+  const hasUsefulMeta = Boolean(
+    metadata && (metadata.title || metadata.designer || metadata.license || metadata.copyright || metadata.description || metadata.makerWorldUrl || metadata.origin)
+  );
+
+  if (!sliced && !hasUsefulMeta) {
+    throw new Error('Este 3MF não contém metadados de modelo nem estimativas de fatiamento reconhecíveis.');
+  }
+
+  const firstPlateId = plates[0]?.id || '1';
+  const pngCandidates = [
+    `Metadata/plate_${firstPlateId}.png`,
+    'Metadata/plate_1.png',
+    'Metadata/plate_1_small.png',
+  ];
+  let previewPng: Uint8Array | null = null;
+  let previewPlateId: string | null = null;
+
+  for (const candidate of pngCandidates) {
+    const foundKey = [...entries.keys()].find(k => k.toLowerCase() === candidate.toLowerCase());
+    if (foundKey) {
+      const candidateBytes = entries.get(foundKey);
+      if (isPngBytes(candidateBytes)) {
+        previewPng = candidateBytes;
+        const idMatch = /plate_(\d+)/i.exec(foundKey);
+        previewPlateId = idMatch?.[1] || firstPlateId;
+        break;
+      }
+    }
+  }
+  if (!previewPng) {
+    for (const [entryName, entryBytes] of entries) {
+      if (/^metadata\/plate_(\d+)(?:_small)?\.png$/i.test(entryName) && isPngBytes(entryBytes)) {
+        previewPng = entryBytes;
+        const idMatch = /plate_(\d+)/i.exec(entryName);
+        previewPlateId = idMatch?.[1] || firstPlateId;
+        break;
+      }
+    }
+  }
+
+  return {
+    filename: file.name.slice(0, 200),
+    sha256,
+    format,
+    metadata,
+    plates,
+    sliced,
+    previewPng,
+    previewPlateId,
+  };
 }
