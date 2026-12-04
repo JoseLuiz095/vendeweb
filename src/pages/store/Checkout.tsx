@@ -27,7 +27,9 @@ import { loadFulfillmentPreference } from '../../utils/fulfillmentPreference';
 import { PickupPointSelector } from './PickupPointSelector';
 import { pointStock, usePickupAvailability } from './usePickupAvailability';
 import '../../components/checkout/checkout-refinements.css';
+import '../../styles/operational-summary.css';
 import { catalogNavigationLabels } from '../../segments/businessSegments';
+import { buildPresencialPitch, canFastTrackExpressStep, isExpressPickupMode } from '../../utils/presencialFlow';
 
 const initial: CheckoutData = {
   customerName: '', customerPhone: '', customerEmail: '', fulfillment: 'delivery', zipCode: '', street: '', addressNumber: '', complement: '',
@@ -273,6 +275,23 @@ export default function Checkout({ embedded = false }: { embedded?: boolean } = 
   const scheduleRequired = stockSchedulingRequired || partySchedulingRequired || (form.fulfillment === 'pickup' && outsideHours);
   const showScheduleField = scheduleRequired || (settings.allowScheduledOrders && (outsideHours || currentBeforeDeliveryStart || Boolean(form.scheduledFor)));
   const scheduleNoticeVisible = scheduleRequired || outsideHours || currentBeforeDeliveryStart || Boolean(form.scheduledFor);
+  const expressPickup = isExpressPickupMode({
+    identifiedByQr: pickup.identifiedByQr,
+    fulfillment: form.fulfillment,
+    hasSelectedPoint: Boolean(pickup.selectedPoint),
+  });
+  const expressReady = canFastTrackExpressStep({
+    expressMode: expressPickup,
+    customerName: form.customerName,
+    customerPhone: form.customerPhone,
+    scheduleRequired,
+    flexibleTimingRequired,
+    pointInsufficientCount: pointInsufficientItems.length,
+  });
+  const expressPitch = buildPresencialPitch({
+    pointName: pickup.selectedPoint?.name,
+    pixEnabled: settings.pixEnabled && settings.showPixBeforeConfirmation,
+  });
 
   const selectFulfillment = (fulfillment: CheckoutData['fulfillment']) => {
     setFulfillmentChosen(true);
@@ -515,6 +534,19 @@ export default function Checkout({ embedded = false }: { embedded?: boolean } = 
         {submitError && <div className="checkout-inline-error" role="alert" tabIndex={-1}><AlertCircle size={19}/><div><strong>Não foi possível finalizar ainda</strong><span>{submitError}</span></div></div>}
 
         <div className="checkout-step" hidden={step !== 0}>
+        {expressPickup && (
+          <div className="ops-summary-banner" role="status">
+            <strong>{expressPitch.headline}</strong>
+            <span>{expressPitch.subline}</span>
+            {expressReady && (
+              <div style={{ marginTop: '6px' }}>
+                <button type="button" className="primary-button compact-button" onClick={() => changeStep(1)}>
+                  Ir direto para o {settings.pixEnabled && settings.showPixBeforeConfirmation ? 'Pix' : 'pagamento'} · {currency.format(total)}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
         <section className="checkout-card"><div className="checkout-card__title"><Truck size={20}/><div><strong>Como quer receber?</strong><span>{settings.deliveryEnabled && settings.pickupEnabled ? 'Escolha entrega ou retirada.' : settings.deliveryEnabled ? 'Receba no endereço informado.' : settings.pickupEnabled ? 'Escolha onde retirar seu pedido.' : 'Consulte a loja sobre as opções disponíveis.'}</span></div></div><div className="fulfillment-options">{settings.deliveryEnabled && <button type="button" aria-pressed={(!embedded || fulfillmentChosen) && form.fulfillment === 'delivery'} className={(!embedded || fulfillmentChosen) && form.fulfillment === 'delivery' ? 'selected' : ''} onClick={() => selectFulfillment('delivery')}><Truck size={20}/><span><strong>Delivery</strong><small>Receber no endereço</small></span></button>}{settings.pickupEnabled && <button type="button" aria-pressed={(!embedded || fulfillmentChosen) && form.fulfillment === 'pickup'} className={(!embedded || fulfillmentChosen) && form.fulfillment === 'pickup' ? 'selected' : ''} onClick={() => selectFulfillment('pickup')}><Store size={20}/><span><strong>Retirada</strong><small>Buscar na loja</small></span></button>}</div>
            {(!embedded || fulfillmentChosen) && form.fulfillment === 'delivery' && <><div className="checkout-location-action"><div><strong>Preencher com minha localização</strong><small>Opcional. Usaremos sua localização uma única vez para sugerir o endereço; número e área continuam sob sua conferência.</small></div><button type="button" className="secondary-button" onClick={() => void useCurrentLocation()} disabled={locationLoading}>{locationLoading ? <LoaderCircle className="spin" size={16}/> : <LocateFixed size={16}/>}Usar localização</button></div>{locationHint && <div className="checkout-location-hint" role="status"><MapPin size={16}/><span>{locationHint} <small>Dados de endereço sugeridos por <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>.</small></span></div>}<div className="form-grid address-grid"><label>CEP<div className="field-with-button"><input inputMode="numeric" autoComplete="postal-code" value={form.zipCode} onChange={(event) => update('zipCode', event.target.value)} placeholder="00000-000"/><button type="button" onClick={() => void searchCep()} disabled={cepLoading}>{cepLoading ? <LoaderCircle className="spin" size={16}/> : <MapPin size={16}/>}Buscar</button></div></label><label>Bairro / área<select required value={form.deliveryZoneId} onChange={(event) => { const zone = deliveryZones.find((item) => item.id === event.target.value); setForm((current) => ({ ...current, deliveryZoneId: zone?.id || '', neighborhood: zone?.name || '', deliveryFee: zone?.fee || 0, deliveryCity: zone?.city || current.deliveryCity, deliveryState: zone?.state || current.deliveryState })); }}><option value="">Selecione</option>{deliveryZones.filter((zone) => zone.active).map((zone) => <option key={zone.id} value={zone.id}>{zone.name} · {zone.fee === 0 ? 'Grátis' : currency.format(zone.fee)}</option>)}</select></label><label className="full">Rua<input required autoComplete="address-line1" value={form.street} onChange={(event) => update('street', event.target.value)}/></label><label>Número<input required value={form.addressNumber} onChange={(event) => update('addressNumber', event.target.value)}/></label><details className="checkout-extra-fields checkout-address-extra"><summary>Complemento e referência <small>opcionais</small></summary><div className="form-grid"><label>Complemento<input value={form.complement} onChange={(event) => update('complement', event.target.value)}/></label><label>Ponto de referência<input value={form.referencePoint} onChange={(event) => update('referencePoint', event.target.value)}/></label></div></details></div></>}
           {(!embedded || fulfillmentChosen) && form.fulfillment === 'pickup' && <PickupPointSelector showChange points={pickup.points} value={pickup.pickupLocationId} onChange={(id) => { pickup.setPickupLocationId(id); update('pickupLocationId', id); if (searchParams.has('ponto')) { const params = new URLSearchParams(searchParams); params.delete('ponto'); setSearchParams(params, { replace: true }); } }} loading={pickup.pointsLoading} error={pickup.pointsError} invalidQr={pickup.invalidQr} identifiedByQr={pickup.identifiedByQr}/>}
@@ -531,7 +563,7 @@ export default function Checkout({ embedded = false }: { embedded?: boolean } = 
         </div>
         <div className="checkout-step" hidden={step !== 1}>
         {(!embedded || fulfillmentChosen) && <>
-        <section className="checkout-card"><div className="checkout-card__title"><CreditCard size={20}/><div><strong>Pagamento</strong><span>Escolha como deseja pagar.</span></div></div><div className="payment-options" role="group" aria-label="Forma de pagamento">{enabledPayments.map((method) => <button type="button" key={method} aria-pressed={form.paymentMethod === method} className={form.paymentMethod === method ? 'selected' : ''} onClick={() => update('paymentMethod', method)}>{method === 'pix' ? <QrCode size={20}/> : method === 'cash' ? <Banknote size={20}/> : <CreditCard size={20}/>}<span><strong>{method === 'pix' ? 'PIX' : method === 'cash' ? 'Dinheiro' : method === 'card' ? (form.fulfillment === 'delivery' ? 'Cartão na entrega' : 'Cartão na retirada') : 'Confirmar com a loja'}</strong><small>{method === 'pix' ? 'Dados para pagar na confirmação' : method === 'cash' ? 'Informe se precisa de troco' : method === 'card' ? 'Pagamento presencial com a loja' : 'Combine o pagamento no atendimento'}</small></span>{form.paymentMethod === method && <CheckCircle2 size={17} className="payment-option-check" aria-hidden="true"/>}</button>)}</div>
+        <section className="checkout-card"><div className="checkout-card__title"><CreditCard size={20}/><div><strong>Pagamento</strong><span>Escolha como deseja pagar.</span></div></div><div className="payment-options" role="group" aria-label="Forma de pagamento">{enabledPayments.map((method) => <button type="button" key={method} aria-pressed={form.paymentMethod === method} className={form.paymentMethod === method ? 'selected' : ''} onClick={() => update('paymentMethod', method)}>{method === 'pix' ? <QrCode size={20}/> : method === 'cash' ? <Banknote size={20}/> : <CreditCard size={20}/>}<span><strong>{method === 'pix' ? 'PIX' : method === 'cash' ? 'Dinheiro' : method === 'card' ? (form.fulfillment === 'delivery' ? 'Cartão na entrega' : 'Cartão na retirada') : 'Confirmar com a loja'}</strong><small>{method === 'pix' ? (expressPickup ? 'Valor exato pronto — sem digitar chave nem valor' : 'Dados para pagar na confirmação') : method === 'cash' ? 'Informe se precisa de troco' : method === 'card' ? 'Pagamento presencial com a loja' : 'Combine o pagamento no atendimento'}</small></span>{form.paymentMethod === method && <CheckCircle2 size={17} className="payment-option-check" aria-hidden="true"/>}</button>)}</div>
           {form.paymentMethod === 'card' && <div className="cash-change-box"><strong>Cartão por aproximação (NFC)</strong><small>A cobrança será feita presencialmente pela loja. O WhatsApp fica disponível para confirmar o atendimento e eventuais orientações.</small></div>}
           {form.paymentMethod === 'cash' && <div className="cash-change-box"><label className="switch-row"><span><strong>Precisa de troco?</strong><small>Informe o valor que será entregue.</small></span><input type="checkbox" checked={form.needsChange} onChange={(event) => { update('needsChange', event.target.checked); if (!event.target.checked) update('changeFor', null); }}/></label>{form.needsChange && <label>Troco para<input type="number" min="0" step="0.01" value={form.changeFor ?? ''} onChange={(event) => update('changeFor', event.target.value ? Number(event.target.value) : null)} placeholder="Ex.: 100,00"/></label>}{form.needsChange && form.changeFor != null && changeAmount > 0 && <div className="change-result"><span>Troco calculado</span><strong>{currency.format(changeAmount)}</strong></div>}</div>}
         </section>

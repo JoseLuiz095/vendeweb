@@ -98,28 +98,24 @@ export default function CommercialExpansion() {
         </div>
         <Rocket size={22} />
       </div>
-      <div className="master-indicator-cards">
-        <article><span>Total de lojas</span><strong>{overview.totalStores}</strong></article>
-        <article><span>Em demonstração</span><strong>{overview.trialStores}</strong></article>
-        <article><span>Clientes pagantes</span><strong>{overview.payingStores}</strong></article>
-        <article><span>MRR atual</span><strong>{currency.format(overview.mrr)}</strong></article>
+      <div className="ops-kpi-strip">
+        <article className="ops-kpi-card is-neutral"><span>Total de lojas</span><strong>{overview.totalStores}</strong></article>
+        <article className="ops-kpi-card is-info"><span>Em demonstração</span><strong>{overview.trialStores}</strong></article>
+        <article className="ops-kpi-card is-ok"><span>Clientes pagantes</span><strong>{overview.payingStores}</strong></article>
+        <article className="ops-kpi-card is-ok"><span>MRR atual</span><strong>{currency.format(overview.mrr)}</strong></article>
       </div>
-      <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginTop: '12px' }}>
+      <div className="ops-toolbar">
         <Link className="primary-button compact-button" to="/admin-master/demonstracao">Provisionar / gerir demos</Link>
         <Link className="secondary-button compact-button" to="/admin-master/solicitacoes">Solicitações de cadastro</Link>
         <Link className="secondary-button compact-button" to="/admin-master/planos">Planos e preços</Link>
       </div>
     </section>
 
-    <section className="admin-card" aria-labelledby="expansion-models-title">
-      <div className="admin-card__header">
-        <div>
-          <span className="eyebrow">MODELOS DE NEGÓCIO PRONTOS</span>
-          <h2 id="expansion-models-title">Catálogo e rotina inicial dos 11 ramos</h2>
-        </div>
-        <Layers size={22} />
-      </div>
-      <div className="master-indicators-table-wrap">
+    <details className="admin-card ops-disclosure" open>
+      <summary>
+        <span><Layers size={16} aria-hidden="true" /> Modelos de negócio prontos ({BUSINESS_SEGMENTS.length} ramos)</span>
+      </summary>
+      <div className="ops-table-responsive">
         <table className="master-indicators-table">
           <thead>
             <tr>
@@ -144,7 +140,7 @@ export default function CommercialExpansion() {
                   <th scope="row">{segment.label}</th>
                   <td>{categories.join(', ')}</td>
                   <td>{getSegmentPlaybook(segment.id).dailyFocusTitle}</td>
-                  <td>{trial} demo · {paying} pagantes ({conv}%)</td>
+                  <td><span className={`ops-pill ${paying > 0 ? 'is-ok' : 'is-neutral'}`}>{trial} demo · {paying} pag. ({conv}%)</span></td>
                   <td>
                     <button type="button" className="secondary-button compact-button" onClick={() => copyLink(signupUrl, `Link ${segment.label}`)}>
                       <Copy size={14} />Copiar link
@@ -156,7 +152,7 @@ export default function CommercialExpansion() {
           </tbody>
         </table>
       </div>
-    </section>
+    </details>
 
     <section className="admin-card" aria-labelledby="expansion-campaigns-title">
       <div className="admin-card__header">
@@ -166,9 +162,9 @@ export default function CommercialExpansion() {
         </div>
         <Megaphone size={22} />
       </div>
-      <div className="master-indicator-cards">
+      <div className="ops-kpi-strip">
         {plans.filter((plan) => plan.active).map((plan) => (
-          <article key={plan.id}>
+          <article key={plan.id} className="ops-kpi-card is-info">
             <span>{plan.name} ({plan.code})</span>
             <strong>{storesByPlan.get(plan.code) || 0} loja(s)</strong>
             <small>{plan.code === 'DEMO' ? `${settings.demoDurationDays} dias grátis` : `${currency.format(plan.monthlyPrice || 0)}/mês`}</small>
@@ -176,7 +172,7 @@ export default function CommercialExpansion() {
         ))}
       </div>
 
-      <div className="form-grid" style={{ marginTop: '14px' }}>
+      <div className="form-grid">
         <label>
           Segmento de destino
           <select value={utmSegment} onChange={(event) => setUtmSegment(event.target.value as BusinessSegment)}>

@@ -21,36 +21,41 @@ export function SegmentDailyFocus({
     <section className="admin-card segment-daily-focus" aria-labelledby="segment-daily-focus-title">
       <div className="admin-card__header">
         <div>
-          <span className="eyebrow">PAINEL INTELIGENTE · {segment.label.toUpperCase()}</span>
+          <span className="eyebrow">RESUMO OPERACIONAL · {segment.label.toUpperCase()}</span>
           <h2 id="segment-daily-focus-title">Foco do dia · {segment.label}</h2>
           <p>{playbook.dailyFocusTitle}</p>
         </div>
         <Sparkles size={20} aria-hidden="true" />
       </div>
 
-      <p style={{ margin: '0 0 12px' }}>
-        <strong>Resumo rápido:</strong> {pendingOrders} em andamento · {scheduledToday} agendado(s) hoje · {lowStockCount} alerta(s) de estoque.
-      </p>
+      <div className="ops-pill-row" aria-label="Resumo de hoje">
+        <span className={`ops-pill ${pendingOrders > 0 ? 'is-info' : 'is-neutral'}`}>
+          {pendingOrders} em andamento
+        </span>
+        <span className={`ops-pill ${scheduledToday > 0 ? 'is-info' : 'is-neutral'}`}>
+          {scheduledToday} agendado(s) hoje
+        </span>
+        <span className={`ops-pill ${lowStockCount > 0 ? 'is-warn' : 'is-ok'}`}>
+          {lowStockCount > 0 ? `${lowStockCount} alerta(s) de estoque` : 'Estoque sob controle'}
+        </span>
+      </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px' }}>
+      <div className="ops-quick-grid">
         {playbook.quickActions.map((action) => (
-          <Link
-            key={action.to + action.label}
-            to={action.to}
-            className="secondary-button"
-            style={{ minHeight: '52px', justifyContent: 'space-between', textAlign: 'left', padding: '10px 14px' }}
-          >
+          <Link key={action.to + action.label} to={action.to} className="ops-quick-card">
             <span>
-              <strong style={{ display: 'block' }}>{action.label}</strong>
-              <small style={{ display: 'block', fontWeight: 400 }}>{action.hint}</small>
+              <strong>{action.label}</strong>
+              <small>{action.hint}</small>
             </span>
             <ArrowUpRight size={16} aria-hidden="true" />
           </Link>
         ))}
       </div>
 
-      <details className="operational-details" style={{ marginTop: '12px' }}>
-        <summary><CheckSquare size={15} aria-hidden="true" /> Checklist diário sugerido para {segment.label}</summary>
+      <details className="operational-details ops-disclosure" style={{ marginTop: '12px' }}>
+        <summary>
+          <span><CheckSquare size={15} aria-hidden="true" /> Checklist diário sugerido para {segment.label}</span>
+        </summary>
         <ul>
           {playbook.dailyChecklist.map((item) => (
             <li key={item}>{item}</li>
