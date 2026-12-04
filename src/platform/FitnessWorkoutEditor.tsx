@@ -40,7 +40,7 @@ function SortableExercise({ row, index, count, busy, canDuplicate, complete, mov
         className="fitness-drag-handle" aria-label={`Reordenar ${row.name}`} aria-roledescription="alça de ordenação" disabled={busy}>
         <GripVertical size={20} aria-hidden="true"/>
       </button><strong>{index + 1}. {row.name || 'Novo exercício'}</strong>
-        <span className={`fitness-row-status ${complete ? 'is-ready' : 'is-missing'}`}>{complete ? 'Pronto' : 'Falta detalhe'}</span>
+        {!complete && <span className="fitness-row-status is-missing">Falta detalhe</span>}
       </div>
       <div><button type="button" disabled={busy || !canDuplicate} aria-label={`Duplicar ${row.name}`} title="Duplicar exercício" onClick={duplicate}><Copy size={17} aria-hidden="true"/></button>
         <button type="button" disabled={busy || index === 0} aria-label={`Subir ${row.name}`} onClick={() => move(row.id, -1)}><ArrowUp size={18} aria-hidden="true"/></button>
@@ -287,18 +287,17 @@ export function FitnessWorkoutEditor({ workout, busy, onCancel, onSave }: Props)
           </div>
         </div>}
       </section>
-      <aside id="fitness-builder-library" className={`fitness-builder-library${libraryOpen ? ' is-open' : ''}`} aria-label="Biblioteca de exercícios"><h4>Biblioteca de exercícios</h4><p>Busque com poucas letras (ex.: supino halter) ou filtre por grupo muscular para adicionar ao treino {day}.</p><label>Buscar exercício<input type="search" value={query} onChange={e => { setQuery(e.target.value); setPage(0); }} placeholder="Ex.: supino halter, leg press"/></label>
-        <div className="fitness-group-pills" role="group" aria-label="Filtrar grupo muscular">
-          <button type="button" className={`fitness-chip ${group === '' ? 'is-selected' : ''}`} onClick={() => { setGroup(''); setPage(0); }}>Todos</button>
-          {fitnessIllustrationGroups.map(item => <button type="button" key={item} className={`fitness-chip ${group === item ? 'is-selected' : ''}`} onClick={() => { setGroup(group === item ? '' : item); setPage(0); }}>{item}</button>)}
-        </div>
+      <aside id="fitness-builder-library" className={`fitness-builder-library${libraryOpen ? ' is-open' : ''}`} aria-label="Biblioteca de exercícios"><h4>Biblioteca de exercícios</h4><p>Busque pelo nome ou grupo muscular e adicione ao treino {day}.</p><label>Buscar exercício<input type="search" value={query} onChange={e => { setQuery(e.target.value); setPage(0); }} placeholder="Ex.: supino halter, leg press"/></label>
         <label>Grupo muscular<select value={group} onChange={e => { setGroup(e.target.value); setPage(0); }}><option value="">Todos os grupos</option>{fitnessIllustrationGroups.map(item => <option key={item}>{item}</option>)}</select></label><label className="fitness-check"><input type="checkbox" checked={includeUnreviewed} onChange={e => { setIncludeUnreviewed(e.target.checked); setPage(0); }}/><span>Incluir nomes em espanhol ainda em revisão</span></label><p role="status">{matches.length} exercício{matches.length === 1 ? '' : 's'} encontrado{matches.length === 1 ? '' : 's'}</p>
         <div className="fitness-builder-results">{matches.slice(page * 12, page * 12 + 12).map(item => <div className="fitness-builder-result" key={item.id}><img src={`/assets/fitness-exercises/${item.id}-${item.pose === 'single' ? 'main' : 'start'}.webp`} alt="" loading="lazy"/><span><strong>{item.label}</strong><small>{item.group}</small></span><button type="button" disabled={draft.exercises.length >= 30} aria-label={`Adicionar ${item.label}`} onClick={() => add(item)}><Plus size={20} aria-hidden="true"/></button></div>)}</div>
         {matches.length > 12 && <div className="fitness-builder-pages"><button type="button" disabled={page === 0} onClick={() => setPage(page - 1)}>Anterior</button><span>Página {page + 1} de {Math.ceil(matches.length / 12)}</span><button type="button" disabled={(page + 1) * 12 >= matches.length} onClick={() => setPage(page + 1)}>Próxima</button></div>}
-        <div className="fitness-custom-exercise">
-          <label>Exercício não listado? Digite o nome<input type="text" maxLength={120} value={customName} onChange={e => setCustomName(e.target.value)} placeholder="Ex.: Agachamento sissy"/></label>
-          <button type="button" className="secondary-button" disabled={busy || draft.exercises.length >= 30 || customName.trim().length < 2} onClick={addCustomExercise}>Criar exercício personalizado</button>
-        </div>
+        <details className="fitness-custom-exercise-box">
+          <summary>Não encontrou? Criar exercício personalizado</summary>
+          <div className="fitness-custom-exercise">
+            <label>Exercício não listado? Digite o nome<input type="text" maxLength={120} value={customName} onChange={e => setCustomName(e.target.value)} placeholder="Ex.: Agachamento sissy"/></label>
+            <button type="button" className="secondary-button" disabled={busy || draft.exercises.length >= 30 || customName.trim().length < 2} onClick={addCustomExercise}>Criar exercício personalizado</button>
+          </div>
+        </details>
         <p className="business-muted">Confira a técnica e a demonstração antes de atribuir. Limite de 30 exercícios por ficha ({draft.exercises.length}/30 usados).</p>
       </aside>
     </div>{addedNotice && <p className="fitness-added-feedback" role="status"><Check size={16} aria-hidden="true"/>{addedNotice}</p>}{error && <p role="alert" className="business-message business-message--error">{error}</p>}<div className="fitness-builder-actions"><button type="submit" className="primary-button" disabled={busy || Boolean(activeId)}>Salvar rascunho</button><button type="button" className="secondary-button" disabled={busy} onClick={cancel}>Cancelar</button></div>

@@ -192,6 +192,7 @@ test('modelos prontos, busca flexível, preenchimento rápido, duplicação e c�
   await page.getByRole('button', { name: 'Duplicar Supino reto com barra', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Treino B (8)', exact: true })).toBeVisible();
 
+  await page.getByText('Não encontrou? Criar exercício personalizado', { exact: true }).click();
   await page.getByLabel('Exercício não listado? Digite o nome').fill('Prancha lateral');
   await page.getByRole('button', { name: 'Criar exercício personalizado', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Treino B (9)', exact: true })).toBeVisible();
