@@ -1,3 +1,4 @@
+import { testPartnerCombosAndIntake } from './fitness-partner-combo-db-test.mjs';
 import {testJointDelivery} from './fitness-joint-delivery-test.mjs';
 import { testGuidedSales } from './fitness-guided-sales-test.mjs';
 import { testNutritionDocuments } from './fitness-nutrition-documents-test.mjs';
@@ -105,6 +106,7 @@ try {
 
   await db.exec(readFileSync('supabase/migrations/20261130115747_food_fitness_professional_deliveries.sql','utf8'));
   await db.exec(readFileSync('supabase/migrations/20261202115302_fitness_joint_delivery_followups.sql','utf8'));
+  await db.exec(readFileSync('supabase/migrations/20261204222336_food_fitness_partner_combos_and_intake.sql','utf8'));
 
   const owner=randomUUID(), nutritionist=randomUUID(), student=randomUUID(), student2=randomUUID(), stranger=randomUUID(), unverified=randomUUID(), master=randomUUID(), manager=randomUUID(), store=randomUUID(), other=randomUUID(), plan=randomUUID();
   await db.query(`insert into auth.users(id,email,phone,phone_confirmed_at) values
@@ -433,6 +435,7 @@ try {
   await testNutritionDocuments({db,rpc,session,store,other,owner,student,student2,manager});
   await testGuidedSales({db,rpc,session,store,other,owner,nutritionist,student,student2,manager});
   await testJointDelivery({db,rpc,session,store,other,owner,nutritionist,student,student2,manager});
+  await testPartnerCombosAndIntake({db,rpc,session,store,other,owner,nutritionist,student,student2,stranger});
   console.log('OK Fitness: sessão por aluno/loja, MFA de Admin e isolamento entre alunos e lojas.');
 } finally {
   await db.close();

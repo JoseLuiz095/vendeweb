@@ -1,0 +1,281 @@
+.user-profile-menu {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.user-profile-trigger {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 5px 8px 5px 5px;
+  border-radius: 999px;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  min-height: 44px;
+  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.user-profile-trigger:hover,
+.user-profile-trigger[aria-expanded='true'] {
+  background: rgba(20, 48, 34, 0.05);
+  border-color: rgba(20, 48, 34, 0.14);
+}
+
+.user-profile-trigger:focus-visible {
+  outline: 3px solid rgba(36, 91, 72, 0.35);
+  outline-offset: 2px;
+}
+
+.user-profile-trigger__chevron {
+  flex: 0 0 auto;
+  opacity: 0.65;
+  transition: transform 0.16s ease;
+}
+
+.user-profile-trigger[aria-expanded='true'] .user-profile-trigger__chevron {
+  transform: rotate(180deg);
+}
+
+.user-profile-trigger--pill {
+  background: #ffffff;
+  border-color: #d6e3da;
+  box-shadow: 0 4px 14px rgba(24, 52, 36, 0.07);
+  padding: 5px 12px 5px 6px;
+}
+
+.user-profile-trigger--pill > span {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #245b48, #194233);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 0.78rem;
+}
+
+.user-profile-trigger--pill > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.user-profile-trigger--pill strong {
+  font-size: 0.82rem;
+  color: #1c3528;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 160px;
+}
+
+.user-profile-trigger--pill small {
+  font-size: 0.7rem;
+  color: #596e60;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 160px;
+}
+
+.user-profile-menu__popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 1500;
+  width: min(312px, calc(100vw - 24px));
+  max-height: min(76dvh, 480px);
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1px solid #d8e2dc;
+  border-radius: 16px;
+  box-shadow: 0 18px 46px rgba(17, 36, 26, 0.18);
+  padding: 8px;
+  display: grid;
+  gap: 4px;
+  color: #1f3328;
+}
+
+.user-profile-menu__header {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: #f5f8f6;
+}
+
+.user-profile-menu__header strong {
+  font-size: 0.9rem;
+  color: #172b20;
+  overflow-wrap: anywhere;
+}
+
+.user-profile-menu__header small {
+  font-size: 0.76rem;
+  color: #596e60;
+  overflow-wrap: anywhere;
+}
+
+.user-profile-menu__badge {
+  justify-self: start;
+  margin-top: 4px;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #e5f2ea;
+  color: #1f5a42;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.user-profile-menu__section-label {
+  padding: 6px 10px 2px;
+  font-size: 0.68rem;
+  font-weight: 750;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #65786d;
+}
+
+.user-profile-menu__stores,
+.user-profile-menu__items {
+  display: grid;
+  gap: 2px;
+}
+
+.user-profile-menu__item {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #20362a;
+  text-decoration: none;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.user-profile-menu__item:hover {
+  background: #eff6f1;
+  color: #184e38;
+}
+
+.user-profile-menu__item:focus-visible {
+  outline: 3px solid rgba(36, 91, 72, 0.35);
+  outline-offset: -2px;
+}
+
+.user-profile-menu__item.is-active {
+  background: #e8f4ec;
+  color: #1b573e;
+  font-weight: 700;
+}
+
+.user-profile-menu__item svg {
+  flex: 0 0 auto;
+}
+
+.user-profile-menu__item > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.user-profile-menu__divider {
+  height: 1px;
+  background: #e4ece7;
+  margin: 4px 6px;
+}
+
+.user-profile-menu__logout {
+  color: #9e2f28;
+  font-weight: 700;
+}
+
+.user-profile-menu__logout:hover {
+  background: #fff1f0;
+  color: #84221c;
+}
+
+.user-profile-menu__item:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.fitness-portal-topbar {
+  width: 100%;
+  max-width: 1160px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.fitness-portal-topbar .auth-recovery-brand {
+  position: static;
+  margin: 0;
+}
+
+.professional-portal-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #dce6dd;
+}
+
+@media (max-width: 640px) {
+  .user-profile-trigger--pill > div {
+    display: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .admin-user.user-profile-trigger {
+    padding: 3px;
+    gap: 0;
+    min-height: 40px;
+  }
+
+  .admin-user.user-profile-trigger .user-profile-trigger__chevron {
+    display: none;
+  }
+}
+
+.admin-topbar__actions > .user-profile-menu {
+  flex: 0 0 auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .user-profile-trigger,
+  .user-profile-trigger__chevron,
+  .user-profile-menu__item {
+    transition: none;
+  }
+}

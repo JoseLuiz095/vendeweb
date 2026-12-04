@@ -1,8 +1,10 @@
+import { ClipboardCheck, Dumbbell, Home, Salad, UserRound } from 'lucide-react';
 import { FitnessStudentWorkspace } from './FitnessStudentWorkspace';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
 import { TurnstileWidget } from '../../components/ui/TurnstileWidget';
+import { UserProfileMenu } from '../../components/ui/UserProfileMenu';
 import { appConfig } from '../../lib/config';
 import { fitnessStudentAuthMethods, fitnessStudentMfaFactor, type FitnessStudentAuthMethods } from '../../services/fitnessStudentSignIn';
 import { getFitnessStudentAuthClient } from '../../lib/fitnessStudentAuth';
@@ -275,7 +277,7 @@ export default function FitnessStudentPortal() {
 
   const workspaceReady=Boolean(validStore&&auth&&session&&authorized&&student&&!initializing&&!busy&&!mfaFactor&&!profileRequired);
   return <div className="auth-recovery-page fitness-portal-page fitness-journey-portal" data-ready={workspaceReady}>
-    <div className="auth-recovery-brand"><img className="platform-brand-icon" src="/assets/vendeweb-mark.svg" alt=""/><strong>VendeWeb Fitness</strong></div>
+    {workspaceReady&&student?<header className="fitness-portal-topbar"><div className="auth-recovery-brand"><img className="platform-brand-icon" src="/assets/vendeweb-mark.svg" alt=""/><strong>VendeWeb Fitness</strong></div><UserProfileMenu className="user-profile-trigger--pill" initials={student.name.trim().slice(0,2).toUpperCase()||'AL'} title={student.name} subtitle={identityEmail||identityPhone.replace(/\d(?=\d{4})/g,'•')} roleBadge="Área do Aluno" ariaLabel={`Conta de ${student.name}`} items={[{id:'home',label:'Início do meu dia',icon:Home,href:'#fitness-portal-home'},{id:'intake',label:'Minha ficha de cadastro',icon:ClipboardCheck,href:'#fitness-portal-intake'},{id:'workouts',label:'Meu treino',icon:Dumbbell,href:'#fitness-portal-workouts'},{id:'nutrition',label:'Minha alimentação',icon:Salad,href:'#fitness-portal-nutrition'},{id:'authorizations',label:'Autorizações e avisos',icon:UserRound,href:'#fitness-portal-authorizations'},...(storePath?[{id:'store',label:'Voltar à loja',icon:Home,to:storePath}]:[])]} logoutLabel="Sair do Fitness" busy={busy} onLogout={()=>void signOutLocal(true)}/></header>:<div className="auth-recovery-brand"><img className="platform-brand-icon" src="/assets/vendeweb-mark.svg" alt=""/><strong>VendeWeb Fitness</strong></div>}
     <main className="auth-recovery-card">
       {!workspaceReady&&<span className="eyebrow">ÁREA DO ALUNO</span>}
       <h1 className={workspaceReady?'fitness-student-title':undefined}>Meu espaço Fitness</h1>
@@ -326,7 +328,7 @@ export default function FitnessStudentPortal() {
           <button className="primary-button full-button" disabled={busy || name.trim().length < 2}>{busy ? 'Salvando…' : 'Continuar'}</button>
         </form>
         : authorized && student ? <>
-          <FitnessStudentWorkspace storePath={storePath} key={`${storeId}:${session.user.id}`} store={storeId} token={session.access_token} userId={session.user.id} name={student.name} identity={identityEmail||identityPhone.replace(/\d(?=\d{4})/g,'•')} offer={searchParams.get('oferta')} onSignOut={()=>void signOutLocal(true)} busy={busy}/>
+          <FitnessStudentWorkspace storePath={storePath} key={`${storeId}:${session.user.id}`} store={storeId} token={session.access_token} userId={session.user.id} clientId={student.client_id} name={student.name} identity={identityEmail||identityPhone.replace(/\d(?=\d{4})/g,'•')} offer={searchParams.get('oferta')} onSignOut={()=>void signOutLocal(true)} busy={busy}/>
         </> : student ? <>
           <p role="alert">{blockedReason === 'SESSION_LIMIT'
             ? 'Sua conta já está em uso em outra sessão nesta loja. Se tiver acesso ao aparelho anterior, abra Perfil e segurança e toque em Sair do Fitness. Depois volte aqui e toque em Verificar liberação. Se não tiver acesso ao aparelho, procure o responsável pela loja para confirmar sua identidade e liberar a troca.'

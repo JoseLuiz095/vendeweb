@@ -18,6 +18,7 @@ import { getBusinessSegment } from '../../segments/businessSegments';
 import { PublicBusinessOffers } from '../../platform/PublicBusinessOffers';
 import { FitnessBookingOffers } from '../../platform/FitnessBookingOffers';
 import { FitnessCatalog } from '../../platform/FitnessCatalog';
+import { FitnessExpressStorefront } from '../../fitness/FitnessExpressStorefront';
 import { PickupPointSelector, PointStockNotice } from './PickupPointSelector';
 import { pointStock, usePickupAvailability } from './usePickupAvailability';
 import { storefrontAvailabilityRank } from '../../utils/storefrontAvailability';
@@ -76,6 +77,7 @@ function StorefrontHome(){
   if(segment.id==='fitness')return <>
     <header className="container fitness-store-header"><div className="fitness-store-intro"><span className="eyebrow">FITNESS E BEM-ESTAR</span><h1>{settings.name}</h1>{(settings.city || settings.state) && <p className="fitness-store-location">{[settings.city,settings.state].filter(Boolean).join(' · ')}</p>}<p>Conheça os treinos, serviços e conteúdos disponíveis nesta loja.</p><div className="business-actions"><a href="#cardapio" className="fitness-store-explore">Explorar opções <ChevronRight size={18} aria-hidden="true"/></a><Link className="secondary-button" to={`/fitness/${settings.id}/treinos`}>Área do aluno</Link></div></div></header>
     <section id="cardapio" className="container storefront-body">
+      <FitnessExpressStorefront storeId={settings.id} storeName={settings.name} whatsapp={settings.whatsapp} pixKey={settings.pixKey} pixCopyPaste={settings.pixCopyPaste} pixHolderName={settings.pixHolderName} pixReceiptMode={settings.pixReceiptMode} city={settings.city}/>
       <div className="fitness-discovery" role="search"><label className="fitness-catalog-search"><Search size={19}/><span className="sr-only">Buscar no catálogo</span><input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Buscar treino, músculo, equipamento ou serviço"/></label><label className="fitness-type-select">Tipo<select value={fitnessType} onChange={event=>setFitnessType(event.target.value as typeof fitnessType)}><option value="all">Tudo</option><option value="products">Treinos e produtos</option><option value="services">Serviços</option><option value="consultations">Consultas com agenda</option><option value="content">Conteúdos</option></select></label></div>
       <FitnessCatalog products={activeProducts} categories={categories} query={query} visible={fitnessType==='all'||fitnessType==='products'}/><FitnessBookingOffers query={query} type={fitnessType}/>
     </section>

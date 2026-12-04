@@ -61,6 +61,7 @@ import { moduleIsActive } from '../platform/api';
 import { usePwaIdentity } from '../services/pwaIdentity';
 import { getInstallPrompt, installPwa, subscribeInstallPrompt } from '../services/pwaInstall';
 import { PwaAccessCard } from '../components/PwaAccessCard';
+import { UserProfileMenu, type ProfileMenuItem } from '../components/ui/UserProfileMenu';
 import { useCounterSalesMode } from '../hooks/useCounterSalesMode';
 import '../components/admin/admin-navigation.css';
 import './operational-navigation.css';
@@ -113,7 +114,7 @@ const navSections: Array<{ label: string; items: Array<{ to: string; label: stri
 ];
 
 const fitnessOfficeNav: typeof navSections = [
- {label:'Seu dia a dia',items:[{to:'/admin',label:'Hoje',icon:LayoutDashboard,end:true},{to:officePaths.people,label:'Alunos e pacientes',icon:Users},{to:officePaths.agenda,label:'Agenda',icon:Clock3},{to:officePaths.care,label:'Atendimentos',icon:HeartPulse},{to:officePaths.contracts,label:'Contratações',icon:ShoppingBag},{to:officePaths.finance,label:'Financeiro',icon:Landmark,requiresFeature:'finance'}]},
+ {label:'Seu dia a dia',items:[{to:'/admin',label:'Hoje',icon:LayoutDashboard,end:true},{to:officePaths.people,label:'Alunos e pacientes',icon:Users},{to:officePaths.agenda,label:'Agenda',icon:Clock3},{to:officePaths.care,label:'Atendimentos',icon:HeartPulse},{to:officePaths.partners,label:'Parceria e combos',icon:Users},{to:officePaths.contracts,label:'Contratações',icon:ShoppingBag},{to:officePaths.finance,label:'Financeiro',icon:Landmark,requiresFeature:'finance'}]},
  {label:'Gestão e ferramentas',items:[{to:officePaths.store,label:'Minha loja',icon:Store},{to:officePaths.team,label:'Equipe e acesso',icon:ShieldCheck},{to:officePaths.settings,label:'Configurações',icon:Settings}]}
 ];
 const printingNavSections: typeof navSections = [
@@ -184,7 +185,7 @@ export default function AdminLayout() {
   const segmentStyle = segmentPresentation ? { '--segment-primary': theme.primaryColor, '--segment-accent': theme.accentColor } as CSSProperties : undefined;
   const fitnessOffice=isFitnessOffice(business,membership?.role,Boolean(membership?.limitedAccess));
   const showFitnessDock = fitnessOffice;
-  const officeSections=fitnessOfficeNav.map(section=>({...section,items:section.items.filter(item=>(item.to!==officePaths.people||moduleIsActive(business,'clients'))&&(item.to!==officePaths.agenda||moduleIsActive(business,'appointments'))&&(![officePaths.contracts,officePaths.finance].includes(item.to)||['owner','admin'].includes(membership?.role||'')))}));
+  const officeSections=fitnessOfficeNav.map(section=>({...section,items:section.items.filter(item=>(item.to!==officePaths.people||moduleIsActive(business,'clients'))&&(item.to!==officePaths.agenda||moduleIsActive(business,'appointments'))&&(![officePaths.contracts,officePaths.finance,officePaths.partners].includes(item.to)||['owner','admin'].includes(membership?.role||'')))}));
   const isPrintingOffice = segment.id === 'printing3d' && Boolean(business?.profile) && !membership?.limitedAccess && ['owner','admin','manager'].includes(membership?.role||'');
   useEffect(()=>{if(isPrintingOffice&&!location.hash){window.scrollTo({top:0,behavior:'auto'});document.getElementById('admin-main')?.scrollTo({top:0});}},[isPrintingOffice,location.pathname,location.hash]);
 
@@ -326,7 +327,31 @@ export default function AdminLayout() {
               <AdminStoreShare />
               <a className="admin-topbar__store-link" href={storefrontHref} target="_blank" rel="noreferrer"><ExternalLink size={15} />Abrir vitrine</a>
             </div>
-            <div className="admin-user"><span>{(user?.email || 'AD').slice(0, 2).toUpperCase()}</span><div><strong>{settings.id === membership?.storeId ? settings.name : membership?.storeName || 'Administrador'}</strong><small>{user?.email}</small></div></div>
+            <UserProfileMenu
+              initials={(user?.email || 'AD').slice(0, 2).toUpperCase()}
+              title={settings.id === membership?.storeId ? settings.name : membership?.storeName || 'Administrador'}
+              subtitle={user?.email}
+              roleBadge={fitnessOffice ? 'Personal / Gestão' : segment.label}
+              stores={memberships.map((item) => ({
+                id: item.storeId,
+                name: item.storeId === settings.id ? settings.name : item.storeName || item.storeId,
+                active: item.storeId === membership?.storeId,
+              }))}
+              onSelectStore={(id) => selectStore(id)}
+              items={([
+                { id: 'settings', label: 'Configurações da loja', icon: Settings, to: '/admin/configuracoes' },
+                { id: 'pix', label: 'Recebimento e Pix', icon: WalletCards, to: '/admin/configuracoes#settings-pix' },
+                ...(fitnessOffice
+                  ? [
+                      { id: 'partners', label: 'Parceria e combos', icon: Users, to: officePaths.partners },
+                      { id: 'professional', label: 'Área Profissional', icon: Dumbbell, to: '/profissional' },
+                    ]
+                  : []),
+                { id: 'storefront', label: 'Abrir vitrine', icon: ExternalLink, href: storefrontHref, external: true },
+                ...(platformAdmin ? [{ id: 'master', label: 'Admin Master', icon: LayoutDashboard, href: '/admin-master' }] : []),
+              ] as ProfileMenuItem[])}
+              onLogout={() => void logout()}
+            />
           </div>
         </header>
         {membership?.approvalStatus === 'pending' && <div className={`self-service-approval-banner ${membership.limitedAccess?'is-limited':'is-trial'}`}><ShieldCheck size={18}/><div><strong>{membership.limitedAccess?'Cadastro em preparação':'Cadastro em análise'}</strong><span>{membership.limitedAccess?'Você pode configurar cardápio, identidade, entregas e configurações. Pedidos, Analytics, Financeiro, cobrança e a vitrine ficam bloqueados até a aprovação do Admin Master.':'Seu Demo está disponível enquanto o Admin Master revisa o cadastro.'}</span></div></div>}

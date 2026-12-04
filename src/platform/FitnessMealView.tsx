@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import type { Meal } from '../services/fitnessNutritionApi';
+import '../fitness/fitness-didactic-mobile.css';
 
 export const weightStates = { raw:'Cru', cooked:'Cozido', prepared:'Preparado', not_applicable:'Não se aplica' };
 const foodIcon = (name:string) => {
@@ -15,8 +17,29 @@ const foodIllustration = (name:string,state:string) => {
   if(['salada de alface e tomate','salada de alface com tomate'].includes(value))return 'salad';
   return '';
 };
-export function FitnessMealView({meal, compact=false}:{meal:Meal; compact?:boolean}) {
-  if (compact) return <article className="fitness-meal-view"><h4>{meal.day} · {meal.name} {meal.time}</h4><p>Toque em um alimento para ver os detalhes.</p><div className="fitness-food-list">{meal.items.map((item,index)=>{ const illustration=foodIllustration(item.name,item.weight_state); return <details key={index} className="fitness-food-detail"><summary><strong>{item.name}</strong><span>{item.amount} {item.unit==='unit'?'unidade(s)':item.unit} · {weightStates[item.weight_state]}</span></summary><div>{illustration?<span aria-hidden="true" className={`fitness-food-image fitness-food-image--${illustration}`}/>:<span aria-hidden="true" className="fitness-food-icon">{foodIcon(item.name)}</span>}<p><strong>{item.amount} {item.unit==='unit'?'unidade(s)':item.unit}</strong> · {weightStates[item.weight_state]}</p>{item.household_measure&&<p>{item.household_measure}</p>}{item.group&&<p>{item.group}</p>}{item.alternatives&&<p><strong>Substituições aprovadas:</strong> {item.alternatives}</p>}<small>Ilustração: não representa a quantidade prescrita.</small></div></details>})}</div>{(meal.instructions||meal.seasonings)&&<details><summary>Preparo e temperos</summary>{meal.instructions&&<p>{meal.instructions}</p>}{meal.seasonings&&<p>{meal.seasonings}</p>}</details>}</article>;
+export function FitnessMealView({meal, compact=false, mealDone=false, onToggleDone}:{meal:Meal; compact?:boolean; mealDone?:boolean; onToggleDone?:()=>void}) {
+  const [openAlts, setOpenAlts] = useState<Record<number, boolean>>({});
+  if (compact) return <article className="fitness-meal-view fitness-meal-big-card">
+    <div><h4>{meal.day ? `${meal.day} · ` : ''}{meal.name} {meal.time}</h4><p>Veja as medidas simples abaixo ou toque em “Ver trocas permitidas”.</p></div>
+    <div className="fitness-food-list">{meal.items.map((item,index)=>{ const illustration=foodIllustration(item.name,item.weight_state); const altOpen = Boolean(openAlts[index]); return <div key={index} className="fitness-meal-item-card">
+      <div className="fitness-meal-item-card__head">
+        {illustration?<span aria-hidden="true" className={`fitness-food-image fitness-food-image--${illustration}`}/>:<span aria-hidden="true" className="fitness-food-icon">{foodIcon(item.name)}</span>}
+        <div>
+          <strong>{item.name}</strong>
+          <p className="fitness-meal-measure">{item.household_measure || `${item.amount} ${item.unit==='unit'?'unidade(s)':item.unit}`}</p>
+          <small>{item.amount} {item.unit==='unit'?'unidade(s)':item.unit} · {weightStates[item.weight_state]}{item.group ? ` · ${item.group}` : ''}</small>
+        </div>
+      </div>
+      {item.alternatives && <>
+        <button type="button" className="fitness-meal-alt-btn" aria-expanded={altOpen} onClick={()=>setOpenAlts(prev=>({...prev,[index]:!prev[index]}))}>
+          {altOpen ? 'Ocultar trocas' : '🔄 Ver trocas permitidas'}
+        </button>
+        {altOpen && <div className="fitness-meal-alt-box"><strong>Pode trocar por:</strong> {item.alternatives}</div>}
+      </>}
+    </div>;})}</div>
+    {(meal.instructions||meal.seasonings)&&<details><summary>Preparo e temperos</summary>{meal.instructions&&<p>{meal.instructions}</p>}{meal.seasonings&&<p>{meal.seasonings}</p>}</details>}
+    {onToggleDone && <button type="button" className={`${mealDone ? 'secondary-button' : 'primary-button'} fitness-meal-done-btn`} aria-pressed={mealDone} onClick={onToggleDone}>{mealDone ? '✓ Refeição concluída hoje' : '✓ Fiz esta refeição'}</button>}
+  </article>;
   const compatible=meal.items.length>0&&meal.items.every(item=>item.unit==='g'&&item.weight_state===meal.items[0].weight_state&&item.weight_state!=='not_applicable');
   return <article className="fitness-meal-view">
     <h4>{meal.day} · {meal.name} {meal.time}</h4>
