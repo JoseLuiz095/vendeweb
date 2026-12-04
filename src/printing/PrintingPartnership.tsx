@@ -143,7 +143,7 @@ export default function PrintingPartnership({
   };
 
   return (
-    <section className="p3-panel" aria-label="Sociedade, impressoras e divisão de lucro">
+    <section id="sociedade" className="p3-panel" aria-label="Sociedade, impressoras e divisão de lucro">
       <div className="p3-section-heading">
         <div>
           <span className="p3-eyebrow">SOCIEDADE (OPCIONAL)</span>
