@@ -245,9 +245,9 @@ export function FitnessWorkoutEditor({ workout, busy, onCancel, onSave }: Props)
               duplicate={() => duplicateExercise(row)}
               remove={() => setDraft(current => ({ ...current, exercises: current.exercises.filter(item => item.id !== row.id) }))}>
             <div className="fitness-builder-quick"><label>Séries *<input placeholder="Ex.: 3" aria-label={`Séries de ${row.name}`} type="number" min={1} max={20} value={row.sets || ''} onChange={e => update(row.id, { sets: Number(e.target.value) })}/></label><label>Repetições *<input aria-label={`Repetições de ${row.name}`} maxLength={40} value={row.repetitions} onChange={e => update(row.id, { repetitions: e.target.value })} placeholder="Ex.: 8 a 10"/></label><label>Descanso em segundos *<input placeholder="Ex.: 60" aria-label={`Descanso de ${row.name}`} type="number" min={0} max={1800} value={row.rest_seconds} onChange={e => update(row.id, { rest_seconds: Number(e.target.value) })}/></label></div>
-            {!complete && quickChips}
             <details open={invalidId === row.id ? true : undefined} onToggle={event => { if (!event.currentTarget.open && invalidId === row.id) setInvalidId(''); }}><summary>Orientações e detalhes · carga, instruções e alternativa obrigatórias</summary><div className="fitness-builder-detail">
-              {complete ? quickChips : <button type="button" className="secondary-button" onClick={() => update(row.id, applyPresetToEmptyFields(row, FITNESS_EXERCISE_PRESETS[0]))}>Aplicar orientação padrão nos vazios</button>}
+              {quickChips}
+              {!complete && <button type="button" className="secondary-button" onClick={() => update(row.id, applyPresetToEmptyFields(row, FITNESS_EXERCISE_PRESETS[0]))}>Aplicar orientação padrão nos vazios</button>}
               <label>Carga ou esforço *<input aria-label="Carga ou esforço" maxLength={160} value={row.load_or_effort} onChange={e => update(row.id, { load_or_effort: e.target.value })} placeholder="Ex.: leve, com técnica controlada"/></label><label>Instruções *<textarea aria-label="Instruções" placeholder="Ex.: mantenha a postura e controle o movimento" maxLength={1000} value={row.instructions} onChange={e => update(row.id, { instructions: e.target.value })}/></label><label>Alternativa *<input aria-label="Alternativa" placeholder="Ex.: exercício equivalente orientado" maxLength={160} value={row.alternative} onChange={e => update(row.id, { alternative: e.target.value })}/></label><details><summary>Músculos, mídia e outros detalhes</summary><FitnessExerciseFields exercise={row} onChange={patch => update(row.id, patch)}/></details></div></details>
           </SortableExercise>;
           })}</ol></SortableContext>
@@ -271,7 +271,7 @@ export function FitnessWorkoutEditor({ workout, busy, onCancel, onSave }: Props)
           <p className="business-muted">Nenhum exercício com “{query.trim()}” na biblioteca.</p>
           <button type="button" className="secondary-button" disabled={busy || draft.exercises.length >= 30} onClick={addCustomExercise}>Criar exercício personalizado</button>
         </div>}
-        <p className="business-muted">Confira a técnica e a demonstração antes de atribuir. Limite de 30 exercícios por ficha ({draft.exercises.length}/30 usados).</p>
+        <p className="business-muted">Confira a técnica e a demonstração antes de atribuir. Limite de 30 exercícios por ficha.</p>
       </aside>
     </div>{addedNotice && <p className="fitness-added-feedback" role="status"><Check size={16} aria-hidden="true"/>{addedNotice}</p>}{error && <p role="alert" className="business-message business-message--error">{error}</p>}<div className="fitness-builder-actions"><button type="submit" className="primary-button" disabled={busy || Boolean(activeId)}>Salvar rascunho</button><button type="button" className="secondary-button" disabled={busy} onClick={cancel}>Cancelar</button></div><WorkspaceTour scope="fitness-workout-editor" steps={[
       { target: '.fitness-builder-meta', title: '1. Nome e nível da ficha', description: 'Comece dando um nome claro ou escolha um modelo pronto logo abaixo para ganhar tempo.' },
