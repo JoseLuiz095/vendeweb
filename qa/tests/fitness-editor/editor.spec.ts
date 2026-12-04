@@ -171,3 +171,32 @@ test('alça funciona por toque sem impedir a rolagem dos campos no celular', asy
     await expect(page.getByLabel('Repetições de Leg press')).toHaveCSS('touch-action', 'auto');
   } finally { await context.close(); }
 });
+
+test('modelos prontos, busca flexível, preenchimento rápido, duplicação e cópia de dia funcionam em 390px', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/qa/fitness-editor-harness.html');
+  await page.getByRole('button', { name: 'Criar ficha de treino', exact: true }).click();
+  await page.getByRole('button', { name: /Full Body · Adaptação/ }).click();
+  await expect(page.getByLabel('Nome da ficha')).toHaveValue('Adaptação Full Body');
+  await expect(page.getByRole('button', { name: 'Treino A (6)', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Copiar dia para B', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Treino B (6)', exact: true })).toHaveAttribute('aria-pressed', 'true');
+
+  await page.getByRole('button', { name: 'Adicionar exercício', exact: true }).click();
+  await page.getByLabel('Buscar exercício', { exact: true }).fill('supino barra');
+  await page.getByRole('button', { name: 'Adicionar Supino reto com barra', exact: true }).click();
+  await expect(page.getByText('Falta detalhe', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /Hipertrofia \(3×10–12/ }).click();
+  await expect(page.getByText('Falta detalhe', { exact: true })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Duplicar Supino reto com barra', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Treino B (8)', exact: true })).toBeVisible();
+
+  await page.getByLabel('Buscar exercício', { exact: true }).fill('Prancha lateral');
+  await page.getByRole('button', { name: 'Criar exercício personalizado', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Treino B (9)', exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Salvar rascunho', exact: true }).click();
+  await expect(page.getByText('Ficha em rascunho salva no servidor.')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBeTruthy();
+});

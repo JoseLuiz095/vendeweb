@@ -116,3 +116,28 @@ test('a workout opened from a person stays scoped to that recipient and shows sa
  await expect(page.getByRole('button',{name:'Atribuir ficha',exact:true})).toBeDisabled();
  await expect(page.getByRole('combobox',{name:'Aluno',exact:true})).toHaveCount(0);
 });
+
+test('busca rápida, WhatsApp e dock com Treinos agilizam a rotina mobile em 390px',async({page})=>{
+ await office(page);
+ await page.setViewportSize({width:390,height:844});
+ await page.goto('/admin');
+ const dock=page.getByRole('navigation',{name:'Atalhos Fitness'});
+ await expect(dock.getByRole('link',{name:'Treinos',exact:true})).toHaveAttribute('href','/admin/fitness/treinos');
+ await page.getByRole('button',{name:/Busca rápida/}).click();
+ const dialog=page.getByRole('dialog',{name:'Ação e busca rápida'});
+ await expect(dialog).toBeVisible();
+ await dialog.getByLabel('Buscar aluno, ficha ou atalho').fill('Ana');
+ await dialog.getByRole('link',{name:/Ana de teste/}).click();
+ await expect(page.getByRole('heading',{name:'Ana de teste',exact:true})).toBeVisible();
+ await expect(page.getByRole('link',{name:'Enviar link no WhatsApp',exact:true})).toHaveAttribute('href',/^https:\/\/wa\.me\/\?text=/);
+ await expect(page.getByRole('button',{name:'Copiar link do portal',exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+});
+
+test('oculta revisões futuras sem alerta vermelho quando RPC de 02/12 ainda não existe (PGRST202)',async({page})=>{
+ await office(page);
+ await page.route('**/rpc/food_fitness_review_followups_v1',route=>route.fulfill({status:404,json:{code:'PGRST202',details:'PGRST202',message:'Could not find the function public.food_fitness_review_followups_v1(p_store) in the schema cache'}}));
+ await page.goto('/admin/fitness/atendimentos');
+ await expect(page.getByRole('heading',{name:'Atendimentos e acompanhamento',exact:true})).toBeVisible();
+ await expect(page.getByRole('alert')).toHaveCount(0);
+});

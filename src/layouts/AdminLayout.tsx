@@ -335,7 +335,7 @@ export default function AdminLayout() {
       {showFitnessDock && <nav className="fitness-mobile-dock" aria-label="Atalhos Fitness">
         <Link to="/admin" aria-current={location.pathname === '/admin' ? 'page' : undefined}><LayoutDashboard size={20} aria-hidden="true"/><span>Hoje</span></Link>
         {moduleIsActive(business,'clients')&&<Link to={officePaths.people} aria-current={location.pathname === officePaths.people ? 'page' : undefined}><Users size={20} aria-hidden="true"/><span>Alunos</span></Link>}
-        {['owner','admin'].includes(membership?.role||'')&&<Link to={officePaths.finance} aria-current={location.pathname === officePaths.finance ? 'page' : undefined}><WalletCards size={20} aria-hidden="true"/><span>Financeiro</span></Link>}
+        {moduleIsActive(business,'training')?<Link to={officePaths.training} aria-current={location.pathname === officePaths.training ? 'page' : undefined}><Dumbbell size={20} aria-hidden="true"/><span>Treinos</span></Link>:['owner','admin'].includes(membership?.role||'')&&<Link to={officePaths.finance} aria-current={location.pathname === officePaths.finance ? 'page' : undefined}><WalletCards size={20} aria-hidden="true"/><span>Financeiro</span></Link>}
         {moduleIsActive(business,'appointments')&&<Link to={officePaths.agenda} aria-current={location.pathname === officePaths.agenda ? 'page' : undefined}><Clock3 size={20} aria-hidden="true"/><span>Agenda</span></Link>}
         <button type="button" onClick={()=>setOpen(true)} aria-label="Menu completo" aria-expanded={open} aria-controls="admin-sidebar"><Menu size={20} aria-hidden="true"/><span>Menu</span></button>
       </nav>}

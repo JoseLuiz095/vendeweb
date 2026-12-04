@@ -94,6 +94,18 @@ function SessionTimers({ restSeconds, restTrigger, onDismissRest, vibration, set
     setRestRemaining(0); setRestRunning(false); setRestFinished(false);
     onDismissRest?.();
   };
+  const shiftRest = (deltaSeconds: number) => {
+    if (restRemaining <= 0) return;
+    if (restRunning) {
+      restDeadline.current = Math.max(Date.now(), restDeadline.current + deltaSeconds * 1000);
+      setRestRemaining(remainingRestSeconds(restDeadline.current, Date.now()));
+    } else {
+      restPaused.current = Math.max(0, restPaused.current + deltaSeconds * 1000);
+      const next = Math.ceil(restPaused.current / 1000);
+      if (next === 0) clearRest();
+      else setRestRemaining(next);
+    }
+  };
   const pauseExercise = () => {
     exerciseElapsed.current += Math.max(0, Date.now() - exerciseStart.current);
     setExerciseSeconds(Math.floor(exerciseElapsed.current / 1000));
@@ -128,6 +140,8 @@ function SessionTimers({ restSeconds, restTrigger, onDismissRest, vibration, set
             restDeadline.current = Date.now() + restPaused.current; setRestRunning(true);
           }
         }}>{restRunning ? 'Pausar descanso' : 'Continuar descanso'}</button>
+        <button type="button" className="secondary-button" onClick={() => shiftRest(-15)}>-15 s</button>
+        <button type="button" className="secondary-button" onClick={() => shiftRest(15)}>+15 s</button>
         <button type="button" className="text-link" onClick={clearRest}>Encerrar descanso</button>
       </div>}
     </div>

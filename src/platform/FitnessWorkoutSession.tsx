@@ -5,6 +5,7 @@ import { FitnessMovement } from './FitnessMovement';
 import { FitnessSessionTimers } from './FitnessSessionTimers';
 import { fitnessIllustrationByKey } from './fitnessExerciseIllustrationLibrary';
 import type { FitnessWorkout } from '../services/fitnessApi';
+import { parseTargetReps } from '../fitness/workoutQuickPresets';
 import './fitnessStudentSession.css';
 
 /** Timers are local; authenticated student results are confirmed by the scoped server API. */
@@ -61,6 +62,13 @@ export function FitnessWorkoutSession({ workout, store, token }: { workout: Fitn
   const done = persistent?(saved?.results.filter(r=>r.exercise_id===exercise.id).length||0):(completed[exercise.id] || 0);
   const total = visible.reduce((count, item) => count + item.sets, 0);
   const progress = persistent?(saved?.results.length||0):visible.reduce((count, item) => count + (completed[item.id] || 0), 0);
+  const targetReps = parseTargetReps(exercise.repetitions);
+  const adjustLoad = (delta: number) => {
+    const currentLoad = load === '' ? 0 : Number(load);
+    if (!Number.isFinite(currentLoad)) return;
+    const next = Math.max(0, Math.min(2000, Math.round((currentLoad + delta) * 2) / 2));
+    setLoad(String(next));
+  };
   const changeExercise = (index: number) => { setLoad('');setRepetitions('');setPerception('expected');setCurrent(index); setTimerRevision(value => value + 1); };
   const contextKey = `${workout.id}:${selectedDay}:${exercise.id}:${timerRevision}`;
   return <div className="fitness-session fitness-session-app" aria-label={`Sequência de ${workout.title}`}>
@@ -78,11 +86,18 @@ export function FitnessWorkoutSession({ workout, store, token }: { workout: Fitn
       <dl className="fitness-session-metrics"><div><dt>Séries</dt><dd>{exercise.sets}</dd></div><div><dt>Repetições</dt><dd>{exercise.repetitions}</dd></div><div><dt>Descanso</dt><dd>{exercise.rest_seconds}<small> s</small></dd></div></dl>
       <p className="fitness-session-load"><strong>Carga/esforço</strong><span>{exercise.load_or_effort}</span></p>
       <div className="fitness-series-dots" aria-label={`${done} de ${exercise.sets} séries concluídas`}>{Array.from({ length: exercise.sets }, (_, i) => <span key={i} className={i < done ? 'is-done' : ''} aria-hidden="true">{i < done ? '✓' : i + 1}</span>)}</div>
-      {persistent&&<div className="fitness-record-fields"><label>Carga usada (kg, opcional)<input type="number" min="0" max="2000" step="0.5" value={load} onChange={e=>setLoad(e.target.value)} disabled={syncing||saved?.status==='completed'}/></label><label>Repetições feitas<input type="number" min="0" max="1000" required value={repetitions} onChange={e=>setRepetitions(e.target.value)} disabled={syncing||saved?.status==='completed'}/></label><label>Como foi?<select value={perception} onChange={e=>setPerception(e.target.value as SetResult['perception'])}><option value="expected">Como esperado</option><option value="easy">Mais fácil</option><option value="hard">Mais difícil</option><option value="guidance">Preciso de orientação</option></select></label></div>}
+      {persistent&&<><div className="fitness-record-fields"><label>Carga usada (kg, opcional)<input type="number" min="0" max="2000" step="0.5" value={load} onChange={e=>setLoad(e.target.value)} disabled={syncing||saved?.status==='completed'}/></label><label>Repetições feitas<input type="number" min="0" max="1000" required value={repetitions} onChange={e=>setRepetitions(e.target.value)} disabled={syncing||saved?.status==='completed'}/></label><label>Como foi?<select value={perception} onChange={e=>setPerception(e.target.value as SetResult['perception'])}><option value="expected">Como esperado</option><option value="easy">Mais fácil</option><option value="hard">Mais difícil</option><option value="guidance">Preciso de orientação</option></select></label></div>
+      {saved?.status==='active'&&done<exercise.sets&&<div className="fitness-set-chips" aria-label="Atalhos de preenchimento da série">
+        <button type="button" className="fitness-set-chip" disabled={syncing} onClick={()=>adjustLoad(-2.5)}>-2,5 kg</button>
+        <button type="button" className="fitness-set-chip" disabled={syncing} onClick={()=>adjustLoad(2.5)}>+2,5 kg</button>
+        <button type="button" className="fitness-set-chip" disabled={syncing} onClick={()=>adjustLoad(5)}>+5 kg</button>
+        {targetReps!==null&&<button type="button" className="fitness-set-chip is-primary" disabled={syncing} onClick={()=>setRepetitions(String(targetReps))}>Usar meta ({targetReps} reps)</button>}
+      </div>}</>}
       <button type="button" className="primary-button fitness-complete-set" disabled={done >= exercise.sets||syncing||(persistent&&(!saved||saved.status!=='active'||repetitions===''||!Number.isInteger(Number(repetitions))||Number(repetitions)<0||Number(repetitions)>1000||(load!==''&&(!Number.isFinite(Number(load))||Number(load)<0||Number(load)>2000))))} onClick={() => {
         if(persistent&&saved){void synchronize(()=>fitnessFollowupApi.set(store!,saved.id,{exercise_id:exercise.id,set_number:done+1,load_kg:load===''?null:Number(load),repetitions:Number(repetitions),perception,recorded_at:''},'save',token!),true);}
         else {setCompleted(previous => ({ ...previous, [exercise.id]: Math.min(exercise.sets, (previous[exercise.id] || 0) + 1) }));setRestTrigger(value => value + 1);}
       }}>{persistent?`Registrar série ${Math.min(done+1,exercise.sets)}`:`Marcar série ${Math.min(done + 1, exercise.sets)} concluída`}</button>
+      {done>=exercise.sets&&current<visible.length-1&&<button type="button" className="primary-button fitness-next-exercise-cta" disabled={syncing} onClick={()=>changeExercise(current+1)}>Exercício concluído! Ir para {visible[current+1].name} →</button>}
       <FitnessSessionTimers contextKey={contextKey} restSeconds={exercise.rest_seconds} restTrigger={restTrigger}/>
       <details><summary>Como executar e cuidados</summary><p><strong>Execução:</strong> {exercise.instructions}</p><p><strong>Alternativa:</strong> {exercise.alternative}</p>{exercise.equipment && <p>Equipamento: {exercise.equipment}</p>}{exercise.tempo && <p>Ritmo: {exercise.tempo}</p>}{exercise.range_of_motion && <p>Amplitude: {exercise.range_of_motion}</p>}{exercise.common_mistakes && <p>Erros comuns: {exercise.common_mistakes}</p>}{exercise.precautions && <p>Cuidados: {exercise.precautions}</p>}{exercise.professional_notes && <p>Notas profissionais: {exercise.professional_notes}</p>}</details>
       <details><summary>Músculos trabalhados</summary><FitnessMuscles primary={exercise.primary_muscles} secondary={exercise.secondary_muscles}/></details>

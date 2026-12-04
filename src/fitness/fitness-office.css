@@ -9,3 +9,28 @@
 /* Keep the mobile library controlled by its trigger, including inside the office. */
 @media(max-width:760px){.fitness-office .fitness-builder-library{display:none}.fitness-office .fitness-builder-library.is-open{display:grid}.fitness-office .fitness-builder-library-toggle{min-height:44px}.fo-professional-layout>.fitness-area-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.fo-professional-layout>.fitness-area-nav button{min-width:0;white-space:normal}}
 .fitness-file-metadata{overflow-wrap:anywhere}.fitness-file-metadata small{display:block;margin-top:6px}.fitness-order-context-actions{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.fitness-order-context-actions>a{display:inline-flex;align-items:center;min-height:44px}.fitness-slot-days{display:flex;gap:8px;overflow-x:auto;padding:8px 2px}.fitness-slot-days button{min-height:48px;min-width:110px;padding:8px;border:1px solid #b9cdbf;border-radius:9px;background:#fff;color:#245b41;font:inherit;cursor:pointer}.fitness-slot-days button[aria-pressed=true]{background:#e7f3ec;border-color:#23714b;font-weight:700}.fitness-slot-days small{display:block}.fitness-slot-days button:focus-visible{outline:3px solid #81b79a;outline-offset:2px}.fitness-preference-group{padding:14px 0;border-top:1px solid #d5e3da}.fitness-preference-group>summary{cursor:pointer;min-height:44px;padding:10px 0;font-weight:600}.fitness-authorizations{scroll-margin-top:24px}.fitness-authorizations h3{margin-top:0}.fitness-authorization-actions input{min-width:20px;min-height:20px}.fitness-authorizations ul{padding-left:0;list-style:none}.fitness-authorizations li{padding:14px 0;border-bottom:1px solid #d5e3da}.fitness-professional-current-store{margin:14px 0}.fitness-professional-current-store h2{margin-top:0}
+.fo-breadcrumb-actions{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.fo-quick-trigger{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 10px;border:1px solid var(--fo-line);border-radius:8px;background:#fff;color:var(--fo-green);font:inherit;font-weight:600;cursor:pointer}
+.fo-quick-trigger kbd{font-family:inherit;font-size:.7rem;padding:2px 5px;border-radius:5px;border:1px solid var(--fo-line);background:var(--fo-soft);color:var(--fo-ink)}
+.fo-quick-command{display:grid;gap:14px;min-width:0}
+.fo-quick-search{display:grid;gap:6px;font-weight:600;font-size:.86rem}
+.fo-quick-search input{width:100%;min-height:44px;padding:9px 11px;border:1px solid #bdcfc1;border-radius:9px;font:inherit}
+.fo-quick-portal-copy button{display:inline-flex;align-items:center;gap:8px;min-height:42px}
+.fo-quick-group{display:grid;gap:8px}
+.fo-quick-group h3{margin:0;font-size:.82rem;letter-spacing:.05em;text-transform:uppercase;color:var(--fo-muted)}
+.fo-quick-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.fo-quick-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.fo-quick-row>.fo-quick-item{flex:1 1 200px}
+.fo-quick-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #dce6dd;border-radius:10px;background:#fff;color:#233d30;text-decoration:none;min-height:44px}
+.fo-quick-item:hover{background:#edf4ee;border-color:#9fc0a8}
+.fo-quick-item span{display:grid;gap:2px;min-width:0}
+.fo-quick-item small{color:#596e60;font-size:.78rem;overflow-wrap:anywhere}
+.fo-quick-subaction{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:8px 12px;border:1px solid #bdcfc1;border-radius:9px;color:#245b48;font-weight:700;text-decoration:none;font-size:.82rem}
+.fo-checklist summary{font-size:.95rem}
+.fo-checklist__list{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:10px}
+.fo-checklist__list li{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--fo-line)}
+.fo-checklist__list li>span{display:inline-flex;align-items:center;gap:8px;font-size:.88rem}
+.fo-checklist__list li.is-done>span{color:var(--fo-green);font-weight:600}
+.fo-share-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.fo-share-actions :is(a,button){display:inline-flex;align-items:center;gap:6px}
+@media(max-width:640px){.fo-quick-trigger kbd{display:none}.fo-breadcrumb-actions{width:100%;justify-content:space-between}.fo-checklist__list li>a{width:100%}.fo-share-actions :is(a,button){width:100%;justify-content:center}}
