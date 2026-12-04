@@ -33,11 +33,10 @@
   5. **Revisar os 2 rascunhos de treino existentes e atribuir ao aluno** (`draft: 2`, `approved: 1`, `assignments_count: 0`).
   6. **Produtos físicos** (`products_total: 3`, `products_active: 0`): continuam em rascunho conforme guarda de variantes/estoque.
 
-### Divergência de schema e Edge Functions (requer revisão explícita antes de aplicar/publicar)
-- **Última migration aplicada remotamente:** `20261201170738` (`food_feature_readiness`).
-- **Migration Fitness local ainda não aplicada no remoto:** `supabase/migrations/20261202115302_fitness_joint_delivery_followups.sql` (entrega conjunta treino + nutrição e fila de próximas revisões `food_fitness_review_followups_v1`, `food_fitness_joint_tasks_v1`, etc.).
-- **Mitigação aplicada no frontend (Onda 0):** `FitnessReviewQueue`, `ScheduleAssessmentReview`, `FitnessJointTasks` e `FitnessEvolution` passaram a tratar `404 / PGRST202` via `isMissingFitnessRpcError()` sem exibir alertas vermelhos ao usuário até que a migration seja revisada e aplicada.
-- **Edge Functions locais não deployadas remotamente:** `food-fitness-reminders` (necessária apenas se/quando ligar push agendado de lembretes), `food-fitness-checkout` e `food-fitness-billing` (o fluxo atual de compras/assinatura de ofertas usa as RPCs já instaladas `food_fitness_order_v1` e `food_fitness_assisted_sale_v1`).
+### Sincronização de schema e Edge Functions no ambiente remoto (`elttryavkeartoxgdgse`)
+- **Migration Fitness aplicada remotamente (após autorização):** `supabase/migrations/20261202115302_fitness_joint_delivery_followups.sql` (`version = 20261202115302`, entrega conjunta treino + nutrição e fila de próximas revisões `food_fitness_review_followups_v1`, `food_fitness_joint_tasks_v1`, etc.).
+- **Mitigação de defesa em profundidade no frontend (Onda 0):** `FitnessReviewQueue`, `ScheduleAssessmentReview`, `FitnessJointTasks` e `FitnessEvolution` também mantêm o tratamento de `404 / PGRST202` via `isMissingFitnessRpcError()`.
+- **Edge Function Fitness publicada remotamente (após autorização):** `food-fitness-reminders` (`status = ACTIVE`, `verify_jwt = false`, autenticada via bearer da service key no handler). As funções `food-fitness-checkout` e `food-fitness-billing` permanecem exclusivas de staging/sandbox Asaas (o fluxo de produção atual usa as RPCs já instaladas `food_fitness_order_v1` e `food_fitness_assisted_sale_v1`).
 
 ---
 
