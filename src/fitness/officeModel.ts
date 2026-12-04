@@ -2,9 +2,9 @@ import type { BusinessStatus } from '../platform/api';
 import type { FitnessOfferOrder } from '../services/fitnessOffersApi';
 import type { FinancialEntry } from '../types';
 
-export type OfficeArea='today'|'people'|'care'|'training'|'nutrition'|'assessment'|'agenda'|'contracts'|'finance'|'store'|'team'|'settings';
-export const officePaths:Record<OfficeArea,string>={today:'/admin',people:'/admin/fitness/pessoas',care:'/admin/fitness/atendimentos',training:'/admin/fitness/treinos',nutrition:'/admin/fitness/alimentacao',assessment:'/admin/fitness/avaliacoes',agenda:'/admin/fitness/agenda',contracts:'/admin/pedidos',finance:'/admin/financeiro',store:'/admin/fitness/loja',team:'/admin/fitness/equipe',settings:'/admin/fitness/ajustes'};
-export const officeTitles:Record<OfficeArea,string>={today:'Hoje',people:'Alunos e pacientes',care:'Atendimentos',training:'Treinos e modelos',nutrition:'Alimentação',assessment:'Avaliações',agenda:'Agenda individual',contracts:'Contratações',finance:'Financeiro',store:'Minha loja',team:'Equipe e acesso',settings:'Configurações'};
+export type OfficeArea='today'|'people'|'care'|'training'|'nutrition'|'assessment'|'agenda'|'contracts'|'finance'|'store'|'team'|'settings'|'partners';
+export const officePaths:Record<OfficeArea,string>={today:'/admin',people:'/admin/fitness/pessoas',care:'/admin/fitness/atendimentos',training:'/admin/fitness/treinos',nutrition:'/admin/fitness/alimentacao',assessment:'/admin/fitness/avaliacoes',agenda:'/admin/fitness/agenda',contracts:'/admin/pedidos',finance:'/admin/financeiro',store:'/admin/fitness/loja',team:'/admin/fitness/equipe',settings:'/admin/fitness/ajustes',partners:'/admin/fitness/parceria'};
+export const officeTitles:Record<OfficeArea,string>={today:'Hoje',people:'Alunos e pacientes',care:'Atendimentos',training:'Treinos e modelos',nutrition:'Alimentação',assessment:'Avaliações',agenda:'Agenda individual',contracts:'Contratações',finance:'Financeiro',store:'Minha loja',team:'Equipe e acesso',settings:'Configurações',partners:'Parceria e combos'};
 export function isFitnessOffice(business:BusinessStatus|null,role:string|undefined,limited=false){return business?.profile?.primary_segment==='fitness'&&!limited&&['owner','admin','manager'].includes(role||'');}
 export function officeArea(path:string,search:string,hash:string):OfficeArea|null{
  const params=new URLSearchParams(search);if(params.get('workspace')==='products'||params.get('legacy')==='1')return null;
