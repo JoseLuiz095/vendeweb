@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -58,13 +58,11 @@ export function FitnessWorkoutEditor({ workout, busy, onCancel, onSave }: Props)
   const [group, setGroup] = useState('');
   const [page, setPage] = useState(0);
   const [libraryOpen, setLibraryOpen] = useState(false);
-  const [customName, setCustomName] = useState('');
   const [copyTargetDay, setCopyTargetDay] = useState('B');
   const [addedNotice, setAddedNotice] = useState('');
   const [error, setError] = useState('');
   const [invalidId, setInvalidId] = useState('');
   const [activeId, setActiveId] = useState('');
-  const noticeTimer = useRef<number | null>(null);
 
   const { register, handleSubmit, setValue, formState: { errors } } = useForm<WorkoutMetadata>({
     defaultValues: { title: workout.title, level: workout.level, description: workout.description }, mode: 'onBlur',
@@ -77,7 +75,6 @@ export function FitnessWorkoutEditor({ workout, busy, onCancel, onSave }: Props)
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
-  useEffect(() => () => { if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current); }, []);
 
   useEffect(() => {
     if (copyTargetDay === day) {
@@ -85,12 +82,6 @@ export function FitnessWorkoutEditor({ workout, busy, onCancel, onSave }: Props)
       setCopyTargetDay(next);
     }
   }, [day, copyTargetDay]);
-
-  const showAddedNotice = (message: string) => {
-    setAddedNotice(message);
-    if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current);
-    noticeTimer.current = window.setTimeout(() => setAddedNotice(''), 2600);
-  };
 
   const matches = useMemo(() => matchFitnessExercises(fitnessExerciseIllustrations, query, group, includeUnreviewed), [group, query, includeUnreviewed]);
   const visible = draft.exercises.filter(row => (row.day || 'A') === day);
@@ -103,11 +94,11 @@ export function FitnessWorkoutEditor({ workout, busy, onCancel, onSave }: Props)
   const add = (item: FitnessExerciseIllustration) => {
     if (busy || draft.exercises.length >= 30) return;
     setDraft(current => ({ ...current, exercises: [...current.exercises, { id: crypto.randomUUID(), position: current.exercises.length + 1, name: item.label, media_key: `repdb:${item.id}`, day, sets: 1, repetitions: '', rest_seconds: 0, load_or_effort: '', instructions: '', alternative: '' }] }));
-    showAddedNotice(`${item.label} adicionado ao treino ${day}.`);
+    setAddedNotice(`${item.label} adicionado ao treino ${day}.`);
   };
 
   const addCustomExercise = () => {
-    const clean = customName.trim();
+    const clean = query.trim();
     if (busy || draft.exercises.length >= 30 || clean.length < 2) return;
     const preset = FITNESS_EXERCISE_PRESETS[0];
     setDraft(current => ({
@@ -129,8 +120,9 @@ export function FitnessWorkoutEditor({ workout, busy, onCancel, onSave }: Props)
         },
       ],
     }));
-    setCustomName('');
-    showAddedNotice(`${clean} adicionado ao treino ${day}.`);
+    setQuery('');
+    setPage(0);
+    setAddedNotice(`${clean} adicionado ao treino ${day}.`);
   };
 
   const duplicateExercise = (row: FitnessExercise) => {
@@ -143,7 +135,7 @@ export function FitnessWorkoutEditor({ workout, busy, onCancel, onSave }: Props)
       next.splice(idx + 1, 0, clone);
       return { ...current, exercises: next.map((item, pos) => ({ ...item, position: pos + 1 })) };
     });
-    showAddedNotice(`${row.name} duplicado no treino ${day}.`);
+    setAddedNotice(`${row.name} duplicado no treino ${day}.`);
   };
 
   const applyPresetToDay = (preset: FitnessExercisePreset) => {
@@ -153,7 +145,7 @@ export function FitnessWorkoutEditor({ workout, busy, onCancel, onSave }: Props)
       exercises: current.exercises.map(row => (row.day || 'A') === day ? applyPresetToEmptyFields(row, preset) : row),
     }));
     setError('');
-    showAddedNotice(`Padrão ${preset.shortLabel} aplicado aos campos vazios do treino ${day}.`);
+    setAddedNotice(`Padrão ${preset.shortLabel} aplicado aos campos vazios do treino ${day}.`);
   };
 
   const copyDayTo = () => {
@@ -169,7 +161,7 @@ export function FitnessWorkoutEditor({ workout, busy, onCancel, onSave }: Props)
       return { ...current, exercises: combined };
     });
     setDay(copyTargetDay);
-    showAddedNotice(`${visible.length} exercício(s) copiado(s) para o treino ${copyTargetDay}.`);
+    setAddedNotice(`${visible.length} exercício(s) copiado(s) para o treino ${copyTargetDay}.`);
   };
 
   const applyTemplate = (templateId: FitnessTemplateId) => {
@@ -182,7 +174,7 @@ export function FitnessWorkoutEditor({ workout, busy, onCancel, onSave }: Props)
     setDraft(current => ({ ...current, title: built.title, level: built.level, description: built.description, exercises: built.exercises }));
     setDay(built.exercises[0]?.day || 'A');
     setError('');
-    showAddedNotice(`Modelo "${built.title}" carregado em rascunho para sua revisão.`);
+    setAddedNotice(`Modelo "${built.title}" carregado em rascunho para sua revisão.`);
   };
 
   const reorder = (id: string, targetId: string) => setDraft(current => {
@@ -215,18 +207,7 @@ export function FitnessWorkoutEditor({ workout, busy, onCancel, onSave }: Props)
   const cancel = () => { if (JSON.stringify(draft) === JSON.stringify(workout) || window.confirm('Descartar alterações não salvas nesta ficha?')) onCancel(); };
   return <form className="fitness-builder" data-guided-workspace onSubmit={handleSubmit(save, () => setError('Confira os campos destacados antes de salvar a ficha.'))} noValidate aria-busy={busy}>
     <fieldset className="fitness-builder-fields" disabled={busy}>
-    <div className="fitness-builder-top">
-      <div><h3>{workout.id ? 'Editar ficha' : 'Criar ficha de treino'}</h3><p>Monte por treino (A–G) e salve como rascunho antes de aprovar. Campos com * são obrigatórios.</p></div>
-      <div className="fitness-builder-top-actions">
-        <WorkspaceTour scope="fitness-workout-editor" steps={[
-          { target: '.fitness-builder-meta', title: '1. Nome e nível da ficha', description: 'Comece dando um nome claro ou escolha um modelo pronto logo abaixo para ganhar tempo.' },
-          { target: '.fitness-builder-days', title: '2. Divisão por treinos (A–G)', description: 'Alterne entre os dias da ficha ou use Copiar treino para replicar uma estrutura rapidamente.' },
-          { target: '#fitness-builder-library', title: '3. Biblioteca rápida', description: 'Busque com poucas letras (ex.: supino halter) ou filtre pelo grupo muscular e toque no +.' },
-          { target: '.fitness-builder-actions', title: '4. Salve e aprove depois', description: 'Use Preencher campos vazios para completar séries e instruções em 1 toque antes de salvar o rascunho.' },
-        ]}/>
-        <span className="business-badge">Rascunho</span>
-      </div>
-    </div>
+    <div className="fitness-builder-top"><div><h3>{workout.id ? 'Editar ficha' : 'Criar ficha de treino'}</h3><p>Monte por treino (A–G) e salve como rascunho antes de aprovar. Campos com * são obrigatórios.</p></div><span className="business-badge">Rascunho</span></div>
     {!workout.id && draft.exercises.length === 0 && <section className="fitness-quick-templates" aria-label="Modelos rápidos de treino">
       <div className="fitness-quick-templates__head"><Sparkles size={16} aria-hidden="true"/><strong>Começar com modelo pronto (editável em rascunho)</strong></div>
       <div className="fitness-quick-templates__grid">{FITNESS_WORKOUT_TEMPLATES.map(tpl => <button type="button" key={tpl.id} className="fitness-template-card" onClick={() => applyTemplate(tpl.id)}>
@@ -243,7 +224,7 @@ export function FitnessWorkoutEditor({ workout, busy, onCancel, onSave }: Props)
       {...register('description', { maxLength: { value: 1000, message: 'Use até 1000 caracteres.' }, onChange: e => setDraft(current => ({ ...current, description: e.target.value })) })}
       aria-invalid={Boolean(errors.description)} aria-describedby={errors.description ? 'fitness-workout-description-error' : undefined}/>
       {errors.description && <span id="fitness-workout-description-error" className="fitness-field-error">{errors.description.message}</span>}</label></details>
-    <nav className="fitness-builder-days" aria-label="Selecionar treino">{days.map(item => <button type="button" key={item} disabled={Boolean(activeId)} aria-pressed={day === item} onClick={() => setDay(item)}>Treino {item}{draft.exercises.some(row => (row.day || 'A') === item) ? ` (${draft.exercises.filter(row => (row.day || 'A') === item).length})` : ''}</button>)}</nav>
+    <nav className="fitness-builder-days" aria-label="Selecionar treino">{days.map(item => <button type="button" key={item} disabled={Boolean(activeId)} aria-pressed={day === item} onClick={() => { setDay(item); setAddedNotice(''); }}>Treino {item}{draft.exercises.some(row => (row.day || 'A') === item) ? ` (${draft.exercises.filter(row => (row.day || 'A') === item).length})` : ''}</button>)}</nav>
     <div className="fitness-builder-layout">
       <section className="fitness-builder-list" aria-label={`Exercícios do treino ${day}`}><div className="fitness-builder-list-title"><h4>Treino {day} · {visible.length} exercício{visible.length === 1 ? '' : 's'}</h4><button type="button" className="secondary-button fitness-builder-library-toggle" aria-expanded={libraryOpen} aria-controls="fitness-builder-library" onClick={() => setLibraryOpen(!libraryOpen)}>{libraryOpen ? 'Fechar biblioteca' : 'Adicionar exercício'}</button></div>
         {visible.length === 0 ? <p className="business-muted">Escolha exercícios na biblioteca ou carregue um modelo acima para montar este treino.</p> : <DndContext key={day} sensors={sensors} collisionDetection={closestCenter}
@@ -291,16 +272,18 @@ export function FitnessWorkoutEditor({ workout, busy, onCancel, onSave }: Props)
         <label>Grupo muscular<select value={group} onChange={e => { setGroup(e.target.value); setPage(0); }}><option value="">Todos os grupos</option>{fitnessIllustrationGroups.map(item => <option key={item}>{item}</option>)}</select></label><label className="fitness-check"><input type="checkbox" checked={includeUnreviewed} onChange={e => { setIncludeUnreviewed(e.target.checked); setPage(0); }}/><span>Incluir nomes em espanhol ainda em revisão</span></label><p role="status">{matches.length} exercício{matches.length === 1 ? '' : 's'} encontrado{matches.length === 1 ? '' : 's'}</p>
         <div className="fitness-builder-results">{matches.slice(page * 12, page * 12 + 12).map(item => <div className="fitness-builder-result" key={item.id}><img src={`/assets/fitness-exercises/${item.id}-${item.pose === 'single' ? 'main' : 'start'}.webp`} alt="" loading="lazy"/><span><strong>{item.label}</strong><small>{item.group}</small></span><button type="button" disabled={draft.exercises.length >= 30} aria-label={`Adicionar ${item.label}`} onClick={() => add(item)}><Plus size={20} aria-hidden="true"/></button></div>)}</div>
         {matches.length > 12 && <div className="fitness-builder-pages"><button type="button" disabled={page === 0} onClick={() => setPage(page - 1)}>Anterior</button><span>Página {page + 1} de {Math.ceil(matches.length / 12)}</span><button type="button" disabled={(page + 1) * 12 >= matches.length} onClick={() => setPage(page + 1)}>Próxima</button></div>}
-        <details className="fitness-custom-exercise-box">
-          <summary>Não encontrou? Criar exercício personalizado</summary>
-          <div className="fitness-custom-exercise">
-            <label>Exercício não listado? Digite o nome<input type="text" maxLength={120} value={customName} onChange={e => setCustomName(e.target.value)} placeholder="Ex.: Agachamento sissy"/></label>
-            <button type="button" className="secondary-button" disabled={busy || draft.exercises.length >= 30 || customName.trim().length < 2} onClick={addCustomExercise}>Criar exercício personalizado</button>
-          </div>
-        </details>
+        {matches.length === 0 && query.trim().length >= 2 && <div className="fitness-custom-exercise">
+          <p className="business-muted">Nenhum exercício com “{query.trim()}” na biblioteca.</p>
+          <button type="button" className="secondary-button" disabled={busy || draft.exercises.length >= 30} onClick={addCustomExercise}>Criar exercício personalizado</button>
+        </div>}
         <p className="business-muted">Confira a técnica e a demonstração antes de atribuir. Limite de 30 exercícios por ficha ({draft.exercises.length}/30 usados).</p>
       </aside>
-    </div>{addedNotice && <p className="fitness-added-feedback" role="status"><Check size={16} aria-hidden="true"/>{addedNotice}</p>}{error && <p role="alert" className="business-message business-message--error">{error}</p>}<div className="fitness-builder-actions"><button type="submit" className="primary-button" disabled={busy || Boolean(activeId)}>Salvar rascunho</button><button type="button" className="secondary-button" disabled={busy} onClick={cancel}>Cancelar</button></div>
+    </div>{addedNotice && <p className="fitness-added-feedback" role="status"><Check size={16} aria-hidden="true"/>{addedNotice}</p>}{error && <p role="alert" className="business-message business-message--error">{error}</p>}<div className="fitness-builder-actions"><button type="submit" className="primary-button" disabled={busy || Boolean(activeId)}>Salvar rascunho</button><button type="button" className="secondary-button" disabled={busy} onClick={cancel}>Cancelar</button><WorkspaceTour scope="fitness-workout-editor" steps={[
+      { target: '.fitness-builder-meta', title: '1. Nome e nível da ficha', description: 'Comece dando um nome claro ou escolha um modelo pronto logo abaixo para ganhar tempo.' },
+      { target: '.fitness-builder-days', title: '2. Divisão por treinos (A–G)', description: 'Alterne entre os dias da ficha ou use Copiar dia para replicar uma estrutura rapidamente.' },
+      { target: '#fitness-builder-library', title: '3. Biblioteca rápida', description: 'Busque com poucas letras (ex.: supino halter) ou filtre pelo grupo muscular e toque no +.' },
+      { target: '.fitness-builder-actions', title: '4. Salve e aprove depois', description: 'Use Preencher vazios em A–G para completar séries e instruções em 1 toque antes de salvar o rascunho.' },
+    ]}/></div>
     </fieldset>
   </form>;
 }

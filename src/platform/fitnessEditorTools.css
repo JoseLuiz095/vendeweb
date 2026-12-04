@@ -1,7 +1,7 @@
 .fitness-builder .fitness-builder-fields{display:grid;gap:14px;min-width:0;margin:0;padding:0;border:0}
-.fitness-builder .fitness-sortable-title{display:flex;align-items:center;gap:.5rem;min-width:0;flex:1;flex-shrink:1;flex-wrap:wrap}
+.fitness-builder .fitness-sortable-title{display:flex;align-items:center;gap:.5rem;min-width:0;flex:1;flex-shrink:1}
 .fitness-builder .fitness-sortable-title strong{min-width:0}
-.fitness-builder .fitness-drag-handle{display:inline-flex;align-items:center;justify-content:center;flex:none;touch-action:none;cursor:grab;color:#245b41;background:#f2f7f3}
+.fitness-builder .fitness-drag-handle{display:inline-flex;align-items:center;justify-content:center;flex:none;touch-action:none;cursor:grab;color:#245b41;background:#f2f7f3;scroll-margin-block:96px}
 .fitness-builder .fitness-drag-handle:active{cursor:grabbing}
 .fitness-builder .fitness-builder-row-heading button{display:inline-flex;align-items:center;justify-content:center}
 .fitness-builder .fitness-builder-row-heading{flex-wrap:wrap}
@@ -14,7 +14,6 @@
 .fitness-builder .fitness-builder-result button{display:inline-flex;align-items:center;justify-content:center;flex:none}
 .fitness-builder .fitness-builder-quick{font-size:.875rem}
 .fitness-builder-top>div{min-width:0}
-.fitness-builder-top-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .fitness-quick-templates{display:grid;gap:10px;padding:12px;border:1px solid #cfe0d2;border-radius:12px;background:#f4f9f5;min-width:0}
 .fitness-quick-templates__head{display:flex;align-items:center;gap:8px;color:#1e4d36;font-size:.9rem}
 .fitness-quick-templates__grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px}
@@ -35,7 +34,6 @@
 .fitness-row-status{display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;font-size:.72rem;font-weight:700}
 .fitness-row-status.is-missing{background:#fff0df;color:#81431f}
 .fitness-added-feedback{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:9px;background:#e6f3ea;color:#1d583c;font-size:.84rem;font-weight:600}
-.fitness-custom-exercise-box{border-top:1px solid #dce7df;padding-top:4px;min-width:0}
-.fitness-custom-exercise{display:grid;gap:8px;padding-top:4px;min-width:0}
-@media(max-width:600px){.fitness-builder-top{flex-wrap:wrap}.fitness-builder .fitness-sortable-title{flex-basis:100%}.fitness-builder .fitness-builder-row-heading>div:last-child{margin-left:auto}.fitness-day-copy button{width:100%}}
+.fitness-custom-exercise{display:grid;gap:8px;padding-top:8px;border-top:1px solid #dce7df;min-width:0}
+@media(max-width:600px){.fitness-builder .fitness-sortable-title{flex-basis:100%}.fitness-builder .fitness-builder-row-heading>div:last-child{margin-left:auto}.fitness-day-copy button{width:100%}}
 @media(prefers-reduced-motion:reduce){.fitness-builder .fitness-sortable-exercise{transition:none!important}}
