@@ -145,10 +145,13 @@ export default function RentalsPanel({ assets, offers, orders, reservations, com
   };
   const changePeriod = (value: typeof period) => { request.current++; setPeriod(value); setAvailability(undefined); };
   const upcoming = reservations.filter(r => !r.checked_out_at && r.status === 'reserved' && Date.parse(r.starts_at) >= now.getTime() && Date.parse(r.starts_at) < now.getTime() + 7 * 86400000).length;
+  const pendingReservations = reservations.filter(r => r.status === 'requested');
+  const stalePending = pendingReservations.filter(r => now.getTime() - Date.parse(r.starts_at) > 24 * 3600000 || (r.order_id && orders.find(o => o.id === r.order_id && now.getTime() - Date.parse(o.scheduled_for) > 24 * 3600000))).length;
   return <section className="module-card rental-workspace"><header className="module-row"><div><h2>Operação de aluguel</h2><p>Prepare as próximas saídas e acompanhe cada devolução.</p></div><button type="button" className="button" disabled={busy || checking} onClick={() => { setError(''); void refresh().catch(e => setError((e as Error).message)); }}>Atualizar operação</button></header>
     <InfoHint label="Sobre a operação de aluguel">Cada oferta representa um equipamento físico. Só um registro de saída ou devolução altera sua situação operacional. Reservas usam os períodos existentes, sem intervalos extras de limpeza ou montagem.</InfoHint>
+    {pendingReservations.length > 0 && <p className="module-message" role="status"><strong>{pendingReservations.length} reserva(s) aguardando sua confirmação.</strong> A data fica bloqueada até você confirmar o pagamento ou negar.{stalePending > 0 ? ` Atenção: ${stalePending} pendência(s) aguardando decisão há mais de 24h.` : ''}</p>}
     <div className="rental-summary" aria-label="Resumo atual de toda a operação">
-      <div><strong>{upcoming}</strong><span>Saídas nos próximos 7 dias</span></div><div><strong>{reservations.filter(r => ['in_use', 'return_due', 'overdue'].includes(rentalSituation(r, now))).length}</strong><span>Equipamentos em uso</span></div>
+      <div><strong>{pendingReservations.length}</strong><span>Aguardando decisão</span></div><div><strong>{upcoming}</strong><span>Saídas nos próximos 7 dias</span></div><div><strong>{reservations.filter(r => ['in_use', 'return_due', 'overdue'].includes(rentalSituation(r, now))).length}</strong><span>Equipamentos em uso</span></div>
       <div><strong>{reservations.filter(r => rentalSituation(r, now) === 'overdue').length}</strong><span>Devoluções atrasadas</span></div><div><strong>{assets.filter(a => a.maintenance).length}</strong><span>Em manutenção</span></div>
     </div>
     <div className="module-grid"><label>Buscar cliente, equipamento ou reserva<input type="search" value={search} onChange={e => setSearch(e.target.value)} /></label>

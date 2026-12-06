@@ -86,3 +86,23 @@ export function selectBusinessSegment(theme: unknown, segment: BusinessSegment):
   return resolveBusinessTheme({...safe, businessSegment:selected});
 }
 
+export type StorefrontThemePreset = {
+  id: string;
+  label: string;
+  segment: BusinessSegment;
+  primaryColor: string;
+  accentColor: string;
+  heroEyebrow: string;
+  heroTitle: string;
+  searchPlaceholder: string;
+  categories: string[];
+};
+
+export const STOREFRONT_THEME_PRESETS: StorefrontThemePreset[] = [
+  { id: 'kids_rentals', label: 'Brinquedos infantis e pula-pula', segment: 'rentals', primaryColor: '#6D28D9', accentColor: '#F97316', heroEyebrow: 'DIVERSÃO PARA TODOS OS MOMENTOS', heroTitle: 'Diversão para todos os momentos!', searchPlaceholder: 'Encontre o brinquedo ideal para sua festa...', categories: ['Pula-pula', 'Piscina de Bolinhas', 'Combos e Brinquedos'] },
+  { id: 'icecream_popsicles', label: 'Picolé, sorvetes e açaí', segment: 'food', primaryColor: '#0284C7', accentColor: '#F59E0B', heroEyebrow: 'REFRESCÂNCIA NO SEU DIA', heroTitle: 'Escolha seu sabor favorito!', searchPlaceholder: 'Buscar picolés, sorvetes e combos...', categories: ['Picolés', 'Sorvetes no pote', 'Combos família'] },
+  { id: 'popcorn_sweets', label: 'Pipoca gourmet e doces (Doce Lua)', segment: 'confectionery', primaryColor: '#7C2D12', accentColor: '#D97706', heroEyebrow: 'FEITO PARA CELEBRAR', heroTitle: 'Crocância e carinho em cada pedido', searchPlaceholder: 'Buscar pipocas gourmet, doces e kits...', categories: ['Pipocas gourmet', 'Doces artesanais', 'Kits para festa'] },
+  { id: 'printing3d_studio', label: 'Impressão 3D e personalizados', segment: 'printing3d', primaryColor: '#3C4B9D', accentColor: '#A04724', heroEyebrow: 'IDEIAS QUE GANHAM FORMA', heroTitle: 'Do seu projeto à peça pronta', searchPlaceholder: 'Buscar peças, miniaturas e brindes 3D...', categories: ['Peças prontas', 'Personalizados', 'Brindes e lotes'] },
+  { id: 'fitness_gym', label: 'Academia e Fitness', segment: 'fitness', primaryColor: '#245B48', accentColor: '#C06532', heroEyebrow: 'TREINO COM ACOMPANHAMENTO', heroTitle: 'Treine com orientação e constância', searchPlaceholder: 'Buscar planos, treinos e produtos...', categories: ['Planos e matrículas', 'Avaliação física', 'Suplementos e kits'] },
+];
+
