@@ -100,7 +100,8 @@ await runModulesDbTests({concurrentCases:async({db,session,cmd,customer,userB,b,
  await reject(()=>customer('create',hreq(multi)),'terceira reserva excede as 2 unidades');
  // limite de pendências por telefone
  const same='11988887777'; const solo=[];
- for (let k=0;k<3;k++){ const o=(await cmd(b,'offer_save',{name:'Item '+k,kind:'rental',price_cents:1000,stock_quantity:null,published:true,max_quantity:1,lead_hours:0})).id; solo.push(o); await customer('create',hreq(o,same)); }
+ for (let k=0;k<3;k++){ await session(userB); const o=(await cmd(b,'offer_save',{name:'Item '+k,kind:'rental',price_cents:1000,stock_quantity:null,published:true,max_quantity:1,lead_hours:0})).id; solo.push(o); await customer('create',hreq(o,same)); }
+ await session(userB);
  const extra=(await cmd(b,'offer_save',{name:'Item extra',kind:'rental',price_cents:1000,stock_quantity:null,published:true,max_quantity:1,lead_hours:0})).id;
  await reject(()=>customer('create',hreq(extra,same)),'limite de pendências abertas por telefone');
  console.log(`${checks} verificações adicionais de evolução aprovadas.`);
