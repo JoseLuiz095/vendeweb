@@ -2,7 +2,7 @@ import type { RentalReservation } from './types';
 
 export type RentalSituation = 'requested' | 'prepare' | 'in_use' | 'overdue' | 'return_due' | 'returned' | 'cancelled' | 'unrecorded';
 export const rentalSituationLabels: Record<RentalSituation, string> = {
-  requested: 'Solicitação sem garantia de data', prepare: 'Preparar saída', in_use: 'Em uso', overdue: 'Devolução atrasada', return_due: 'Devolução hoje',
+  requested: 'Aguardando confirmação', prepare: 'Preparar saída', in_use: 'Em uso', overdue: 'Devolução atrasada', return_due: 'Devolução hoje',
   returned: 'Devolvida', cancelled: 'Cancelada', unrecorded: 'Saída não registrada',
 };
 export function rentalSituation(r: RentalReservation, now = new Date()): RentalSituation {

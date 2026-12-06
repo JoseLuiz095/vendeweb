@@ -3,7 +3,7 @@ import { getSupabaseClient } from '../lib/supabase';
 import { appConfig } from '../lib/config';
 import { disabledModules } from './types';
 import type { ModuleSettings, Offer, ComboItem, ComboVersion, ModuleOrder, ModuleOrderItem, OrderPart,
-  Receivable, Refund, CustomRequest, CustomFile, RentalAsset, RentalReservation, RentalEvent, RentalAvailability, PublicCatalog, CustomerOrder } from './types';
+  Receivable, Refund, CustomRequest, CustomFile, RentalAsset, RentalReservation, RentalEvent, RentalAvailability, PublicRentalAvailability, PublicCatalog, CustomerOrder } from './types';
 
 const rows = <T,>(table: string, storeId: string, column = 'store_id') =>
   restFetch<T[]>(`${table}?select=*&${column}=eq.${encodeURIComponent(storeId)}&limit=200`);
@@ -74,6 +74,20 @@ export const modulesApi = {
     return data.signedUrl;
   },
   catalog: (sellerId: string) => restFetch<PublicCatalog>('rpc/food_modules_catalog', { method: 'POST', body: { p_seller: sellerId } }),
+  rentalDecide: (storeId: string, orderId: string, decision: 'confirm' | 'deny', opts?: { reason?: string; deposit_cents?: number; reference?: string }) =>
+    restFetch<{ order_id: string; decision: 'confirm' | 'deny' }>('rpc/food_rental_decide_v1', {
+      method: 'POST',
+      body: { p_store: storeId, p_order: orderId, p_decision: decision, p_reason: opts?.reason ?? null, p_deposit_cents: opts?.deposit_cents ?? 0, p_reference: opts?.reference ?? null },
+    }),
+  async rentalPublicAvailability(storeId: string, offerIds: string[], from: string, to: string): Promise<PublicRentalAvailability[]> {
+    const response = await fetch(`${appConfig.supabaseUrl}/functions/v1/food-modules-public`, {
+      method: 'POST', headers: { apikey: appConfig.supabaseAnonKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'rental_availability', data: { store_id: storeId, offer_ids: offerIds, from, to } }),
+    });
+    const result = await response.json() as { availability?: PublicRentalAvailability[]; error?: string };
+    if (!response.ok) throw new Error(result.error || 'Não foi possível consultar a disponibilidade.');
+    return result.availability || [];
+  },
   async customer(action: 'create' | 'get' | 'remove' | 'freeze', data: unknown, turnstileToken?: string): Promise<CustomerOrder> {
     const response = await fetch(`${appConfig.supabaseUrl}/functions/v1/food-modules-public`, {
       method: 'POST', headers: { apikey: appConfig.supabaseAnonKey, 'Content-Type': 'application/json' },
