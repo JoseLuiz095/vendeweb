@@ -38,7 +38,7 @@ function History({ storeId, offerId }: { storeId: string; offerId: string }) {
   </section>;
 }
 
-function ReservationForm({ reservation: r, command, busy, storeId, onOrder }: { reservation: RentalReservation; command: ModuleCommand; busy: boolean; storeId: string; onOrder: (orderId:string) => void }) {
+function ReservationForm({ reservation: r, command, busy, storeId, onOrder, refresh }: { reservation: RentalReservation; command: ModuleCommand; busy: boolean; storeId: string; onOrder: (orderId:string) => void; refresh: () => Promise<void> }) {
   const [form, setForm] = useState(r);
   const [method, setMethod] = useState('pickup');
   const [notes, setNotes] = useState('');
@@ -46,6 +46,9 @@ function ReservationForm({ reservation: r, command, busy, storeId, onOrder }: { 
   const [followup, setFollowup] = useState('');
   const [event, setEvent] = useState<'checkout' | 'return' | ''>('');
   const [history, setHistory] = useState(false);
+  const [denyReason, setDenyReason] = useState('');
+  const [deciding, setDeciding] = useState(false);
+  const [decideError, setDecideError] = useState('');
   const situation = rentalSituation(r);
   return <div className="rental-detail">
     <div className="rental-values"><p>Preço reservado: <strong>{r.total_cents == null ? 'Consulte o pedido' : moduleMoney(r.total_cents)}</strong></p>
@@ -83,7 +86,18 @@ function ReservationForm({ reservation: r, command, busy, storeId, onOrder }: { 
         <button className="button" disabled={busy}>Salvar dados e checklists</button>
       </fieldset>
     </form></details>
-    {r.status==='requested'&&<section className="module-card"><h3>Conferir sinal e confirmar o conjunto</h3><p>A solicitação ainda não garante a data. A confirmação revalida todos os equipamentos do pedido e registra o sinal uma única vez.</p><button type="button" className="button button-primary" disabled={busy||!r.order_id||form.deposit_cents<=0||!form.deposit_reference?.trim()} onClick={()=>void command('rental_confirm',{order_id:r.order_id,deposit_cents:form.deposit_cents,reference:form.deposit_reference})}>Conferi o recebimento: confirmar equipamentos</button><p>Preencha o valor e a referência nos campos acima. Isso não confirma pagamento bancário automaticamente.</p></section>}
+    {r.status==='requested'&&<section className="module-card"><h3>Decisão do lojista sobre a reserva</h3><p>A data está bloqueada aguardando sua decisão. Confirme após conferir o pagamento ou negue para liberar a data.</p>
+      {decideError && <p className="module-message module-error" role="alert">{decideError}</p>}
+      <div className="module-actions">
+        <button type="button" className="button button-primary" disabled={busy||deciding||!r.order_id||(form.deposit_cents>0&&!form.deposit_reference?.trim())} onClick={async()=>{if(!r.order_id)return;setDeciding(true);setDecideError('');try{await modulesApi.rentalDecide(storeId,r.order_id,'confirm',{deposit_cents:form.deposit_cents,reference:form.deposit_reference||undefined});await refresh();}catch(e){setDecideError((e as Error).message);}finally{setDeciding(false);}}}>Confirmar pagamento e travar data</button>
+      </div>
+      <div className="module-grid" style={{marginTop:'0.75rem'}}>
+        <label>Motivo para negar (obrigatório ao negar)<input value={denyReason} maxLength={500} placeholder="Ex.: Pagamento não identificado" onChange={e=>setDenyReason(e.target.value)}/></label>
+        <div className="module-actions" style={{alignSelf:'end'}}>
+          <button type="button" className="button" disabled={busy||deciding||!r.order_id||denyReason.trim().length<3} onClick={async()=>{if(!r.order_id)return;setDeciding(true);setDecideError('');try{await modulesApi.rentalDecide(storeId,r.order_id,'deny',{reason:denyReason.trim()});await refresh();}catch(e){setDecideError((e as Error).message);}finally{setDeciding(false);}}}>Negar e liberar data</button>
+        </div>
+      </div>
+    </section>}
     {['overdue', 'unrecorded', 'return_due'].includes(situation) && <form className="module-card" onSubmit={e => { e.preventDefault(); void command('rental_followup', { id: r.id, notes: followup }).then(ok => { if (ok) setFollowup(''); }); }}>
       <h4>Acompanhar pendência</h4><label>Observação do acompanhamento<textarea required maxLength={2000} value={followup} onChange={e => setFollowup(e.target.value)} /></label><p>Nenhuma mensagem será enviada. Registre o contato ou a providência tomada.</p><button className="button" disabled={busy}>Registrar acompanhamento</button>
     </form>}
@@ -158,7 +172,7 @@ export default function RentalsPanel({ assets, offers, orders, reservations, com
     </article>; })}</div>
     {current && <div id="rental-reservation-detail" className="module-card" ref={detailRef} tabIndex={-1}><div className="module-row"><div><h3>{name(current.offer_id)} · Reserva {current.id.slice(0, 8)}</h3><p>{date(current.starts_at)} até {date(current.ends_at)} · {rentalSituationLabels[rentalSituation(current, now)]}</p></div><button type="button" className="button" onClick={() => setSelected('')}>Fechar detalhes</button></div>
       {current.order_id&&<RentalEventLogistics store={storeId} order={current.order_id} equipment={reservations.filter(r=>r.order_id===current.order_id).map(r=>name(r.offer_id))} command={command} busy={busy}/>}
-      <ReservationForm key={JSON.stringify(current)} reservation={current} command={command} busy={busy} storeId={storeId} onOrder={onOrder} />
+      <ReservationForm key={JSON.stringify(current)} reservation={current} command={command} busy={busy} storeId={storeId} onOrder={onOrder} refresh={refresh} />
     </div>}
     <details className="rental-maintenance"><summary>Equipamentos e manutenção ({assets.length})</summary><p>Um cadastro por equipamento físico. Unidades iguais precisam de ofertas separadas.</p>{assets.map(a => <AssetForm key={`${a.offer_id}:${a.maintenance}:${a.maintenance_notes}`} asset={a} name={name(a.offer_id)} storeId={storeId} command={command} busy={busy} />)}{!assets.length && <p>Cadastre uma oferta de aluguel na aba Catálogo para começar.</p>}</details>
   </section>;

@@ -1,6 +1,7 @@
 export type ModuleSettings = {
   store_id: string; organization_id?: string; events_enabled: boolean; combos_enabled: boolean;
-  rentals_enabled: boolean; rental_requires_deposit?: boolean; custom_enabled: boolean; max_quantity: number; lead_hours: number; urgency_bps: number;
+  rentals_enabled: boolean; rental_requires_deposit?: boolean; rental_hold_until_decision?: boolean;
+  rental_max_pending_per_phone?: number; custom_enabled: boolean; max_quantity: number; lead_hours: number; urgency_bps: number;
 };
 export const disabledModules = (storeId: string): ModuleSettings => ({ store_id: storeId, events_enabled: false,
   combos_enabled: false, rentals_enabled: false, custom_enabled: false, max_quantity: 100, lead_hours: 24, urgency_bps: 0 });
@@ -22,15 +23,17 @@ export type CustomRequest = { id: string; organization_id: string; store_id: str
   quantity: number; size: string; material: string; color: string; due_at: string; notes: string; status: string; final_cents: number | null; quote: PrintCosts | null;
   print_plan?: import('./printing3d').PrintPlan | null };
 export type CustomFile = { id: string; request_id: string; name: string; storage_path: string; size_bytes: number };
-export type RentalAsset = { offer_id: string; maintenance: boolean; maintenance_notes: string; equipment_name?: string; active?: boolean };
+export type RentalAsset = { offer_id: string; maintenance: boolean; maintenance_notes: string; equipment_name?: string; active?: boolean; units?: number };
 export type ChecklistItem = { label: string; checked: boolean };
 export type RentalReservation = { id: string; item_id: string; offer_id: string; starts_at: string; ends_at: string; status: string;
   deposit_cents: number; deposit_reference: string | null; contract: string; assembly_checklist: ChecklistItem[]; return_checklist: ChecklistItem[];
   checked_out_at?: string | null; checked_out_by?: string | null; handover_method?: 'pickup' | 'delivery' | null;
   returned_at?: string | null; returned_by?: string | null; return_notes?: string; equipment_name?: string;
+  decision_reason?: string | null; decided_at?: string | null;
   order_id?: string; order_code?: number; total_cents?: number; billing_status?: string | null; order_paid_cents?: number | null };
 export type RentalEvent = { id: number; offer_id: string; reservation_id: string | null; actor_id: string | null; occurred_at: string; action: string; details: { notes?: string; before?: Record<string, unknown>; after?: Record<string, unknown> } };
 export type RentalAvailability = { checked_at: string; assets: { offer_id: string; equipment_name: string; maintenance: boolean; in_use: boolean; status: 'maintenance' | 'reserved' | 'available'; reservation_ids: string[] }[] };
+export type PublicRentalAvailability = { offer_id: string; name: string; units: number; days: { day: string; free: number }[] };
 export type PrintCosts = { grams: number; cents_per_gram: number; watts: number; energy_cents_kwh: number; hours: number;
   machine_cents_hour: number; labor_cents: number; finishing_cents: number; margin_bps: number;
   loss_bps?: number; packaging_cents?: number; other_cents?: number; fixed_fee_cents?: number; payment_fee_bps?: number; tax_bps?: number };

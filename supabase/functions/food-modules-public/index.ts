@@ -28,9 +28,6 @@ Deno.serve(async (req: Request) => {
     const buffer = new Uint8Array(bytes); let offset = 0;
     for (const chunk of chunks) { buffer.set(chunk, offset); offset += chunk.length; }
     const body = JSON.parse(new TextDecoder().decode(buffer)) as { action: string; data: Record<string, unknown>; turnstileToken?: string };
-    if (!['create','get','remove','freeze'].includes(body.action) || !body.data || !/^[a-f0-9]{64}$/.test(String(body.data.token))) return respond({ error: 'Solicitação inválida.' }, 400);
-    const storeId = String(body.data.seller_store_id || '');
-    if (body.action === 'create' ? !uuid.test(storeId) || !uuid.test(String(body.data.request_id)) : !uuid.test(String(body.data.order_id))) return respond({ error: 'Identificador inválido.' }, 400);
     const url = Deno.env.get('SUPABASE_URL')!;
     const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false },
       global: { fetch: (input,init) => fetch(input,{ ...init, signal: AbortSignal.timeout(10000) }) } });
@@ -39,6 +36,22 @@ Deno.serve(async (req: Request) => {
     const salt = Deno.env.get('TURNSTILE_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
     const { error: rateError } = await admin.rpc('food_modules_rate_limit', { p_key: await hash(`${salt}:${ip}`) });
     if (rateError) return respond({ error: 'Muitas solicitações. Aguarde um minuto.' }, 429);
+    if (body.action === 'rental_availability') {
+      const storeId = String(body.data?.store_id || '');
+      const offerIds = Array.isArray(body.data?.offer_ids) ? body.data.offer_ids.map(String).filter((id) => uuid.test(id)) : [];
+      const from = String(body.data?.from || ''), to = String(body.data?.to || '');
+      if (!uuid.test(storeId) || offerIds.length < 1 || offerIds.length > 50 || !/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) {
+        return respond({ error: 'Parâmetros de disponibilidade inválidos.' }, 400);
+      }
+      const { data: avail, error: availErr } = await admin.rpc('food_rental_public_availability', {
+        p_store: storeId, p_offer_ids: offerIds, p_from: from, p_to: to,
+      });
+      if (availErr) return respond({ error: availErr.code === 'P0001' ? availErr.message : 'Erro ao consultar disponibilidade.' }, 400);
+      return respond({ availability: avail });
+    }
+    if (!['create','get','remove','freeze'].includes(body.action) || !body.data || !/^[a-f0-9]{64}$/.test(String(body.data.token))) return respond({ error: 'Solicitação inválida.' }, 400);
+    const storeId = String(body.data.seller_store_id || '');
+    if (body.action === 'create' ? !uuid.test(storeId) || !uuid.test(String(body.data.request_id)) : !uuid.test(String(body.data.order_id))) return respond({ error: 'Identificador inválido.' }, 400);
     if (body.action === 'create') {
       const secret = Deno.env.get('TURNSTILE_SECRET_KEY');
       // Fail closed na criação; implantação requer os mesmos secrets do checkout atual.

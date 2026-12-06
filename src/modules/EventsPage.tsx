@@ -8,10 +8,11 @@ import { buildPixPayloadWithAmount } from '../utils/pix';
 import { modulesApi } from './api';
 import { moduleMoney } from './calculator';
 import { offerKindLabels } from './types';
-import type { CustomerOrder, PublicCatalog } from './types';
+import type { CustomerOrder, PublicCatalog, PublicRentalAvailability } from './types';
 import './modules.css';
 
 const makeToken = () => Array.from(crypto.getRandomValues(new Uint8Array(32))).map(x => x.toString(16).padStart(2,'0')).join('');
+const isoDay = (offset = 0) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
 
 export default function EventsPage() {
   const { sellerId, eventOrderId } = useParams();
@@ -28,6 +29,11 @@ export default function EventsPage() {
   const [qr, setQr] = useState('');
   const [copyStatus, setCopyStatus] = useState('');
   const [form, setForm] = useState({ name: '', phone: '', starts: '', ends: '' });
+  const [search, setSearch] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState<'all' | 'trampoline' | 'ballpit' | 'combos'>('all');
+  const [calendarOfferId, setCalendarOfferId] = useState('');
+  const [availability, setAvailability] = useState<PublicRentalAvailability[]>([]);
+  const [loadingAvail, setLoadingAvail] = useState(false);
   const pending = useRef<{ request: string; token: string } | null>(null);
   const capability = new URLSearchParams(window.location.hash.slice(1)).get('key') || '';
   useEffect(() => {
@@ -82,15 +88,59 @@ export default function EventsPage() {
     try { setOrder(await modulesApi.customer(action, { order_id: order.id, token: capability, item_id: itemId, expected_cents: order.total_cents })); }
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
-  return <main className="food-modules module-public"><header><h1>{catalog?.store?.name || 'VendeWeb'} · Eventos e encomendas</h1><p>Escolha produtos e serviços para uma data. Confira a composição e as condições antes de solicitar.</p></header>
+  const checkAvailability = async (offerId: string) => {
+    if (!sellerId) return;
+    setCalendarOfferId(offerId);
+    setChoice(`offer:${offerId}`);
+    setQuantity(1);
+    setLoadingAvail(true);
+    try {
+      const data = await modulesApi.rentalPublicAvailability(sellerId, [offerId], isoDay(0), isoDay(13));
+      setAvailability(data);
+    } catch (e) { setError((e as Error).message); } finally { setLoadingAvail(false); }
+  };
+  const term = search.trim().toLocaleLowerCase('pt-BR');
+  const filteredOffers = (catalog?.offers || []).filter(o => {
+    if (categoryFilter === 'combos') return false;
+    if (categoryFilter === 'trampoline' && !/pula/i.test(o.name)) return false;
+    if (categoryFilter === 'ballpit' && !/bolinha/i.test(o.name)) return false;
+    return !term || o.name.toLocaleLowerCase('pt-BR').includes(term);
+  });
+  const filteredCombos = (catalog?.combos || []).filter(c => {
+    if (categoryFilter === 'trampoline' || categoryFilter === 'ballpit') return false;
+    return !term || c.name.toLocaleLowerCase('pt-BR').includes(term);
+  });
+  const activeAvail = availability.find(a => a.offer_id === calendarOfferId);
+  return <main className="food-modules module-public"><header><h1>{catalog?.store?.name || 'Estação da Alegria'} · Diversão para todos os momentos!</h1><p>Escolha o brinquedo ou combo, consulte a disponibilidade na data da sua festa e finalize o agendamento direto pelo sistema.</p></header>
     {error && <p role="alert" className="module-message module-error">{error}</p>}{loading && <p role="status">Carregando...</p>}
     {catalog && <>
-      {catalog.rental_requires_deposit&&<p className="module-message">Aluguel: esta etapa envia uma solicitação sem garantia da data. A loja confirma os equipamentos após conferir o sinal e revalidar a disponibilidade.</p>}
+      {catalog.rental_requires_deposit&&<p className="module-message">Aluguel: ao finalizar, a data fica reservada aguardando a confirmação do pagamento pelo lojista.</p>}
+      <div className="module-card" style={{marginBottom:'1rem'}}>
+        <label>Encontre o brinquedo ideal para sua festa<input type="search" placeholder="Encontre o brinquedo ideal para sua festa..." value={search} onChange={e => setSearch(e.target.value)} /></label>
+        <div className="module-actions" style={{marginTop:'0.5rem',flexWrap:'wrap'}}>
+          {([['all','Todos'],['trampoline','Pula-pula'],['ballpit','Piscina de Bolinhas'],['combos','Combos e Brinquedos']] as const).map(([id,label]) => (
+            <button key={id} type="button" className={`button ${categoryFilter===id?'button-primary':''}`} onClick={() => setCategoryFilter(id)}>{label}</button>
+          ))}
+        </div>
+      </div>
       {!catalog.offers.length && !catalog.combos.length ? <p>Esta loja ainda não disponibilizou ofertas para eventos.</p> : <form onSubmit={e => { e.preventDefault(); void create(); }}>
         <fieldset className="module-card"><legend>Escolha uma oferta ou combo</legend>
-          {catalog.offers.map(o => <label className="module-check module-row" key={o.id}><input type="radio" name="offer" required checked={effectiveChoice === `offer:${o.id}`} onChange={() => { setChoice(`offer:${o.id}`); setQuantity(1); }} /><span><strong>{o.name} · {moduleMoney(o.price_cents)}</strong><br />{offerKindLabels[o.kind]} · {o.kind === 'rental' ? 'Disponibilidade verificada ao criar a reserva' : o.ready_now ? 'Pronta entrega' : 'Requer agendamento'} · Prazo mínimo: {o.lead_hours} h</span></label>)}
-          {catalog.combos.map(c => <label className="module-check module-row" key={c.id}><input type="radio" name="offer" required checked={effectiveChoice === `combo:${c.id}`} onChange={() => setChoice(`combo:${c.id}`)} /><span><strong>{c.name}</strong><br />{c.items.map(i => `${i.quantity} × ${i.name}`).join(' + ')}<br />Valor inicial: {moduleMoney(c.items.reduce((sum,i) => sum + Math.round(i.price_cents * i.quantity * (10000 - i.discount_bps) / 10000),0))}<br />{c.store_only?'Combo fechado, somente desta loja.':'Você poderá remover itens na revisão.'}</span></label>)}
+          {filteredOffers.map(o => <div className="module-row" key={o.id} style={{flexWrap:'wrap',gap:'0.5rem'}}>
+            <label className="module-check" style={{flex:'1 1 240px'}}><input type="radio" name="offer" required checked={effectiveChoice === `offer:${o.id}`} onChange={() => { setChoice(`offer:${o.id}`); setQuantity(1); }} /><span><strong>{o.name} · {moduleMoney(o.price_cents)}</strong><br />{offerKindLabels[o.kind]} · {o.kind === 'rental' ? 'Consulte os dias livres no calendário' : o.ready_now ? 'Pronta entrega' : 'Requer agendamento'} · Prazo mínimo: {o.lead_hours} h</span></label>
+            {o.kind === 'rental' && <button type="button" className="button button-primary" onClick={() => void checkAvailability(o.id)}>Consultar disponibilidade &gt;</button>}
+          </div>)}
+          {filteredCombos.map(c => <label className="module-check module-row" key={c.id}><input type="radio" name="offer" required checked={effectiveChoice === `combo:${c.id}`} onChange={() => setChoice(`combo:${c.id}`)} /><span><strong>{c.name}</strong><br />{c.items.map(i => `${i.quantity} × ${i.name}`).join(' + ')}<br />Valor inicial: {moduleMoney(c.items.reduce((sum,i) => sum + Math.round(i.price_cents * i.quantity * (10000 - i.discount_bps) / 10000),0))}<br />{c.store_only?'Combo fechado, somente desta loja.':'Você poderá remover itens na revisão.'}</span></label>)}
+          {!filteredOffers.length && !filteredCombos.length && <p>Nenhum item encontrado para o filtro atual.</p>}
         </fieldset>
+        {calendarOfferId && <section className="module-card" aria-label="Calendário de disponibilidade">
+          <h3>Disponibilidade nos próximos 14 dias {activeAvail ? `· ${activeAvail.name}` : ''}</h3>
+          {loadingAvail ? <p role="status">Consultando datas...</p> : activeAvail ? <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(115px,1fr))',gap:'0.4rem'}}>
+            {activeAvail.days.map(d => <button key={d.day} type="button" disabled={d.free <= 0} className={`button ${form.starts.startsWith(d.day) ? 'button-primary' : ''}`} onClick={() => setForm({ ...form, starts: `${d.day}T08:00`, ends: `${d.day}T20:00` })}>
+              <strong>{new Date(`${d.day}T12:00:00`).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})}</strong><br />
+              <span>{d.free > 0 ? `${d.free} livre(s)` : 'Indisponível'}</span>
+            </button>)}
+          </div> : null}
+        </section>}
         <section className="module-card"><h2>Dados e agendamento</h2><div className="module-grid">
           <label>Seu nome<input required minLength={2} maxLength={120} autoComplete="name" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label>
           <label>WhatsApp<input required type="tel" minLength={10} maxLength={30} autoComplete="tel" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} /></label>
