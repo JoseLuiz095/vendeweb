@@ -19,6 +19,7 @@ await runModulesDbTests({concurrentCases:async({db,session,cmd,customer,userB,b,
  await db.exec(reserve);
  await db.exec(readFileSync('supabase/migrations/'+readdirSync('supabase/migrations').find(f=>f.endsWith('_functional_evolution_operations.sql')),'utf8'));
  await db.exec(readFileSync('supabase/migrations/20261206120000_food_rental_hold_until_decision.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20261207140000_food_rental_catalog_and_checkout_refinements.sql','utf8'));
  const check=(value,label)=>{assert.ok(value,label);console.log('OK evolução: '+label);checks++};
  const reject=async(fn,label)=>{await assert.rejects(fn);console.log('OK evolução: '+label);checks++};
  const product=randomUUID(),location=randomUUID();
@@ -104,5 +105,21 @@ await runModulesDbTests({concurrentCases:async({db,session,cmd,customer,userB,b,
  await session(userB);
  const extra=(await cmd(b,'offer_save',{name:'Item extra',kind:'rental',price_cents:1000,stock_quantity:null,published:true,max_quantity:1,lead_hours:0})).id;
  await reject(()=>customer('create',hreq(extra,same)),'limite de pendências abertas por telefone');
+ // Refinamentos (20261207140000): atualização de units, offer_id em combos, freeze sem Pix para aluguel
+ await session(userB);
+ await reject(()=>one('select public.food_rental_command_v1($1,$2,$3) r',[b,'rental_asset',JSON.stringify({offer_id:multi,units:0})]),'recusa units menor que 1');
+ await one('select public.food_rental_command_v1($1,$2,$3) r',[b,'rental_asset',JSON.stringify({offer_id:multi,units:3})]);
+ await db.exec('reset role');
+ check((await one('select units from public.food_rental_assets where offer_id=$1',[multi])).units===3,'rental_asset atualiza quantidade de unidades');
+ const enrichedCat=(await one('select public.food_modules_catalog($1) r',[b])).r;
+ check(enrichedCat.rental_hold_until_decision===true,'catálogo expõe flag rental_hold_until_decision');
+ check(enrichedCat.combos.some(c=>Array.isArray(c.items)&&c.items.every(it=>Boolean(it.offer_id))),'catálogo expõe offer_id nos itens de combos');
+ await db.query('update public.food_stores set pix_enabled=false where id=$1',[b]);
+ const noPixReq=hreq(extra,'11977776666');
+ const noPixOrder=await customer('create',noPixReq);
+ const frozenNoPix=await customer('freeze',{order_id:noPixOrder.id,token:noPixReq.token,expected_cents:noPixOrder.total_cents});
+ check(frozenNoPix.status==='payment_pending'&&frozenNoPix.pix===null&&frozenNoPix.rental_hold_until_decision===true,'loja de aluguel sem Pix conclui revisão para confirmação via WhatsApp');
+ await db.exec('reset role');
+ await db.query('update public.food_stores set pix_enabled=true where id=$1',[b]);
  console.log(`${checks} verificações adicionais de evolução aprovadas.`);
 }});

@@ -321,3 +321,50 @@
 @media (prefers-reduced-motion: reduce) {
   .theme-rentals .rental-emoji { animation: none; }
 }
+.theme-rentals .rental-store-logo {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #ede9fe;
+}
+.theme-rentals .rental-store-city {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: #6b7280;
+}
+.theme-rentals .rental-card-media {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 0.75rem;
+  overflow: hidden;
+  background: #f5f3ff;
+  margin-bottom: 0.35rem;
+}
+.theme-rentals .rental-card-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.theme-rentals .rental-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 0.45rem;
+  margin-top: 0.5rem;
+}
+.theme-rentals .rental-slot-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #ede9fe;
+}
+.theme-rentals .rental-slot-picker > span {
+  font-weight: 600;
+  color: #4c1d95;
+  margin-right: 0.25rem;
+}
+
