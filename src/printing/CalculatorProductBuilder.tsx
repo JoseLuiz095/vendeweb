@@ -220,7 +220,7 @@ export default function CalculatorProductBuilder({
         groupId,
         storeId: settings.id,
         name: item.name,
-        description: 'description' in item ? item.description : undefined,
+        description: 'description' in item && typeof item.description === 'string' ? item.description : undefined,
         priceDelta: item.priceDelta,
         active: true,
         sortOrder: (idx + 1) * 10,
