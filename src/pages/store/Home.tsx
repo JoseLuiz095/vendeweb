@@ -35,7 +35,7 @@ function StorefrontHome(){
   const {products,categories,settings,loading,error,reloadPublic}=useStore();
   const {items: cartItems}=useCart();
   const segment=getBusinessSegment(settings.visualTheme);
-  if (segment.id === 'rentals' && store?.id) return <EventsPage storeIdProp={store.id} />;
+  if (segment.id === 'rentals' && settings.id) return <EventsPage storeIdProp={settings.id} />;
   const traditionalPresentation=segment.id==='food'||settings.visualTheme.preset==='doce_lua';
   const [selectedCategory,setSelectedCategory]=useState('all');
   const enhanced=enhancedCatalog(segment.id,settings.visualTheme.preset),{ids:saved}=useSavedProducts(settings.id);
