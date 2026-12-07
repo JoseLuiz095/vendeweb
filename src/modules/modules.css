@@ -309,3 +309,15 @@
   gap: 0.2rem;
   color: #4c1d95;
 }
+
+.theme-rentals .rental-emoji {
+  display: inline-block;
+  animation: rentalBounce 2.2s ease-in-out infinite;
+}
+@keyframes rentalBounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-rentals .rental-emoji { animation: none; }
+}
