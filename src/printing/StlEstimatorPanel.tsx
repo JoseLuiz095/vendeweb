@@ -37,10 +37,12 @@ export type StlCalculatedPayload = {
 
 export default function StlEstimatorPanel({
   units = 1,
+  onUnitsChange,
   onApplyEstimate,
   onClearEstimate,
 }: {
   units?: number;
+  onUnitsChange?: (units: number) => void;
   onApplyEstimate: (payload: StlCalculatedPayload) => void;
   onClearEstimate?: () => void;
 }) {
@@ -407,6 +409,23 @@ export default function StlEstimatorPanel({
                     }}
                   />
                   <span>Peça exige suportes (+18%)</span>
+                </label>
+
+                <label className="p3-stl-unit-inline">
+                  <span>Qtd. de itens:</span>
+                  <input
+                    aria-label="Quantidade de itens a imprimir"
+                    type="number"
+                    min="1"
+                    max="100000"
+                    step="1"
+                    value={units}
+                    onChange={(e) => {
+                      const next = Math.max(1, Math.min(100000, Math.trunc(Number(e.target.value) || 1)));
+                      onUnitsChange?.(next);
+                    }}
+                    style={{ width: '5rem' }}
+                  />
                 </label>
 
                 <label className="p3-stl-unit-inline">
