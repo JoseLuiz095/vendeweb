@@ -15,6 +15,7 @@ import { currency } from '../../utils/format';
 import { isFoodWebMarketingRoot } from '../../lib/config';
 import Landing from './Landing';
 import { getBusinessSegment } from '../../segments/businessSegments';
+import EventsPage from '../../modules/EventsPage';
 import { PublicBusinessOffers } from '../../platform/PublicBusinessOffers';
 import { FitnessBookingOffers } from '../../platform/FitnessBookingOffers';
 import { FitnessCatalog } from '../../platform/FitnessCatalog';
@@ -34,6 +35,7 @@ function StorefrontHome(){
   const {products,categories,settings,loading,error,reloadPublic}=useStore();
   const {items: cartItems}=useCart();
   const segment=getBusinessSegment(settings.visualTheme);
+  if (segment.id === 'rentals' && store?.id) return <EventsPage storeIdProp={store.id} />;
   const traditionalPresentation=segment.id==='food'||settings.visualTheme.preset==='doce_lua';
   const [selectedCategory,setSelectedCategory]=useState('all');
   const enhanced=enhancedCatalog(segment.id,settings.visualTheme.preset),{ids:saved}=useSavedProducts(settings.id);
