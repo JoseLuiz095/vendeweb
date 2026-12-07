@@ -64,7 +64,7 @@ test('matchFitnessExercises supports accents, unordered tokens, and typos', () =
 
 test('all 4 curated workout templates map strictly to existing RepDB assets and pass completeness validation', () => {
   const knownIds = loadKnownRepDbIds();
-  assert.equal(FITNESS_WORKOUT_TEMPLATES.length, 4);
+  assert.equal(FITNESS_WORKOUT_TEMPLATES.length, 5);
 
   let counter = 0;
   for (const tpl of FITNESS_WORKOUT_TEMPLATES) {

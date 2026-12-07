@@ -661,3 +661,56 @@ export function buildPartnerNotifyWhatsAppMessage(input: {
   lines.push('Você já pode conferir os detalhes e acompanhar a entrega nutricional no painel.');
   return lines.join('\n');
 }
+
+export function goalToQuickTemplateIds(goalId: string): {
+  workoutTemplateId: 'fullbody_adaptation' | 'ab_upper_lower' | 'abc_hypertrophy' | 'fat_loss_metabolic' | 'conditioning_home';
+  nutritionTemplateId: string;
+  shortGoalLabel: string;
+} {
+  switch (goalId) {
+    case 'emagrecimento':
+      return {
+        workoutTemplateId: 'fat_loss_metabolic',
+        nutritionTemplateId: 'emagrecimento_leve',
+        shortGoalLabel: 'Emagrecimento',
+      };
+    case 'forca_massa':
+      return {
+        workoutTemplateId: 'abc_hypertrophy',
+        nutritionTemplateId: 'massa_muscular',
+        shortGoalLabel: 'Hipertrofia e Força',
+      };
+    case 'mobilidade':
+      return {
+        workoutTemplateId: 'fullbody_adaptation',
+        nutritionTemplateId: 'reeducacao_4_refeicoes',
+        shortGoalLabel: 'Adaptação e Mobilidade',
+      };
+    default:
+      return {
+        workoutTemplateId: 'ab_upper_lower',
+        nutritionTemplateId: 'reeducacao_4_refeicoes',
+        shortGoalLabel: 'Saúde e Disposição',
+      };
+  }
+}
+
+export function buildOneClickStudentWelcomeMessage(input: {
+  studentName: string;
+  workoutTitle?: string;
+  nutritionTitle?: string;
+  portalUrl: string;
+}): string {
+  const firstName = input.studentName.trim().split(/\s+/)[0] || 'tudo bem';
+  const items = [
+    input.workoutTitle ? `Treino: *${input.workoutTitle}*` : '',
+    input.nutritionTitle ? `Cardápio: *${input.nutritionTitle}*` : '',
+  ].filter(Boolean);
+  const lines = [
+    `Olá, ${firstName}! Já deixei seu acompanhamento preparado.`,
+    ...(items.length ? [items.join('\n')] : []),
+    `Toque no link abaixo para abrir sua ficha direto no celular:\n${input.portalUrl}`,
+  ];
+  return lines.join('\n\n');
+}
+
