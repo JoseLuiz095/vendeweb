@@ -189,3 +189,123 @@
     animation: none;
   }
 }
+
+/* Layout fiel à referência: topbar, hero com pílula laranja, grid 2 colunas e banner de confiança */
+.theme-rentals .rental-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+.theme-rentals .rental-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 1.15rem;
+  color: #5b21b6;
+}
+.theme-rentals .rental-open-pill {
+  background: #dcfce7;
+  color: #15803d;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+}
+.theme-rentals .rental-hero-pill {
+  display: inline-block;
+  background: #f97316;
+  color: #fff;
+  padding: 0.1rem 0.7rem;
+  border-radius: 999px;
+}
+.theme-rentals .rental-search-wrap {
+  margin-bottom: 1rem;
+}
+.theme-rentals .rental-search {
+  width: 100%;
+  padding: 0.7rem 1rem;
+  border-radius: 999px;
+  border: 1px solid #ddd6fe;
+  background: #fff;
+  box-shadow: 0 4px 12px rgba(109, 40, 217, 0.06);
+}
+.theme-rentals .rental-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+.theme-rentals .rental-chip {
+  border-radius: 999px;
+  border: 1px solid #ddd6fe;
+  background: #ede9fe;
+  color: #5b21b6;
+  padding: 0.45rem 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.theme-rentals .rental-chip.is-active {
+  background: #6d28d9;
+  border-color: #6d28d9;
+  color: #fff;
+}
+.theme-rentals .rental-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.85rem;
+  margin-bottom: 1rem;
+}
+.theme-rentals .rental-product-card {
+  background: #fff;
+  border-radius: 1rem;
+  border: 2px solid rgba(109, 40, 217, 0.1);
+  padding: 1rem;
+  box-shadow: 0 6px 20px rgba(17, 24, 39, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+.theme-rentals .rental-product-card.is-selected {
+  border-color: #6d28d9;
+}
+.theme-rentals .rental-card-badge {
+  align-self: flex-start;
+  background: #f5f3ff;
+  color: #6d28d9;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+}
+.theme-rentals .rental-product-card h3 {
+  margin: 0.15rem 0 0;
+  color: #1f2937;
+}
+.theme-rentals .rental-card-price {
+  margin: 0;
+  font-weight: 700;
+  color: #5b21b6;
+}
+.theme-rentals .rental-card-sub {
+  margin: 0 0 0.4rem;
+  font-size: 0.875rem;
+  color: #4b5563;
+  flex: 1;
+}
+.theme-rentals .rental-card-cta {
+  width: 100%;
+  text-align: center;
+}
+.theme-rentals .rental-trust-banner {
+  background: linear-gradient(90deg, #ede9fe 0%, #f5f3ff 100%);
+  border: 1px solid #ddd6fe;
+  border-radius: 1rem;
+  padding: 0.9rem 1rem;
+  margin-bottom: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  color: #4c1d95;
+}

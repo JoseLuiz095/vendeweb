@@ -111,27 +111,52 @@ export default function EventsPage() {
     return !term || c.name.toLocaleLowerCase('pt-BR').includes(term);
   });
   const activeAvail = availability.find(a => a.offer_id === calendarOfferId);
-  return <main className="food-modules module-public theme-rentals"><header className="rental-hero"><span className="rental-hero-eyebrow">DIVERSÃO PARA TODOS OS MOMENTOS</span><h1>{catalog?.store?.name || 'Estação da Alegria'} · Diversão para todos os momentos!</h1><p>Aluguel de brinquedos para sua festa ficar ainda mais especial. Consulte a disponibilidade na data desejada e finalize pelo sistema.</p></header>
+  return <main className="food-modules module-public theme-rentals">
+    <div className="rental-topbar">
+      <div className="rental-brand">
+        <strong>{catalog?.store?.name || 'Estação da Alegria'}</strong>
+        <span className="rental-open-pill">● Aberto</span>
+      </div>
+    </div>
+    <header className="rental-hero">
+      <h1>Diversão para todos <span className="rental-hero-pill">os momentos!</span></h1>
+      <p>Aluguel de brinquedos para sua festa ficar ainda mais especial! Consulte a data livre e finalize pelo sistema.</p>
+    </header>
     {error && <p role="alert" className="module-message module-error">{error}</p>}{loading && <p role="status">Carregando...</p>}
     {catalog && <>
       {catalog.rental_requires_deposit&&<p className="module-message">Aluguel: ao finalizar, a data fica reservada aguardando a confirmação do pagamento pelo lojista.</p>}
-      <div className="module-card" style={{marginBottom:'1rem'}}>
-        <label>Encontre o brinquedo ideal para sua festa<input type="search" placeholder="Encontre o brinquedo ideal para sua festa..." value={search} onChange={e => setSearch(e.target.value)} /></label>
-        <div className="module-actions" style={{marginTop:'0.5rem',flexWrap:'wrap'}}>
+      <div className="rental-search-wrap">
+        <input className="rental-search" type="search" placeholder="Encontre o brinquedo ideal para sua festa..." value={search} onChange={e => setSearch(e.target.value)} />
+        <div className="rental-chips">
           {([['all','Todos'],['trampoline','Pula-pula'],['ballpit','Piscina de Bolinhas'],['combos','Combos e Brinquedos']] as const).map(([id,label]) => (
-            <button key={id} type="button" className={`button ${categoryFilter===id?'button-primary':''}`} onClick={() => setCategoryFilter(id)}>{label}</button>
+            <button key={id} type="button" className={`rental-chip ${categoryFilter===id?'is-active':''}`} onClick={() => setCategoryFilter(id)}>{label}</button>
           ))}
         </div>
       </div>
       {!catalog.offers.length && !catalog.combos.length ? <p>Esta loja ainda não disponibilizou ofertas para eventos.</p> : <form onSubmit={e => { e.preventDefault(); void create(); }}>
-        <fieldset className="module-card"><legend>Escolha uma oferta ou combo</legend>
-          {filteredOffers.map(o => <div className="module-row" key={o.id} style={{flexWrap:'wrap',gap:'0.5rem'}}>
-            <label className="module-check" style={{flex:'1 1 240px'}}><input type="radio" name="offer" required checked={effectiveChoice === `offer:${o.id}`} onChange={() => { setChoice(`offer:${o.id}`); setQuantity(1); }} /><span><strong>{o.name} · {moduleMoney(o.price_cents)}</strong><br />{offerKindLabels[o.kind]} · {o.kind === 'rental' ? 'Consulte os dias livres no calendário' : o.ready_now ? 'Pronta entrega' : 'Requer agendamento'} · Prazo mínimo: {o.lead_hours} h</span></label>
-            {o.kind === 'rental' && <button type="button" className="button button-primary" onClick={() => void checkAvailability(o.id)}>Consultar disponibilidade &gt;</button>}
-          </div>)}
-          {filteredCombos.map(c => <label className="module-check module-row" key={c.id}><input type="radio" name="offer" required checked={effectiveChoice === `combo:${c.id}`} onChange={() => setChoice(`combo:${c.id}`)} /><span><strong>{c.name}</strong><br />{c.items.map(i => `${i.quantity} × ${i.name}`).join(' + ')}<br />Valor inicial: {moduleMoney(c.items.reduce((sum,i) => sum + Math.round(i.price_cents * i.quantity * (10000 - i.discount_bps) / 10000),0))}<br />{c.store_only?'Combo fechado, somente desta loja.':'Você poderá remover itens na revisão.'}</span></label>)}
-          {!filteredOffers.length && !filteredCombos.length && <p>Nenhum item encontrado para o filtro atual.</p>}
-        </fieldset>
+        <div className="rental-grid">
+          {filteredOffers.map(o => <article className={`rental-product-card ${effectiveChoice === `offer:${o.id}` ? 'is-selected' : ''}`} key={o.id}>
+            <div className="rental-card-badge">{offerKindLabels[o.kind]}</div>
+            <h3>{o.name}</h3>
+            <p className="rental-card-price">{moduleMoney(o.price_cents)}</p>
+            <p className="rental-card-sub">{o.kind === 'rental' ? 'Consulte os dias livres no calendário' : o.ready_now ? 'Pronta entrega' : `Prazo mínimo: ${o.lead_hours} h`}</p>
+            {o.kind === 'rental'
+              ? <button type="button" className="button button-primary rental-card-cta" onClick={() => void checkAvailability(o.id)}>Consultar disponibilidade &gt;</button>
+              : <button type="button" className="button button-primary rental-card-cta" onClick={() => { setChoice(`offer:${o.id}`); setQuantity(1); }}>Selecionar &gt;</button>}
+          </article>)}
+          {filteredCombos.map(c => <article className={`rental-product-card ${effectiveChoice === `combo:${c.id}` ? 'is-selected' : ''}`} key={c.id}>
+            <div className="rental-card-badge">Combo</div>
+            <h3>{c.name}</h3>
+            <p className="rental-card-price">{moduleMoney(c.items.reduce((sum,i) => sum + Math.round(i.price_cents * i.quantity * (10000 - i.discount_bps) / 10000),0))}</p>
+            <p className="rental-card-sub">{c.items.map(i => `${i.quantity} × ${i.name}`).join(' + ')}</p>
+            <button type="button" className="button button-primary rental-card-cta" onClick={() => setChoice(`combo:${c.id}`)}>Selecionar combo &gt;</button>
+          </article>)}
+        </div>
+        {!filteredOffers.length && !filteredCombos.length && <p>Nenhum item encontrado para o filtro atual.</p>}
+        <div className="rental-trust-banner">
+          <strong>Faça sua festa inesquecível!</strong>
+          <span>Brinquedos seguros, atendimento ágil e agendamento direto no sistema.</span>
+        </div>
         {calendarOfferId && <section className="module-card" aria-label="Calendário de disponibilidade">
           <h3>Disponibilidade nos próximos 14 dias {activeAvail ? `· ${activeAvail.name}` : ''}</h3>
           {loadingAvail ? <p role="status">Consultando datas...</p> : activeAvail ? <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(115px,1fr))',gap:'0.4rem'}}>
