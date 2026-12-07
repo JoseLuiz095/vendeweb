@@ -137,7 +137,7 @@ export function FitnessQuickSaleModal({
         receiptMode: settings.pixReceiptMode || 'key',
         copyPaste: settings.pixCopyPaste || '',
         key: settings.pixKey || '',
-        receiver: settings.pixHolderName || settings.name || 'LOJA',
+        receiver: settings.pixReceiver || settings.name || 'LOJA',
         city: settings.city || 'BRASIL',
         amount: amountCents / 100,
       });
@@ -387,7 +387,7 @@ export function FitnessQuickSaleModal({
                       onClick={() => setClientId(c.id)}
                     >
                       <span>{String(c.name)}</span>
-                      {c.phone && <small>{String(c.phone)}</small>}
+                      {Boolean(c.phone) && <small>{String(c.phone)}</small>}
                     </button>
                   ))}
                 </div>
