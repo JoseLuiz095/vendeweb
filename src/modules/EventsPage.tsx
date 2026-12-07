@@ -14,8 +14,9 @@ import './modules.css';
 const makeToken = () => Array.from(crypto.getRandomValues(new Uint8Array(32))).map(x => x.toString(16).padStart(2,'0')).join('');
 const isoDay = (offset = 0) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
 
-export default function EventsPage() {
-  const { sellerId, eventOrderId } = useParams();
+export default function EventsPage({ storeIdProp }: { storeIdProp?: string } = {}) {
+  const { sellerId: paramSellerId, eventOrderId } = useParams();
+  const sellerId = storeIdProp || paramSellerId;
   const navigate = useNavigate();
   const [catalog, setCatalog] = useState<PublicCatalog>();
   const [choice, setChoice] = useState('');
