@@ -527,6 +527,14 @@ export default function PrintCalculator({
         <StlEstimatorPanel
           key={stlResetKey}
           units={units}
+          onUnitsChange={(nextUnits) => {
+            setUnits(nextUnits);
+            if (imported && Number.isInteger(nextUnits) && nextUnits > 0 && nextUnits <= 100000) {
+              applyImport(imported.grams, imported.hours, nextUnits, imported.label);
+            } else {
+              setReviewed(false);
+            }
+          }}
           onApplyEstimate={(payload) => {
             const label =
               payload.method === 'slicer'

@@ -38,12 +38,12 @@ export const PRINTER_PRESETS: PrinterPreset[] = [
 ];
 
 export const FILAMENT_PRESETS: FilamentPreset[] = [
-  { id: 'pla-std', label: 'PLA Padrão', rollPriceReais: 110, rollGrams: 1000, centsPerGram: 11, colorHex: '#4e51ad', note: 'Ref. R$ 110/kg' },
-  { id: 'pla-silk', label: 'PLA Silk / Matte / Plus', rollPriceReais: 145, rollGrams: 1000, centsPerGram: 14.5, colorHex: '#7e5bef', note: 'Ref. R$ 145/kg' },
-  { id: 'petg', label: 'PETG', rollPriceReais: 125, rollGrams: 1000, centsPerGram: 12.5, colorHex: '#0d9488', note: 'Ref. R$ 125/kg' },
-  { id: 'abs-asa', label: 'ABS / ASA', rollPriceReais: 140, rollGrams: 1000, centsPerGram: 14, colorHex: '#d97706', note: 'Ref. R$ 140/kg' },
-  { id: 'tpu', label: 'TPU Flexível', rollPriceReais: 180, rollGrams: 1000, centsPerGram: 18, colorHex: '#dc2626', note: 'Ref. R$ 180/kg' },
-  { id: 'resin-std', label: 'Resina Standard', rollPriceReais: 220, rollGrams: 1000, centsPerGram: 22, colorHex: '#2563eb', note: 'Ref. R$ 220/kg' },
+  { id: 'pla-std', label: 'PLA Padrão', rollPriceReais: 85, rollGrams: 1000, centsPerGram: 8.5, colorHex: '#4e51ad', note: 'Ref. R$ 85/kg' },
+  { id: 'pla-silk', label: 'PLA Silk / Matte / Plus', rollPriceReais: 115, rollGrams: 1000, centsPerGram: 11.5, colorHex: '#7e5bef', note: 'Ref. R$ 115/kg' },
+  { id: 'petg', label: 'PETG', rollPriceReais: 95, rollGrams: 1000, centsPerGram: 9.5, colorHex: '#0d9488', note: 'Ref. R$ 95/kg' },
+  { id: 'abs-asa', label: 'ABS / ASA', rollPriceReais: 105, rollGrams: 1000, centsPerGram: 10.5, colorHex: '#d97706', note: 'Ref. R$ 105/kg' },
+  { id: 'tpu', label: 'TPU Flexível', rollPriceReais: 140, rollGrams: 1000, centsPerGram: 14, colorHex: '#dc2626', note: 'Ref. R$ 140/kg' },
+  { id: 'resin-std', label: 'Resina Standard', rollPriceReais: 160, rollGrams: 1000, centsPerGram: 16, colorHex: '#2563eb', note: 'Ref. R$ 160/kg' },
 ];
 
 export const CHANNEL_FEE_PRESETS: ChannelFeePreset[] = [
