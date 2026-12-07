@@ -1,0 +1,931 @@
+/* Didactic mobile-first UI for Fitness + Nutrition (20 to 70 years old, 320px+ safe). */
+.fo-choice-group {
+  display: grid;
+  gap: 8px;
+}
+
+.fo-choice-group__title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #1c3a2b;
+  margin: 0;
+}
+
+.fo-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 8px;
+}
+
+.fo-choice-btn {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1.5px solid #c5d6cb;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #1f3c2d;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+
+.fo-choice-btn:hover {
+  border-color: #6a9a7d;
+  background: #f4f9f5;
+}
+
+.fo-choice-btn[aria-pressed='true'] {
+  background: #e6f4ec;
+  border-color: #216648;
+  color: #164832;
+  box-shadow: 0 0 0 1px #216648 inset;
+}
+
+.fo-choice-btn small {
+  font-size: 0.78rem;
+  font-weight: 450;
+  color: #51685b;
+  line-height: 1.35;
+}
+
+.fo-choice-btn:focus-visible {
+  outline: 3px solid #75ab8c;
+  outline-offset: 2px;
+}
+
+.fo-intake-card {
+  display: grid;
+  gap: 16px;
+}
+
+.fo-intake-summary {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #eef6f0;
+  border: 1px solid #cce0d2;
+}
+
+.fo-intake-summary strong {
+  color: #194b34;
+  font-size: 0.96rem;
+}
+
+.fo-intake-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fo-intake-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #c5dacb;
+  color: #24543d;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.fo-water-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.fo-water-stepper button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 1.5px solid #b8cebf;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #1e523a;
+  font: inherit;
+  font-weight: 800;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.fo-water-stepper strong {
+  font-size: 1rem;
+  color: #1a3d2c;
+}
+
+/* Partner hub & split visualization */
+.fo-partner-split-bar {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 12px;
+  background: #f5f9f6;
+  border: 1px solid #d4e3d9;
+}
+
+.fo-partner-split-bar__track {
+  display: flex;
+  height: 12px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #dce8e0;
+}
+
+.fo-partner-split-bar__store {
+  background: #245b48;
+}
+
+.fo-partner-split-bar__partner {
+  background: #e18836;
+}
+
+.fo-partner-split-bar__legend {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.fo-combo-card {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid #d7e4db;
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+.fo-combo-statuses {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 8px;
+}
+
+.fo-combo-status-pill {
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: #f4f8f5;
+  border: 1px solid #dce7df;
+  display: grid;
+  gap: 2px;
+}
+
+.fo-combo-status-pill small {
+  font-size: 0.74rem;
+  color: #586e60;
+}
+
+.fo-combo-status-pill strong {
+  font-size: 0.86rem;
+  color: #1f4b36;
+}
+
+.fo-combo-status-pill.is-done {
+  background: #e7f5ec;
+  border-color: #9ec9ae;
+}
+
+.fo-whatsapp-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 10px 16px;
+  border-radius: 11px;
+  background: #187a46;
+  color: #ffffff !important;
+  text-decoration: none !important;
+  font-weight: 700;
+  border: 0;
+  cursor: pointer;
+}
+
+.fo-whatsapp-button:hover {
+  background: #136238;
+}
+
+/* Quick sale dialog */
+.fo-quick-sale {
+  display: grid;
+  gap: 16px;
+}
+
+.fo-quick-sale-step {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid #dce7df;
+  border-radius: 12px;
+  background: #fbfdfb;
+}
+
+.fo-quick-sale-step h3 {
+  margin: 0;
+  font-size: 0.98rem;
+  color: #1d4a34;
+}
+
+.fo-quick-pix-box {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  text-align: center;
+  padding: 16px;
+  border-radius: 14px;
+  background: #f4f9f5;
+  border: 1px solid #c9decb;
+}
+
+.fo-quick-qr {
+  width: min(210px, 100%);
+  height: auto;
+  border-radius: 10px;
+  background: #ffffff;
+  padding: 8px;
+  border: 1px solid #dce7df;
+}
+
+.fo-quick-pix-code {
+  width: 100%;
+  padding: 10px;
+  border-radius: 9px;
+  background: #ffffff;
+  border: 1px solid #cfdcd3;
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+/* Public Express Storefront */
+.fitness-express-section {
+  display: grid;
+  gap: 16px;
+  margin: 18px 0 26px;
+  padding: clamp(16px, 3vw, 26px);
+  border: 1.5px solid #cde0d2;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #f3faf5 0%, #ffffff 70%);
+}
+
+.fitness-express-heading {
+  display: grid;
+  gap: 6px;
+}
+
+.fitness-express-heading h2 {
+  margin: 0;
+  font-size: clamp(1.3rem, 3.2vw, 1.7rem);
+  color: #183d2b;
+}
+
+.fitness-express-heading p {
+  margin: 0;
+  color: #4f6659;
+  font-size: 0.98rem;
+  line-height: 1.55;
+}
+
+.fitness-express-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 14px;
+}
+
+.fitness-express-card {
+  display: grid;
+  align-content: space-between;
+  gap: 12px;
+  padding: 18px;
+  border: 1.5px solid #d5e4d9;
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+.fitness-express-card h3 {
+  margin: 0;
+  font-size: 1.12rem;
+  color: #173c29;
+}
+
+.fitness-express-card__price {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #1f6142;
+}
+
+.fitness-express-card p {
+  margin: 0;
+  color: #4f6659;
+  font-size: 0.94rem;
+  line-height: 1.5;
+}
+
+.fitness-express-cta {
+  width: 100%;
+  min-height: 50px;
+  font-size: 1rem;
+}
+
+.fitness-express-form {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 14px;
+  border: 1.5px solid #9ec4aa;
+  background: #ffffff;
+}
+
+.fitness-express-form label {
+  display: grid;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: #1c3a2b;
+}
+
+.fitness-express-form input {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1.5px solid #b9cebf;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 1rem;
+}
+
+/* Student didactic workout + nutrition */
+.fitness-day-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.fitness-day-pill {
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1.5px solid #bad0c0;
+  background: #ffffff;
+  color: #20523a;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.fitness-day-pill[aria-pressed='true'] {
+  background: #245b41;
+  border-color: #245b41;
+  color: #ffffff;
+}
+
+.fitness-one-tap-cta {
+  width: 100%;
+  min-height: 54px;
+  font-size: 1.04rem;
+  font-weight: 800;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.fitness-perception-pills {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.fitness-perception-pill {
+  min-height: 46px;
+  padding: 8px 6px;
+  border-radius: 10px;
+  border: 1.5px solid #c3d7c9;
+  background: #ffffff;
+  color: #214533;
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.fitness-perception-pill[aria-pressed='true'] {
+  background: #e6f4ec;
+  border-color: #216648;
+  color: #164832;
+}
+
+.fitness-meal-slot-tabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.fitness-meal-slot-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 50px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1.5px solid #c3d7c9;
+  background: #ffffff;
+  color: #1d4a34;
+  font: inherit;
+  font-size: 0.94rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.fitness-meal-slot-tab[aria-pressed='true'] {
+  background: #245b41;
+  border-color: #245b41;
+  color: #ffffff;
+}
+
+.fitness-meal-slot-tab.is-done {
+  border-color: #1c7c4d;
+}
+
+.fitness-water-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #edf7fb;
+  border: 1px solid #c4e1ee;
+  margin: 10px 0 14px;
+}
+
+.fitness-water-bar strong {
+  color: #154e68;
+  font-size: 0.96rem;
+}
+
+.fitness-meal-big-card {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1.5px solid #d5e4d9;
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+.fitness-meal-item-card {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid #dce7df;
+  background: #fafdfb;
+}
+
+.fitness-meal-item-card__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.fitness-meal-item-card__head strong {
+  font-size: 1.02rem;
+  color: #173a29;
+}
+
+.fitness-meal-measure {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #1e5b40;
+}
+
+.fitness-meal-alt-btn {
+  justify-self: start;
+  min-height: 42px;
+  padding: 6px 12px;
+  border-radius: 9px;
+  border: 1.5px solid #b5ceb9;
+  background: #ffffff;
+  color: #1e5b40;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.fitness-meal-alt-box {
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: #fff9ed;
+  border: 1px solid #eed7a6;
+  color: #5b4111;
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.fitness-meal-done-btn {
+  width: 100%;
+  min-height: 52px;
+  font-size: 1.02rem;
+  font-weight: 800;
+  border-radius: 12px;
+}
+
+.fitness-today-intake-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1.5px solid #cfe0d4;
+}
+
+.fitness-today-intake-card strong {
+  display: block;
+  font-size: 1.04rem;
+  color: #18422d;
+}
+
+.fitness-today-intake-card span {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.9rem;
+  color: #4f6659;
+}
+
+@media (max-width: 640px) {
+  .fitness-perception-pills {
+    grid-template-columns: 1fr;
+  }
+
+  .fo-whatsapp-button,
+  .fitness-today-intake-card a {
+    width: 100%;
+    text-align: center;
+  }
+
+  .fitness-express-form input {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fo-choice-btn {
+    transition: none;
+  }
+}
+
+/* ==========================================================================
+   Central do Aluno em 1 Tela (1-Click Hub) + Prévia Rápida sem Senha
+   ========================================================================== */
+.fo-oneclick-hub {
+  display: grid;
+  gap: 0.875rem;
+  margin-bottom: 1rem;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.fo-oneclick-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.fo-oneclick-topbar h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.fo-oneclick-topbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.fo-oneclick-search {
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border, #d8e1dc);
+  border-radius: 10px;
+  background: var(--surface, #ffffff);
+  color: inherit;
+  font: inherit;
+  min-width: 0;
+  width: min(100%, 240px);
+}
+
+.fo-super-enroll-trigger {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.fo-super-enroll-panel {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--border, #d8e1dc);
+  border-radius: 14px;
+  background: var(--surface, #ffffff);
+  min-width: 0;
+}
+
+.fo-super-enroll-fields {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+
+@media (min-width: 640px) {
+  .fo-super-enroll-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.fo-super-enroll-fields label {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  min-width: 0;
+}
+
+.fo-super-enroll-fields input {
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border, #d8e1dc);
+  border-radius: 10px;
+  font: inherit;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.fo-quick-chip-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.5rem;
+}
+
+.fo-quick-chip {
+  min-height: 44px;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--border, #d8e1dc);
+  border-radius: 10px;
+  background: var(--surface-alt, #f7faf8);
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.fo-quick-chip[aria-pressed='true'] {
+  border-color: var(--brand, #14532d);
+  background: color-mix(in srgb, var(--brand, #14532d) 10%, #ffffff);
+  color: var(--brand, #14532d);
+}
+
+.fo-oneclick-list {
+  display: grid;
+  gap: 0.875rem;
+  min-width: 0;
+}
+
+.fo-student-unified-card {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--border, #d8e1dc);
+  border-radius: 14px;
+  background: var(--surface, #ffffff);
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.fo-student-unified-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.fo-student-unified-id {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.fo-student-unified-id strong {
+  display: block;
+  font-size: 1rem;
+}
+
+.fo-student-unified-id small {
+  display: block;
+  color: var(--muted, #4b5563);
+  font-size: 0.82rem;
+  word-break: break-word;
+}
+
+.fo-student-unified-quick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.fo-whatsapp-chip,
+.fo-icon-chip {
+  min-height: 44px;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--border, #d8e1dc);
+  border-radius: 10px;
+  background: var(--surface-alt, #f7faf8);
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+}
+
+.fo-whatsapp-chip {
+  border-color: #15803d;
+  color: #14532d;
+  background: #f0fdf4;
+}
+
+.fo-student-pillars {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+@media (min-width: 860px) {
+  .fo-student-pillars {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.fo-pillar {
+  display: grid;
+  gap: 0.5rem;
+  align-content: start;
+  padding: 0.75rem;
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 12px;
+  background: var(--surface-alt, #f8faf9);
+  min-width: 0;
+}
+
+.fo-pillar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.fo-pillar-head span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 700;
+}
+
+.fo-pillar-status {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--muted, #4b5563);
+  word-break: break-word;
+}
+
+.fo-oneclick-btn {
+  min-height: 44px;
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  font-size: 0.875rem;
+}
+
+.fo-detail-link,
+.fo-detail-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--brand, #14532d);
+  background: transparent;
+  border: 0;
+  padding: 0.25rem 0;
+  text-decoration: underline;
+  cursor: pointer;
+  justify-self: start;
+}
+
+.fo-inline-drawer {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.6rem;
+  border: 1px solid var(--border, #d8e1dc);
+  border-radius: 10px;
+  background: var(--surface, #ffffff);
+  min-width: 0;
+}
+
+.fo-quick-model-btn {
+  min-height: 44px;
+  width: 100%;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--border, #d8e1dc);
+  border-radius: 8px;
+  background: var(--surface-alt, #f7faf8);
+  color: inherit;
+  font: inherit;
+  font-size: 0.84rem;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.fo-quick-sheet-preview {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.fo-quick-sheet-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--border, #d8e1dc);
+  border-radius: 12px;
+  background: var(--surface-alt, #f0fdf4);
+}
+
+.fo-quick-sheet-banner p {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+  color: var(--muted, #4b5563);
+}
+
+.fo-quick-sheet-login-cta {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}

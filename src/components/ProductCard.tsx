@@ -64,7 +64,7 @@ export function ProductCard({product,category,pointAvailable}:ProductCardProps){
     </div>
     <div className="product-card__image-wrap">
       <ProductMedia src={product.imageUrl} emoji={product.visualEmoji} imageCount={product.images.length} alt={product.name} className="product-card__image" emojiClassName="product-card__emoji-v060"/>
-      <div className="product-card__badges">{product.promotionalPrice!=null&&<Badge tone="rose">Oferta</Badge>}{unavailable&&<Badge tone="amber">Indisponível</Badge>}{!unavailable&&outOfStock&&!hasPointContext&&<Badge tone="amber">Sob encomenda</Badge>}</div>
+      <div className="product-card__badges">{product.promotionalPrice!=null&&<Badge tone="rose">Oferta</Badge>}{unavailable&&<Badge tone="amber">Indisponível</Badge>}{!unavailable&&!hasPointContext&&(outOfStock||(profile.id==='printing3d'&&product.madeToOrder&&!product.trackStock))&&<Badge tone="amber">Sob encomenda</Badge>}</div>
       {!unavailable&&<span className="product-card__open" aria-hidden="true"><Plus size={20}/></span>}
     </div>
   </Link>{!unavailable && <div className="product-card-actions">

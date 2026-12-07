@@ -11,6 +11,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useStore } from '../contexts/StoreContext';
+import { storeApi } from '../services/storeApi';
 import { currency } from '../utils/format';
 import { publicStorefrontPath } from '../utils/storefrontRoute';
 import { ImageWithFallback } from '../components/ui/ImageWithFallback';
@@ -24,6 +25,12 @@ import { useBusinessStatus } from '../platform/useBusinessStatus';
 import { moduleIsActive } from '../platform/api';
 import { productMarketingSource, type MarketingSource } from '../marketing/offerMarketing';
 import type { Product } from '../types';
+import {
+  FULFILLMENT_MODE_OPTIONS,
+  fulfillmentFieldsForMode,
+  resolveFulfillmentMode,
+  type PrintFulfillmentMode,
+} from './printPresets';
 
 const OfferMarketingStudio = lazy(() => import('../marketing/OfferMarketingStudio'));
 
@@ -36,6 +43,9 @@ export default function PrintingCatalog() {
   const [editing, setEditing] = useState<Product>();
   const [price, setPrice] = useState('');
   const [published, setPublished] = useState(true);
+  const [editMode, setEditMode] = useState<PrintFulfillmentMode>('made_to_order');
+  const [editDays, setEditDays] = useState('2');
+  const [editStock, setEditStock] = useState('0');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -227,12 +237,21 @@ export default function PrintingCatalog() {
         {shown.map((p) => {
           const ext = sourceByProduct.get(p.id);
           const compliance = ext ? evaluateExternalCompliance(ext, p.images.length > 0) : null;
+          const mode = resolveFulfillmentMode(p);
+          const availableStock = Math.max(0, (p.stockQuantity || 0) - (p.stockReservedQuantity || 0));
+          const badgeLabel = !p.active
+            ? 'Oculta'
+            : mode === 'hybrid'
+              ? 'Estoque + encomenda'
+              : mode === 'in_stock'
+                ? 'Pronta entrega'
+                : 'Sob encomenda';
           return (
             <article className="p3-product" key={p.id}>
               <div className="p3-product-image">
                 <ImageWithFallback src={p.imageUrl} fallbackSrc="/assets/placeholder-catalog.svg" alt={p.name} />
-                <span className={'p3-badge ' + (!p.active ? 'is-muted' : '')}>
-                  {!p.active ? 'Oculta' : p.madeToOrder ? 'Sob encomenda' : 'Peça pronta'}
+                <span className={'p3-badge ' + (!p.active ? 'is-muted' : mode === 'in_stock' ? 'is-green' : '')}>
+                  {badgeLabel}
                 </span>
               </div>
               <div className="p3-product-body">
@@ -282,11 +301,12 @@ export default function PrintingCatalog() {
                   </div>
                 )}
                 <p>
-                  {p.madeToOrder
-                    ? 'Produção em ' + p.productionDays + ' dia(s)'
-                    : p.trackStock
-                      ? Math.max(0, (p.stockQuantity || 0) - (p.stockReservedQuantity || 0)) + ' peças disponíveis'
-                      : 'Disponibilidade sem controle de peças'}
+                  {mode === 'hybrid'
+                    ? `${availableStock} pronta(s) · se zerar, ${p.productionDays || 2}d`
+                    : mode === 'in_stock'
+                      ? `${availableStock} peça(s) em estoque`
+                      : `Produção em ${p.productionDays || 2} dia(s)`}
+                  {p.optionGroups.length > 0 ? ` · ${p.optionGroups.length} especificação(ões)` : ''}
                 </p>
                 <strong>{currency.format(p.promotionalPrice ?? p.price)}</strong>
                 <div className="p3-row">
@@ -297,12 +317,15 @@ export default function PrintingCatalog() {
                       setEditing(p);
                       setPrice(String(p.price));
                       setPublished(p.active);
+                      setEditMode(resolveFulfillmentMode(p));
+                      setEditDays(String(p.productionDays || 2));
+                      setEditStock(String(p.stockQuantity ?? 0));
                       setError('');
                     }}
                   >
-                    Preço e publicação
+                    Preço, estoque e publicação
                   </button>
-                  <Link to={'/admin/produtos/' + p.id}>Editar ficha</Link>
+                  <Link to={'/admin/produtos/' + p.id}>Editar ficha e opções</Link>
                   {moduleIsActive(business, 'creator') && (
                     <button
                       type="button"
@@ -362,7 +385,11 @@ export default function PrintingCatalog() {
         />
       )}
       {editing && (
-        <PrintingDialog title={'Preço e publicação · ' + editing.name} busy={busy} close={() => setEditing(undefined)}>
+        <PrintingDialog
+          title={'Regra de venda, preço e publicação · ' + editing.name}
+          busy={busy}
+          close={() => setEditing(undefined)}
+        >
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -371,12 +398,44 @@ export default function PrintingCatalog() {
               setBusy(true);
               setError('');
               try {
-                await updateProductCommercial(editing.id, {
-                  price: Number(price),
-                  promotionalPrice: editing.promotionalPrice,
-                  active: published,
-                });
-                setNotice('Preço e publicação atualizados no catálogo.');
+                const parsedStock = Math.max(0, Math.trunc(Number(editStock) || 0));
+                const nextFulfillment = fulfillmentFieldsForMode(
+                  editMode,
+                  Number(editDays),
+                  parsedStock,
+                );
+                const stockChanged =
+                  nextFulfillment.trackStock &&
+                  (!editing.trackStock || parsedStock !== Number(editing.stockQuantity ?? 0));
+                const ruleChanged =
+                  editing.madeToOrder !== nextFulfillment.madeToOrder ||
+                  editing.trackStock !== nextFulfillment.trackStock ||
+                  (nextFulfillment.madeToOrder && editing.productionDays !== nextFulfillment.productionDays) ||
+                  stockChanged;
+
+                const commercialChanged =
+                  Number(price) !== editing.price || published !== editing.active;
+
+                if (ruleChanged) {
+                  await storeApi.setProductFulfillmentMode(settings.id, editing.id, {
+                    mode: editMode,
+                    productionDays: nextFulfillment.productionDays,
+                    stockQuantity: stockChanged ? parsedStock : undefined,
+                  });
+                }
+                if (commercialChanged || !ruleChanged) {
+                  await updateProductCommercial(editing.id, {
+                    price: Number(price),
+                    promotionalPrice: editing.promotionalPrice,
+                    active: published,
+                  });
+                }
+                if (ruleChanged) {
+                  await reloadAdmin({ silent: true, force: true });
+                  setNotice('Regra de estoque/encomenda, saldo e preço atualizados.');
+                } else {
+                  setNotice('Preço e publicação atualizados no catálogo.');
+                }
                 setEditing(undefined);
               } catch (err) {
                 setError((err as Error).message);
@@ -391,6 +450,71 @@ export default function PrintingCatalog() {
               <input required type="number" min="0" step=".01" value={price} onChange={(e) => setPrice(e.target.value)} />
             </label>
             {editing.promotionalPrice != null && <p>Esta peça tem preço promocional. Edite a ficha para revisar a promoção.</p>}
+
+            <fieldset className="p3-fulfillment-picker">
+              <legend>Regra de negócio da peça</legend>
+              <div className="p3-fulfillment-cards" role="radiogroup" aria-label="Regra de negócio da peça">
+                {FULFILLMENT_MODE_OPTIONS.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={editMode === m.id}
+                    className={'p3-fulfillment-card' + (editMode === m.id ? ' is-selected' : '')}
+                    onClick={() => setEditMode(m.id)}
+                  >
+                    <div>
+                      <strong>{m.label}</strong>
+                      <small>{m.summary}</small>
+                    </div>
+                  </button>
+                ))}
+              </div>
+              <p className="p3-rule-explainer">
+                {FULFILLMENT_MODE_OPTIONS.find((m) => m.id === editMode)?.ruleDetail}
+              </p>
+
+              {(editMode === 'made_to_order' || editMode === 'hybrid') && (
+                <label>
+                  Prazo de produção (dias úteis)
+                  <input
+                    type="number"
+                    min="1"
+                    max="365"
+                    value={editDays}
+                    onChange={(e) => setEditDays(e.target.value)}
+                  />
+                </label>
+              )}
+
+              {(editMode === 'in_stock' || editMode === 'hybrid') && (
+                <>
+                  <label>
+                    {editing.trackStock ? 'Estoque físico de peças prontas' : 'Estoque inicial de peças prontas'}
+                    <input
+                      type="number"
+                      min={editing.stockReservedQuantity || 0}
+                      max="2147483647"
+                      step="1"
+                      value={editStock}
+                      onChange={(e) => setEditStock(e.target.value)}
+                    />
+                  </label>
+                  <p className="p3-footnote">
+                    {Number(editing.stockReservedQuantity || 0) > 0
+                      ? `${editing.stockReservedQuantity} reservada(s) em pedidos · `
+                      : ''}
+                    Disponível após salvar:{' '}
+                    <strong>
+                      {Math.max(0, Math.trunc(Number(editStock) || 0) - Number(editing.stockReservedQuantity || 0))} peça(s)
+                    </strong>
+                    . Movimentações completas ficam em{' '}
+                    <Link to="/admin/estoque?avancado=1&visao=produtos">Estoque de peças prontas</Link>.
+                  </p>
+                </>
+              )}
+            </fieldset>
+
             <label className="p3-check">
               <input type="checkbox" checked={published} onChange={(e) => setPublished(e.target.checked)} />
               Publicar no catálogo
@@ -400,9 +524,14 @@ export default function PrintingCatalog() {
                 {error}
               </p>
             )}
-            <button className="primary-button" disabled={busy}>
-              Salvar alteração
-            </button>
+            <div className="p3-row">
+              <button className="primary-button" disabled={busy}>
+                Salvar alteração
+              </button>
+              <Link className="secondary-button" to={'/admin/produtos/' + editing.id}>
+                Editar especificações (cores / opções)
+              </Link>
+            </div>
           </form>
         </PrintingDialog>
       )}

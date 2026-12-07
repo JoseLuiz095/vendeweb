@@ -18,6 +18,7 @@ await runModulesDbTests({concurrentCases:async({db,session,cmd,customer,userB,b,
  const reserve=readFileSync('supabase/migrations/20261102183415_food_full_future_reservation_balance.sql','utf8').match(/CREATE OR REPLACE FUNCTION public.food_reserve_product_inventory[\s\S]*?\$function\$;/i)[0];
  await db.exec(reserve);
  await db.exec(readFileSync('supabase/migrations/'+readdirSync('supabase/migrations').find(f=>f.endsWith('_functional_evolution_operations.sql')),'utf8'));
+ await db.exec(readFileSync('supabase/migrations/20261206120000_food_rental_hold_until_decision.sql','utf8'));
  const check=(value,label)=>{assert.ok(value,label);console.log('OK evolução: '+label);checks++};
  const reject=async(fn,label)=>{await assert.rejects(fn);console.log('OK evolução: '+label);checks++};
  const product=randomUUID(),location=randomUUID();
@@ -60,5 +61,48 @@ await runModulesDbTests({concurrentCases:async({db,session,cmd,customer,userB,b,
  await reject(()=>evo('rental_confirm',{order_id:request2.id,deposit_cents:100,reference:'Extrato teste'}),'revalida conflito ao confirmar');
  await session(userB);await reject(()=>db.query('delete from public.food_module_catalog_sources'),'cliente não escreve fonte diretamente');
  await session(null,'aal1','anon');await reject(()=>evo('rental_policy',{requires_deposit:false}),'anônimo não altera regra');
+
+ // Retenção da data até a decisão do lojista (20261206120000)
+ await db.exec('reset role');
+ await db.query('update public.food_module_settings set rental_hold_until_decision=true,rental_requires_deposit=false,rental_max_pending_per_phone=3 where store_id=$1',[b]);
+ await session(userB);
+ const hold=(await cmd(b,'offer_save',{name:'Pula-pula tema',kind:'rental',price_cents:15000,stock_quantity:null,published:true,max_quantity:1,lead_hours:0})).id;
+ const hday=new Date(Date.now()+20*86400000); hday.setUTCHours(13,0,0,0);
+ const slot={scheduled_for:hday.toISOString(),ends_at:new Date(hday.getTime()+4*3600000).toISOString()};
+ let n=0; const hreq=(offer,phone)=>({...req,...slot,customer_phone:phone||`1199999${String(1000+(++n))}`,items:[{offer_id:offer,quantity:1}],request_id:randomUUID(),token:randomUUID().replace(/-/g,'').padEnd(64,'f')});
+ const h1=await customer('create',hreq(hold));
+ check(h1.rentals[0].status==='requested','reserva nasce aguardando decisão do lojista');
+ await db.exec('reset role');
+ check((await one('select expires_at from public.food_module_orders where id=$1',[h1.id])).expires_at.getUTCFullYear()===2100,'pedido pendente não expira sozinho');
+ await reject(()=>customer('create',hreq(hold)),'data fica bloqueada para outro cliente enquanto pendente');
+ const day=hday.toISOString().slice(0,10);
+ await session(null,'aal2','service_role');
+ const pub=async(ids)=>(await one('select public.food_rental_public_availability($1,$2,$3,$4) r',[b,ids,day,day])).r;
+ check((await pub([hold]))[0].days[0].free===0,'calendário público mostra 0 unidades livres no dia pendente');
+ await session(userB);
+ await reject(()=>one('select public.food_rental_decide_v1($1,$2,$3,$4) r',[b,h1.id,'deny','']),'negar exige motivo');
+ await one('select public.food_rental_decide_v1($1,$2,$3,$4) r',[b,h1.id,'deny','Pagamento não identificado']);
+ await session(null,'aal2','service_role');
+ check((await pub([hold]))[0].days[0].free===1,'negar libera a data no calendário');
+ const h3=await customer('create',hreq(hold));
+ await session(userB);
+ await reject(()=>one('select public.food_rental_decide_v1($1,$2,$3,$4,$5) r',[b,h3.id,'confirm',null,5000]),'confirmar com valor exige referência');
+ await one('select public.food_rental_decide_v1($1,$2,$3,$4,$5,$6) r',[b,h3.id,'confirm',null,5000,'PIX-123']);
+ await db.exec('reset role');
+ check((await one("select status from public.food_rental_reservations where offer_id=$1 and status='reserved'",[hold]))!==undefined,'confirmar trava a data como reservada');
+ await reject(()=>customer('create',hreq(hold)),'data confirmada continua indisponível');
+ await session(userB);
+ await reject(()=>one('select public.food_rental_decide_v1($1,$2,$3) r',[b,h3.id,'deny']),'pedido já decidido não pode ser decidido de novo');
+ // quantidade: 2 unidades do mesmo produto
+ const multi=(await cmd(b,'offer_save',{name:'Piscina de bolinhas',kind:'rental',price_cents:9000,stock_quantity:null,published:true,max_quantity:1,lead_hours:0})).id;
+ await db.exec('reset role'); await db.query('update public.food_rental_assets set units=2 where offer_id=$1',[multi]);
+ await customer('create',hreq(multi)); await customer('create',hreq(multi));
+ await reject(()=>customer('create',hreq(multi)),'terceira reserva excede as 2 unidades');
+ // limite de pendências por telefone
+ const same='11988887777'; const solo=[];
+ for (let k=0;k<3;k++){ await session(userB); const o=(await cmd(b,'offer_save',{name:'Item '+k,kind:'rental',price_cents:1000,stock_quantity:null,published:true,max_quantity:1,lead_hours:0})).id; solo.push(o); await customer('create',hreq(o,same)); }
+ await session(userB);
+ const extra=(await cmd(b,'offer_save',{name:'Item extra',kind:'rental',price_cents:1000,stock_quantity:null,published:true,max_quantity:1,lead_hours:0})).id;
+ await reject(()=>customer('create',hreq(extra,same)),'limite de pendências abertas por telefone');
  console.log(`${checks} verificações adicionais de evolução aprovadas.`);
 }});

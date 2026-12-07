@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { fitnessFollowupApi, type SetResult, type TrainingSession } from '../services/fitnessFollowupApi';
 import { FitnessMuscles } from './FitnessMuscles';
@@ -7,6 +8,7 @@ import { fitnessIllustrationByKey } from './fitnessExerciseIllustrationLibrary';
 import type { FitnessWorkout } from '../services/fitnessApi';
 import { parseTargetReps } from '../fitness/workoutQuickPresets';
 import './fitnessStudentSession.css';
+import '../fitness/fitness-didactic-mobile.css';
 
 /** Timers are local; authenticated student results are confirmed by the scoped server API. */
 export function FitnessWorkoutSession({ workout, store, token }: { workout: FitnessWorkout; store?:string; token?:string }) {
@@ -70,10 +72,41 @@ export function FitnessWorkoutSession({ workout, store, token }: { workout: Fitn
     setLoad(String(next));
   };
   const changeExercise = (index: number) => { setLoad('');setRepetitions('');setPerception('expected');setCurrent(index); setTimerRevision(value => value + 1); };
+  const completeSetOneTap = async () => {
+    if (done >= exercise.sets || syncing) return;
+    if (!persistent) {
+      setCompleted(previous => ({ ...previous, [exercise.id]: Math.min(exercise.sets, (previous[exercise.id] || 0) + 1) }));
+      setRestTrigger(value => value + 1);
+      return;
+    }
+    if (saved?.status === 'completed') return;
+    const repsValue = repetitions !== '' && Number.isInteger(Number(repetitions)) && Number(repetitions) >= 0 && Number(repetitions) <= 1000
+      ? Number(repetitions)
+      : (targetReps ?? 10);
+    const loadValue = load !== '' && Number.isFinite(Number(load)) && Number(load) >= 0 && Number(load) <= 2000
+      ? Number(load)
+      : null;
+    await synchronize(async () => {
+      let currentSession = saved;
+      if (!currentSession) {
+        const opened = await fitnessFollowupApi.session(store!, workout.id, selectedDay, requestId.current, 'open', token!);
+        if (!opened?.id) return null;
+        currentSession = opened;
+      }
+      return fitnessFollowupApi.set(
+        store!,
+        currentSession.id,
+        { exercise_id: exercise.id, set_number: done + 1, load_kg: loadValue, repetitions: repsValue, perception, recorded_at: '' },
+        'save',
+        token!,
+      );
+    }, true);
+  };
   const contextKey = `${workout.id}:${selectedDay}:${exercise.id}:${timerRevision}`;
   return <div className="fitness-session fitness-session-app" aria-label={`Sequência de ${workout.title}`}>
+    {days.length>1&&<div className="fitness-day-pills" role="group" aria-label="Escolher dia do treino">{days.map(item=><button key={item} type="button" className="fitness-day-pill" aria-pressed={selectedDay===item} disabled={syncing} onClick={()=>{setDay(item);changeExercise(0);}}>Treino {item}</button>)}</div>}
     <div className="fitness-day-heading"><label>Dia de treino<select disabled={syncing} value={selectedDay} onChange={event => { setDay(event.target.value); changeExercise(0); }}>{days.map(item => <option key={item} value={item}>Dia {item}</option>)}</select></label><span>Exercício {visible.indexOf(exercise) + 1} de {visible.length}</span></div>
-    {persistent&&<div className="fitness-sync-status">{syncing?<p role="status">Conferindo registro no servidor…</p>:saved?<p role="status">{saved.status==='completed'?'Treino concluído e salvo':'Treino em andamento · séries confirmadas no servidor'}</p>:<p>Inicie para salvar sua execução e continuar depois.</p>}
+    {persistent&&<div className="fitness-sync-status">{syncing?<p role="status">Conferindo registro no servidor…</p>:saved?<p role="status">{saved.status==='completed'?'Treino concluído e salvo':'Treino em andamento · séries confirmadas no servidor'}</p>:<p>Toque em “Fiz a série” abaixo ou inicie com histórico para salvar suas séries.</p>}
       {!saved&&<button type="button" className="primary-button" disabled={syncing||Boolean(syncError)} onClick={()=>void synchronize(()=>fitnessFollowupApi.session(store!,workout.id,selectedDay,requestId.current,'open',token!))}>Iniciar treino com histórico</button>}
       {syncError&&<p role="alert">Não foi possível confirmar: {syncError} <button type="button" className="secondary-button" disabled={syncing} onClick={()=>setSyncRevision(v=>v+1)}>Conferir novamente</button></p>}
       {saved?.status==='completed'&&<button type="button" className="secondary-button" disabled={syncing} onClick={()=>{setSaved(null);requestId.current=crypto.randomUUID();setRestTrigger(0);setTimerRevision(v=>v+1)}}>Começar novo treino neste dia</button>}
@@ -86,14 +119,16 @@ export function FitnessWorkoutSession({ workout, store, token }: { workout: Fitn
       <dl className="fitness-session-metrics"><div><dt>Séries</dt><dd>{exercise.sets}</dd></div><div><dt>Repetições</dt><dd>{exercise.repetitions}</dd></div><div><dt>Descanso</dt><dd>{exercise.rest_seconds}<small> s</small></dd></div></dl>
       <p className="fitness-session-load"><strong>Carga/esforço</strong><span>{exercise.load_or_effort}</span></p>
       <div className="fitness-series-dots" aria-label={`${done} de ${exercise.sets} séries concluídas`}>{Array.from({ length: exercise.sets }, (_, i) => <span key={i} className={i < done ? 'is-done' : ''} aria-hidden="true">{i < done ? '✓' : i + 1}</span>)}</div>
-      {persistent&&<><div className="fitness-record-fields"><label>Carga usada (kg, opcional)<input type="number" min="0" max="2000" step="0.5" value={load} onChange={e=>setLoad(e.target.value)} disabled={syncing||saved?.status==='completed'}/></label><label>Repetições feitas<input type="number" min="0" max="1000" required value={repetitions} onChange={e=>setRepetitions(e.target.value)} disabled={syncing||saved?.status==='completed'}/></label><label>Como foi?<select value={perception} onChange={e=>setPerception(e.target.value as SetResult['perception'])}><option value="expected">Como esperado</option><option value="easy">Mais fácil</option><option value="hard">Mais difícil</option><option value="guidance">Preciso de orientação</option></select></label></div>
+      {done < exercise.sets && (!persistent || saved?.status !== 'completed') && <button type="button" className="primary-button fitness-one-tap-cta" disabled={syncing} onClick={()=>void completeSetOneTap()}><Check size={20} aria-hidden="true"/>{`Fiz a série ${done + 1} de ${exercise.sets} (1 toque)`}</button>}
+      {persistent&&<><div className="fitness-perception-pills" role="group" aria-label="Como sentiu este exercício">{([['easy','😊 Fácil'],['expected','👍 Como esperado'],['guidance','🥵 Pedir ajuda']] as const).map(([val,label])=><button key={val} type="button" className="fitness-perception-pill" aria-pressed={perception===val} disabled={syncing||saved?.status==='completed'} onClick={()=>setPerception(val)}>{label}</button>)}</div>
+      <div className="fitness-record-fields"><label>Carga usada (kg, opcional)<input type="number" min="0" max="2000" step="0.5" value={load} onChange={e=>setLoad(e.target.value)} disabled={syncing||saved?.status==='completed'}/></label><label>Repetições feitas<input type="number" min="0" max="1000" required value={repetitions} onChange={e=>setRepetitions(e.target.value)} disabled={syncing||saved?.status==='completed'}/></label><label>Como foi?<select value={perception} onChange={e=>setPerception(e.target.value as SetResult['perception'])}><option value="expected">Como esperado</option><option value="easy">Mais fácil</option><option value="hard">Mais difícil</option><option value="guidance">Preciso de orientação</option></select></label></div>
       {saved?.status==='active'&&done<exercise.sets&&<div className="fitness-set-chips" aria-label="Atalhos de preenchimento da série">
         <button type="button" className="fitness-set-chip" disabled={syncing} onClick={()=>adjustLoad(-2.5)}>-2,5 kg</button>
         <button type="button" className="fitness-set-chip" disabled={syncing} onClick={()=>adjustLoad(2.5)}>+2,5 kg</button>
         <button type="button" className="fitness-set-chip" disabled={syncing} onClick={()=>adjustLoad(5)}>+5 kg</button>
         {targetReps!==null&&<button type="button" className="fitness-set-chip is-primary" disabled={syncing} onClick={()=>setRepetitions(String(targetReps))}>Usar meta ({targetReps} reps)</button>}
       </div>}</>}
-      <button type="button" className="primary-button fitness-complete-set" disabled={done >= exercise.sets||syncing||(persistent&&(!saved||saved.status!=='active'||repetitions===''||!Number.isInteger(Number(repetitions))||Number(repetitions)<0||Number(repetitions)>1000||(load!==''&&(!Number.isFinite(Number(load))||Number(load)<0||Number(load)>2000))))} onClick={() => {
+      <button type="button" className="secondary-button fitness-complete-set" disabled={done >= exercise.sets||syncing||(persistent&&(!saved||saved.status!=='active'||repetitions===''||!Number.isInteger(Number(repetitions))||Number(repetitions)<0||Number(repetitions)>1000||(load!==''&&(!Number.isFinite(Number(load))||Number(load)<0||Number(load)>2000))))} onClick={() => {
         if(persistent&&saved){void synchronize(()=>fitnessFollowupApi.set(store!,saved.id,{exercise_id:exercise.id,set_number:done+1,load_kg:load===''?null:Number(load),repetitions:Number(repetitions),perception,recorded_at:''},'save',token!),true);}
         else {setCompleted(previous => ({ ...previous, [exercise.id]: Math.min(exercise.sets, (previous[exercise.id] || 0) + 1) }));setRestTrigger(value => value + 1);}
       }}>{persistent?`Registrar série ${Math.min(done+1,exercise.sets)}`:`Marcar série ${Math.min(done + 1, exercise.sets)} concluída`}</button>

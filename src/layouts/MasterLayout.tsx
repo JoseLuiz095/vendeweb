@@ -1,7 +1,8 @@
-import { Activity, Building2, ExternalLink, HeartPulse, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Rocket, ShieldCheck, SlidersHorizontal, Sparkles, UserPlus, WalletCards, type LucideIcon, X } from 'lucide-react';
+import { Activity, Building2, ExternalLink, HeartPulse, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Rocket, ShieldCheck, SlidersHorizontal, Sparkles, Store, UserPlus, WalletCards, type LucideIcon, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { PlatformHelpButton } from '../components/PlatformHelpButton';
+import { UserProfileMenu } from '../components/ui/UserProfileMenu';
 import { useAuth } from '../contexts/AuthContext';
 import { PLATFORM_BRAND } from '../lib/brand';
 import { useAdminMobileNavigation } from '../hooks/useAdminMobileNavigation';
@@ -102,13 +103,18 @@ export default function MasterLayout() {
       <section className="admin-content">
         <header className="admin-topbar">
           <div className="master-section-context"><strong>{currentSection}</strong><span><ShieldCheck size={14} aria-hidden="true"/>Admin Master · todas as lojas</span></div>
-          <div className="admin-user" title={user?.email || platformAdmin?.name || 'Administrador da plataforma'}>
-            <span>{initials}</span>
-            <div>
-              <strong>{platformAdmin?.name || 'Administrador da plataforma'}</strong>
-              <small>{user?.email}</small>
-            </div>
-          </div>
+          <UserProfileMenu
+            initials={initials}
+            title={platformAdmin?.name || 'Administrador da plataforma'}
+            subtitle={user?.email}
+            roleBadge="Admin Master"
+            items={[
+              { id: 'stores', label: 'Gerenciar lojas', icon: Building2, to: '/admin-master/lojas' },
+              { id: 'store-panel', label: 'Painel do lojista', icon: Store, to: '/admin' },
+              { id: 'landing', label: 'Página comercial', icon: ExternalLink, href: '/', external: true },
+            ]}
+            onLogout={() => void logout()}
+          />
         </header>
         <main id="master-main" tabIndex={-1} className="admin-page"><PwaAccessCard role="master" scope={user?.id||''} name="Admin Master" notifications/><div key={location.pathname}><Outlet /></div></main>
       </section>

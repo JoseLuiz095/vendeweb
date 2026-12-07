@@ -2,17 +2,75 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { nutritionApi, type Meal, type MealItem, type NutritionPlan } from '../services/fitnessNutritionApi';
 import { professionalApi, type AuthorizedStudent } from './professionalApi';
 import { FitnessMealView, weightStates } from './FitnessMealView';
+import { FitnessNutritionPdfButton } from '../fitness/FitnessNutritionPdfButton';
+import {
+  applyNutritionTemplate,
+  classifyMealSlot,
+  NUTRITION_QUICK_TEMPLATES,
+} from '../fitness/fitnessDidacticCatalog';
+import { fitnessPartnerComboApi } from '../services/fitnessPartnerComboApi';
 import './fitnessJourneys.css';
+import '../fitness/fitness-didactic-mobile.css';
 
 const blankItem=():MealItem=>({name:'',group:'',amount:0,unit:'g',weight_state:'prepared',household_measure:'',alternatives:''});
 const blankMeal=():Meal=>({day:'',name:'',time:'',instructions:'',seasonings:'',items:[blankItem()]});
 const blankPlan=():NutritionPlan=>({id:'',student_user_id:'',title:'',valid_until:'',meals:[blankMeal()],reported_restrictions:'',notes:'',status:'draft'});
 
-function StudentMeals({ meals }: { meals: Meal[] }) {
+function StudentMeals({ meals, store, plan }: { meals: Meal[]; store: string; plan: NutritionPlan }) {
   const [selected, setSelected] = useState(0);
+  const [daily, setDaily] = useState(() => fitnessPartnerComboApi.getDailyMealProgress(store, plan.id || 'student'));
   if (!meals.length) return <p>Nenhuma refeição cadastrada.</p>;
   const index = Math.min(selected, meals.length - 1);
-  return <div><label>Refeição <select value={index} onChange={event => setSelected(Number(event.target.value))}>{meals.map((meal,i)=><option key={i} value={i}>{meal.day} · {meal.name} {meal.time}</option>)}</select></label><FitnessMealView meal={meals[index]} compact/><div className="fitness-session-actions"><button type="button" className="secondary-button" disabled={index===0} onClick={()=>setSelected(index-1)}>Refeição anterior</button><button type="button" className="secondary-button" disabled={index===meals.length-1} onClick={()=>setSelected(index+1)}>Próxima refeição</button></div></div>;
+  const activeMealKey = `${index}:${meals[index]?.name || ''}`;
+  const isMealDone = daily.completedMeals.includes(activeMealKey);
+
+  const toggleMealDone = (mealKey: string) => {
+    const nextMeals = daily.completedMeals.includes(mealKey)
+      ? daily.completedMeals.filter((k) => k !== mealKey)
+      : [...daily.completedMeals, mealKey];
+    setDaily(fitnessPartnerComboApi.saveDailyMealProgress(store, { ...daily, completedMeals: nextMeals }, plan.id || 'student'));
+  };
+
+  const adjustWater = (delta: number) => {
+    setDaily(fitnessPartnerComboApi.saveDailyMealProgress(store, { ...daily, waterCups: Math.max(0, daily.waterCups + delta) }, plan.id || 'student'));
+  };
+
+  return <div className="fo-stack">
+    <div className="fitness-water-bar" aria-label="Controle diário de água">
+      <strong>💧 Água hoje: {daily.waterCups} copos</strong>
+      <div className="fo-water-stepper">
+        <button type="button" aria-label="Diminuir copo de água" disabled={daily.waterCups <= 0} onClick={() => adjustWater(-1)}>-</button>
+        <button type="button" aria-label="Somar 1 copo de água" onClick={() => adjustWater(1)}>+1 copo</button>
+      </div>
+    </div>
+
+    <div className="fitness-meal-slot-tabs" role="group" aria-label="Escolher refeição do dia">
+      {meals.map((meal, i) => {
+        const slot = classifyMealSlot(meal);
+        const mealKey = `${i}:${meal.name || ''}`;
+        const done = daily.completedMeals.includes(mealKey);
+        return (
+          <button
+            key={i}
+            type="button"
+            className={`fitness-meal-slot-tab ${done ? 'is-done' : ''}`}
+            aria-pressed={index === i}
+            onClick={() => setSelected(i)}
+          >
+            <span>{slot.icon} {slot.shortLabel}{done ? ' ✓' : ''}</span>
+          </button>
+        );
+      })}
+    </div>
+
+    <label>Refeição <select value={index} onChange={event => setSelected(Number(event.target.value))}>{meals.map((meal,i)=><option key={i} value={i}>{meal.day} · {meal.name} {meal.time}</option>)}</select></label>
+    <FitnessMealView meal={meals[index]} compact mealDone={isMealDone} onToggleDone={() => toggleMealDone(activeMealKey)}/>
+    <div className="fitness-session-actions">
+      <button type="button" className="secondary-button" disabled={index===0} onClick={()=>setSelected(index-1)}>Refeição anterior</button>
+      <button type="button" className="secondary-button" disabled={index===meals.length-1} onClick={()=>setSelected(index+1)}>Próxima refeição</button>
+    </div>
+    <FitnessNutritionPdfButton plan={plan} scope={plan.id} />
+  </div>;
 }
 
 export function FitnessNutrition({store,token,editor=false}:{store:string;token?:string;editor?:boolean}) {
@@ -40,6 +98,10 @@ export function FitnessNutrition({store,token,editor=false}:{store:string;token?
     {loading?<p role="status">Consultando planos autorizados…</p>:!error&&!plans.length&&<p>Nenhum plano alimentar individual está disponível. A publicação exige nutricionista habilitada, sua autorização específica e revisão profissional.</p>}
     {draft&&<form className="fitness-workout-edit" noValidate onSubmit={save}>
       <label>Aluno autorizado<select required disabled={Boolean(draft.id)} value={draft.student_user_id} onChange={e=>setDraft({...draft,student_user_id:e.target.value})}><option value="">Selecione</option>{students.map(s=><option key={s.student_user_id} value={s.student_user_id}>{s.name}</option>)}</select></label>
+      <div className="fitness-preset-chips" role="group" aria-label="Modelos rápidos de cardápio">
+        <span className="fitness-preset-chips__label">Modelos prontos (1 toque):</span>
+        {NUTRITION_QUICK_TEMPLATES.map(template=><button key={template.id} type="button" className="fitness-preset-chip" disabled={busy} onClick={()=>{setSelectedMeal(0);setDraft(current=>current?applyNutritionTemplate(current,template.id):current);setNotice(`Modelo "${template.label}" preenchido. Revise as porções e quantidades antes de salvar.`);}}>{template.label}</button>)}
+      </div>
       <label>Título do plano<input required minLength={3} maxLength={120} value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/></label>
       <label>Validade<input required type="date" value={draft.valid_until} onChange={e=>setDraft({...draft,valid_until:e.target.value})}/></label>
       <label>Alergias/intolerâncias informadas<textarea maxLength={2000} value={draft.reported_restrictions} onChange={e=>setDraft({...draft,reported_restrictions:e.target.value})}/></label>
@@ -68,7 +130,7 @@ export function FitnessNutrition({store,token,editor=false}:{store:string;token?
       <label>Observações profissionais<textarea maxLength={2000} value={draft.notes} onChange={e=>setDraft({...draft,notes:e.target.value})}/></label>
       <div className="business-actions"><button className="primary-button" disabled={busy}>Salvar rascunho alimentar</button><button type="button" className="secondary-button" onClick={()=>{if(window.confirm('Descartar alterações não salvas no plano alimentar?'))setDraft(null)}}>Fechar editor</button></div>
     </form>}
-    {plans.map(plan=><article className="fitness-workout-card" key={plan.id}><h3>{plan.title}</h3><p>{plan.status==='approved'?'Aprovado':plan.status==='draft'?'Rascunho':'Revogado'} · Validade: {plan.valid_until}</p><p>{plan.professional_name} · CRN {plan.registration}</p>{plan.reported_restrictions&&<p>Restrições informadas: {plan.reported_restrictions}</p>}{editor?<details><summary>Ver refeições do plano · {plan.meals.length}</summary>{plan.meals.map((meal,index)=><FitnessMealView key={index} meal={meal}/>)}</details>:<StudentMeals meals={plan.meals}/>}{plan.notes&&<p>{plan.notes}</p>}
+    {plans.map(plan=><article className="fitness-workout-card" key={plan.id}><h3>{plan.title}</h3><p>{plan.status==='approved'?'Aprovado':plan.status==='draft'?'Rascunho':'Revogado'} · Validade: {plan.valid_until}</p><p>{plan.professional_name} · CRN {plan.registration}</p>{plan.reported_restrictions&&<p>Restrições informadas: {plan.reported_restrictions}</p>}{editor?<details><summary>Ver refeições do plano · {plan.meals.length}</summary>{plan.meals.map((meal,index)=><FitnessMealView key={index} meal={meal}/>)}</details>:<StudentMeals meals={plan.meals} store={store} plan={plan}/>}{plan.notes&&<p>{plan.notes}</p>}
       {editor&&plan.status==='draft'&&<div className="business-actions"><button className="secondary-button" disabled={busy} onClick={()=>setDraft(structuredClone(plan))}>Editar plano</button><button className="primary-button" disabled={busy} onClick={()=>{if(window.confirm('Você é a nutricionista responsável e revisou todas as porções, restrições e instruções?'))void act(()=>nutritionApi.approve(store,plan.id),'Plano aprovado pela nutricionista.');}}>Aprovar após revisão CRN</button></div>}
     </article>)}
   </section>;

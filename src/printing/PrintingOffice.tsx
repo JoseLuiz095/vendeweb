@@ -1,8 +1,9 @@
 import SalesNextSteps from '../workbench/SalesNextSteps';
 import WorkspaceTour from '../workbench/WorkspaceTour';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import {
+  ArrowDown,
   ArrowRight,
   Box,
   Boxes,
@@ -15,6 +16,7 @@ import {
   LayoutDashboard,
   Printer,
   RefreshCw,
+  RotateCcw,
   ShieldCheck,
   ShoppingBag,
   Users,
@@ -28,7 +30,7 @@ import { modulesApi } from '../modules/api';
 import type { PrintCosts } from '../modules/types';
 import PrintCalculator, { type PrintCalculatorSnapshot } from '../modules/components/PrintCalculator';
 import PrintingWorkspace from '../modules/components/PrintingWorkspace';
-import CustomPanel from '../modules/components/CustomPanel';
+import CustomPanel, { type CalculatorQuotePrefill } from '../modules/components/CustomPanel';
 import PrintingCatalog from './PrintingCatalog';
 import PrintingCapacity from './PrintingCapacity';
 import PrintingEventKits from './PrintingEventKits';
@@ -38,6 +40,7 @@ import PrintingMaterials from './PrintingMaterials';
 import PrintingPartnership from './PrintingPartnership';
 import CalculatorProductBuilder from './CalculatorProductBuilder';
 import type { ExternalModelPrefill } from './ExternalModelDialog';
+import type { StlCalculatedPayload } from './StlEstimatorPanel';
 import { usePrintingOfficeData } from './usePrintingOfficeData';
 import { printingSections, type PrintingSection } from './officeModel';
 import { printingTourSteps } from './officeTourSteps';
@@ -73,7 +76,12 @@ export default function PrintingOffice({
 }) {
   const { settings, orders, products, reloadAdmin, loading: storeLoading, error: storeError } = useStore();
   const [searchParams] = useSearchParams();
+  const location = useLocation();
   const initialMaterialId = section === 'costs' ? searchParams.get('material') || '' : '';
+  const calculatorQuotePrefill =
+    section === 'quotes'
+      ? (location.state as { fromCalculatorQuote?: CalculatorQuotePrefill } | null)?.fromCalculatorQuote
+      : undefined;
 
   const enabled = moduleIsActive(business, 'custom');
   const needsProduction = !['catalog', 'orders'].includes(section);
@@ -91,11 +99,28 @@ export default function PrintingOffice({
   const [metricError, setMetricError] = useState('');
 
   // Calculator -> Product builder state
+  const [calcSessionKey, setCalcSessionKey] = useState(0);
   const [calcSnapshot, setCalcSnapshot] = useState<PrintCalculatorSnapshot>();
   const [appliedPriceCents, setAppliedPriceCents] = useState<number | null>(null);
   const [appliedCosts, setAppliedCosts] = useState<PrintCosts>();
   const [importedInfo, setImportedInfo] = useState<{ filename: string; plateName: string; source: PrintSource }>();
+  const [stlInfo, setStlInfo] = useState<StlCalculatedPayload>();
   const [makerPrefill, setMakerPrefill] = useState<ExternalModelPrefill>();
+
+  const resetCalculatorSession = (showFeedback = true) => {
+    setCalcSessionKey((k) => k + 1);
+    setCalcSnapshot(undefined);
+    setAppliedPriceCents(null);
+    setAppliedCosts(undefined);
+    setImportedInfo(undefined);
+    setStlInfo(undefined);
+    setError('');
+    if (showFeedback) {
+      setNotice('Calculadora limpa. Pronto para começar um novo projeto do zero.');
+    } else {
+      setNotice('');
+    }
+  };
 
   useEffect(() => {
     if (section !== 'overview' || !settings.id) return;
@@ -167,6 +192,16 @@ export default function PrintingOffice({
         </div>
         <div className="p3-heading-actions">
           <WorkspaceTour scope={`${settings.id}:${section}`} steps={printingTourSteps[section]} />
+          {section === 'costs' && (
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => resetCalculatorSession(true)}
+            >
+              <RotateCcw size={16} aria-hidden="true" />
+              Novo cálculo do zero
+            </button>
+          )}
           {!['orders', 'finance'].includes(section) && (
             <button
               type="button"
@@ -196,6 +231,12 @@ export default function PrintingOffice({
               key={navSec}
               to={itemMeta.path}
               aria-current={section === navSec ? 'page' : undefined}
+              onClick={(e) => {
+                if (navSec === 'costs' && section === 'costs') {
+                  e.preventDefault();
+                  resetCalculatorSession(true);
+                }
+              }}
             >
               <Icon size={16} aria-hidden="true" />
               <span>{label}</span>
@@ -498,54 +539,101 @@ export default function PrintingOffice({
           )}
 
           {section === 'costs' && office.snapshot && (
-            <div className="p3-two-columns p3-cost-layout">
-              <div className="food-modules" data-tour="calc-panel">
-                <PrintCalculator
-                  applyLabel="Conferir preço sugerido"
-                  key={`${settings.id}:${initialMaterialId}`}
-                  storeId={settings.id}
-                  allowImport
-                  items={office.snapshot.items}
-                  initialMaterialId={initialMaterialId}
-                  extended
-                  initialCosts={office.snapshot.costDefaults}
-                  urgencyBps={office.projects?.settings.urgency_bps || 0}
-                  onSaveDefaults={office.snapshot.workflowAvailable ? (costs) => command('cost_defaults', { costs }, true) : undefined}
-                  onImportedSource={setImportedInfo}
-                  onSnapshotChange={setCalcSnapshot}
-                  onApply={(costs, price) => {
-                    setAppliedCosts(costs);
-                    setAppliedPriceCents(price);
-                    setNotice(
-                      `Preço sugerido declarado: ${currency.format(price / 100)}. Confira os dados ao lado e clique em "Gerar produto no catálogo".`,
-                    );
-                  }}
-                />
+            <>
+              <div className="p3-cost-jump-bar" aria-label="Atalho para configurar venda da peça">
+                <div>
+                  <span>
+                    {appliedPriceCents !== null
+                      ? 'Preço confirmado:'
+                      : calcSnapshot?.valid && calcSnapshot.finalCents !== null
+                        ? 'Prévia do preço:'
+                        : 'Fluxo em 2 partes:'}
+                  </span>
+                  <strong>
+                    {appliedPriceCents !== null
+                      ? currency.format(appliedPriceCents / 100)
+                      : calcSnapshot?.valid && calcSnapshot.finalCents !== null
+                        ? currency.format(calcSnapshot.finalCents / 100)
+                        : '1. Calcule custos · 2. Defina estoque ou encomenda'}
+                  </strong>
+                </div>
+                <a className="secondary-button" href="#p3-builder-panel">
+                  <ArrowDown size={15} aria-hidden="true" /> Estoque, encomenda e especificações
+                </a>
               </div>
-              <div className="p3-cost-sidebar">
-                <CalculatorProductBuilder
-                  snapshot={calcSnapshot}
-                  appliedPriceCents={appliedPriceCents}
-                  appliedCosts={appliedCosts}
-                  importedInfo={importedInfo}
-                  onOpenMakerWorld={(prefill) => setMakerPrefill(prefill)}
-                />
-                <details className="p3-panel p3-cost-tips">
-                  <summary>
-                    <strong>Passo a passo: do custo ao catálogo ou orçamento</strong>
-                  </summary>
-                  <ol className="p3-instructions">
-                    <li>Importe peso e tempo do arquivo fatiado (.gcode.3mf / .gcode) ou preencha pelos atalhos rápidos.</li>
-                    <li>Confira o custo do filamento pelo estoque, rolo ou referência e ajuste canal/margem.</li>
-                    <li>Revise a barra de composição de lucro e gere o produto direto no catálogo com o valor declarado.</li>
-                    <li>Para modelos do MakerWorld, selecione "MakerWorld / terceiros" para validar licença e fotos próprias.</li>
-                  </ol>
-                  <Link className="secondary-button" to={printingSections.quotes.path}>
-                    Preparar orçamento personalizado <ArrowRight size={16} aria-hidden="true" />
-                  </Link>
-                </details>
+
+              <div className="p3-two-columns p3-cost-layout">
+                <div className="food-modules" data-tour="calc-panel">
+                  <PrintCalculator
+                    applyLabel="Conferir preço sugerido"
+                    key={`${settings.id}:${initialMaterialId}:${calcSessionKey}`}
+                    storeId={settings.id}
+                    allowImport
+                    items={office.snapshot.items}
+                    initialMaterialId={initialMaterialId}
+                    extended
+                    initialCosts={office.snapshot.costDefaults}
+                    urgencyBps={office.projects?.settings.urgency_bps || 0}
+                    onSaveDefaults={
+                      office.snapshot.workflowAvailable ? (costs) => command('cost_defaults', { costs }, true) : undefined
+                    }
+                    onImportedSource={setImportedInfo}
+                    onStlEstimate={setStlInfo}
+                    onSnapshotChange={setCalcSnapshot}
+                    onReset={() => {
+                      setAppliedPriceCents(null);
+                      setAppliedCosts(undefined);
+                      setImportedInfo(undefined);
+                      setStlInfo(undefined);
+                    }}
+                    onApply={(costs, price) => {
+                      setAppliedCosts(costs);
+                      setAppliedPriceCents(price);
+                      setNotice(
+                        `Preço sugerido confirmado: ${currency.format(price / 100)}. Agora escolha ao lado se a peça entra em estoque, sob encomenda ou orçamento.`,
+                      );
+                    }}
+                  />
+                </div>
+                <div className="p3-cost-sidebar">
+                  <CalculatorProductBuilder
+                    key={`${settings.id}:${calcSessionKey}`}
+                    snapshot={calcSnapshot}
+                    appliedPriceCents={appliedPriceCents}
+                    appliedCosts={appliedCosts}
+                    importedInfo={importedInfo}
+                    stlInfo={stlInfo}
+                    inventoryItems={office.snapshot.items}
+                    onOpenMakerWorld={(prefill) => setMakerPrefill(prefill)}
+                    onResetAll={() => resetCalculatorSession(true)}
+                  />
+                  <details className="p3-panel p3-cost-tips">
+                    <summary>
+                      <strong>Guia rápido: STL, Estoque vs. Sob encomenda</strong>
+                    </summary>
+                    <ol className="p3-instructions">
+                      <li>
+                        <strong>Valide o projeto em STL (3D):</strong> abra o <code>.stl</code> para girar a peça na tela
+                        e preencher peso, tempo e dimensões automaticamente (ou importe o <code>.3mf</code> fatiado).
+                      </li>
+                      <li>
+                        <strong>Escolha a regra de negócio:</strong> <em>Sob encomenda</em> exibe prazo em dias sem travar
+                        por saldo; <em>Pronta entrega</em> controla unidades prontas em estoque; <em>Estoque + encomenda</em>{' '}
+                        vende do saldo e continua aceitando encomenda quando zerar.
+                      </li>
+                      <li>
+                        <strong>Atribua especificações:</strong> adicione <em>Cor</em>, <em>Material</em>, <em>Escala</em>{' '}
+                        ou <em>Acabamento</em> com 1 clique antes de salvar.
+                      </li>
+                      <li>
+                        <strong>Começar de novo:</strong> clique em <em>Novo cálculo do zero</em> (ou na aba{' '}
+                        <em>Calculadora</em>) para limpar toda a simulação sem recarregar a página.
+                      </li>
+                    </ol>
+                  </details>
+                </div>
               </div>
-            </div>
+            </>
           )}
 
           {makerPrefill && office.snapshot && (
@@ -566,6 +654,7 @@ export default function PrintingOffice({
             <div className="food-modules p3-project-workspace" data-tour="quotes-workspace">
               <CustomPanel
                 printingOffice
+                initialQuotePrefill={calculatorQuotePrefill}
                 errorMessage={error}
                 requests={office.projects.requests}
                 files={office.projects.files}

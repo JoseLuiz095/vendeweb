@@ -19,12 +19,13 @@ export async function probePaymentsPix(connection:SandboxConnection,snapshot:Pix
  const body=await read(response);
  if(!response.ok&&response.status!==402){
   const codes=JSON.stringify(body);
-  const category=codes.includes('invalid_users_involved')?'invalid_users_involved':codes.includes('invalid_credentials')?'invalid_credentials':'other';
   // Never log provider messages, descriptions, payer data or raw bodies.
   const known=['bad_request','invalid_request','invalid_users_involved','invalid_credentials','invalid_token','invalid_payment_method','invalid_payment_method_id','invalid_payer','invalid_idempotency_key','forbidden','unauthorized','invalid_parameters','validation_error'];
   const safeCode=(v:unknown)=>typeof v==='number'&&Number.isInteger(v)&&v>=0&&v<=99999?String(v):typeof v==='string'&&(/^\d{1,5}$/.test(v)||known.includes(v))?v:null;
   const cause=Array.isArray(body.cause)?body.cause.slice(0,8):[];
   const providerCodes=[...new Set([safeCode(body.error),...cause.map(c=>c&&typeof c==='object'?safeCode(c.code):null)].filter((c):c is string=>c!==null))];
+  const normalized=codes.toLowerCase();
+  const category=providerCodes.includes('2034')||normalized.includes('invalid_users_involved')||normalized.includes('invalid users involved')?'invalid_users_involved':normalized.includes('invalid_credentials')?'invalid_credentials':'other';
   const fields=['payer.identification','payer.email','payer.id','payment_method_id','transaction_amount','x-idempotency-key','collector_id','application_fee','payer.first_name','payer.last_name'].filter(field=>new RegExp('(?:^|[^a-z0-9_.-])'+field.replaceAll('.','\\.')+'(?:$|[^a-z0-9_.-])','i').test(codes));
   console.info('mp_payments_probe_rejected',JSON.stringify({httpStatus:response.status,category,providerCodes,fields}));
   return {result:'provider_rejected',httpStatus:response.status,category,providerCodes,fields};

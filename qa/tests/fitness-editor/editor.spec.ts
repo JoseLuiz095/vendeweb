@@ -74,6 +74,7 @@ for (const width of [390, 1366]) test(`reordena com teclado e preserva os dias a
   await addExercise(page, 'Supino inclinado com barra', '15');
   await page.getByRole('button', { name: /Treino A/ }).click();
   const handle = page.getByRole('button', { name: 'Reordenar Supino reto com barra', exact: true });
+  await handle.evaluate(element => element.scrollIntoView({ block: 'start' }));
   await handle.focus();
   await handle.press('Space');
   await handle.press('ArrowDown');

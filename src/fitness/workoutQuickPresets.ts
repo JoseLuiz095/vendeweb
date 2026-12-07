@@ -18,6 +18,7 @@ export type FitnessTemplateId =
   | 'fullbody_adaptation'
   | 'ab_upper_lower'
   | 'abc_hypertrophy'
+  | 'fat_loss_metabolic'
   | 'conditioning_home';
 
 export type FitnessTemplateExerciseSeed = {
@@ -683,6 +684,104 @@ export const FITNESS_WORKOUT_TEMPLATES: readonly FitnessWorkoutTemplate[] = [
       },
     ],
   },
+  {
+    id: 'fat_loss_metabolic',
+    label: 'Emagrecimento (Treino A/B)',
+    summary: 'Gasto calórico com intervalos curtos e preservação muscular.',
+    title: 'Emagrecimento Ativo · Treino A/B',
+    level: 'basic',
+    description: 'Divisão A/B com ritmo contínuo e descansos enxutos para gasto energético com proteção articular.',
+    exercises: [
+      {
+        day: 'A',
+        name: 'Agachamento goblet',
+        media_key: 'repdb:goblet-squat',
+        sets: 3,
+        repetitions: '12 a 15',
+        rest_seconds: 45,
+        load_or_effort: 'Moderada, ritmo controlado',
+        instructions: 'Mantenha o peito aberto, calcanhares firmes no solo e respiração contínua.',
+        alternative: 'Leg press 45°.',
+      },
+      {
+        day: 'A',
+        name: 'Supino reto com halteres',
+        media_key: 'repdb:db-bench-press',
+        sets: 3,
+        repetitions: '12 a 15',
+        rest_seconds: 45,
+        load_or_effort: 'Moderada (RPE 7)',
+        instructions: 'Desça com controle até a linha do peito e empurre de forma estável.',
+        alternative: 'Supino na máquina ou flexão apoiada.',
+      },
+      {
+        day: 'A',
+        name: 'Remada sentada no cabo',
+        media_key: 'repdb:seated-cable-row',
+        sets: 3,
+        repetitions: '12 a 15',
+        rest_seconds: 45,
+        load_or_effort: 'Moderada, postura firme',
+        instructions: 'Traga o puxador ao abdômen aproximando as escápulas sem balançar o tronco.',
+        alternative: 'Remada unilateral com halter.',
+      },
+      {
+        day: 'A',
+        name: 'Prancha',
+        media_key: 'repdb:plank',
+        sets: 3,
+        repetitions: '30 s',
+        rest_seconds: 40,
+        load_or_effort: 'Peso corporal, abdômen firme',
+        instructions: 'Alinhe ombros, quadril e tornozelos mantendo respiração fluída.',
+        alternative: 'Prancha com joelhos apoiados.',
+      },
+      {
+        day: 'B',
+        name: 'Leg press',
+        media_key: 'repdb:leg-press',
+        sets: 3,
+        repetitions: '15',
+        rest_seconds: 45,
+        load_or_effort: 'Moderada (RPE 7–8)',
+        instructions: 'Empurre a plataforma pelos calcanhares sem travar os joelhos no topo.',
+        alternative: 'Agachamento guiado na parede.',
+      },
+      {
+        day: 'B',
+        name: 'Puxada alta pela frente',
+        media_key: 'repdb:lat-pulldown',
+        sets: 3,
+        repetitions: '12 a 15',
+        rest_seconds: 45,
+        load_or_effort: 'Moderada',
+        instructions: 'Puxe a barra até a parte alta do peito com ombros encaixados.',
+        alternative: 'Pulldown com elástico ou máquina.',
+      },
+      {
+        day: 'B',
+        name: 'Desenvolvimento com halteres',
+        media_key: 'repdb:dumbbell-shoulder-press',
+        sets: 3,
+        repetitions: '12',
+        rest_seconds: 45,
+        load_or_effort: 'Leve a moderada',
+        instructions: 'Empurre os halteres acima da cabeça sem arquear a lombar.',
+        alternative: 'Elevação lateral com halteres.',
+      },
+      {
+        day: 'B',
+        name: 'Ponte de glúteos',
+        media_key: 'repdb:glute-bridge',
+        sets: 3,
+        repetitions: '15',
+        rest_seconds: 40,
+        load_or_effort: 'Peso corporal ou anilha leve',
+        instructions: 'Suba o quadril contraindo glúteos por 1 segundo no topo.',
+        alternative: 'Mesa flexora.',
+      },
+    ],
+  },
 ];
 
 export function buildWorkoutFromTemplate(
@@ -763,9 +862,11 @@ export function buildStudentPortalInviteLink(
   origin: string,
   storeId: string,
   section: 'treinos' | 'authorizations' = 'treinos',
+  quickCode?: string | null,
 ): string {
   const cleanOrigin = origin.replace(/\/+$/, '');
-  const base = `${cleanOrigin}/fitness/${encodeURIComponent(storeId)}/treinos`;
+  const codeParam = quickCode?.trim() ? `?ficha=${encodeURIComponent(quickCode.trim())}` : '';
+  const base = `${cleanOrigin}/fitness/${encodeURIComponent(storeId)}/treinos${codeParam}`;
   return section === 'authorizations' ? `${base}#fitness-portal-authorizations` : base;
 }
 
