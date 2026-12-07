@@ -61,8 +61,8 @@ import { moduleIsActive } from '../platform/api';
 import { usePwaIdentity } from '../services/pwaIdentity';
 import { getInstallPrompt, installPwa, subscribeInstallPrompt } from '../services/pwaInstall';
 import { PwaAccessCard } from '../components/PwaAccessCard';
-import { Copy, CreditCard, ShieldCheck } from 'lucide-react';
-import { uploadStoreImage } from '../services/supabaseApi';
+import { Copy, CreditCard } from 'lucide-react';
+import { storeApi } from '../services/storeApi';
 import { UserProfileMenu, type ProfileMenuItem } from '../components/ui/UserProfileMenu';
 import { useCounterSalesMode } from '../hooks/useCounterSalesMode';
 import '../components/admin/admin-navigation.css';
@@ -169,7 +169,7 @@ export default function AdminLayout() {
     if (!settings.id || avatarBusy) return;
     setAvatarBusy(true);
     try {
-      const url = await uploadStoreImage(settings.id, file, 'logo');
+      const { url } = await storeApi.uploadStoreAsset(settings.id, file, 'logo');
       await saveSettings({ ...settings, logoUrl: url });
     } finally {
       setAvatarBusy(false);
