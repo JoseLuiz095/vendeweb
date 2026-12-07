@@ -61,6 +61,8 @@ import { moduleIsActive } from '../platform/api';
 import { usePwaIdentity } from '../services/pwaIdentity';
 import { getInstallPrompt, installPwa, subscribeInstallPrompt } from '../services/pwaInstall';
 import { PwaAccessCard } from '../components/PwaAccessCard';
+import { Copy, CreditCard, ShieldCheck } from 'lucide-react';
+import { uploadStoreImage } from '../services/supabaseApi';
 import { UserProfileMenu, type ProfileMenuItem } from '../components/ui/UserProfileMenu';
 import { useCounterSalesMode } from '../hooks/useCounterSalesMode';
 import '../components/admin/admin-navigation.css';
@@ -160,7 +162,19 @@ const dockIcons: Record<PlaybookDockIconKey, LucideIcon> = {
 const BILLING_WARNING_DAYS = 7;
 
 export default function AdminLayout() {
-  const { settings, planUsage, dataMode, products } = useStore();
+  const { settings, planUsage, dataMode, products, saveSettings } = useStore();
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [copiedStoreLink, setCopiedStoreLink] = useState(false);
+  const handleProfileLogoUpload = async (file: File) => {
+    if (!settings.id || avatarBusy) return;
+    setAvatarBusy(true);
+    try {
+      const url = await uploadStoreImage(settings.id, file, 'logo');
+      await saveSettings({ ...settings, logoUrl: url });
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
   const { user, signOut, platformAdmin, membership, memberships, selectStore } = useAuth();
   const {state:business,loading:businessLoading}=useBusinessStatus(membership?.storeId||'');
   const { enabled: counterSalesEnabled } = useCounterSalesMode(dataMode === 'demo' || !['owner','admin','manager'].includes(membership?.role || '') ? '' : membership?.storeId || '');
@@ -293,9 +307,7 @@ export default function AdminLayout() {
 
         <div className="admin-sidebar__bottom">
           {installPrompt && <button onClick={() => void installAdminApp()}><Smartphone size={18} /><span className="admin-sidebar-text">Instalar app no celular</span></button>}
-          <a href={storefrontHref} target="_blank" rel="noreferrer"><ExternalLink size={18} /><span className="admin-sidebar-text">Ver loja pública</span></a>
           {platformAdmin && <a href="/admin-master"><LayoutDashboard size={18} /><span className="admin-sidebar-text">Admin Master</span></a>}
-          <button onClick={() => void logout()}><LogOut size={18} /><span className="admin-sidebar-text">Sair</span></button>
         </div>
       </aside>
 
@@ -329,6 +341,9 @@ export default function AdminLayout() {
             </div>
             <UserProfileMenu
               initials={(user?.email || 'AD').slice(0, 2).toUpperCase()}
+              avatarUrl={settings.logoUrl}
+              onChangeAvatar={handleProfileLogoUpload}
+              avatarBusy={avatarBusy}
               title={settings.id === membership?.storeId ? settings.name : membership?.storeName || 'Administrador'}
               subtitle={user?.email}
               roleBadge={fitnessOffice ? 'Personal / Gestão' : segment.label}
@@ -339,17 +354,32 @@ export default function AdminLayout() {
               }))}
               onSelectStore={(id) => selectStore(id)}
               items={([
+                { id: 'storefront', label: 'Ver loja pública', icon: ExternalLink, href: storefrontHref, external: true },
+                {
+                  id: 'copy-link',
+                  label: copiedStoreLink ? 'Link da loja copiado' : 'Copiar link da loja',
+                  icon: Copy,
+                  onSelect: () => {
+                    const url = typeof window !== 'undefined' ? `${window.location.origin}${storefrontHref}` : storefrontHref;
+                    void navigator.clipboard?.writeText(url).then(() => {
+                      setCopiedStoreLink(true);
+                      window.setTimeout(() => setCopiedStoreLink(false), 2500);
+                    }).catch(() => {});
+                  },
+                },
                 { id: 'settings', label: 'Configurações da loja', icon: Settings, to: '/admin/configuracoes' },
+                { id: 'plan', label: 'Meu plano / Assinatura', icon: CreditCard, to: '/admin/plano' },
                 { id: 'pix', label: 'Recebimento e Pix', icon: WalletCards, to: '/admin/configuracoes#settings-pix' },
+                { id: 'security', label: 'Segurança / 2º fator', icon: ShieldCheck, to: '/admin/configuracoes#settings-security' },
                 ...(fitnessOffice
                   ? [
                       { id: 'partners', label: 'Parceria e combos', icon: Users, to: officePaths.partners },
                       { id: 'professional', label: 'Área Profissional', icon: Dumbbell, to: '/profissional' },
                     ]
                   : []),
-                { id: 'storefront', label: 'Abrir vitrine', icon: ExternalLink, href: storefrontHref, external: true },
                 ...(platformAdmin ? [{ id: 'master', label: 'Admin Master', icon: LayoutDashboard, href: '/admin-master' }] : []),
               ] as ProfileMenuItem[])}
+              logoutLabel="Sair"
               onLogout={() => void logout()}
             />
           </div>
