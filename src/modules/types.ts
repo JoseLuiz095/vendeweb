@@ -37,10 +37,26 @@ export type PublicRentalAvailability = { offer_id: string; name: string; units: 
 export type PrintCosts = { grams: number; cents_per_gram: number; watts: number; energy_cents_kwh: number; hours: number;
   machine_cents_hour: number; labor_cents: number; finishing_cents: number; margin_bps: number;
   loss_bps?: number; packaging_cents?: number; other_cents?: number; fixed_fee_cents?: number; payment_fee_bps?: number; tax_bps?: number };
-export type PublicCatalog = { rental_requires_deposit?:boolean; store?: { name: string; logo_url: string | null }; offers: Pick<Offer, 'id' | 'name' | 'kind' | 'price_cents' | 'store_id' | 'max_quantity' | 'lead_hours' | 'ready_now'>[];
-  combos: { id: string; combo_id: string; version: number; name: string; store_only?:boolean; items: { id: string; name: string; quantity: number; price_cents: number; discount_bps: number; lead_hours: number; ready_now: boolean }[] }[] };
-export type CustomerOrder = { id: string; code: number; seller_store_id: string; status: string; total_cents: number; charged_cents: number;
-  paid_cents: number; expires_at: string; refund_due_cents: number; store_only?:boolean; rentals?:{name:string;status:string;starts_at:string;ends_at:string;checked_out:boolean;returned:boolean;deposit_cents?:number}[];
+export type PublicCatalog = {
+  rental_requires_deposit?: boolean;
+  rental_hold_until_decision?: boolean;
+  store?: { name: string; logo_url: string | null; city?: string | null; whatsapp?: string | null };
+  offers: (Pick<Offer, 'id' | 'name' | 'kind' | 'price_cents' | 'store_id' | 'max_quantity' | 'lead_hours' | 'ready_now'> & {
+    image_url?: string | null;
+    description?: string | null;
+    category_name?: string | null;
+  })[];
+  combos: {
+    id: string; combo_id: string; version: number; name: string; store_only?: boolean;
+    items: { id: string; offer_id?: string; name: string; quantity: number; price_cents: number; discount_bps: number; lead_hours: number; ready_now: boolean }[];
+  }[];
+};
+export type CustomerOrder = {
+  id: string; code: number; seller_store_id: string; status: string; total_cents: number; charged_cents: number;
+  paid_cents: number; expires_at: string; refund_due_cents: number; store_only?: boolean;
+  store_whatsapp?: string | null; rental_hold_until_decision?: boolean;
+  rentals?: { name: string; status: string; starts_at: string; ends_at: string; checked_out: boolean; returned: boolean; deposit_cents?: number }[];
   pix: null | { receiptMode: 'key' | 'copy_paste'; key: string; copyPaste: string; receiver: string; city: string };
   items: { id: string; name: string; kind: OfferKind; store_id: string; quantity: number; total_cents: number; status: string; urgent: boolean;
-    urgency_bps: number; urgency: string; ready_now: boolean; lead_hours: number }[] };
+    urgency_bps: number; urgency: string; ready_now: boolean; lead_hours: number }[];
+};
