@@ -1,5 +1,5 @@
-import { Check, ChevronDown, ExternalLink, LogOut, Store, type LucideIcon } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { Camera, Check, ChevronDown, ExternalLink, LogOut, Store, type LucideIcon } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react';
 import { Link } from 'react-router-dom';
 import './user-profile-menu.css';
 
@@ -21,6 +21,7 @@ export type ProfileStoreOption = {
 
 type UserProfileMenuProps = {
   initials: string;
+  avatarUrl?: string;
   title: string;
   subtitle?: string;
   roleBadge?: string;
@@ -29,6 +30,8 @@ type UserProfileMenuProps = {
   items?: ProfileMenuItem[];
   stores?: ProfileStoreOption[];
   onSelectStore?: (storeId: string) => void;
+  onChangeAvatar?: (file: File) => void | Promise<void>;
+  avatarBusy?: boolean;
   onLogout: () => void | Promise<void>;
   logoutLabel?: string;
   busy?: boolean;
@@ -36,6 +39,7 @@ type UserProfileMenuProps = {
 
 export function UserProfileMenu({
   initials,
+  avatarUrl,
   title,
   subtitle,
   roleBadge,
@@ -44,6 +48,8 @@ export function UserProfileMenu({
   items = [],
   stores = [],
   onSelectStore,
+  onChangeAvatar,
+  avatarBusy = false,
   onLogout,
   logoutLabel = 'Sair da conta',
   busy = false,
@@ -51,6 +57,7 @@ export function UserProfileMenu({
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const menuId = useId();
 
   useEffect(() => {
@@ -79,6 +86,14 @@ export function UserProfileMenu({
 
   const closeMenu = () => setOpen(false);
 
+  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (file && onChangeAvatar) {
+      void onChangeAvatar(file);
+    }
+  };
+
   return (
     <div className="user-profile-menu" ref={containerRef}>
       <button
@@ -92,7 +107,11 @@ export function UserProfileMenu({
         title={`${title}${subtitle ? ` · ${subtitle}` : ''} — Abrir menu da conta`}
         onClick={() => setOpen((current) => !current)}
       >
-        <span>{initials}</span>
+        {avatarUrl ? (
+          <img src={avatarUrl} alt="" className="user-profile-trigger__avatar" />
+        ) : (
+          <span>{initials}</span>
+        )}
         <div>
           <strong>{title}</strong>
           {subtitle && <small>{subtitle}</small>}
@@ -108,9 +127,38 @@ export function UserProfileMenu({
           aria-label="Opções da conta"
         >
           <div className="user-profile-menu__header">
-            <strong>{title}</strong>
-            {subtitle && <small>{subtitle}</small>}
-            {roleBadge && <span className="user-profile-menu__badge">{roleBadge}</span>}
+            <div className="user-profile-menu__header-top">
+              {avatarUrl ? (
+                <img src={avatarUrl} alt="" className="user-profile-menu__header-avatar" />
+              ) : (
+                <span className="user-profile-menu__header-initials">{initials}</span>
+              )}
+              <div className="user-profile-menu__header-info">
+                <strong>{title}</strong>
+                {subtitle && <small>{subtitle}</small>}
+                {roleBadge && <span className="user-profile-menu__badge">{roleBadge}</span>}
+              </div>
+            </div>
+            {onChangeAvatar && (
+              <>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  hidden
+                  onChange={handleFileChange}
+                />
+                <button
+                  type="button"
+                  className="user-profile-menu__avatar-btn"
+                  disabled={avatarBusy}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <Camera size={14} aria-hidden="true" />
+                  <span>{avatarBusy ? 'Salvando logo…' : 'Alterar logo'}</span>
+                </button>
+              </>
+            )}
           </div>
 
           {stores.length > 1 && onSelectStore && (
