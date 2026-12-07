@@ -119,7 +119,7 @@ export default function EventsPage() {
       </div>
     </div>
     <header className="rental-hero">
-      <h1>Diversão para todos <span className="rental-hero-pill">os momentos!</span></h1>
+      <h1><span className="rental-emoji" aria-hidden="true">🎪</span> Diversão para todos <span className="rental-hero-pill">os momentos!</span> <span className="rental-emoji" aria-hidden="true">🎈</span></h1>
       <p>Aluguel de brinquedos para sua festa ficar ainda mais especial! Consulte a data livre e finalize pelo sistema.</p>
     </header>
     {error && <p role="alert" className="module-message module-error">{error}</p>}{loading && <p role="status">Carregando...</p>}
@@ -128,7 +128,7 @@ export default function EventsPage() {
       <div className="rental-search-wrap">
         <input className="rental-search" type="search" placeholder="Encontre o brinquedo ideal para sua festa..." value={search} onChange={e => setSearch(e.target.value)} />
         <div className="rental-chips">
-          {([['all','Todos'],['trampoline','Pula-pula'],['ballpit','Piscina de Bolinhas'],['combos','Combos e Brinquedos']] as const).map(([id,label]) => (
+          {([['all','✨ Todos'],['trampoline','🏰 Pula-pula'],['ballpit','🔵 Piscina de Bolinhas'],['combos','⭐ Combos e Brinquedos']] as const).map(([id,label]) => (
             <button key={id} type="button" className={`rental-chip ${categoryFilter===id?'is-active':''}`} onClick={() => setCategoryFilter(id)}>{label}</button>
           ))}
         </div>
