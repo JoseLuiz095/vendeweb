@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Calculator, Layers3, PackagePlus, Plus, Search } from 'lucide-react';
+import { Box, Calculator, Layers3, PackagePlus, Plus, Search } from 'lucide-react';
+import { useStore } from '../contexts/StoreContext';
 import { inventoryApi } from '../services/inventoryApi';
 import type { InventoryUnit } from '../types';
 import type { PrintingSnapshot } from './usePrintingOfficeData';
@@ -21,6 +22,7 @@ export default function PrintingMaterials({
   reload: () => Promise<void>;
   children: React.ReactNode;
 }) {
+  const { products } = useStore();
   const [query, setQuery] = useState('');
   const [low, setLow] = useState(false);
   const [create, setCreate] = useState(false);
@@ -31,6 +33,11 @@ export default function PrintingMaterials({
   const [draft, setDraft] = useState({ name: '', unit: 'g' as InventoryUnit, minimum: '100' });
   const lock = useRef(false);
 
+  const trackedCatalogPieces = products.filter((p) => p.trackStock);
+  const readyUnitsTotal = trackedCatalogPieces.reduce(
+    (sum, p) => sum + Math.max(0, (p.stockQuantity || 0) - (p.stockReservedQuantity || 0)),
+    0,
+  );
   const plan = planPrintMaterials(data.jobs, data.items);
   const number = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
   const shown = data.items.filter(
@@ -42,6 +49,27 @@ export default function PrintingMaterials({
 
   return (
     <>
+      <div className="p3-stock-bridge" role="region" aria-label="Diferença entre filamentos e estoque de peças prontas">
+        <div>
+          <strong>
+            <Box size={16} aria-hidden="true" /> Procura o estoque de peças prontas da vitrine?
+          </strong>
+          <p>
+            Esta aba controla <strong>insumos (filamentos e resinas)</strong>. Você tem{' '}
+            <strong>{trackedCatalogPieces.length} peça(s)</strong> configuradas com estoque físico ({readyUnitsTotal} un.
+            disponíveis).
+          </p>
+        </div>
+        <div className="p3-row">
+          <Link className="secondary-button" to="/admin/estoque?avancado=1&visao=produtos">
+            Ajustar saldo de peças prontas
+          </Link>
+          <Link className="p3-text-button" to="/admin/produtos">
+            Trocar regra (Estoque ↔ Encomenda)
+          </Link>
+        </div>
+      </div>
+
       <div className="p3-toolbar" data-tour="materials-toolbar">
         <label className="p3-search">
           <Search size={17} aria-hidden="true" />
@@ -68,9 +96,6 @@ export default function PrintingMaterials({
           Cadastrar material
         </button>
       </div>
-      <p>
-        <Link to="/admin/estoque?avancado=1">Locais, movimentações e ajustes detalhados</Link>
-      </p>
       <div className="p3-chips">
         <button type="button" aria-pressed={!low} onClick={() => setLow(false)}>
           Todos os materiais

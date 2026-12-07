@@ -10,6 +10,7 @@ export default function PrintingAdminRoute({section,children}:{section:PrintingS
  if(loading)return <LoadingState label="Preparando sua mesa de trabalho..."/>;
  if(error&&!children)return <div className="admin-card" role="alert"><p>{error}</p><button className="secondary-button" onClick={()=>void reload()}>Tentar novamente</button></div>;
  if(state?.profile?.primary_segment!=='printing3d'||membership?.limitedAccess||!['owner','admin','manager'].includes(membership?.role||''))return <>{children||<div className="admin-card">Esta área exige acesso de gestão a uma loja de impressão 3D.</div>}</>;
- if(children&&['finance','materials'].includes(section)&&new URLSearchParams(location.search).get('avancado')==='1')return <><p><Link className="secondary-button" to={section==='finance'?'/admin/financeiro':'/admin/estoque'}>Voltar à oficina 3D</Link></p>{children}</>;
+ const search=new URLSearchParams(location.search);
+ if(children&&['finance','materials'].includes(section)&&(search.get('avancado')==='1'||(section==='materials'&&search.has('visao'))))return <><p><Link className="secondary-button" to={section==='finance'?'/admin/financeiro':'/admin/estoque'}>Voltar à oficina 3D</Link></p>{children}</>;
  return <PrintingOffice key={(membership?.storeId||'')+':'+section} section={section} business={state}/>;
 }

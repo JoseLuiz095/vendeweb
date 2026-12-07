@@ -12,7 +12,7 @@ export type PrintJob = { id: string; request_id: string | null; order_id: string
   revision: number; agreed_total_cents: number | null; quote_snapshot: { base_cents?: number; suggested_cents?: number } | null };
 export type PrintActual = { inventory_item_id: string; name?: string; quantity: number; unit: InventoryUnit; origin: 'estimated_confirmed' | 'measured_manual' };
 export type PrintRecord = { id: string; job_id: string; revision: number; kind: 'finish' | 'correction'; outcome: 'completed' | 'interrupted';
-  pieces: number; hours: number; materials: PrintActual[]; reason: string; created_at: string; material_cost_cents?: number | null };
+  pieces: number; hours: number; materials: PrintActual[]; reason: string; created_at: string; material_cost_cents?: number | null; restocked_pieces?: number | null };
 export type PrintPurchase = { id: string; supplier: string | null; status: 'draft' | 'received' | 'cancelled';
   total_amount: number; print_procurement_stage: 'planned' | 'ordered' };
 export type PrintPurchaseItem = { id: string; purchase_id: string; inventory_item_id: string; quantity: number; unit_cost: number };
@@ -42,7 +42,7 @@ export const printingApi = {
       inventoryApi.listItems(store), all<PrintJob>('food_print_jobs','order=created_at.desc,id.asc'),
       all<PrintPurchase>('food_inventory_purchases','print_procurement_stage=not.is.null&order=created_at.desc,id.asc'),
       restFetch<PrintOrder[]>(`food_orders?select=id,order_number,status&${filter}&status=neq.cancelled&order=created_at.desc&limit=200`),
-      all<{id:string;name:string}>('food_products','order=name.asc,id.asc'),
+      all<{id:string;name:string;track_stock?:boolean}>('food_products','order=name.asc,id.asc'),
       restFetch<{print_cost_defaults?:import('./types').PrintCosts|null}[]>(`food_module_settings?select=*&${filter}&limit=1`),
     ]);
     const purchaseItems: PrintPurchaseItem[] = [];

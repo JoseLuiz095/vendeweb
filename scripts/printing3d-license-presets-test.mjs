@@ -40,8 +40,19 @@ const { parse3mfModelMetadata, inspect3mfProject } = await import('../src/module
 const { assessModelLicense, buildAttributionText, evaluateExternalCompliance } = await import(
   '../src/printing/licenseCompliance.ts'
 );
-const { costCompositionSlices, calculateBatchMetrics, calculateBreakEvenUnits, draftProductDescription } =
-  await import('../src/printing/printPresets.ts');
+const {
+  costCompositionSlices,
+  calculateBatchMetrics,
+  calculateBreakEvenUnits,
+  draftProductDescription,
+  resolveFulfillmentMode,
+  fulfillmentFieldsForMode,
+  extractSuggestedColorNames,
+  splitHoursAndMinutes,
+  combineHoursAndMinutes,
+  formatDurationHuman,
+} = await import('../src/printing/printPresets.ts');
+const { computeStlMeshMetrics, estimatePrintFromStlMetrics } = await import('../src/printing/stlInspection.ts');
 
 function crc32(bytes) {
   let c = 0xffffffff;
@@ -270,8 +281,107 @@ test('printPresets computes cost composition, batch table, break-even, and leak-
     hours: 3,
     madeToOrder: true,
     productionDays: 4,
+    dimensions: '12 × 8 × 5 cm',
+    specNames: ['Cor', 'Material'],
   });
   assert.match(desc, /Organizador de Mesa/);
   assert.match(desc, /PLA Fosco/);
+  assert.match(desc, /12 × 8 × 5 cm/);
+  assert.match(desc, /Cor, Material/);
   assert.doesNotMatch(desc, /R\$|custo|margem|lucro|filamento_cents/i);
+});
+
+test('computeStlMeshMetrics and estimatePrintFromStlMetrics calculate exact geometry, grams, and hours for binary and ASCII STL', () => {
+  const points = [
+    [-10, -10, 0],
+    [10, -10, 0],
+    [10, 10, 0],
+    [-10, 10, 0],
+    [-10, -10, 20],
+    [10, -10, 20],
+    [10, 10, 20],
+    [-10, 10, 20],
+  ];
+  const faces = [
+    [0, 2, 1],
+    [0, 3, 2],
+    [4, 5, 6],
+    [4, 6, 7],
+    [0, 1, 5],
+    [0, 5, 4],
+    [1, 2, 6],
+    [1, 6, 5],
+    [2, 3, 7],
+    [2, 7, 6],
+    [3, 0, 4],
+    [3, 4, 7],
+  ];
+  const bin = Buffer.alloc(84 + faces.length * 50);
+  bin.writeUInt32LE(faces.length, 80);
+  let offset = 84;
+  for (const face of faces) {
+    offset += 12;
+    for (const idx of face) {
+      for (const coord of points[idx]) {
+        bin.writeFloatLE(coord, offset);
+        offset += 4;
+      }
+    }
+    offset += 2;
+  }
+
+  const cubeBuf = bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength);
+  const metrics = computeStlMeshMetrics(cubeBuf);
+  assert.equal(metrics.format, 'binary');
+  assert.equal(metrics.triangles, 12);
+  assert.deepEqual(metrics.sizeRaw, [20, 20, 20]);
+  assert.ok(Math.abs(metrics.surfaceAreaRaw2 - 2400) < 0.01);
+  assert.ok(Math.abs(metrics.volumeRaw3 - 8000) < 0.01);
+  assert.equal(metrics.openMeshFallback, false);
+
+  const est15 = estimatePrintFromStlMetrics(metrics, { infillPercent: 15, densityGPerCm3: 1.24 });
+  const est100 = estimatePrintFromStlMetrics(metrics, { infillPercent: 100, densityGPerCm3: 1.24 });
+  assert.equal(est15.solidVolumeCm3, 8);
+  assert.equal(est15.dimensionsLabel, '20 × 20 × 20 mm');
+  assert.ok(est15.grams > 2 && est15.grams < est100.grams);
+  assert.ok(est100.hours >= est15.hours);
+
+  const asciiStl = Buffer.from(
+    'solid open_tri\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 20 0 0\nvertex 0 20 0\nendloop\nendfacet\nendsolid open_tri',
+    'utf8',
+  );
+  const openMetrics = computeStlMeshMetrics(
+    asciiStl.buffer.slice(asciiStl.byteOffset, asciiStl.byteOffset + asciiStl.byteLength),
+  );
+  assert.equal(openMetrics.format, 'ascii');
+  assert.equal(openMetrics.openMeshFallback, true);
+  const openEst = estimatePrintFromStlMetrics(openMetrics);
+  assert.ok(openEst.grams >= 0.5);
+});
+
+test('fulfillment modes, color suggestions, and duration helpers stay consistent', () => {
+  assert.equal(resolveFulfillmentMode({ madeToOrder: true, trackStock: false }), 'made_to_order');
+  assert.equal(resolveFulfillmentMode({ madeToOrder: false, trackStock: true }), 'in_stock');
+  assert.equal(resolveFulfillmentMode({ madeToOrder: true, trackStock: true }), 'hybrid');
+
+  const stockRule = fulfillmentFieldsForMode('in_stock', 5, 8);
+  assert.equal(stockRule.madeToOrder, false);
+  assert.equal(stockRule.trackStock, true);
+  assert.equal(stockRule.productionDays, 0);
+  assert.equal(stockRule.stockQuantity, 8);
+
+  const hybridRule = fulfillmentFieldsForMode('hybrid', 3, 4);
+  assert.equal(hybridRule.madeToOrder, true);
+  assert.equal(hybridRule.trackStock, true);
+  assert.equal(hybridRule.productionDays, 3);
+  assert.equal(hybridRule.stockQuantity, 4);
+
+  assert.deepEqual(extractSuggestedColorNames(['PLA Branco', 'PETG Preto Fosco', 'PLA Azul']), [
+    'Branco',
+    'Preto',
+    'Azul',
+  ]);
+  assert.equal(combineHoursAndMinutes(1, 45), 1.75);
+  assert.deepEqual(splitHoursAndMinutes(1.75), { wholeHours: 1, minutes: 45 });
+  assert.equal(formatDurationHuman(1.75), '1h 45min');
 });
