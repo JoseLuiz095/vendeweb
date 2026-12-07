@@ -106,3 +106,86 @@
 
 
 .module-context,.module-next-step{padding:12px 16px;border:1px solid #cbd3e2;border-radius:10px;background:#f2f5fc;line-height:1.5}.module-context p{margin:.3rem 0}.module-context .module-actions{margin:.5rem 0}.food-modules [hidden]{display:none!important}.rental-secondary-data{margin:16px 0}.rental-detail>.module-actions{position:relative;margin:16px 0}.module-combo-tools{display:flex;flex-wrap:wrap;align-items:end;gap:12px}.module-combo-tools>*{flex:1;min-width:min(220px,100%)}
+
+/* Tema completo: Brinquedos infantis e aluguel (roxo + laranja + fundo suave) */
+.food-modules.module-public.theme-rentals {
+  background: radial-gradient(circle at top left, rgba(249, 115, 22, 0.14), transparent 28%),
+    radial-gradient(circle at top right, rgba(109, 40, 217, 0.16), transparent 32%),
+    linear-gradient(180deg, #f5f3ff 0%, #ffffff 48%, #fff7ed 100%);
+  min-height: 100vh;
+  padding-bottom: 3rem;
+}
+.theme-rentals .rental-hero {
+  background: linear-gradient(135deg, #ede9fe 0%, #dbeafe 55%, #ffedd5 100%);
+  border: 1px solid rgba(109, 40, 217, 0.14);
+  border-radius: 1.25rem;
+  padding: 1.5rem;
+  margin-bottom: 1rem;
+  box-shadow: 0 10px 28px rgba(109, 40, 217, 0.08);
+}
+.theme-rentals .rental-hero-eyebrow {
+  display: inline-block;
+  background: #f97316;
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  margin-bottom: 0.5rem;
+}
+.theme-rentals .rental-hero h1 {
+  color: #5b21b6;
+  margin: 0.25rem 0 0.5rem;
+}
+.theme-rentals .module-card {
+  background: #ffffff;
+  border-radius: 1rem;
+  border: 1px solid rgba(109, 40, 217, 0.12);
+  box-shadow: 0 6px 20px rgba(17, 24, 39, 0.05);
+}
+.theme-rentals .button-primary {
+  background: #f97316;
+  border-color: #f97316;
+  color: #ffffff;
+  border-radius: 999px;
+}
+.theme-rentals .button-primary:hover:not(:disabled) {
+  background: #ea580c;
+  border-color: #ea580c;
+}
+.theme-rentals .button {
+  border-radius: 999px;
+}
+
+/* Animações e polimento visual dos cards de aluguel (respeita prefers-reduced-motion) */
+.theme-rentals .module-card {
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+.theme-rentals .module-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(109, 40, 217, 0.12);
+}
+.theme-rentals .button {
+  transition: transform 140ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+.theme-rentals .button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.theme-rentals .rental-hero {
+  position: relative;
+  overflow: hidden;
+  animation: rentalFadeIn 320ms ease-out;
+}
+@keyframes rentalFadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-rentals .module-card,
+  .theme-rentals .button,
+  .theme-rentals .rental-hero {
+    transition: none;
+    animation: none;
+  }
+}

@@ -111,7 +111,7 @@ export default function EventsPage() {
     return !term || c.name.toLocaleLowerCase('pt-BR').includes(term);
   });
   const activeAvail = availability.find(a => a.offer_id === calendarOfferId);
-  return <main className="food-modules module-public"><header><h1>{catalog?.store?.name || 'Estação da Alegria'} · Diversão para todos os momentos!</h1><p>Escolha o brinquedo ou combo, consulte a disponibilidade na data da sua festa e finalize o agendamento direto pelo sistema.</p></header>
+  return <main className="food-modules module-public theme-rentals"><header className="rental-hero"><span className="rental-hero-eyebrow">DIVERSÃO PARA TODOS OS MOMENTOS</span><h1>{catalog?.store?.name || 'Estação da Alegria'} · Diversão para todos os momentos!</h1><p>Aluguel de brinquedos para sua festa ficar ainda mais especial. Consulte a disponibilidade na data desejada e finalize pelo sistema.</p></header>
     {error && <p role="alert" className="module-message module-error">{error}</p>}{loading && <p role="status">Carregando...</p>}
     {catalog && <>
       {catalog.rental_requires_deposit&&<p className="module-message">Aluguel: ao finalizar, a data fica reservada aguardando a confirmação do pagamento pelo lojista.</p>}
