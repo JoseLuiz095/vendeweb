@@ -19,6 +19,7 @@ import {
   RotateCcw,
   ShieldCheck,
   ShoppingBag,
+  Users,
   Wallet,
 } from 'lucide-react';
 import { useStore } from '../contexts/StoreContext';
@@ -36,6 +37,7 @@ import PrintingEventKits from './PrintingEventKits';
 import PrintingOrders from './PrintingOrders';
 import PrintingFinance from './PrintingFinance';
 import PrintingMaterials from './PrintingMaterials';
+import PrintingPartnership from './PrintingPartnership';
 import CalculatorProductBuilder from './CalculatorProductBuilder';
 import type { ExternalModelPrefill } from './ExternalModelDialog';
 import type { StlCalculatedPayload } from './StlEstimatorPanel';
@@ -62,6 +64,7 @@ const officeNavItems: Array<{
   { section: 'materials', label: 'Filamentos', icon: Layers3 },
   { section: 'orders', label: 'Pedidos', icon: ShoppingBag },
   { section: 'finance', label: 'Caixa', icon: Wallet },
+  { section: 'partnership', label: 'Sociedade', icon: Users },
 ];
 
 export default function PrintingOffice({
@@ -163,7 +166,7 @@ export default function PrintingOffice({
   const waitingQuotes = office.projects?.requests.filter((r) => ['quote', 'artwork_whatsapp'].includes(r.status));
   const readyOrdersCount = orders.filter((o) => o.status === 'ready').length;
   const lowMaterialsCount = office.snapshot?.items.filter((i) => i.active && i.currentQuantity <= i.reorderPoint).length || 0;
-  const requiresModule = ['quotes', 'production', 'materials', 'costs'].includes(section);
+  const requiresModule = ['quotes', 'production', 'materials', 'costs', 'partnership'].includes(section);
 
   const navBadge = (navSection: PrintingSection): number | null => {
     if (navSection === 'catalog') return products.length > 0 ? products.length : null;
@@ -721,6 +724,9 @@ export default function PrintingOffice({
                 />
               </div>
             </PrintingMaterials>
+          )}
+          {section === 'partnership' && office.snapshot && (
+            <PrintingPartnership storeId={settings.id} items={office.snapshot.items} />
           )}
         </>
       )}

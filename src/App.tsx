@@ -153,6 +153,7 @@ export default function App() {
       <Route path="/admin/impressao-3d/orcamentos" element={<PrintingAdminRoute section="quotes"/>}/>
       <Route path="/admin/impressao-3d/producao" element={<PrintingAdminRoute section="production"/>}/>
       <Route path="/admin/impressao-3d/custos" element={<PrintingAdminRoute section="costs"/>}/>
+      <Route path="/admin/impressao-3d/sociedade" element={<PrintingAdminRoute section="partnership"/>}/>
       <Route path="/admin/modulos" element={<ModulesPage />} />
       <Route path="/admin/negocio" element={<BusinessModules />} />
       <Route path="/admin/operacao" element={<BusinessOperations />} />
