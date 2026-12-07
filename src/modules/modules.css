@@ -157,3 +157,35 @@
 .theme-rentals .button {
   border-radius: 999px;
 }
+
+/* Animações e polimento visual dos cards de aluguel (respeita prefers-reduced-motion) */
+.theme-rentals .module-card {
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+.theme-rentals .module-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(109, 40, 217, 0.12);
+}
+.theme-rentals .button {
+  transition: transform 140ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+.theme-rentals .button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.theme-rentals .rental-hero {
+  position: relative;
+  overflow: hidden;
+  animation: rentalFadeIn 320ms ease-out;
+}
+@keyframes rentalFadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-rentals .module-card,
+  .theme-rentals .button,
+  .theme-rentals .rental-hero {
+    transition: none;
+    animation: none;
+  }
+}
