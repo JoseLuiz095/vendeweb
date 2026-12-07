@@ -31,6 +31,10 @@ export type ExternalModelPrefill = {
   price?: string;
   costs?: Partial<PrintCosts>;
   metadata?: PrintSource | null;
+  madeToOrder?: boolean;
+  trackStock?: boolean;
+  productionDays?: number;
+  stockQuantity?: number;
 };
 
 export default function ExternalModelDialog({
@@ -290,6 +294,10 @@ export default function ExternalModelDialog({
               category,
               description: [description, source.attribution].filter(Boolean).join('\n\n'),
               price_cents: price === '' ? 0 : Math.round(Number(price) * 100),
+              made_to_order: prefill?.madeToOrder ?? true,
+              track_stock: prefill?.trackStock ?? false,
+              production_days: prefill?.productionDays ?? 2,
+              stock_quantity: prefill?.stockQuantity,
             },
       );
       if (model && publishAfterSave) {

@@ -15,6 +15,14 @@ import { createProductCopy } from '../../utils/productCopy';
 import { getBusinessSegment, type BusinessSegment } from '../../segments/businessSegments';
 import { externalModelsApi, type ExternalModel } from '../../printing/externalModels';
 import { evaluateExternalCompliance } from '../../printing/licenseCompliance';
+import {
+  FULFILLMENT_MODE_OPTIONS,
+  PRINT_SPEC_PRESETS,
+  fulfillmentFieldsForMode,
+  resolveFulfillmentMode,
+  type PrintFulfillmentMode,
+} from '../../printing/printPresets';
+import '../../printing/printing-office.css';
 
 const ExternalModelDialog = lazy(() => import('../../printing/ExternalModelDialog'));
 
@@ -28,6 +36,7 @@ type CalculatorPrefillState = {
     productionDays?: number;
     trackStock?: boolean;
     stockQuantity?: number;
+    optionGroups?: OptionGroup[];
   };
 } | null;
 
@@ -129,10 +138,22 @@ export default function ProductForm() {
   const businessProfile = getBusinessSegment(settings.visualTheme);
   const foodPresentation = businessProfile.id === 'food' || businessProfile.id === 'confectionery';
   const emojiChoices = foodPresentation ? productEmojiOptions : ['📦','🎁','🧩','🔧','🎨','🏷️','🛍️','🎪','🎈','🪑','💡','⭐'];
-  const optionPresets: GroupPreset[] = foodPresentation ? groupPresets : [
-    {label:'Tamanho',name:'Tamanho',kind:'variant',minChoices:1,maxChoices:1,description:'Escolha o tamanho.',items:[{name:'Pequeno',priceDelta:0},{name:'Médio',priceDelta:0},{name:'Grande',priceDelta:0}]},
-    {label:'Cor',name:'Cor',kind:'choice',minChoices:1,maxChoices:1,description:'Escolha a cor disponível.',items:[{name:'Branco',priceDelta:0},{name:'Preto',priceDelta:0}]},
-  ];
+  const optionPresets: GroupPreset[] = foodPresentation
+    ? groupPresets
+    : businessProfile.id === 'printing3d'
+      ? PRINT_SPEC_PRESETS.map((p) => ({
+          label: p.buttonLabel,
+          name: p.name,
+          kind: p.kind,
+          minChoices: p.minChoices,
+          maxChoices: p.maxChoices,
+          description: p.description,
+          items: p.items.map((it) => ({ name: it.name, priceDelta: it.priceDelta })),
+        }))
+      : [
+          {label:'Tamanho',name:'Tamanho',kind:'variant',minChoices:1,maxChoices:1,description:'Escolha o tamanho.',items:[{name:'Pequeno',priceDelta:0},{name:'Médio',priceDelta:0},{name:'Grande',priceDelta:0}]},
+          {label:'Cor',name:'Cor',kind:'choice',minChoices:1,maxChoices:1,description:'Escolha a cor disponível.',items:[{name:'Branco',priceDelta:0},{name:'Preto',priceDelta:0}]},
+        ];
   const { showToast } = useToast();
   const navigate = useNavigate();
   const existing = products.find((product) => product.id === id && product.storeId === settings.id);
@@ -152,6 +173,7 @@ export default function ProductForm() {
       productionDays: fromCalculator.productionDays ?? 2,
       trackStock: fromCalculator.trackStock ?? false,
       stockQuantity: fromCalculator.stockQuantity ?? 0,
+      optionGroups: fromCalculator.optionGroups ? structuredClone(fromCalculator.optionGroups) : [],
     };
   };
   const [product, setProduct] = useState<Product>(() => existing ? productForEditor(existing) : duplicateSource ? productForEditor(createProductCopy(duplicateSource, products)) : makeInitialProduct());
@@ -395,8 +417,100 @@ export default function ProductForm() {
           <label>Categoria<select required value={product.categoryId} onChange={(event) => update('categoryId', event.target.value)}><option value="">Selecione</option>{activeCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
           <label>Preço<input required type="number" inputMode="decimal" min="0" step="0.01" value={product.price} onChange={(event) => update('price', Number(event.target.value))}/></label>
           <label>Status<select value={product.availabilityStatus} onChange={(event) => update('availabilityStatus', event.target.value as Product['availabilityStatus'])}><option value="available">Disponível</option><option value="unavailable">Indisponível temporariamente</option><option value="sold_out">Esgotado</option></select></label>
-          <label className="switch-row full"><span><strong>Controlar estoque deste produto</strong><small>Ative para itens físicos. Serviços e produtos digitais podem ficar sem controle de quantidade.</small></span><input type="checkbox" checked={product.trackStock} onChange={(event) => update('trackStock', event.target.checked)} /></label>
-          {product.trackStock && <div className="stock-physical-summary"><label>{existing ? 'Estoque físico atual' : 'Estoque físico inicial'}<input type="number" inputMode="numeric" min="0" step="1" value={product.stockQuantity ?? 0} onChange={(event) => update('stockQuantity', Math.max(0, Math.trunc(Number(event.target.value) || 0)))} readOnly={Boolean(existing)}/></label>{existing ? <small className="muted">{-Number(existing.stockReservedQuantity || 0)} reservado(s) · {Number(existing.stockQuantity || 0) - Number(existing.stockReservedQuantity || 0)} disponível(is). Para ajustar o saldo físico e registrar o motivo, use <Link to="/admin/estoque">Estoque e insumos</Link>.</small> : <small className="muted">O disponível começa igual ao físico. Pedidos pendentes são descontados automaticamente; produtos sem saldo poderão ser agendados conforme as regras da loja.</small>}</div>}
+          {businessProfile.id === 'printing3d' ? (
+            <div className="full p3-product-form-fulfillment">
+              <fieldset className="p3-fulfillment-picker">
+                <legend>Regra de negócio: Estoque vs. Sob encomenda</legend>
+                <div className="p3-fulfillment-cards" role="radiogroup" aria-label="Regra de negócio da peça">
+                  {FULFILLMENT_MODE_OPTIONS.map((modeOpt) => {
+                    const currentMode = resolveFulfillmentMode(product);
+                    return (
+                      <button
+                        key={modeOpt.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={currentMode === modeOpt.id}
+                        className={'p3-fulfillment-card' + (currentMode === modeOpt.id ? ' is-selected' : '')}
+                        onClick={() => {
+                          const next = fulfillmentFieldsForMode(
+                            modeOpt.id as PrintFulfillmentMode,
+                            product.productionDays || 2,
+                            product.stockQuantity ?? 0,
+                          );
+                          setProduct((cur) => ({
+                            ...cur,
+                            madeToOrder: next.madeToOrder,
+                            trackStock: next.trackStock,
+                            productionDays: next.productionDays,
+                          }));
+                        }}
+                      >
+                        <div>
+                          <strong>{modeOpt.label}</strong>
+                          <small>{modeOpt.summary}</small>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="p3-rule-explainer">
+                  {FULFILLMENT_MODE_OPTIONS.find((m) => m.id === resolveFulfillmentMode(product))?.ruleDetail}
+                </p>
+                <div className="form-grid">
+                  {product.trackStock && (
+                    <div className="stock-physical-summary">
+                      <label>
+                        {existing?.trackStock ? 'Estoque físico atual (peças)' : 'Estoque físico inicial (peças)'}
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min="0"
+                          step="1"
+                          value={product.stockQuantity ?? 0}
+                          onChange={(event) =>
+                            update('stockQuantity', Math.max(0, Math.trunc(Number(event.target.value) || 0)))
+                          }
+                          readOnly={Boolean(existing?.trackStock)}
+                        />
+                      </label>
+                      {existing?.trackStock ? (
+                        <small className="muted">
+                          {-Number(existing.stockReservedQuantity || 0)} reservado(s) ·{' '}
+                          {Number(existing.stockQuantity || 0) - Number(existing.stockReservedQuantity || 0)}{' '}
+                          disponível(is). Para ajustar unidades prontas com histórico, use{' '}
+                          <Link to="/admin/estoque?avancado=1&visao=produtos">Estoque de peças prontas</Link>.
+                        </small>
+                      ) : (
+                        <small className="muted">
+                          O saldo disponível começa igual ao físico informado aqui e registra a entrada automaticamente ao salvar.
+                        </small>
+                      )}
+                    </div>
+                  )}
+                  {product.madeToOrder && (
+                    <label>
+                      {product.trackStock ? 'Prazo se o estoque zerar (dias úteis)' : 'Prazo de produção (dias úteis)'}
+                      <input
+                        type="number"
+                        min="1"
+                        max="365"
+                        step="1"
+                        value={product.productionDays || 2}
+                        onChange={(event) =>
+                          update('productionDays', Math.max(1, Math.min(365, Math.trunc(Number(event.target.value) || 1))))
+                        }
+                      />
+                    </label>
+                  )}
+                </div>
+              </fieldset>
+            </div>
+          ) : (
+            <>
+              <label className="switch-row full"><span><strong>Controlar estoque deste produto</strong><small>Ative para itens físicos. Serviços e produtos digitais podem ficar sem controle de quantidade.</small></span><input type="checkbox" checked={product.trackStock} onChange={(event) => update('trackStock', event.target.checked)} /></label>
+              {product.trackStock && <div className="stock-physical-summary"><label>{existing ? 'Estoque físico atual' : 'Estoque físico inicial'}<input type="number" inputMode="numeric" min="0" step="1" value={product.stockQuantity ?? 0} onChange={(event) => update('stockQuantity', Math.max(0, Math.trunc(Number(event.target.value) || 0)))} readOnly={Boolean(existing)}/></label>{existing ? <small className="muted">{-Number(existing.stockReservedQuantity || 0)} reservado(s) · {Number(existing.stockQuantity || 0) - Number(existing.stockReservedQuantity || 0)} disponível(is). Para ajustar o saldo físico e registrar o motivo, use <Link to="/admin/estoque">Estoque e insumos</Link>.</small> : <small className="muted">O disponível começa igual ao físico. Pedidos pendentes são descontados automaticamente; produtos sem saldo poderão ser agendados conforme as regras da loja.</small>}</div>}
+            </>
+          )}
         </div>
 
         <details className="catalog-disclosure">
@@ -412,11 +526,11 @@ export default function ProductForm() {
         </details>
 
         <details className="catalog-disclosure">
-          <summary><strong>Prazo e regras de encomenda</strong><span>{partyConfig.enabled ? `Encomenda por peso · mínimo ${partyConfig.minimumPackages} pacote(s)` : 'Preparo, status inicial e encomendas por peso'}</span></summary>
+          <summary><strong>{businessProfile.id === 'printing3d' ? 'Preparo operacional do pedido' : 'Prazo e regras de encomenda'}</strong><span>{partyConfig.enabled ? `Encomenda por peso · mínimo ${partyConfig.minimumPackages} pacote(s)` : businessProfile.id === 'printing3d' ? 'Tempo adicional de preparo e status inicial ao receber pedido' : 'Preparo, status inicial e encomendas por peso'}</span></summary>
           <div className="catalog-disclosure__body"><div className="form-grid">
           <label>Tempo adicional de preparo (min)<input type="number" min="0" step="1" value={product.preparationTimeMinutes} onChange={(event) => update('preparationTimeMinutes', Number(event.target.value))}/></label>
           <label>Status inicial do pedido<select value={product.defaultOrderStatus || 'received'} onChange={(event) => update('defaultOrderStatus', event.target.value as Product['defaultOrderStatus'])}><option value="received">Recebido</option><option value="confirmed">Confirmado</option><option value="preparing">Em preparo</option><option value="ready">Pronto</option><option value="out_for_delivery">Saiu para entrega</option></select><small>Usado como sugestão em lançamentos deste produto. Pedidos existentes não são alterados.</small></label>
-          <div className="party-order-editor full">
+          {(businessProfile.id !== 'printing3d' || partyConfig.enabled) && <div className="party-order-editor full">
             <label className="switch-row"><span><strong>Encomenda para festas</strong><small>Use este produto para pedidos programados de eventos, com cálculo por gramatura e referência de arte.</small></span><input type="checkbox" checked={partyConfig.enabled} onChange={(event) => setPartyConfig((current) => ({ ...current, enabled: event.target.checked }))} /></label>
             {partyConfig.enabled && <div className="form-grid party-order-editor__fields">
               <label>Preço por grama (R$)<input type="number" min="0" step="0.001" value={partyConfig.pricePerGram || ''} onChange={(event) => setPartyConfig((current) => ({ ...current, pricePerGram: Math.max(0, Number(event.target.value) || 0) }))}/><small>Ex.: 0,08 para R$ 8,00 a cada 100 g.</small></label>
@@ -425,12 +539,12 @@ export default function ProductForm() {
               <label>Antecedência mínima (dias)<input type="number" min="0" step="1" value={partyConfig.leadTimeDays} onChange={(event) => setPartyConfig((current) => ({ ...current, leadTimeDays: Math.max(0, Math.trunc(Number(event.target.value) || 0)) }))}/></label>
               <label className="full">Arte ou referência da festa<textarea rows={3} value={partyConfig.artworkInstructions} onChange={(event) => setPartyConfig((current) => ({ ...current, artworkInstructions: event.target.value }))} placeholder="Ex.: informe tema, cores e data. Para detalhes, fale com a loja pelo Instagram."/><small>O cliente verá essa orientação no produto e poderá enviar os detalhes pelo Instagram.</small></label>
             </div>}
-          </div>
+          </div>}
           </div></div>
         </details>
 
-        <details className="catalog-disclosure">
-          <summary><strong>Opções do produto</strong><span>{product.optionGroups.length ? `${product.optionGroups.length} grupo(s) de personalização` : 'Tamanhos, escolhas e adicionais, quando necessários'}</span></summary>
+        <details className="catalog-disclosure" open={businessProfile.id === 'printing3d' || undefined}>
+          <summary><strong>{businessProfile.id === 'printing3d' ? 'Especificações e opções da peça' : 'Opções do produto'}</strong><span>{product.optionGroups.length ? `${product.optionGroups.length} grupo(s) de personalização` : businessProfile.id === 'printing3d' ? 'Cor, material, escala e acabamento para o cliente escolher' : 'Tamanhos, escolhas e adicionais, quando necessários'}</span></summary>
           <div className="catalog-disclosure__body">
         <div className="subform-section">
           <div className="subform-title"><div><span className="eyebrow">PERSONALIZAÇÃO</span><h3>Grupos de opções</h3><p className="muted">{foodPresentation ? 'Configure tamanho, ponto de preparo, adicionais e remoções.' : businessProfile.id === 'florist' ? 'Configure tamanho do arranjo, embalagem e cartão do presente.' : businessProfile.id === 'printing3d' ? 'Configure material, cor e acabamento da peça.' : 'Configure tamanhos, cores, escolhas e serviços adicionais.'}</p></div><button type="button" className="secondary-button" onClick={addGroup}><Plus size={16}/>Adicionar grupo</button></div>

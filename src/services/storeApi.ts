@@ -626,8 +626,75 @@ export const storeApi = {
   async saveProduct(product: Product, options: { isNew?: boolean } = {}): Promise<Product> {
     if(isDemoMode){const db=readDemo();const existing=db.products.find((item)=>item.id===product.id);const activeCount=db.products.filter((item)=>item.active&&item.id!==product.id).length;const limit=db.planUsage.plan.productLimit;if(product.active&&limit!=null&&activeCount>=limit)throw new Error(`Seu plano permite até ${limit} produtos ativos.`);db.products=existing?db.products.map((item)=>item.id===product.id?clone(product):item):[clone(product),...db.products];writeDemo(db);return product;}
     const partyConfig = product.partyOrderConfig?.enabled ? product.partyOrderConfig : undefined;
-    const payload={id:product.id,store_id:product.storeId,category_id:product.categoryId,name:product.name,slug:product.slug||slugify(product.name),description:product.description,price:product.price,promotional_price:product.promotionalPrice??null,active:product.active,featured:product.featured,made_to_order:Boolean(partyConfig?.enabled || product.madeToOrder),production_days:partyConfig?.leadTimeDays ?? product.productionDays ?? 0,...(options.isNew?{stock_status:product.availabilityStatus==='available'?(product.trackStock&&Number(product.stockQuantity||0)<=0?'low_stock':product.stockStatus==='unavailable'?'available':product.stockStatus):'unavailable',stock_quantity:product.trackStock?product.stockQuantity??0:null}:{}),internal_code:product.internalCode||null,visual_emoji:product.visualEmoji?.trim()||null,availability_status:product.availabilityStatus,track_stock:product.trackStock,preparation_time_minutes:product.preparationTimeMinutes,sort_order:product.sortOrder,party_order_enabled:Boolean(partyConfig?.enabled),party_price_per_gram:partyConfig?.pricePerGram ?? null,party_package_weight_grams:partyConfig?.packageWeightGrams ?? null,party_minimum_packages:partyConfig?.minimumPackages ?? 1,party_lead_time_days:partyConfig?.leadTimeDays ?? 0,party_artwork_instructions:partyConfig?.artworkInstructions?.trim() || null,party_artwork_url:null,default_order_status:product.defaultOrderStatus || 'received'};
+    const effectiveMadeToOrder = Boolean(partyConfig?.enabled || product.madeToOrder);
+    const effectiveProductionDays = partyConfig?.leadTimeDays ?? product.productionDays ?? 0;
+    const effectiveMode: 'made_to_order' | 'in_stock' | 'hybrid' =
+      product.trackStock && effectiveMadeToOrder
+        ? 'hybrid'
+        : product.trackStock
+          ? 'in_stock'
+          : 'made_to_order';
+
+    let existingRow: Pick<ProductRow, 'id' | 'track_stock' | 'made_to_order' | 'production_days' | 'stock_quantity'> | undefined;
+    if (!options.isNew) {
+      const rows = await restFetch<Array<Pick<ProductRow, 'id' | 'track_stock' | 'made_to_order' | 'production_days' | 'stock_quantity'>>>(
+        `food_products?id=eq.${encode(product.id)}&store_id=eq.${encode(product.storeId)}&select=id,track_stock,made_to_order,production_days,stock_quantity`,
+      );
+      existingRow = rows[0];
+    }
+
+    const needsFulfillmentTransition = Boolean(
+      existingRow &&
+        (Boolean(existingRow.track_stock) !== product.trackStock ||
+          Boolean(existingRow.made_to_order) !== effectiveMadeToOrder ||
+          (!existingRow.track_stock && product.trackStock && product.stockQuantity !== undefined)),
+    );
+
+    const payload={
+      id:product.id,
+      store_id:product.storeId,
+      category_id:product.categoryId,
+      name:product.name,
+      slug:product.slug||slugify(product.name),
+      description:product.description,
+      price:product.price,
+      promotional_price:product.promotionalPrice??null,
+      active:product.active,
+      featured:product.featured,
+      made_to_order:needsFulfillmentTransition ? Boolean(existingRow?.made_to_order) : effectiveMadeToOrder,
+      production_days:needsFulfillmentTransition ? (existingRow?.production_days ?? 0) : effectiveProductionDays,
+      ...(options.isNew?{
+        stock_status:product.availabilityStatus==='available'?(product.trackStock&&Number(product.stockQuantity||0)<=3?'low_stock':product.stockStatus==='unavailable'?'available':product.stockStatus):'unavailable',
+        stock_quantity:product.trackStock?product.stockQuantity??0:null,
+      }:{}),
+      internal_code:product.internalCode||null,
+      visual_emoji:product.visualEmoji?.trim()||null,
+      availability_status:options.isNew && product.availabilityStatus==='available' && product.trackStock && Number(product.stockQuantity||0)<=0 && !effectiveMadeToOrder ? 'sold_out' : product.availabilityStatus,
+      track_stock:needsFulfillmentTransition ? Boolean(existingRow?.track_stock) : product.trackStock,
+      preparation_time_minutes:product.preparationTimeMinutes,
+      sort_order:product.sortOrder,
+      party_order_enabled:Boolean(partyConfig?.enabled),
+      party_price_per_gram:partyConfig?.pricePerGram ?? null,
+      party_package_weight_grams:partyConfig?.packageWeightGrams ?? null,
+      party_minimum_packages:partyConfig?.minimumPackages ?? 1,
+      party_lead_time_days:partyConfig?.leadTimeDays ?? 0,
+      party_artwork_instructions:partyConfig?.artworkInstructions?.trim() || null,
+      party_artwork_url:null,
+      default_order_status:product.defaultOrderStatus || 'received',
+    };
     await restFetch<ProductRow[]>('food_products?on_conflict=id&select=*',{method:'POST',body:payload,prefer:'resolution=merge-duplicates,return=representation'});
+
+    if (needsFulfillmentTransition) {
+      const initialStockWhenEnabling =
+        !existingRow?.track_stock && product.trackStock && Number.isFinite(Number(product.stockQuantity))
+          ? Math.max(0, Math.trunc(Number(product.stockQuantity)))
+          : undefined;
+      await storeApi.setProductFulfillmentMode(product.storeId, product.id, {
+        mode: effectiveMode,
+        productionDays: effectiveProductionDays,
+        stockQuantity: initialStockWhenEnabling,
+      });
+    }
 
     await restFetch<unknown>(`food_product_option_groups?product_id=eq.${encode(product.id)}`,{method:'DELETE'});
     for (const [groupIndex, group] of product.optionGroups.entries()) {
@@ -687,6 +754,89 @@ export const storeApi = {
     return confirmed;
   },
 
+  /** Padroniza a transição entre Sob encomenda, Pronta entrega e Estoque + encomenda. */
+  async setProductFulfillmentMode(
+    storeId: string,
+    productId: string,
+    input: {
+      mode: 'made_to_order' | 'in_stock' | 'hybrid';
+      productionDays?: number;
+      stockQuantity?: number;
+      idempotencyKey?: string;
+    },
+  ): Promise<Pick<Product, 'madeToOrder' | 'trackStock' | 'productionDays' | 'stockQuantity' | 'stockReservedQuantity' | 'stockStatus' | 'availabilityStatus'>> {
+    if (!storeId || !productId) throw new Error('Selecione uma loja e um produto válidos.');
+    if (!['made_to_order', 'in_stock', 'hybrid'].includes(input.mode)) throw new Error('Regra de atendimento inválida.');
+    const madeToOrder = input.mode === 'made_to_order' || input.mode === 'hybrid';
+    const trackStock = input.mode === 'in_stock' || input.mode === 'hybrid';
+    const productionDays = madeToOrder ? Math.max(1, Math.min(365, Math.trunc(Number(input.productionDays) || 2))) : 0;
+    const stockArg =
+      input.stockQuantity != null && Number.isFinite(Number(input.stockQuantity))
+        ? Math.max(0, Math.trunc(Number(input.stockQuantity)))
+        : null;
+
+    if (isDemoMode) {
+      const db = readDemo();
+      const current = db.products.find((p) => p.id === productId && p.storeId === storeId);
+      if (!current) throw new Error('Produto não encontrado na loja selecionada.');
+      const reserved = Number(current.stockReservedQuantity || 0);
+      if (current.trackStock && !trackStock && reserved > 0) {
+        throw new Error('Este produto possui unidades reservadas em pedidos abertos.');
+      }
+      const nextQty = trackStock ? (stockArg ?? Number(current.stockQuantity ?? 0)) : undefined;
+      const available = trackStock ? Number(nextQty ?? 0) - reserved : 999;
+      const updated = {
+        madeToOrder,
+        trackStock,
+        productionDays,
+        stockQuantity: nextQty,
+        stockReservedQuantity: trackStock ? reserved : 0,
+        stockStatus: (current.stockStatus === 'unavailable'
+          ? 'unavailable'
+          : trackStock && available <= 3
+            ? 'low_stock'
+            : 'available') as Product['stockStatus'],
+        availabilityStatus: (current.availabilityStatus === 'unavailable'
+          ? 'unavailable'
+          : trackStock && available <= 0 && !madeToOrder
+            ? 'sold_out'
+            : 'available') as Product['availabilityStatus'],
+      };
+      db.products = db.products.map((p) => (p.id === productId ? { ...p, ...updated } : p));
+      writeDemo(db);
+      return updated;
+    }
+
+    const result = await restFetch<{
+      made_to_order: boolean;
+      track_stock: boolean;
+      production_days: number;
+      stock_quantity: number | null;
+      stock_reserved_quantity: number | null;
+      stock_status: Product['stockStatus'];
+      availability_status: Product['availabilityStatus'];
+    }>('rpc/food_set_product_fulfillment_mode_v1', {
+      method: 'POST',
+      body: {
+        p_store_id: storeId,
+        p_product_id: productId,
+        p_mode: input.mode,
+        p_production_days: productionDays,
+        p_stock_quantity: stockArg,
+        p_idempotency_key: input.idempotencyKey || createId(),
+      },
+    });
+    return {
+      madeToOrder: Boolean(result.made_to_order),
+      trackStock: Boolean(result.track_stock),
+      productionDays: Number(result.production_days || 0),
+      stockQuantity: result.stock_quantity ?? undefined,
+      stockReservedQuantity: Number(result.stock_reserved_quantity || 0),
+      stockStatus: result.stock_status,
+      availabilityStatus: result.availability_status,
+    };
+  },
+
   /** Atualiza somente o saldo operacional do produto.
    * Evita reenviar opções, imagens e configurações de festa quando o admin
    * usa os botões rápidos de estoque.
@@ -701,7 +851,12 @@ export const storeApi = {
       const stockQuantity = input.mode === 'set' ? input.quantity : input.mode === 'add' ? physical + input.quantity : physical - input.quantity;
       if (stockQuantity < 0) throw new Error('O estoque físico não pode ser negativo.');
       const available = stockQuantity - reserved;
-      const updated = { stockQuantity, stockReservedQuantity: reserved, stockStatus: (available <= 3 ? 'low_stock' : 'available') as Product['stockStatus'], availabilityStatus: (available <= 0 ? 'sold_out' : 'available') as Product['availabilityStatus'] };
+      const updated = {
+        stockQuantity,
+        stockReservedQuantity: reserved,
+        stockStatus: (current.stockStatus === 'unavailable' ? 'unavailable' : available <= 3 ? 'low_stock' : 'available') as Product['stockStatus'],
+        availabilityStatus: (current.availabilityStatus === 'unavailable' ? 'unavailable' : available <= 0 && !current.madeToOrder ? 'sold_out' : 'available') as Product['availabilityStatus'],
+      };
       db.products = db.products.map((product) => product.id === productId ? { ...product, ...updated } : product);
       writeDemo(db);
       return updated;

@@ -4,9 +4,14 @@ import {
   AlertTriangle,
   Box,
   CheckCircle2,
+  ClipboardList,
+  Clock3,
   ExternalLink,
   ImagePlus,
+  Layers,
+  PackageCheck,
   Plus,
+  RotateCcw,
   ShieldCheck,
   Sparkles,
   Trash2,
@@ -16,10 +21,19 @@ import type { PrintCalculatorSnapshot } from '../modules/components/PrintCalcula
 import { moduleMoney } from '../modules/calculator';
 import type { PrintSource } from '../modules/printing3d';
 import type { PrintCosts } from '../modules/types';
-import type { Product } from '../types';
+import type { InventoryItem, OptionGroup, OptionItem, Product } from '../types';
 import { roundMoney, slugify } from '../utils/format';
 import { createId } from '../utils/id';
-import { draftProductDescription } from './printPresets';
+import type { StlCalculatedPayload } from './StlEstimatorPanel';
+import {
+  FULFILLMENT_MODE_OPTIONS,
+  PRINT_SPEC_PRESETS,
+  draftProductDescription,
+  extractSuggestedColorNames,
+  fulfillmentFieldsForMode,
+  type PrintFulfillmentMode,
+  type PrintSpecPreset,
+} from './printPresets';
 
 export type CalculatorMakerWorldPrefill = {
   name: string;
@@ -28,6 +42,10 @@ export type CalculatorMakerWorldPrefill = {
   price: string;
   costs?: PrintCosts;
   metadata?: PrintSource | null;
+  madeToOrder?: boolean;
+  trackStock?: boolean;
+  productionDays?: number;
+  stockQuantity?: number;
 };
 
 type Props = {
@@ -35,7 +53,10 @@ type Props = {
   appliedPriceCents: number | null;
   appliedCosts?: PrintCosts;
   importedInfo?: { filename: string; plateName: string; source: PrintSource };
+  stlInfo?: StlCalculatedPayload;
+  inventoryItems?: InventoryItem[];
   onOpenMakerWorld: (prefill: CalculatorMakerWorldPrefill) => void;
+  onResetAll?: () => void;
 };
 
 export default function CalculatorProductBuilder({
@@ -43,20 +64,26 @@ export default function CalculatorProductBuilder({
   appliedPriceCents,
   appliedCosts,
   importedInfo,
+  stlInfo,
+  inventoryItems = [],
   onOpenMakerWorld,
+  onResetAll,
 }: Props) {
   const { products, categories, settings, planUsage, saveProduct, uploadProductImages, reloadAdmin } = useStore();
   const navigate = useNavigate();
 
   const activeCategories = useMemo(() => categories.filter((c) => c.active), [categories]);
+  const [destination, setDestination] = useState<'catalog' | 'quote'>('catalog');
   const [origin, setOrigin] = useState<'own' | 'makerworld'>('own');
   const [name, setName] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [priceReais, setPriceReais] = useState('');
   const [priceManuallyEdited, setPriceManuallyEdited] = useState(false);
-  const [madeToOrder, setMadeToOrder] = useState(true);
+  const [fulfillmentMode, setFulfillmentMode] = useState<PrintFulfillmentMode>('made_to_order');
   const [productionDays, setProductionDays] = useState('2');
-  const [stockQuantity, setStockQuantity] = useState('1');
+  const [stockQuantity, setStockQuantity] = useState('3');
+  const [dimensions, setDimensions] = useState('');
+  const [optionGroups, setOptionGroups] = useState<OptionGroup[]>([]);
   const [description, setDescription] = useState('');
   const [publishNow, setPublishNow] = useState(true);
   const [files, setFiles] = useState<File[]>([]);
@@ -67,10 +94,11 @@ export default function CalculatorProductBuilder({
     name: string;
     price: number;
     published: boolean;
+    modeLabel: string;
+    specsCount: number;
   }>();
   const lock = useRef(false);
 
-  // Preselect first active category if none chosen yet
   useEffect(() => {
     if (!categoryId && activeCategories.length > 0) {
       setCategoryId(activeCategories[0].id);
@@ -87,13 +115,35 @@ export default function CalculatorProductBuilder({
     const candidate =
       importedInfo.plateName && !/^mesa\s+\d+$/i.test(importedInfo.plateName.trim())
         ? importedInfo.plateName.trim()
-        : importedInfo.filename.replace(/\.(?:gcode\.)?(?:3mf|gcode)$/i, '').replace(/[_-]+/g, ' ').trim();
+        : importedInfo.filename
+            .replace(/\.(?:gcode\.)?(?:3mf|gcode)$/i, '')
+            .replace(/[_-]+/g, ' ')
+            .trim();
     if (candidate && !name.trim()) {
       setName(candidate.slice(0, 120));
     }
   }, [importedInfo, name]);
 
-  // Sync calculated price automatically when applied or calculated live (unless manually overridden)
+  // Suggest product name and dimensions from loaded STL model
+  const lastStlKey = useRef('');
+  useEffect(() => {
+    if (!stlInfo) return;
+    const key = `${stlInfo.filename}:${stlInfo.dimensionsLabel}`;
+    if (key === lastStlKey.current) return;
+    lastStlKey.current = key;
+    const candidate = stlInfo.filename
+      .replace(/\.stl$/i, '')
+      .replace(/[_-]+/g, ' ')
+      .trim();
+    if (candidate && !name.trim()) {
+      setName(candidate.slice(0, 120));
+    }
+    if (stlInfo.dimensionsLabel) {
+      setDimensions(stlInfo.dimensionsLabel);
+    }
+  }, [stlInfo, name]);
+
+  // Sync calculated price automatically unless manually edited
   useEffect(() => {
     if (appliedPriceCents != null) {
       setPriceReais((appliedPriceCents / 100).toFixed(2));
@@ -105,7 +155,6 @@ export default function CalculatorProductBuilder({
     }
   }, [appliedPriceCents, snapshot?.valid, snapshot?.finalCents, priceManuallyEdited]);
 
-  // Keep publish toggle aligned with plan quota
   useEffect(() => {
     if (!planUsage.canActivateProduct) setPublishNow(false);
   }, [planUsage.canActivateProduct]);
@@ -120,6 +169,19 @@ export default function CalculatorProductBuilder({
     };
   }, [previewUrls]);
 
+  const suggestedColors = useMemo(() => {
+    const rawNames = [
+      ...inventoryItems.filter((i) => i.active).map((i) => i.name),
+      ...(importedInfo?.source.filaments.map((f) => f.color).filter(Boolean) || []),
+    ];
+    return extractSuggestedColorNames(rawNames);
+  }, [inventoryItems, importedInfo]);
+
+  const activeModeMeta = useMemo(
+    () => FULFILLMENT_MODE_OPTIONS.find((m) => m.id === fulfillmentMode) || FULFILLMENT_MODE_OPTIONS[0],
+    [fulfillmentMode],
+  );
+
   const imageLimit = planUsage.plan.imageLimitPerProduct;
   const declaredCents =
     priceReais !== '' && Number.isFinite(Number(priceReais)) && Number(priceReais) >= 0
@@ -128,12 +190,144 @@ export default function CalculatorProductBuilder({
 
   const isConfirmedCalculation = appliedPriceCents !== null || Boolean(snapshot?.valid && snapshot?.reviewed);
   const canSubmitOwn =
+    destination === 'catalog' &&
     origin === 'own' &&
     !busy &&
     name.trim().length >= 2 &&
     Boolean(categoryId) &&
     declaredCents !== null &&
     declaredCents <= 100_000_000;
+
+  const addSpecFromPreset = (preset: PrintSpecPreset) => {
+    const groupId = createId();
+    const sourceItems =
+      preset.id === 'color' && suggestedColors.length >= 2
+        ? [...suggestedColors.map((colorName) => ({ name: colorName, priceDelta: 0 })), { name: 'Outra cor (combinar)', priceDelta: 0 }]
+        : preset.items;
+
+    const nextGroup: OptionGroup = {
+      id: groupId,
+      storeId: settings.id,
+      name: preset.name,
+      description: preset.description,
+      kind: preset.kind,
+      minChoices: preset.minChoices,
+      maxChoices: preset.maxChoices,
+      active: true,
+      sortOrder: (optionGroups.length + 1) * 10,
+      items: sourceItems.map((item, idx) => ({
+        id: createId(),
+        groupId,
+        storeId: settings.id,
+        name: item.name,
+        description: item.description,
+        priceDelta: item.priceDelta,
+        active: true,
+        sortOrder: (idx + 1) * 10,
+      })),
+    };
+    setOptionGroups((cur) => [...cur, nextGroup]);
+  };
+
+  const addCustomSpecGroup = () => {
+    const groupId = createId();
+    const nextGroup: OptionGroup = {
+      id: groupId,
+      storeId: settings.id,
+      name: 'Especificação',
+      description: 'Escolha uma opção.',
+      kind: 'choice',
+      minChoices: 1,
+      maxChoices: 1,
+      active: true,
+      sortOrder: (optionGroups.length + 1) * 10,
+      items: [
+        { id: createId(), groupId, storeId: settings.id, name: 'Padrão', priceDelta: 0, active: true, sortOrder: 10 },
+      ],
+    };
+    setOptionGroups((cur) => [...cur, nextGroup]);
+  };
+
+  const updateSpecGroup = (groupId: string, patch: Partial<OptionGroup>) => {
+    setOptionGroups((cur) => cur.map((g) => (g.id === groupId ? { ...g, ...patch } : g)));
+  };
+
+  const removeSpecGroup = (groupId: string) => {
+    setOptionGroups((cur) => cur.filter((g) => g.id !== groupId));
+  };
+
+  const addSpecOption = (groupId: string) => {
+    setOptionGroups((cur) =>
+      cur.map((g) =>
+        g.id === groupId
+          ? {
+              ...g,
+              maxChoices: g.kind === 'addon' ? Math.max(g.maxChoices, g.items.length + 1) : 1,
+              items: [
+                ...g.items,
+                {
+                  id: createId(),
+                  groupId,
+                  storeId: settings.id,
+                  name: '',
+                  priceDelta: 0,
+                  active: true,
+                  sortOrder: (g.items.length + 1) * 10,
+                },
+              ],
+            }
+          : g,
+      ),
+    );
+  };
+
+  const updateSpecOption = (groupId: string, itemId: string, patch: Partial<OptionItem>) => {
+    setOptionGroups((cur) =>
+      cur.map((g) =>
+        g.id === groupId
+          ? { ...g, items: g.items.map((item) => (item.id === itemId ? { ...item, ...patch } : item)) }
+          : g,
+      ),
+    );
+  };
+
+  const removeSpecOption = (groupId: string, itemId: string) => {
+    setOptionGroups((cur) =>
+      cur.map((g) => (g.id === groupId ? { ...g, items: g.items.filter((item) => item.id !== itemId) } : g)),
+    );
+  };
+
+  const normalizedGroupsForSave = (): OptionGroup[] | string => {
+    const cleaned: OptionGroup[] = [];
+    for (const [gIdx, group] of optionGroups.entries()) {
+      const trimmedName = group.name.trim();
+      if (!trimmedName) return 'Informe o nome de todas as especificações adicionadas.';
+      const validItems = group.items
+        .filter((it) => it.name.trim().length > 0)
+        .map((it, iIdx) => ({
+          ...it,
+          storeId: settings.id,
+          groupId: group.id,
+          name: it.name.trim(),
+          priceDelta: Number.isFinite(Number(it.priceDelta)) ? roundMoney(Number(it.priceDelta)) : 0,
+          sortOrder: (iIdx + 1) * 10,
+        }));
+      if (validItems.length === 0) {
+        return `Adicione pelo menos 1 opção válida em “${trimmedName}” ou remova o grupo.`;
+      }
+      const isRequiredSingle = group.minChoices > 0;
+      cleaned.push({
+        ...group,
+        storeId: settings.id,
+        name: trimmedName,
+        minChoices: isRequiredSingle ? 1 : 0,
+        maxChoices: isRequiredSingle ? 1 : Math.max(1, validItems.length),
+        sortOrder: (gIdx + 1) * 10,
+        items: validItems,
+      });
+    }
+    return cleaned;
+  };
 
   const selectFiles = (list: FileList | null) => {
     if (!list) return;
@@ -149,14 +343,28 @@ export default function CalculatorProductBuilder({
     setFiles((current) => [...current, ...next]);
   };
 
-  const resetBuilder = () => {
+  const resetBuilder = (alsoResetCalculator = false) => {
     setCreatedProduct(undefined);
     setName('');
+    setDimensions('');
+    setOptionGroups([]);
     setDescription('');
     setFiles([]);
     setError('');
     setPriceManuallyEdited(false);
+    setPriceReais('');
+    lastImportedKey.current = '';
+    lastStlKey.current = '';
+    if (alsoResetCalculator) onResetAll?.();
   };
+
+  const resolvedMaterialLabel =
+    stlInfo?.materialLabel ||
+    importedInfo?.source.filaments
+      .map((f) => f.type)
+      .filter(Boolean)
+      .join(' / ') ||
+    'PLA de alta precisão';
 
   const handleGenerateProduct = async () => {
     if (lock.current || !canSubmitOwn || declaredCents === null) return;
@@ -164,12 +372,19 @@ export default function CalculatorProductBuilder({
 
     const active = publishNow && planUsage.canActivateProduct;
     if (publishNow && !planUsage.canActivateProduct) {
-      setError(`Seu plano permite até ${planUsage.plan.productLimit} produtos ativos. Desmarque a publicação para salvar como rascunho.`);
+      setError(
+        `Seu plano permite até ${planUsage.plan.productLimit} produtos ativos. Desmarque a publicação para salvar como rascunho.`,
+      );
       return;
     }
 
-    const parsedDays = Math.max(1, Math.min(365, Math.trunc(Number(productionDays) || 2)));
-    const parsedStock = Math.max(0, Math.min(100000, Math.trunc(Number(stockQuantity) || 0)));
+    const validatedGroups = normalizedGroupsForSave();
+    if (typeof validatedGroups === 'string') {
+      setError(validatedGroups);
+      return;
+    }
+
+    const fulfillment = fulfillmentFieldsForMode(fulfillmentMode, Number(productionDays), Number(stockQuantity));
     const productId = createId();
     const baseSlug = slugify(name.trim()) || `peca-3d-${productId.slice(0, 6)}`;
     const uniqueSlug = products.some((p) => p.slug === baseSlug) ? `${baseSlug}-${productId.slice(0, 4)}` : baseSlug;
@@ -189,15 +404,15 @@ export default function CalculatorProductBuilder({
       images: [],
       featured: false,
       active,
-      madeToOrder,
-      productionDays: madeToOrder ? parsedDays : 0,
-      stockStatus: madeToOrder ? 'available' : parsedStock > 0 ? 'available' : 'low_stock',
+      madeToOrder: fulfillment.madeToOrder,
+      productionDays: fulfillment.productionDays,
+      stockStatus: fulfillment.stockStatus,
       availabilityStatus: 'available',
-      trackStock: !madeToOrder,
-      stockQuantity: madeToOrder ? undefined : parsedStock,
+      trackStock: fulfillment.trackStock,
+      stockQuantity: fulfillment.stockQuantity,
       preparationTimeMinutes: 0,
       sortOrder: 0,
-      optionGroups: [],
+      optionGroups: validatedGroups,
       variations: [],
       addons: [],
       defaultOrderStatus: 'received',
@@ -211,7 +426,14 @@ export default function CalculatorProductBuilder({
         await uploadProductImages(productId, files, []);
       }
       await reloadAdmin({ silent: true, force: true });
-      setCreatedProduct({ id: productId, name: newProduct.name, price, published: active });
+      setCreatedProduct({
+        id: productId,
+        name: newProduct.name,
+        price,
+        published: active,
+        modeLabel: activeModeMeta.label,
+        specsCount: validatedGroups.length,
+      });
       setFiles([]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não foi possível criar o produto no catálogo.');
@@ -222,8 +444,9 @@ export default function CalculatorProductBuilder({
   };
 
   const handleOpenFullForm = () => {
-    const parsedDays = Math.max(1, Math.min(365, Math.trunc(Number(productionDays) || 2)));
-    const parsedStock = Math.max(0, Math.min(100000, Math.trunc(Number(stockQuantity) || 0)));
+    const validatedGroups = normalizedGroupsForSave();
+    const safeGroups = Array.isArray(validatedGroups) ? validatedGroups : [];
+    const fulfillment = fulfillmentFieldsForMode(fulfillmentMode, Number(productionDays), Number(stockQuantity));
     navigate('/admin/produtos/novo', {
       state: {
         fromCalculator: {
@@ -231,16 +454,35 @@ export default function CalculatorProductBuilder({
           categoryId,
           description: description.trim(),
           price: declaredCents !== null ? roundMoney(declaredCents / 100) : 0,
-          madeToOrder,
-          productionDays: madeToOrder ? parsedDays : 0,
-          trackStock: !madeToOrder,
-          stockQuantity: madeToOrder ? 0 : parsedStock,
+          madeToOrder: fulfillment.madeToOrder,
+          productionDays: fulfillment.productionDays,
+          trackStock: fulfillment.trackStock,
+          stockQuantity: fulfillment.stockQuantity ?? 0,
+          optionGroups: safeGroups,
+        },
+      },
+    });
+  };
+
+  const handleSendToCustomQuote = () => {
+    const activeCosts = appliedCosts ?? snapshot?.costs;
+    navigate('/admin/impressao-3d/orcamentos', {
+      state: {
+        fromCalculatorQuote: {
+          description: name.trim(),
+          quantity: snapshot?.units && snapshot.units > 0 ? snapshot.units : 1,
+          size: dimensions.trim(),
+          material: resolvedMaterialLabel,
+          finalReais: priceReais || (snapshot?.finalCents != null ? (snapshot.finalCents / 100).toFixed(2) : ''),
+          costs: activeCosts,
+          urgent: Boolean(snapshot?.urgent),
         },
       },
     });
   };
 
   const handleOpenMakerWorld = () => {
+    const fulfillment = fulfillmentFieldsForMode(fulfillmentMode, Number(productionDays), Number(stockQuantity));
     onOpenMakerWorld({
       name: name.trim(),
       category: categoryId,
@@ -248,282 +490,545 @@ export default function CalculatorProductBuilder({
       price: priceReais,
       costs: appliedCosts ?? snapshot?.costs,
       metadata: importedInfo?.source ?? null,
+      madeToOrder: fulfillment.madeToOrder,
+      trackStock: fulfillment.trackStock,
+      productionDays: fulfillment.productionDays,
+      stockQuantity: fulfillment.stockQuantity,
     });
   };
 
   return (
-    <aside className="p3-panel p3-builder" data-tour="calc-builder" aria-label="Gerar produto no catálogo com o preço calculado">
+    <aside
+      id="p3-builder-panel"
+      className="p3-panel p3-builder"
+      data-tour="calc-builder"
+      aria-label="Gerar produto no catálogo com o preço calculado"
+    >
       <div className="p3-builder-head">
-        <h2>Gerar produto no catálogo</h2>
-        <p>Use o valor calculado ao lado para cadastrar a peça diretamente na sua vitrine.</p>
+        <div>
+          <h2>Gerar produto ou orçamento</h2>
+          <p>Defina se a peça será vendida em estoque, sob encomenda ou enviada como orçamento único.</p>
+        </div>
+        <button
+          type="button"
+          className="p3-text-button p3-builder-clear-btn"
+          onClick={() => resetBuilder(true)}
+        >
+          <RotateCcw size={14} aria-hidden="true" /> Limpar tudo
+        </button>
       </div>
 
       {createdProduct ? (
         <div className="p3-import-success" role="status">
           <div className="p3-builder-success-title">
             <CheckCircle2 size={20} aria-hidden="true" />
-            <h3>Produto criado com preço declarado</h3>
+            <h3>Produto salvo no catálogo</h3>
           </div>
           <p>
-            <strong>{createdProduct.name}</strong> foi salvo por{' '}
-            <strong>{moduleMoney(Math.round(createdProduct.price * 100))}</strong> (
+            <strong>{createdProduct.name}</strong> foi cadastrado por{' '}
+            <strong>{moduleMoney(Math.round(createdProduct.price * 100))}</strong> · modo{' '}
+            <strong>{createdProduct.modeLabel}</strong>
+            {createdProduct.specsCount > 0 ? ` · ${createdProduct.specsCount} grupo(s) de especificação` : ''} (
             {createdProduct.published ? 'publicado na vitrine' : 'salvo como rascunho oculto'}).
           </p>
           <div className="p3-row">
             <Link className="primary-button" to={`/admin/produtos/${createdProduct.id}`}>
-              Editar ficha e variações
+              Editar ficha completa
             </Link>
             <Link className="secondary-button" to="/admin/produtos">
               Abrir catálogo
             </Link>
-            <button type="button" className="secondary-button" onClick={resetBuilder}>
-              <Plus size={16} aria-hidden="true" /> Calcular nova peça
+            <button type="button" className="secondary-button" onClick={() => resetBuilder(true)}>
+              <Plus size={16} aria-hidden="true" /> Calcular nova peça do zero
             </button>
           </div>
         </div>
       ) : (
         <>
-          <div className={'p3-builder-status ' + (isConfirmedCalculation ? 'is-ready' : snapshot?.valid ? 'is-preview' : 'is-empty')}>
-            <div>
+          <div
+            className={
+              'p3-builder-status ' +
+              (isConfirmedCalculation ? 'is-ready' : snapshot?.valid ? 'is-preview' : 'is-empty')
+            }
+          >
+            <div className="p3-builder-status__price">
               <small>
                 {isConfirmedCalculation
                   ? 'Preço calculado e revisado'
                   : snapshot?.valid
-                    ? 'Prévia calculada automaticamente'
-                    : 'Aguardando dados na calculadora'}
+                    ? 'Prévia calculada em tempo real'
+                    : 'Aguardando peso, tempo e filamento'}
               </small>
               <strong>{declaredCents !== null ? moduleMoney(declaredCents) : 'R$ —'}</strong>
             </div>
             {snapshot?.baseCents != null && snapshot?.profitCents != null && (
               <small className="p3-builder-internal-note">
-                Resumo interno (não vai para o cliente): custo {moduleMoney(snapshot.baseCents)} · lucro est.{' '}
-                {moduleMoney(snapshot.profitCents)}
+                Uso interno (oculto na loja): custo {moduleMoney(snapshot.baseCents)} · lucro est.{' '}
+                {moduleMoney(snapshot.profitCents)}/un.
               </small>
             )}
           </div>
 
-          <fieldset className="p3-origin-picker">
-            <legend>Origem do modelo (proteção contra direitos autorais)</legend>
-            <div className="p3-origin-options" role="radiogroup" aria-label="Origem do modelo">
-              <button
-                type="button"
-                role="radio"
-                aria-checked={origin === 'own'}
-                className={origin === 'own' ? 'is-selected' : ''}
-                onClick={() => {
-                  setOrigin('own');
-                  setError('');
-                }}
-              >
-                <Box size={16} aria-hidden="true" />
-                <span>
-                  <strong>Criação própria</strong>
-                  <small>Arquivo autoral ou encomendado</small>
-                </span>
-              </button>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={origin === 'makerworld'}
-                className={origin === 'makerworld' ? 'is-selected' : ''}
-                onClick={() => {
-                  setOrigin('makerworld');
-                  setError('');
-                }}
-              >
-                <ShieldCheck size={16} aria-hidden="true" />
-                <span>
-                  <strong>MakerWorld / terceiros</strong>
-                  <small>Valida licença e fotos próprias</small>
-                </span>
-              </button>
-            </div>
-          </fieldset>
+          <div className="p3-destination-switch" role="tablist" aria-label="Destino deste cálculo">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={destination === 'catalog'}
+              className={destination === 'catalog' ? 'is-active' : ''}
+              onClick={() => setDestination('catalog')}
+            >
+              <Box size={15} aria-hidden="true" /> Produto no catálogo
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={destination === 'quote'}
+              className={destination === 'quote' ? 'is-active' : ''}
+              onClick={() => setDestination('quote')}
+            >
+              <ClipboardList size={15} aria-hidden="true" /> Orçamento para cliente
+            </button>
+          </div>
 
-          {origin === 'makerworld' ? (
-            <div className="p3-builder-makerworld">
-              <div className="p3-license-banner is-warn">
-                <AlertTriangle size={18} aria-hidden="true" />
-                <div>
-                  <strong>Proteção jurídica obrigatória</strong>
-                  <p>
-                    Modelos do MakerWorld precisam passar pelo Escudo Anti-Copyright para conferir a licença comercial, gerar o crédito ao
-                    autor e bloquear publicação sem fotos reais tiradas por você.
-                  </p>
-                </div>
-              </div>
-              <button type="button" className="primary-button" onClick={handleOpenMakerWorld}>
-                <ShieldCheck size={17} aria-hidden="true" /> Continuar no Escudo Anti-Copyright MakerWorld
-              </button>
-              <p className="p3-footnote">Os custos e o preço já calculados serão levados automaticamente para o rascunho protegido.</p>
-            </div>
-          ) : (
-            <div className="p3-builder-form">
-              {!activeCategories.length && (
-                <p className="p3-inline-warning" role="alert">
-                  Cadastre ao menos uma categoria ativa antes de criar produtos.{' '}
-                  <Link to="/admin/categorias">Criar categoria</Link>
-                </p>
-              )}
-
+          {destination === 'quote' ? (
+            <div className="p3-quote-handoff">
+              <p>
+                Ideal para projetos exclusivos pedidos no WhatsApp (sem cadastrar produto fixo na vitrine). Levamos o
+                custo, o tempo, as dimensões e o preço unitário direto para a ficha de proposta.
+              </p>
               <label>
-                Nome do produto na vitrine
+                Nome / identificação do projeto (opcional)
                 <input
                   maxLength={200}
-                  placeholder="Ex.: Suporte articulado para headset"
+                  placeholder="Ex.: Engrenagem de reposição sob medida"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                 />
               </label>
-
-              <div className="p3-form-grid">
-                <label>
-                  Categoria
-                  <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-                    <option value="">Selecione</option>
-                    {activeCategories.map((cat) => (
-                      <option key={cat.id} value={cat.id}>
-                        {cat.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label>
-                  Preço declarado (R$)
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    placeholder="0.00"
-                    value={priceReais}
-                    onChange={(e) => {
-                      setPriceReais(e.target.value);
-                      setPriceManuallyEdited(true);
-                    }}
-                  />
-                </label>
-              </div>
-
-              <div className="p3-chips" role="group" aria-label="Modalidade de entrega da peça">
-                <button type="button" aria-pressed={madeToOrder} onClick={() => setMadeToOrder(true)}>
-                  Sob encomenda
-                </button>
-                <button type="button" aria-pressed={!madeToOrder} onClick={() => setMadeToOrder(false)}>
-                  Peça pronta (estoque)
-                </button>
-              </div>
-
-              {madeToOrder ? (
-                <label>
-                  Prazo de produção (dias úteis)
-                  <input
-                    type="number"
-                    min="1"
-                    max="365"
-                    value={productionDays}
-                    onChange={(e) => setProductionDays(e.target.value)}
-                  />
-                </label>
-              ) : (
-                <label>
-                  Estoque inicial disponível (peças)
-                  <input
-                    type="number"
-                    min="0"
-                    max="100000"
-                    value={stockQuantity}
-                    onChange={(e) => setStockQuantity(e.target.value)}
-                  />
-                </label>
-              )}
-
-              <div className="p3-builder-desc-wrap">
-                <div className="p3-row">
-                  <span>Descrição para o cliente</span>
+              <label>
+                Dimensões da peça (opcional)
+                <input
+                  maxLength={120}
+                  placeholder="Ex.: 8 × 5 × 3 cm"
+                  value={dimensions}
+                  onChange={(e) => setDimensions(e.target.value)}
+                />
+              </label>
+              <button type="button" className="primary-button" onClick={handleSendToCustomQuote}>
+                <ClipboardList size={17} aria-hidden="true" /> Abrir orçamento com estes valores
+              </button>
+            </div>
+          ) : (
+            <>
+              <fieldset className="p3-origin-picker">
+                <legend>Origem do modelo 3D</legend>
+                <div className="p3-origin-options" role="radiogroup" aria-label="Origem do modelo">
                   <button
                     type="button"
-                    className="p3-text-button"
-                    onClick={() =>
-                      setDescription(
-                        draftProductDescription({
-                          name: name.trim() || undefined,
-                          material: importedInfo?.source.filaments.map((f) => f.type).filter(Boolean).join(' / ') || 'PLA de alta precisão',
-                          hours: snapshot?.costs.hours,
-                          madeToOrder,
-                          productionDays: Number(productionDays) || 2,
-                        }),
-                      )
-                    }
+                    role="radio"
+                    aria-checked={origin === 'own'}
+                    className={origin === 'own' ? 'is-selected' : ''}
+                    onClick={() => {
+                      setOrigin('own');
+                      setError('');
+                    }}
                   >
-                    <Sparkles size={15} aria-hidden="true" /> Sugerir texto seguro
+                    <Box size={17} aria-hidden="true" />
+                    <span>
+                      <strong>Criação própria / autoral</strong>
+                      <small>Publica direto com estoque ou encomenda</small>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={origin === 'makerworld'}
+                    className={origin === 'makerworld' ? 'is-selected' : ''}
+                    onClick={() => {
+                      setOrigin('makerworld');
+                      setError('');
+                    }}
+                  >
+                    <ShieldCheck size={17} aria-hidden="true" />
+                    <span>
+                      <strong>MakerWorld / terceiros</strong>
+                      <small>Valida licença e foto real antes de publicar</small>
+                    </span>
                   </button>
                 </div>
-                <textarea
-                  rows={3}
-                  maxLength={1900}
-                  placeholder="Descreva tamanho, material e uso. Custos internos e margens nunca são exibidos ao cliente."
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                />
-              </div>
+              </fieldset>
 
-              <div className="p3-builder-photos">
-                <label className="p3-upload-tile">
-                  <ImagePlus size={18} aria-hidden="true" />
-                  <span>
-                    <strong>Adicionar fotos próprias da peça (opcional)</strong>
-                    <small>JPG, PNG ou WEBP · até {imageLimit ?? '∞'} foto(s)</small>
-                  </span>
-                  <input type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={(e) => selectFiles(e.target.files)} />
-                </label>
-                {previewUrls.length > 0 && (
-                  <div className="p3-thumb-strip">
-                    {previewUrls.map((entry, idx) => (
-                      <div key={entry.url} className="p3-thumb-item">
-                        <img src={entry.url} alt={`Foto selecionada ${idx + 1}`} />
-                        <button
-                          type="button"
-                          aria-label={`Remover foto ${entry.file.name}`}
-                          onClick={() => setFiles((cur) => cur.filter((_, i) => i !== idx))}
-                        >
-                          <Trash2 size={14} aria-hidden="true" />
-                        </button>
-                      </div>
-                    ))}
+              {origin === 'makerworld' ? (
+                <div className="p3-builder-makerworld">
+                  <div className="p3-license-banner is-warn">
+                    <AlertTriangle size={18} aria-hidden="true" />
+                    <div>
+                      <strong>Escudo Anti-Copyright obrigatório</strong>
+                      <p>
+                        Modelos de terceiros entram como rascunho protegido para validar a licença comercial, gerar
+                        crédito ao autor e enviar fotos reais da sua impressão. Depois, na ficha do produto, você também
+                        pode alternar entre estoque e encomenda.
+                      </p>
+                    </div>
                   </div>
-                )}
-              </div>
+                  <button type="button" className="primary-button" onClick={handleOpenMakerWorld}>
+                    <ShieldCheck size={17} aria-hidden="true" /> Continuar no Escudo MakerWorld
+                  </button>
+                </div>
+              ) : (
+                <div className="p3-builder-form">
+                  {!activeCategories.length && (
+                    <p className="p3-inline-warning" role="alert">
+                      Cadastre ao menos uma categoria ativa antes de criar produtos.{' '}
+                      <Link to="/admin/categorias">Criar categoria</Link>
+                    </p>
+                  )}
 
-              <label className="p3-check">
-                <input
-                  type="checkbox"
-                  checked={publishNow && planUsage.canActivateProduct}
-                  disabled={!planUsage.canActivateProduct}
-                  onChange={(e) => setPublishNow(e.target.checked)}
-                />
-                <span>
-                  Publicar imediatamente na vitrine
-                  {!planUsage.canActivateProduct && ' (limite de produtos ativos do plano atingido — será salvo oculto)'}
-                </span>
-              </label>
+                  <label>
+                    Nome do produto na vitrine
+                    <input
+                      maxLength={200}
+                      placeholder="Ex.: Suporte articulado para headset"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                    />
+                  </label>
 
-              {error && (
-                <p className="p3-error" role="alert">
-                  {error}
-                </p>
+                  <div className="p3-form-grid">
+                    <label>
+                      Categoria
+                      <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+                        <option value="">Selecione</option>
+                        {activeCategories.map((cat) => (
+                          <option key={cat.id} value={cat.id}>
+                            {cat.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <label>
+                      Preço declarado (R$)
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        placeholder="0.00"
+                        value={priceReais}
+                        onChange={(e) => {
+                          setPriceReais(e.target.value);
+                          setPriceManuallyEdited(true);
+                        }}
+                      />
+                    </label>
+                  </div>
+
+                  <fieldset className="p3-fulfillment-picker">
+                    <legend>Regra de negócio: Estoque vs. Sob encomenda</legend>
+                    <div className="p3-fulfillment-cards" role="radiogroup" aria-label="Modalidade de entrega e estoque">
+                      {FULFILLMENT_MODE_OPTIONS.map((mode) => (
+                        <button
+                          key={mode.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={fulfillmentMode === mode.id}
+                          className={'p3-fulfillment-card' + (fulfillmentMode === mode.id ? ' is-selected' : '')}
+                          onClick={() => setFulfillmentMode(mode.id)}
+                        >
+                          {mode.id === 'in_stock' ? (
+                            <PackageCheck size={17} aria-hidden="true" />
+                          ) : mode.id === 'hybrid' ? (
+                            <Layers size={17} aria-hidden="true" />
+                          ) : (
+                            <Clock3 size={17} aria-hidden="true" />
+                          )}
+                          <div>
+                            <strong>{mode.label}</strong>
+                            <small>{mode.summary}</small>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+
+                    <p className="p3-rule-explainer">{activeModeMeta.ruleDetail}</p>
+
+                    <div className={fulfillmentMode === 'hybrid' ? 'p3-form-grid' : ''}>
+                      {(fulfillmentMode === 'in_stock' || fulfillmentMode === 'hybrid') && (
+                        <div>
+                          <label>
+                            Estoque inicial pronto (peças)
+                            <input
+                              type="number"
+                              min="0"
+                              max="100000"
+                              value={stockQuantity}
+                              onChange={(e) => setStockQuantity(e.target.value)}
+                            />
+                          </label>
+                          {snapshot?.units && snapshot.units > 1 && Number(stockQuantity) !== snapshot.units && (
+                            <button
+                              type="button"
+                              className="p3-text-button"
+                              onClick={() => setStockQuantity(String(snapshot.units))}
+                            >
+                              Usar {snapshot.units} peças da mesa calculada
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      {(fulfillmentMode === 'made_to_order' || fulfillmentMode === 'hybrid') && (
+                        <div>
+                          <label>
+                            {fulfillmentMode === 'hybrid'
+                              ? 'Prazo se o estoque zerar (dias úteis)'
+                              : 'Prazo de produção (dias úteis)'}
+                            <input
+                              type="number"
+                              min="1"
+                              max="365"
+                              value={productionDays}
+                              onChange={(e) => setProductionDays(e.target.value)}
+                            />
+                          </label>
+                          <div className="p3-inline-day-chips" role="group" aria-label="Atalhos de prazo em dias">
+                            {[1, 2, 3, 5, 7].map((d) => (
+                              <button
+                                key={d}
+                                type="button"
+                                className="p3-mini-chip"
+                                aria-pressed={Number(productionDays) === d}
+                                onClick={() => setProductionDays(String(d))}
+                              >
+                                {d}d
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </fieldset>
+
+                  <fieldset className="p3-specs-builder">
+                    <legend>Especificações da peça (escolhas do cliente)</legend>
+                    <p className="p3-specs-hint">
+                      Adicione variações de cor, material, escala ou acabamento para o cliente escolher ao comprar:
+                    </p>
+                    <div className="p3-preset-chips" role="group" aria-label="Adicionar especificação rápida">
+                      {PRINT_SPEC_PRESETS.map((preset) => (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          className="p3-mini-chip p3-add-spec-chip"
+                          onClick={() => addSpecFromPreset(preset)}
+                        >
+                          <Plus size={13} aria-hidden="true" /> {preset.buttonLabel}
+                        </button>
+                      ))}
+                      <button type="button" className="p3-mini-chip p3-add-spec-chip" onClick={addCustomSpecGroup}>
+                        <Plus size={13} aria-hidden="true" /> Outra
+                      </button>
+                    </div>
+
+                    {optionGroups.length > 0 && (
+                      <div className="p3-spec-groups-list">
+                        {optionGroups.map((group) => (
+                          <div key={group.id} className="p3-spec-group-card">
+                            <div className="p3-spec-group-head">
+                              <input
+                                aria-label="Nome da especificação"
+                                value={group.name}
+                                placeholder="Ex.: Cor"
+                                onChange={(e) => updateSpecGroup(group.id, { name: e.target.value })}
+                              />
+                              <select
+                                aria-label={`Regra de escolha para ${group.name || 'especificação'}`}
+                                value={group.minChoices > 0 ? 'required' : 'optional'}
+                                onChange={(e) => {
+                                  const req = e.target.value === 'required';
+                                  updateSpecGroup(group.id, {
+                                    kind: req ? 'choice' : 'addon',
+                                    minChoices: req ? 1 : 0,
+                                    maxChoices: req ? 1 : Math.max(1, group.items.length),
+                                  });
+                                }}
+                              >
+                                <option value="required">Obrigatória (1 opção)</option>
+                                <option value="optional">Opcional / Adicional</option>
+                              </select>
+                              <button
+                                type="button"
+                                className="p3-spec-remove-btn"
+                                aria-label={`Remover especificação ${group.name}`}
+                                onClick={() => removeSpecGroup(group.id)}
+                              >
+                                <Trash2 size={15} aria-hidden="true" />
+                              </button>
+                            </div>
+
+                            <div className="p3-spec-items">
+                              {group.items.map((item, idx) => (
+                                <div key={item.id} className="p3-spec-item-row">
+                                  <input
+                                    aria-label={`${group.name || 'Opção'} ${idx + 1}`}
+                                    placeholder="Ex.: Preto fosco"
+                                    value={item.name}
+                                    onChange={(e) => updateSpecOption(group.id, item.id, { name: e.target.value })}
+                                  />
+                                  <label className="p3-spec-delta">
+                                    <span>+R$</span>
+                                    <input
+                                      type="number"
+                                      step="0.50"
+                                      aria-label={`Acréscimo em reais para ${item.name || `opção ${idx + 1}`}`}
+                                      value={item.priceDelta}
+                                      onChange={(e) =>
+                                        updateSpecOption(group.id, item.id, { priceDelta: Number(e.target.value) })
+                                      }
+                                    />
+                                  </label>
+                                  <button
+                                    type="button"
+                                    className="p3-spec-remove-btn"
+                                    disabled={group.items.length <= 1}
+                                    aria-label={`Remover opção ${item.name || idx + 1}`}
+                                    onClick={() => removeSpecOption(group.id, item.id)}
+                                  >
+                                    <Trash2 size={14} aria-hidden="true" />
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+
+                            <button
+                              type="button"
+                              className="p3-text-button"
+                              onClick={() => addSpecOption(group.id)}
+                            >
+                              <Plus size={14} aria-hidden="true" /> Adicionar opção em {group.name || 'grupo'}
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </fieldset>
+
+                  <label>
+                    Dimensões aproximadas (opcional · vai para a descrição)
+                    <input
+                      maxLength={120}
+                      placeholder="Ex.: 12 × 8 × 4,5 cm"
+                      value={dimensions}
+                      onChange={(e) => setDimensions(e.target.value)}
+                    />
+                  </label>
+
+                  <div className="p3-builder-desc-wrap">
+                    <div className="p3-row">
+                      <span>Descrição para o cliente</span>
+                      <button
+                        type="button"
+                        className="p3-text-button"
+                        onClick={() =>
+                          setDescription(
+                            draftProductDescription({
+                              name: name.trim() || undefined,
+                              material: resolvedMaterialLabel,
+                              hours: snapshot?.costs.hours,
+                              fulfillmentMode,
+                              productionDays: Number(productionDays) || 2,
+                              dimensions: dimensions.trim() || undefined,
+                              specNames: optionGroups.map((g) => g.name.trim()).filter(Boolean),
+                            }),
+                          )
+                        }
+                      >
+                        <Sparkles size={15} aria-hidden="true" /> Sugerir texto seguro
+                      </button>
+                    </div>
+                    <textarea
+                      rows={3}
+                      maxLength={1900}
+                      placeholder="Descreva tamanho, material e uso. Custos internos e margens nunca são exibidos ao cliente."
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                    />
+                  </div>
+
+                  <div className="p3-builder-photos">
+                    <label className="p3-upload-tile">
+                      <ImagePlus size={18} aria-hidden="true" />
+                      <span>
+                        <strong>Adicionar fotos próprias da peça (opcional)</strong>
+                        <small>JPG, PNG ou WEBP · até {imageLimit ?? '∞'} foto(s)</small>
+                      </span>
+                      <input
+                        type="file"
+                        multiple
+                        accept="image/jpeg,image/png,image/webp"
+                        onChange={(e) => selectFiles(e.target.files)}
+                      />
+                    </label>
+                    {previewUrls.length > 0 && (
+                      <div className="p3-thumb-strip">
+                        {previewUrls.map((entry, idx) => (
+                          <div key={entry.url} className="p3-thumb-item">
+                            <img src={entry.url} alt={`Foto selecionada ${idx + 1}`} />
+                            <button
+                              type="button"
+                              aria-label={`Remover foto ${entry.file.name}`}
+                              onClick={() => setFiles((cur) => cur.filter((_, i) => i !== idx))}
+                            >
+                              <Trash2 size={14} aria-hidden="true" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <label className="p3-check">
+                    <input
+                      type="checkbox"
+                      checked={publishNow && planUsage.canActivateProduct}
+                      disabled={!planUsage.canActivateProduct}
+                      onChange={(e) => setPublishNow(e.target.checked)}
+                    />
+                    <span>
+                      Publicar imediatamente na vitrine
+                      {!planUsage.canActivateProduct &&
+                        ' (limite de produtos ativos do plano atingido — será salvo oculto)'}
+                    </span>
+                  </label>
+
+                  {error && (
+                    <p className="p3-error" role="alert">
+                      {error}
+                    </p>
+                  )}
+
+                  <div className="p3-builder-actions">
+                    <button
+                      type="button"
+                      className="primary-button"
+                      disabled={!canSubmitOwn}
+                      onClick={() => void handleGenerateProduct()}
+                    >
+                      <Plus size={17} aria-hidden="true" />
+                      {busy ? 'Gerando produto…' : 'Gerar produto no catálogo'}
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      disabled={busy}
+                      onClick={handleOpenFullForm}
+                    >
+                      <ExternalLink size={16} aria-hidden="true" /> Abrir ficha completa já preenchida
+                    </button>
+                  </div>
+                </div>
               )}
-
-              <div className="p3-builder-actions">
-                <button type="button" className="primary-button" disabled={!canSubmitOwn} onClick={() => void handleGenerateProduct()}>
-                  <Plus size={17} aria-hidden="true" />
-                  {busy ? 'Gerando produto…' : 'Gerar produto no catálogo'}
-                </button>
-                <button type="button" className="secondary-button" disabled={busy} onClick={handleOpenFullForm}>
-                  <ExternalLink size={16} aria-hidden="true" /> Abrir ficha completa já preenchida
-                </button>
-              </div>
-            </div>
+            </>
           )}
         </>
       )}

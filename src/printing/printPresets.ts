@@ -139,25 +139,255 @@ export function calculateBreakEvenUnits(unitProfitCents: number, monthlyFixedCen
   return Math.ceil(monthlyFixedCents / unitProfitCents);
 }
 
+export type PrintFulfillmentMode = 'made_to_order' | 'in_stock' | 'hybrid';
+
+export type FulfillmentModeMeta = {
+  id: PrintFulfillmentMode;
+  label: string;
+  shortBadge: string;
+  summary: string;
+  ruleDetail: string;
+};
+
+export const FULFILLMENT_MODE_OPTIONS: FulfillmentModeMeta[] = [
+  {
+    id: 'made_to_order',
+    label: 'Sob encomenda',
+    shortBadge: 'Sob encomenda',
+    summary: 'Imprime após o pedido',
+    ruleDetail:
+      'Não trava vendas por saldo físico. O cliente vê o prazo estimado de produção e escolhe especificações (cor, material ou escala).',
+  },
+  {
+    id: 'in_stock',
+    label: 'Pronta entrega (estoque)',
+    shortBadge: 'Pronta entrega',
+    summary: 'Peças já impressas',
+    ruleDetail:
+      'Controla unidades prontas na prateleira. Cada pedido reserva e desconta do saldo automaticamente; quando zerar, pausa a compra imediata.',
+  },
+  {
+    id: 'hybrid',
+    label: 'Estoque + encomenda',
+    shortBadge: 'Estoque + encomenda',
+    summary: 'Pronta entrega e produz se zerar',
+    ruleDetail:
+      'Vende primeiro do saldo pronto em estoque. Se zerar, continua aceitando pedidos sob encomenda com o prazo de produção configurado.',
+  },
+];
+
+export function resolveFulfillmentMode(input: {
+  madeToOrder?: boolean;
+  trackStock?: boolean;
+}): PrintFulfillmentMode {
+  if (input.trackStock && input.madeToOrder) return 'hybrid';
+  if (input.trackStock && !input.madeToOrder) return 'in_stock';
+  return 'made_to_order';
+}
+
+export function fulfillmentFieldsForMode(
+  mode: PrintFulfillmentMode,
+  productionDaysInput: number,
+  stockQuantityInput: number,
+): {
+  madeToOrder: boolean;
+  trackStock: boolean;
+  productionDays: number;
+  stockQuantity: number | undefined;
+  stockStatus: 'available' | 'low_stock';
+} {
+  const parsedDays = Math.max(1, Math.min(365, Math.trunc(Number(productionDaysInput) || 2)));
+  const parsedStock = Math.max(0, Math.min(100000, Math.trunc(Number(stockQuantityInput) || 0)));
+
+  if (mode === 'in_stock') {
+    return {
+      madeToOrder: false,
+      trackStock: true,
+      productionDays: 0,
+      stockQuantity: parsedStock,
+      stockStatus: parsedStock > 0 ? 'available' : 'low_stock',
+    };
+  }
+
+  if (mode === 'hybrid') {
+    return {
+      madeToOrder: true,
+      trackStock: true,
+      productionDays: parsedDays,
+      stockQuantity: parsedStock,
+      stockStatus: parsedStock > 0 ? 'available' : 'low_stock',
+    };
+  }
+
+  return {
+    madeToOrder: true,
+    trackStock: false,
+    productionDays: parsedDays,
+    stockQuantity: undefined,
+    stockStatus: 'available',
+  };
+}
+
+export type PrintSpecPreset = {
+  id: 'color' | 'material' | 'scale' | 'finish';
+  buttonLabel: string;
+  name: string;
+  kind: 'variant' | 'choice' | 'addon';
+  minChoices: number;
+  maxChoices: number;
+  description: string;
+  items: Array<{ name: string; description?: string; priceDelta: number }>;
+};
+
+export const PRINT_SPEC_PRESETS: PrintSpecPreset[] = [
+  {
+    id: 'color',
+    buttonLabel: 'Cor da peça',
+    name: 'Cor',
+    kind: 'choice',
+    minChoices: 1,
+    maxChoices: 1,
+    description: 'Escolha a cor desejada para a impressão.',
+    items: [
+      { name: 'Preto', priceDelta: 0 },
+      { name: 'Branco', priceDelta: 0 },
+      { name: 'Cinza', priceDelta: 0 },
+      { name: 'Outra cor (combinar)', priceDelta: 0 },
+    ],
+  },
+  {
+    id: 'material',
+    buttonLabel: 'Material',
+    name: 'Material',
+    kind: 'variant',
+    minChoices: 1,
+    maxChoices: 1,
+    description: 'Escolha o material conforme o uso da peça.',
+    items: [
+      { name: 'PLA (uso interno / decoração)', priceDelta: 0 },
+      { name: 'PETG (maior resistência)', priceDelta: 5 },
+      { name: 'PLA Silk (acabamento acetinado)', priceDelta: 4 },
+    ],
+  },
+  {
+    id: 'scale',
+    buttonLabel: 'Tamanho / escala',
+    name: 'Tamanho / escala',
+    kind: 'variant',
+    minChoices: 1,
+    maxChoices: 1,
+    description: 'Escolha a proporção da peça.',
+    items: [
+      { name: 'Padrão (100%)', priceDelta: 0 },
+      { name: 'Ampliado (130%)', priceDelta: 15 },
+    ],
+  },
+  {
+    id: 'finish',
+    buttonLabel: 'Acabamento / gravação',
+    name: 'Personalização e acabamento',
+    kind: 'addon',
+    minChoices: 0,
+    maxChoices: 2,
+    description: 'Adicionais opcionais de acabamento ou personalização.',
+    items: [
+      { name: 'Nome ou texto personalizado', priceDelta: 8 },
+      { name: 'Lixamento + primer', priceDelta: 12 },
+    ],
+  },
+];
+
+const KNOWN_COLOR_WORDS = [
+  'Preto',
+  'Branco',
+  'Cinza',
+  'Prata',
+  'Azul',
+  'Vermelho',
+  'Verde',
+  'Amarelo',
+  'Laranja',
+  'Rosa',
+  'Roxo',
+  'Dourado',
+  'Bronze',
+  'Bege',
+  'Marrom',
+  'Transparente',
+];
+
+export function extractSuggestedColorNames(itemNames: string[]): string[] {
+  const found = new Set<string>();
+  for (const raw of itemNames) {
+    const lower = raw.toLocaleLowerCase('pt-BR');
+    for (const color of KNOWN_COLOR_WORDS) {
+      if (lower.includes(color.toLocaleLowerCase('pt-BR'))) {
+        found.add(color);
+      }
+    }
+  }
+  return Array.from(found).slice(0, 6);
+}
+
+export function splitHoursAndMinutes(totalHours: number): { wholeHours: number; minutes: number } {
+  if (!Number.isFinite(totalHours) || totalHours <= 0) return { wholeHours: 0, minutes: 0 };
+  const totalMinutes = Math.round(totalHours * 60);
+  return {
+    wholeHours: Math.floor(totalMinutes / 60),
+    minutes: totalMinutes % 60,
+  };
+}
+
+export function combineHoursAndMinutes(wholeHours: number, minutes: number): number {
+  const safeH = Math.max(0, Math.trunc(Number.isFinite(wholeHours) ? wholeHours : 0));
+  const safeM = Math.max(0, Math.min(599, Math.round(Number.isFinite(minutes) ? minutes : 0)));
+  return Math.round(((safeH * 60 + safeM) / 60) * 1000) / 1000;
+}
+
+export function formatDurationHuman(totalHours: number): string {
+  if (!Number.isFinite(totalHours) || totalHours <= 0) return '0 min';
+  const { wholeHours, minutes } = splitHoursAndMinutes(totalHours);
+  if (wholeHours === 0) return `${minutes} min`;
+  if (minutes === 0) return `${wholeHours}h`;
+  return `${wholeHours}h ${minutes}min`;
+}
+
 export function draftProductDescription(input: {
   name?: string;
   material?: string;
   hours?: number;
   madeToOrder?: boolean;
   productionDays?: number;
+  fulfillmentMode?: PrintFulfillmentMode;
+  stockQuantity?: number;
+  dimensions?: string;
+  specNames?: string[];
 }): string {
   const name = (input.name || '').trim() || 'Peça impressa em 3D';
   const material = (input.material || '').trim() || 'filamento de alta qualidade';
+  const dimensions = (input.dimensions || '').trim();
+  const mode =
+    input.fulfillmentMode ?? (input.madeToOrder === false ? 'in_stock' : 'made_to_order');
+
   const lines = [
-    `${name}, produzido em impressão 3D sob medida com ${material}.`,
+    `${name}, produzido em impressão 3D com ${material}${dimensions ? ` (${dimensions})` : ''}.`,
     'Acabamento revisado peça a peça antes do envio.',
   ];
-  if (input.madeToOrder) {
+  if (mode === 'in_stock') {
+    lines.push('Pronta entrega com envio rápido conforme o saldo disponível no catálogo.');
+  } else if (mode === 'hybrid') {
+    const days = Math.max(1, Math.trunc(input.productionDays || 2));
+    lines.push(
+      `Envio imediato enquanto houver unidades prontas em estoque; caso esgote, produzimos sob encomenda em até ${days} dia(s) útil(eis).`,
+    );
+  } else {
     const days = Math.max(1, Math.trunc(input.productionDays || 2));
     lines.push(`Produção sob encomenda com prazo estimado de ${days} dia(s) útil(eis).`);
-  } else {
-    lines.push('Pronta entrega com envio rápido conforme disponibilidade do catálogo.');
   }
-  lines.push('Consulte disponibilidade de cores e personalização antes de finalizar seu pedido.');
+  if (input.specNames && input.specNames.length > 0) {
+    lines.push(`Opções disponíveis na página: ${input.specNames.join(', ')}.`);
+  } else {
+    lines.push('Consulte disponibilidade de cores e personalização antes de finalizar seu pedido.');
+  }
   return lines.join('\n\n');
 }
