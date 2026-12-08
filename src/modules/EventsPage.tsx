@@ -112,13 +112,21 @@ export default function EventsPage({ storeIdProp }: { storeIdProp?: string } = {
     }
     setForm(f => ({ ...f, starts, ends: `${day}T${endH}` }));
   };
+  const scrollToBooking = () => {
+    window.setTimeout(() => {
+      bookingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      bookingRef.current?.querySelector<HTMLInputElement>('input')?.focus();
+    }, 60);
+  };
   const loadDaysForOffers = async (offerIds: string[], label: string, nextChoice: string) => {
     if (!sellerId) return;
     setChoice(nextChoice);
     setQuantity(1);
     setCalendarLabel(label);
     setSelectedDay('');
+    setForm(f => ({ ...f, starts: '', ends: '' }));
     setError('');
+    window.setTimeout(() => calendarRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
     if (!offerIds.length) {
       setCalendarDays([]);
       return;
@@ -132,7 +140,6 @@ export default function EventsPage({ storeIdProp }: { storeIdProp?: string } = {
         free: data.length ? Math.min(...data.map(a => a.days.find(x => x.day === d.day)?.free ?? 0)) : 0,
       }));
       setCalendarDays(merged);
-      window.setTimeout(() => calendarRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
     } catch (e) { setError((e as Error).message); } finally { setLoadingAvail(false); }
   };
   const checkAvailability = async (offerId: string, name: string) => {
@@ -183,7 +190,31 @@ export default function EventsPage({ storeIdProp }: { storeIdProp?: string } = {
           ))}
         </div>
       </div>
-      {!catalog.offers.length && !catalog.combos.length ? <p>Esta loja ainda não disponibilizou ofertas para eventos.</p> : <form onSubmit={e => { e.preventDefault(); void create(); }}>
+      {!catalog.offers.length && !catalog.combos.length ? <p>Esta loja ainda não disponibilizou ofertas para eventos.</p> : (() => {
+        const selectedCombo = effectiveChoice.startsWith('combo:')
+          ? catalog.combos.find(c => `combo:${c.id}` === effectiveChoice)
+          : undefined;
+        const selectedName = selectedOffer?.name || selectedCombo?.name || calendarLabel;
+        const selectedPriceCents = selectedOffer
+          ? selectedOffer.price_cents * (selectedOffer.kind !== 'rental' ? quantity : 1)
+          : selectedCombo
+            ? selectedCombo.items.reduce((sum, i) => sum + Math.round(i.price_cents * i.quantity * (10000 - i.discount_bps) / 10000), 0)
+            : 0;
+        const activeDay = selectedDay || (form.starts ? form.starts.slice(0, 10) : '');
+        const formattedDay = activeDay
+          ? new Date(`${activeDay}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+          : '';
+        const slotLabel = slotMode === 'morning' ? 'Manhã (08h–13h)' : slotMode === 'afternoon' ? 'Tarde/Noite (14h–20h)' : 'Dia inteiro (08h–20h)';
+        const scheduleLabel = formattedDay ? `${formattedDay} · ${slotLabel}` : 'Informe data e horário abaixo';
+        const showBookingCard = Boolean(
+          effectiveChoice && (
+            selectedDay ||
+            form.starts ||
+            (selectedOffer && selectedOffer.kind !== 'rental') ||
+            (Boolean(calendarLabel) && !loadingAvail && calendarDays.length === 0)
+          )
+        );
+        return <form onSubmit={e => { e.preventDefault(); void create(); }}>
         <div className="rental-grid">
           {filteredOffers.map(o => <article className={`rental-product-card ${effectiveChoice === `offer:${o.id}` ? 'is-selected' : ''}`} key={o.id}>
             {o.image_url && <div className="rental-card-media"><ImageWithFallback src={o.image_url} alt={o.name} /></div>}
@@ -193,7 +224,7 @@ export default function EventsPage({ storeIdProp }: { storeIdProp?: string } = {
             <p className="rental-card-sub">{o.description || (o.kind === 'rental' ? 'Consulte os dias livres no calendário' : o.ready_now ? 'Pronta entrega' : `Prazo mínimo: ${o.lead_hours} h`)}</p>
             {o.kind === 'rental'
               ? <button type="button" className="button button-primary rental-card-cta" onClick={() => void checkAvailability(o.id, o.name)}>Consultar disponibilidade &gt;</button>
-              : <button type="button" className="button button-primary rental-card-cta" onClick={() => { setChoice(`offer:${o.id}`); setQuantity(1); bookingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>Selecionar &gt;</button>}
+              : <button type="button" className="button button-primary rental-card-cta" onClick={() => { setChoice(`offer:${o.id}`); setQuantity(1); setCalendarLabel(''); setSelectedDay(''); setForm(f => ({ ...f, starts: '', ends: '' })); scrollToBooking(); }}>Selecionar &gt;</button>}
           </article>)}
           {filteredCombos.map(c => <article className={`rental-product-card ${effectiveChoice === `combo:${c.id}` ? 'is-selected' : ''}`} key={c.id}>
             <div className="rental-card-badge">Combo</div>
@@ -212,7 +243,7 @@ export default function EventsPage({ storeIdProp }: { storeIdProp?: string } = {
           <h3>Disponibilidade nos próximos 14 dias · {calendarLabel}</h3>
           {loadingAvail ? <p role="status">Consultando datas...</p> : calendarDays.length ? <>
             <div className="rental-calendar-grid">
-              {calendarDays.map(d => <button key={d.day} type="button" disabled={d.free <= 0} className={`button ${selectedDay === d.day || form.starts.startsWith(d.day) ? 'button-primary' : ''}`} onClick={() => { applySlot(d.day, slotMode); bookingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }}>
+              {calendarDays.map(d => <button key={d.day} type="button" disabled={d.free <= 0} className={`button ${selectedDay === d.day || form.starts.startsWith(d.day) ? 'button-primary' : ''}`} onClick={() => { applySlot(d.day, slotMode); scrollToBooking(); }}>
                 <strong>{new Date(`${d.day}T12:00:00`).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})}</strong><br />
                 <span>{d.free > 0 ? `${d.free} livre(s)` : 'Indisponível'}</span>
               </button>)}
@@ -223,9 +254,23 @@ export default function EventsPage({ storeIdProp }: { storeIdProp?: string } = {
                 <button key={mode} type="button" className={`rental-chip ${slotMode === mode ? 'is-active' : ''}`} onClick={() => applySlot(selectedDay || form.starts.slice(0, 10), mode)}>{label}</button>
               ))}
             </div>}
-          </> : <p>Selecione as datas abaixo para agendar este item.</p>}
+          </> : <p>Preencha a data e o horário nos campos abaixo para solicitar o agendamento.</p>}
         </section>}
-        <section ref={bookingRef} className="module-card"><h2>Dados e agendamento</h2><div className="module-grid">
+        {showBookingCard && <section ref={bookingRef} className="module-card">
+          <div className="rental-selection-banner">
+            <div className="rental-selection-info">
+              {selectedOffer?.image_url && <div className="rental-selection-thumb"><ImageWithFallback src={selectedOffer.image_url} alt={selectedName} /></div>}
+              <div className="rental-selection-meta">
+                <strong>{selectedName} · {moduleMoney(selectedPriceCents)}</strong>
+                <span>{scheduleLabel}</span>
+              </div>
+            </div>
+            <button type="button" className="button" onClick={() => {
+              if (calendarRef.current) calendarRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              else window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}>Trocar data ou brinquedo</button>
+          </div>
+          <h2>Dados e agendamento</h2><div className="module-grid">
           <label>Seu nome<input required minLength={2} maxLength={120} autoComplete="name" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label>
           <label>WhatsApp<input required type="tel" minLength={10} maxLength={30} autoComplete="tel" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} /></label>
           <label>Data e horário de início<input required type="datetime-local" value={form.starts} onChange={e => setForm({ ...form, starts: e.target.value })} /></label>
@@ -236,8 +281,16 @@ export default function EventsPage({ storeIdProp }: { storeIdProp?: string } = {
         <TurnstileWidget siteKey={appConfig.turnstileSiteKey} onToken={setCaptcha} resetSignal={captchaReset} action="modules" />
         {!appConfig.turnstileSiteKey && <p>Verificação de segurança indisponível. Entre em contato com a loja.</p>}
         <button className="button button-primary" disabled={busy || !effectiveChoice || !captcha}>{busy ? 'Preparando...' : 'Revisar agendamento e pagar'}</button>
-        </section>
-      </form>}
+        </section>}
+        {showBookingCard && !order && <div className="rental-mobile-dock" role="region" aria-label="Resumo da seleção">
+          <div className="rental-mobile-dock-info">
+            <strong>{selectedName}</strong>
+            <span>{formattedDay ? `${formattedDay} · ` : ''}{moduleMoney(selectedPriceCents)}</span>
+          </div>
+          <button type="button" className="button button-primary" onClick={scrollToBooking}>Finalizar agendamento &gt;</button>
+        </div>}
+      </form>;
+      })()}
     </>}
     {order && <section className="module-card"><h2>Pedido FW-E{order.code}</h2>
       <p>Situação: {moduleStateLabel(order.status)} · {holdMode ? 'Data reservada aguardando confirmação do pagamento pelo lojista' : `Reserva válida até ${new Date(order.expires_at).toLocaleString('pt-BR')}`}</p>
