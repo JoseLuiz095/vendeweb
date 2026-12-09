@@ -6,7 +6,7 @@
   Cross-Origin-Opener-Policy: same-origin
   Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; frame-src https://challenges.cloudflare.com https://secure-fields.mercadopago.com https://secure-fields-stg.mercadopago.com https://api-static.mercadopago.com/secure-fields/; script-src 'self' 'sha256-lYufSfj+oZunHuDqZJ/0qMU+plCcZw/QfpG2u0n1jng=' 'wasm-unsafe-eval' https://challenges.cloudflare.com https://cdn.jsdelivr.net https://static.cloudflareinsights.com https://sdk.mercadopago.com https://http2.mlstatic.com/frontend-assets/op-cho-bricks/; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https: wss: https://challenges.cloudflare.com; form-action 'self'; upgrade-insecure-requests
 
-/assets/*
+/assets/build/*
   Cache-Control: public, max-age=31536000, immutable
 
 /sw.js
@@ -22,7 +22,6 @@
   Cache-Control: no-cache, must-revalidate
 
 /admin/redefinir-senha
-  Cache-Control: no-store
   Referrer-Policy: no-referrer
 
 /cadastro/confirmar
@@ -31,36 +30,47 @@
   X-Robots-Tag: noindex
 
 /admin
+  Cache-Control: private, no-store
   X-Robots-Tag: noindex
 
 /admin/*
+  Cache-Control: private, no-store
   X-Robots-Tag: noindex
 
 /admin-master
+  Cache-Control: private, no-store
   X-Robots-Tag: noindex
 
 /admin-master/*
+  Cache-Control: private, no-store
   X-Robots-Tag: noindex
 
 /carrinho
+  Cache-Control: private, no-store
   X-Robots-Tag: noindex
 
 /:storeSlug/carrinho
+  Cache-Control: private, no-store
   X-Robots-Tag: noindex
 
 /finalizar
+  Cache-Control: private, no-store
   X-Robots-Tag: noindex
 
 /:storeSlug/finalizar
+  Cache-Control: private, no-store
   X-Robots-Tag: noindex
 
 /pedido/*
+  Cache-Control: private, no-store
   X-Robots-Tag: noindex
 
 /:storeSlug/pedido/*
+  Cache-Control: private, no-store
   X-Robots-Tag: noindex
 
 /pagamento/*
+  Cache-Control: private, no-store
   X-Robots-Tag: noindex
 
 /conversa/*
