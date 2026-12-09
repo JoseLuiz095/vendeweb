@@ -3,7 +3,7 @@ import { useState, type CSSProperties, type FormEvent } from 'react';
 import type { BusinessSegment } from '../../segments/businessSegments';
 import './segment-showcase.css';
 
-type DemoId = 'food' | 'florist' | 'retail' | 'rentals' | 'personal' | 'nutrition' | 'creator' | 'salon';
+type DemoId = 'food' | 'florist' | 'retail' | 'rentals' | 'personal' | 'nutrition' | 'creator' | 'beauty';
 type DemoItem = { id: string; name: string; category: string; description: string; price: number; stock?: number; duration?: string };
 type DemoProfile = { id: DemoId; label: string; company: string; tagline: string; headline: string; description: string; color: string; pale: string; icon: typeof Store; items: DemoItem[]; mode: 'cart' | 'booking' | 'creator'; features: string[] };
 
@@ -13,8 +13,9 @@ const profiles: DemoProfile[] = [
     { id: 'burger', name: 'Burger da Vila', category: 'Lanches', description: 'Pão artesanal, queijo e molho da casa.', price: 26 },
     { id: 'suco', name: 'Limonada fresca', category: 'Bebidas', description: 'Limão, hortelã e um dia mais leve.', price: 9 },
   ] },
-  { id: 'salon', label: 'Salões e barbearias', company: 'Studio Aurora', tagline: 'Beleza e cuidado com hora marcada.', headline: 'Do catálogo de serviços à agenda.', description: 'Veja como apresentar seus serviços, receber solicitações de horário e acompanhar os atendimentos no painel.', color: '#824162', pale: '#FAEAF0', icon: Scissors, mode: 'booking', features: ['Catálogo com preço e duração', 'Solicitação de horário', 'Agenda de atendimentos'], items: [
-    { id: 'corte', name: 'Corte e finalização', category: 'Cabelo', description: 'Corte com acabamento e finalização.', price: 75, duration: '45 minutos' },
+  { id: 'beauty', label: 'Beleza e Estética', company: 'Studio Aurora', tagline: 'Beleza e cuidado com hora marcada.', headline: 'Do catálogo de serviços à agenda.', description: 'Veja como apresentar seus serviços, receber solicitações de horário e acompanhar os atendimentos no painel.', color: '#824162', pale: '#FAEAF0', icon: Scissors, mode: 'booking', features: ['Preço e duração por tamanho de cabelo', 'Agenda de profissionais', 'Sinal de reserva'], items: [
+    { id: 'escova-curta', name: 'Escova · Cabelo curto', category: 'Cabelo', description: 'Escova para cabelo curto.', price: 50, duration: '30 minutos' },
+    { id: 'escova-longa', name: 'Escova · Cabelo longo', category: 'Cabelo', description: 'Escova para cabelo longo.', price: 80, duration: '60 minutos' },
     { id: 'barba', name: 'Barba e acabamento', category: 'Barbearia', description: 'Modelagem e acabamento com toalha quente.', price: 45, duration: '30 minutos' },
     { id: 'manicure', name: 'Manicure', category: 'Unhas', description: 'Cuidados e esmaltação.', price: 40, duration: '40 minutos' },
   ] },
@@ -51,7 +52,7 @@ const days = ['Hoje', 'Amanhã', 'Próxima semana'];
 const slots = ['09:00', '11:00', '14:00', '16:00'];
 type LocalOrder = { id: number; title: string; value: number; status: string; detail: string };
 
-export function SegmentShowcase({ trialDays, onViewPlans }: { trialDays: number; onViewPlans: (segment: BusinessSegment | 'salon') => void }) {
+export function SegmentShowcase({ trialDays, onViewPlans }: { trialDays: number; onViewPlans: (segment: BusinessSegment) => void }) {
   const [segment, setSegment] = useState<DemoId>('food');
   const profile = profiles.find(item => item.id === segment)!;
   return <section id="demonstracao" className="segment-lab" aria-labelledby="segment-lab-title">
@@ -67,7 +68,7 @@ export function SegmentShowcase({ trialDays, onViewPlans }: { trialDays: number;
 function DemoExperience({ profile, trialDays, onViewPlans }: {
   profile: DemoProfile;
   trialDays: number;
-  onViewPlans: (segment: BusinessSegment | 'salon') => void;
+  onViewPlans: (segment: BusinessSegment) => void;
 }) {
   const [view, setView] = useState<'storefront' | 'admin'>('storefront');
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
@@ -128,7 +129,7 @@ function DemoExperience({ profile, trialDays, onViewPlans }: {
   }
   const theme = { '--lab-color': profile.color, '--lab-pale': profile.pale } as CSSProperties;
   return <div className={`segment-workbench segment-workbench--${profile.id}`} style={theme}>
-    <aside className="segment-workbench__story"><span className="segment-workbench__icon"><Icon size={28} aria-hidden="true" /></span><span className="commercial-eyebrow">{profile.label}</span><h3>{profile.headline}</h3><p>{profile.description}</p><ul>{profile.features.map(feature => <li key={feature}><Check size={15} aria-hidden="true" />{feature}</li>)}</ul><a href={`/cadastro?plan=DEMO&segment=${profile.id === 'salon' ? 'services' : profile.id}`}>Começar com este segmento <ArrowRight size={17} aria-hidden="true" /></a><a href="#planos" onClick={() => onViewPlans(profile.id)}>Ver planos e preços <ArrowRight size={17} aria-hidden="true" /></a><small>Teste por {trialDays} dias. Módulos adicionais mediante liberação.</small></aside>
+    <aside className="segment-workbench__story"><span className="segment-workbench__icon"><Icon size={28} aria-hidden="true" /></span><span className="commercial-eyebrow">{profile.label}</span><h3>{profile.headline}</h3><p>{profile.description}</p><ul>{profile.features.map(feature => <li key={feature}><Check size={15} aria-hidden="true" />{feature}</li>)}</ul><a href={`/cadastro?plan=DEMO&segment=${profile.id}`}>Começar com este segmento <ArrowRight size={17} aria-hidden="true" /></a><a href="#planos" onClick={() => onViewPlans(profile.id)}>Ver planos e preços <ArrowRight size={17} aria-hidden="true" /></a><small>Teste por {trialDays} dias. Módulos adicionais mediante liberação.</small></aside>
     <div className="segment-workbench__playground">
       <div className="segment-workbench__toolbar"><div className="lab-switch" role="group" aria-label="Visão da demonstração"><button type="button" aria-pressed={view === 'storefront'} onClick={() => setView('storefront')}><Store size={15} />Vitrine</button><button type="button" aria-pressed={view === 'admin'} onClick={() => setView('admin')}><LayoutDashboard size={15} />Painel{orders.length > 0 && <span>{orders.length}</span>}</button></div><div className="lab-device-switch" role="group" aria-label="Formato da prévia"><button type="button" title="Visualizar desktop" aria-label="Visualizar desktop" aria-pressed={device === 'desktop'} onClick={() => setDevice('desktop')}><Monitor size={17} /></button><button type="button" title="Visualizar mobile" aria-label="Visualizar mobile" aria-pressed={device === 'mobile'} onClick={() => setDevice('mobile')}><Smartphone size={17} /></button></div></div>
       <div className={`lab-device lab-device--${device}`}>

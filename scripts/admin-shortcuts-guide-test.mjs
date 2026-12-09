@@ -13,8 +13,8 @@ const {SEGMENT_PLAYBOOKS}=await import(url(compile('src/segments/segmentPlaybook
 const {officePaths}=await import(url(compile('src/fitness/officeModel.ts')));
 const {printingSections}=await import(url(compile('src/printing/officeModel.ts')));
 const base={segment:'food',role:'owner',limited:false,finance:true,analytics:true,counterSales:true,support:true,tracksStock:true,printingOffice:false,modules:['clients','appointments','training','nutrition','creator','rentals','custom']};
-test('atalhos de todos os onze ramos respeitam módulos, plano, venda presencial e suporte',()=>{
- assert.equal(Object.keys(SEGMENT_PLAYBOOKS).length,11);
+test('atalhos de todos os doze ramos respeitam módulos, plano, venda presencial e suporte',()=>{
+ assert.equal(Object.keys(SEGMENT_PLAYBOOKS).length,12);
  for(const [segment,playbook] of Object.entries(SEGMENT_PLAYBOOKS)){
   const blocked={...base,segment,finance:false,analytics:false,counterSales:false,support:false,tracksStock:false,modules:[]};
   const available=visibleAdminShortcuts([...playbook.quickActions,...playbook.mobileDock],blocked);
@@ -41,6 +41,15 @@ test('acesso disponível preserva os atalhos e acesso limitado não conduz a ped
  }
  assert.equal(isAdminShortcutAvailable('/admin/produtos/novo',{...base,limited:true}),true);
  assert.equal(isAdminShortcutAvailable('/admin/impressao-3d/producao',{...base,segment:'printing3d',printingOffice:true}),true);
+});
+test('atalhos de Beleza exigem o ramo, perfil gestor e módulos ativos',()=>{
+ const beauty={...base,segment:'beauty'};
+ const route='/admin/beleza?tab=agenda';
+ assert.equal(isAdminShortcutAvailable(route,beauty),true);
+ assert.equal(isAdminShortcutAvailable(route,base),false);
+ assert.equal(isAdminShortcutAvailable(route,{...beauty,role:'staff'}),false);
+ assert.equal(isAdminShortcutAvailable(route,{...beauty,modules:['appointments']}),false);
+ assert.equal(isAdminShortcutAvailable('/admin/operacao?tab=appointments',beauty),false);
 });
 test('estado ativo diferencia abas com a mesma rota',()=>{
  assert.equal(isAdminShortcutCurrent('/admin/operacao?tab=clients','/admin/operacao','?tab=appointments'),false);

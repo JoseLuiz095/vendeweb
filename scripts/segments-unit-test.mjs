@@ -16,11 +16,12 @@ const segmentUrl=moduleUrl(compile('src/segments/businessSegments.ts').replace('
 const {BUSINESS_SEGMENTS,PRIMARY_BUSINESS_SEGMENTS,getBusinessSegment,getStoreOnboardingStatus,segmentRequiresCatalogProducts,selectBusinessSegment,resolveBusinessTheme,isDefaultStoreImage}=await import(segmentUrl);
 const {normalizeStoreVisualTheme,STORE_VISUAL_THEME_PRESETS}=await import(themeUrl);
 
-assert.equal(BUSINESS_SEGMENTS.length,11);
+assert.equal(BUSINESS_SEGMENTS.length,12);
 assert.deepEqual(PRIMARY_BUSINESS_SEGMENTS,BUSINESS_SEGMENTS.map(segment=>segment.id));
 assert.equal(segmentRequiresCatalogProducts('food'),true);
 assert.equal(segmentRequiresCatalogProducts('confectionery'),true);
 assert.equal(segmentRequiresCatalogProducts('fitness'),false);
+assert.equal(segmentRequiresCatalogProducts('beauty'),false);
 assert.equal(segmentRequiresCatalogProducts('services'),false);
 assert.equal(segmentRequiresCatalogProducts('nutrition'),false);
 assert.equal(segmentRequiresCatalogProducts('creator'),false);
@@ -87,4 +88,4 @@ globalThis.segmentTestState.deny=true;globalThis.segmentTestState.requests=[];
 assert.match(await persistence.saveNewStorePresentation('store-3','nutrition'),/Sua conta foi preservada/);
 assert.equal(globalThis.segmentTestState.requests.length,1);
 delete globalThis.segmentTestState;
-console.log('OK ramos: onze perfis compatíveis, todos selecionáveis no cadastro inicial, tema legado e onboarding no servidor sem autoconcessão.');
+console.log('OK ramos: doze perfis compatíveis, todos selecionáveis no cadastro inicial, tema legado e onboarding no servidor sem autoconcessão.');

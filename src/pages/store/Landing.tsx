@@ -114,7 +114,7 @@ const getPlanContent = (plan: LandingPlan, trialDays: number): PlanMarketingCont
 
 export default function Landing() {
   const { rows: segmentPrices, loading: pricesLoading } = useSegmentPrices();
-  const [priceSegment, setPriceSegment] = useState<BusinessSegment | 'salon'>('food');
+  const [priceSegment, setPriceSegment] = useState<BusinessSegment>('food');
   const [data, setData] = useState<PublicLanding | null>(null);
   const [deepDemoOpen, setDeepDemoOpen] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -138,11 +138,8 @@ export default function Landing() {
   const view = data;
   const demoHref = `/${encodeURIComponent(view.demoStoreSlug)}`;
   const trialDays = view.demoEnabled ? view.demoDurationDays : 14;
-  const billingSegment = priceSegment === 'salon' ? 'services' : priceSegment;
-  const hasSegmentPrices = segmentPrices.some(row => row.segment === billingSegment);
-  const segmentLabel = priceSegment === 'salon'
-    ? 'Salões e barbearias'
-    : BUSINESS_SEGMENTS.find(segment => segment.id === priceSegment)?.label;
+  const hasSegmentPrices = segmentPrices.some(row => row.segment === priceSegment);
+  const segmentLabel = BUSINESS_SEGMENTS.find(segment => segment.id === priceSegment)?.label;
 
   return <div className="food-sales-page food-sales-page-v43 food-sales-page-v44 food-sales-page-v59 food-sales-page--segments">
     <header className="sales-nav sales-nav-v44"><div className="sales-shell">
@@ -177,14 +174,13 @@ export default function Landing() {
                 <label htmlFor="sales-price-segment">Ramo de atuação</label>
                 <select id="sales-price-segment" value={priceSegment} onChange={event => setPriceSegment(event.target.value as typeof priceSegment)}>
                   {BUSINESS_SEGMENTS.map(segment => <option key={segment.id} value={segment.id}>{segment.label}</option>)}
-                  <option value="salon">Salões e barbearias</option>
                 </select>
               </div>
             </div>
             <div className="sales-pricing-filter__summary" role="status">
               <strong>{segmentLabel}</strong>
               <span>{pricesLoading ? 'Consultando mensalidades…' : hasSegmentPrices
-                ? priceSegment === 'salon' ? 'Mensalidades do ramo de Serviços.' : 'Mensalidades vigentes para este ramo.'
+                ? 'Mensalidades vigentes para este ramo.'
                 : 'Valores gerais vigentes. Consulte a equipe para confirmar o preço do seu ramo.'}</span>
             </div>
           </div>
@@ -199,7 +195,7 @@ export default function Landing() {
                   <h3>{plan.name}</h3>
                   <div className="sales-plan-price">
                     {pricesLoading ? <span>Consultando valor…</span> : <>
-                      <strong key={priceSegment}>{currency.format(segmentPrice(segmentPrices, billingSegment, plan.code, plan.monthlyPrice))}</strong>
+                      <strong key={priceSegment}>{currency.format(segmentPrice(segmentPrices, priceSegment, plan.code, plan.monthlyPrice))}</strong>
                       <span>/mês</span>
                     </>}
                   </div>

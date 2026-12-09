@@ -107,10 +107,13 @@ for (const width of [390, 768, 1366]) {
     await mockLanding(page);
     await page.goto('/');
     const choices = page.getByRole('group', { name: 'Escolha o segmento da demonstração', exact: true });
-    await expect(choices.getByRole('button')).toHaveCount(7);
-    for (const label of ['Alimentação', 'Floricultura', 'Comércio geral', 'Serviços e locações', 'Personal trainer', 'Nutricionista', 'Influenciador digital']) {
+    await expect(choices.getByRole('button')).toHaveCount(8);
+    for (const label of ['Alimentação', 'Floricultura', 'Comércio geral', 'Serviços e locações', 'Personal trainer', 'Nutricionista', 'Influenciador digital', 'Beleza e Estética']) {
       await expect(choices.getByRole('button', { name: label, exact: true })).toBeVisible();
     }
+    await choices.getByRole('button', { name: 'Beleza e Estética', exact: true }).click();
+    await expect(page.getByRole('link', { name: 'Começar com este segmento', exact: true })).toHaveAttribute('href', /segment=beauty$/);
+    await expect(page.locator('.segment-workbench--beauty')).toBeVisible();
     await choices.getByRole('button', { name: 'Personal trainer', exact: true }).click();
     await expect(choices.getByRole('button', { name: 'Personal trainer', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('link', { name: 'Começar com este segmento', exact: true })).toHaveAttribute('href', /\/cadastro\?plan=DEMO&segment=personal$/);

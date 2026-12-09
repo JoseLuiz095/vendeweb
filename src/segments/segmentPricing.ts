@@ -5,6 +5,7 @@ export const PROPOSED_MONTHLY_CENTS_BY_SEGMENT: Readonly<Record<BusinessSegment,
   creator: 3990,
   personal: 4990,
   services: 4990,
+  beauty: 4990, // Referência provisória: mesma faixa de serviços até decisão comercial.
   retail: 5990,
   nutrition: 5990,
   florist: 6990,

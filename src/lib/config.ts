@@ -25,4 +25,8 @@ export const isFoodWebPlatformHost = (hostname: string) => {
   const host = String(hostname || '').trim().toLowerCase();
   return isPlatformDomain(host) || isLocalPlatformHost(host);
 };
-export const isFoodWebMarketingRoot = (pathname: string, hostname: string) => pathname === '/' && isFoodWebPlatformHost(hostname);
+// Cloudflare names this Worker's version and branch previews before the Worker name.
+const marketingPreviewHost = /^[a-z0-9][a-z0-9-]*-foodweb\.joseluizacama\.workers\.dev$/i;
+
+export const isFoodWebMarketingRoot = (pathname: string, hostname: string) =>
+  pathname === '/' && (isFoodWebPlatformHost(hostname) || marketingPreviewHost.test(hostname));

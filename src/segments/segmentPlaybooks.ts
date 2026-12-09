@@ -263,6 +263,17 @@ export const SEGMENT_PLAYBOOKS: Record<BusinessSegment, SegmentPlaybook> = {
       { label: 'Caixa', to: '/admin/financeiro', iconKey: 'finance' },
     ],
   },
+  beauty: {
+    dailyFocusTitle: 'Horários, sinais e atendimentos do salão',
+    quickActions: [
+      {label:'Agenda de hoje',to:'/admin/beleza?tab=agenda',hint:'Confira os horários e encaixes'},
+      {label:'Serviços e preços',to:'/admin/beleza?tab=servicos',hint:'Edite preços por tamanho e duração'},
+      {label:'Recebimentos',to:'/admin/beleza?tab=caixa',hint:'Confira sinais, saldos e repasses'},
+    ],
+    dailyChecklist:['Conferir reservas e pagamentos de sinal.','Preparar materiais e agenda dos profissionais.','Concluir comandas e conciliar os recebimentos.'],
+    aiSuggestions:['Como organizar os atendimentos do dia?','Como divulgar horários disponíveis?','Como configurar pacotes de serviços sem perder margem?'],
+    mobileDock:[{label:'Hoje',to:'/admin',iconKey:'overview'},{label:'Agenda',to:'/admin/beleza?tab=agenda',iconKey:'schedule'},{label:'Clientes',to:'/admin/beleza?tab=clientes',iconKey:'clients'},{label:'Caixa',to:'/admin/beleza?tab=caixa',iconKey:'finance'}],
+  },
   creator: {
     dailyFocusTitle: 'Campanhas, links, parcerias e ofertas digitais',
     quickActions: [

@@ -1,0 +1,2 @@
+import path from 'node:path';import {fileURLToPath} from 'node:url';const root=path.dirname(fileURLToPath(import.meta.url));const mock=path.join(root,'mock.tsx');export default {root,plugins:[{name:'isolated-beauty-mocks',enforce:'pre',resolveId(source,importer){if(importer?.replace(/\\/g,'/').includes('/src/beauty/')&&['../contexts/AuthContext','../contexts/StoreContext','../lib/supabaseRest','../lib/config','../components/ui/TurnstileWidget'].includes(source))return mock}}],esbuild:{jsx:'automatic'},build:{outDir:path.join(root,'dist'),emptyOutDir:true}};
+

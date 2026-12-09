@@ -90,6 +90,7 @@ jobs:
       - run: npm run test:fitness
       - run: npm run test:fitness-pilot-db
       - run: npm run smoke
+      - run: npm run test:beauty
       - run: npm run test:critical
       - run: npm run test:integrations
       - run: npm run test:counter-sales

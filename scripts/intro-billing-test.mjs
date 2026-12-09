@@ -60,7 +60,9 @@ test('migration preserves negotiated values and blocks charges during the free p
     await db.exec(readFileSync('supabase/migrations/20261203121000_food_segment_billing_status.sql','utf8'));
     const pricing=await build({entryPoints:['src/segments/segmentPricing.ts'],bundle:true,platform:'node',format:'esm',write:false});
     const {PROPOSED_MONTHLY_CENTS_BY_SEGMENT}=await import(`data:text/javascript;base64,${Buffer.from(pricing.outputFiles[0].text).toString('base64')}`);
-    for(const [segment,cents] of Object.entries(PROPOSED_MONTHLY_CENTS_BY_SEGMENT)){
+    // The historical tariff predates Beauty. Its published tiers are tested by test:beauty.
+    const {beauty: _beauty, ...legacyTariffs}=PROPOSED_MONTHLY_CENTS_BY_SEGMENT;
+    for(const [segment,cents] of Object.entries(legacyTariffs)){
       const result=await db.query('select food_segment_billing_private.monthly_cents($1) cents',[[segment]]);
       assert.equal(result.rows[0].cents,cents,segment);
     }

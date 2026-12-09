@@ -58,7 +58,7 @@ Deno.serve(async (request) => {
     const hasCatalogSetup = body.businessOffering !== undefined || body.catalogCategories !== undefined;
     const offering = String(body.businessOffering || '').trim();
     const categories = body.catalogCategories;
-    if (hasCatalogSetup && (!['food','confectionery','retail','printing3d','rentals','services','florist','personal','fitness','nutrition','creator'].includes(segment) || offering.length < 2 || offering.length > 500 || !Array.isArray(categories) || categories.length < 1 || categories.length > 12 || categories.some(name=>typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 80))) throw new Error('Confira o ramo, o que será vendido e as categorias iniciais.');
+    if (hasCatalogSetup && (!['food','confectionery','retail','printing3d','rentals','services','florist','personal','fitness','nutrition','creator','beauty'].includes(segment) || offering.length < 2 || offering.length > 500 || !Array.isArray(categories) || categories.length < 1 || categories.length > 12 || categories.some(name=>typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 80))) throw new Error('Confira o ramo, o que será vendido e as categorias iniciais.');
     const email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '');
     const storeName = String(body.storeName || '').trim();
