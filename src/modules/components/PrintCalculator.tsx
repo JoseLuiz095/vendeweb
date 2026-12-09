@@ -105,7 +105,9 @@ export default function PrintCalculator({
   onStlEstimate,
   onSnapshotChange,
   onReset,
+  batchQuantity,
 }: {
+  batchQuantity?: number;
   applyLabel?: string;
   initialUnknown?: string[];
   items?: InventoryItem[];
@@ -162,7 +164,9 @@ export default function PrintCalculator({
     ),
   );
   const [reviewed, setReviewed] = useState(false);
-  const [units, setUnits] = useState(1);
+  const [localUnits, setUnits] = useState(1);
+  const units = batchQuantity ?? localUnits;
+  const validUnits = Number.isInteger(units) && units >= 1 && units <= 100000;
   const [rollPrice, setRollPrice] = useState('');
   const [rollGrams, setRollGrams] = useState('1000');
   const [inputError, setInputError] = useState('');
@@ -217,6 +221,7 @@ export default function PrintCalculator({
   );
 
   const change = (key: keyof PrintCosts, value: number, source = 'Informado por você') => {
+    if (key === 'grams' || key === 'hours') setImported(undefined);
     setCosts((c) => ({ ...c, [key]: value }));
     setKnown((k) => new Set(k).add(key));
     setSources((s) => ({ ...s, [key]: source }));
@@ -352,6 +357,15 @@ export default function PrintCalculator({
     setResetNotice('');
   };
 
+  const changeUnits = (next: number) => {
+    if (batchQuantity !== undefined) return;
+    setUnits(next);
+    setReviewed(false);
+    if (imported && Number.isInteger(next) && next >= 1 && next <= 100000) {
+      applyImport(imported.grams, imported.hours, next, imported.label);
+    }
+  };
+
   const finalCents = final === '' ? null : Math.round(Number(final) * 100);
   const validFinal =
     finalCents === null || (Number.isSafeInteger(finalCents) && finalCents >= 0 && finalCents <= 100_000_000);
@@ -372,12 +386,13 @@ export default function PrintCalculator({
     try {
       const profit = printProfit(costs, sale);
       const slices = costCompositionSlices(costs, sale);
-      const batch = calculateBatchMetrics(costs, sale, [1, 5, 10, 25]);
-      return { sale, profit, slices, batch };
+      const batch = calculateBatchMetrics(costs, sale, [...new Set([1, 5, 10, 25, ...(validUnits ? [units] : [])])].sort((a, b) => a - b));
+      const selectedBatch = batch.rows.find((row) => row.quantity === units);
+      return { sale, profit, slices, batch, selectedBatch };
     } catch {
       return null;
     }
-  }, [costs, final, finalCents, result.price, validFinal]);
+  }, [costs, final, finalCents, result.price, validFinal, units, validUnits]);
 
   const onSnapshotChangeRef = useRef(onSnapshotChange);
   onSnapshotChangeRef.current = onSnapshotChange;
@@ -387,7 +402,7 @@ export default function PrintCalculator({
         validChosen &&
         validFinal &&
         !missing.length &&
-        (!imported || (Number.isInteger(units) && units >= 1 && units <= 100000)),
+        validUnits,
     );
     onSnapshotChangeRef.current?.({
       costs,
@@ -507,6 +522,8 @@ export default function PrintCalculator({
                 aria-pressed={selectedPartnerId === p.id}
                 onClick={() => {
                   setSelectedPartnerId(p.id);
+                  setReviewed(false);
+                  setFinal('');
                   if (p.printer_watts > 0 || p.machine_cents_hour > 0) {
                     setCosts((c) => ({
                       ...c,
@@ -527,14 +544,7 @@ export default function PrintCalculator({
         <StlEstimatorPanel
           key={stlResetKey}
           units={units}
-          onUnitsChange={(nextUnits) => {
-            setUnits(nextUnits);
-            if (imported && Number.isInteger(nextUnits) && nextUnits > 0 && nextUnits <= 100000) {
-              applyImport(imported.grams, imported.hours, nextUnits, imported.label);
-            } else {
-              setReviewed(false);
-            }
-          }}
+          onUnitsChange={batchQuantity === undefined ? changeUnits : undefined}
           onApplyEstimate={(payload) => {
             const label =
               payload.method === 'slicer'
@@ -597,15 +607,7 @@ export default function PrintCalculator({
                   min="1"
                   max="100000"
                   value={units}
-                  onChange={(e) => {
-                    const n = Number(e.target.value);
-                    setUnits(n);
-                    if (imported && Number.isInteger(n) && n > 0 && n <= 100000) {
-                      applyImport(imported.grams, imported.hours, n, imported.label);
-                    } else {
-                      setReviewed(false);
-                    }
-                  }}
+                  onChange={(e) => changeUnits(Number(e.target.value))}
                 />
                 <small>Se a mesa imprime várias unidades iguais de uma vez, dividimos peso e tempo por peça.</small>
               </label>
@@ -1055,6 +1057,12 @@ export default function PrintCalculator({
         </div>
 
         <div className="p3-final-price-row">
+          {(showStlEstimator || allowImport || batchQuantity !== undefined) && <label>
+            <span>Quantidade de peças do lote</span>
+            <input type="number" min="1" max="100000" step="1" value={units || ''} readOnly={batchQuantity !== undefined}
+              onChange={(e) => changeUnits(Number(e.target.value))} />
+            <small>{batchQuantity !== undefined ? 'Quantidade definida no formulário de orçamento ou produção.' : imported ? 'Peso e tempo da mesa são rateados por esta quantidade.' : 'Peso, tempo e preços unitários são multiplicados para estimar o lote.'}</small>
+          </label>}
           <label>
             <span>
               <Coins size={14} aria-hidden="true" /> Preço final por unidade (R$)
@@ -1086,6 +1094,8 @@ export default function PrintCalculator({
           )}
         </div>
 
+        {!validUnits && <p role="alert" className="p3-error">Informe uma quantidade inteira entre 1 e 100.000 peças.</p>}
+
         {!validFinal && (
           <p role="alert" className="p3-error">
             Informe um preço final entre R$ 0 e R$ 1.000.000.
@@ -1116,6 +1126,18 @@ export default function PrintCalculator({
                 </strong>
               </article>
             </div>
+
+            {(showStlEstimator || allowImport || batchQuantity !== undefined) && validUnits && visualInsights.selectedBatch && (
+              <section aria-label="Total do lote" aria-live="polite">
+                <h4>Total do lote · {units.toLocaleString('pt-BR')} peça(s)</h4>
+                <div className="p3-calc-kpis">
+                  <article><span>Custo total</span><strong>{moduleMoney(visualInsights.selectedBatch.costTotalCents)}</strong></article>
+                  <article><span>Venda total</span><strong>{moduleMoney(visualInsights.selectedBatch.revenueTotalCents)}</strong></article>
+                  <article className={visualInsights.selectedBatch.profitTotalCents < 0 ? 'is-loss' : 'is-profit'}><span>Lucro total</span><strong>{moduleMoney(visualInsights.selectedBatch.profitTotalCents)}</strong></article>
+                  <article><span>Filamento e tempo totais</span><strong>{visualInsights.selectedBatch.gramsTotal.toLocaleString('pt-BR')} g · {formatDurationHuman(visualInsights.selectedBatch.hoursTotal)}</strong></article>
+                </div>
+              </section>
+            )}
 
             <div className="p3-composition-bar" aria-label="Distribuição visual do preço">
               <div className="p3-composition-track">
@@ -1172,7 +1194,7 @@ export default function PrintCalculator({
             )}
 
             <details className="p3-batch-details">
-              <summary>Composição detalhada, simulação de lote (1 a 25 un.) e ponto de equilíbrio</summary>
+              <summary>Composição detalhada, simulação de lote e ponto de equilíbrio</summary>
               <dl className="print-cost-breakdown">
                 {[
                   ['Filamento', result.price.filamentCents],
@@ -1204,7 +1226,7 @@ export default function PrintCalculator({
                   </thead>
                   <tbody>
                     {visualInsights.batch.rows.map((row) => (
-                      <tr key={row.quantity}>
+                      <tr key={row.quantity} aria-current={row.quantity === units ? 'true' : undefined}>
                         <td>{row.quantity}×</td>
                         <td>{row.gramsTotal.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} g</td>
                         <td>{formatDurationHuman(row.hoursTotal)}</td>
@@ -1281,13 +1303,14 @@ export default function PrintCalculator({
                 !result.price ||
                 !validChosen ||
                 !reviewed ||
-                (imported && (!Number.isInteger(units) || units < 1 || units > 100000)) ||
+                !validUnits ||
                 !validFinal
               }
               onClick={() =>
                 reviewed &&
                 validChosen &&
                 validFinal &&
+                validUnits &&
                 !missing.length &&
                 result.price &&
                 onApply(costs, final === '' ? result.price.suggestedCents : finalCents!, urgent)
