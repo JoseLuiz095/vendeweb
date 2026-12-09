@@ -1,10 +1,11 @@
 import { billingApi, type SegmentRenewalSelection } from '../../services/billingApi';
 import { useEffect, useState } from 'react';
 import { BUSINESS_SEGMENTS, type BusinessSegment } from '../../segments/businessSegments';
-import { PROPOSED_MONTHLY_CENTS_BY_SEGMENT, quoteSegmentMonthlyPrice } from '../../segments/segmentPricing';
+import { useSegmentPrices, segmentPrice } from '../../services/segmentPricingApi';
 import { currency } from '../../utils/format';
 
-export function SegmentPricingPreview({ storeId, currentSegment }: { storeId: string; currentSegment: BusinessSegment }) {
+export function SegmentPricingPreview({ storeId, currentSegment, planCode }: { storeId: string; currentSegment: BusinessSegment; planCode:string }) {
+  const {rows}=useSegmentPrices();
   const [selected, setSelected] = useState<BusinessSegment[]>([currentSegment]);
   const [contract, setContract] = useState<SegmentRenewalSelection | null>(null);
   const [feedback, setFeedback] = useState('');
@@ -39,7 +40,9 @@ export function SegmentPricingPreview({ storeId, currentSegment }: { storeId: st
     }
   }
 
-  const quote = quoteSegmentMonthlyPrice(selected);
+  const cents=(segment:BusinessSegment)=>Math.round(segmentPrice(rows,segment,planCode,0)*100);
+  const monthlyCents=selected.length && rows.length===11 && selected.every(s=>cents(s)>0)?Math.max(...selected.map(cents)):0;
+  const quote=monthlyCents?{monthlyCents,highestPricedSegments:selected.filter(s=>cents(s)===monthlyCents)}:null;
 
   return (
     <details className="admin-card plan-comparison-details">
@@ -59,7 +62,7 @@ export function SegmentPricingPreview({ storeId, currentSegment }: { storeId: st
                 setSelected(previous => checked ? [...previous, id] : previous.filter(segment => segment !== id));
               }}
             />
-            {' '}{label} · {currency.format(PROPOSED_MONTHLY_CENTS_BY_SEGMENT[id] / 100)}/mês
+            {' '}{label} · {(cents(id)>0?currency.format(cents(id) / 100):'Indisponível')}/mês
           </label></li>
         ))}</ul>
       </fieldset>
@@ -67,7 +70,7 @@ export function SegmentPricingPreview({ storeId, currentSegment }: { storeId: st
         {quote ? <>
           <strong>Mensalidade estimada {currency.format(quote.monthlyCents / 100)}</strong>
           {' · '}{BUSINESS_SEGMENTS.filter(segment => quote.highestPricedSegments.includes(segment.id)).map(segment => segment.label).join(', ')}
-        </> : 'Selecione pelo menos um ramo para calcular a mensalidade.'}
+        </> : 'Selecione pelo menos um ramo com preço disponível para calcular a mensalidade.'}
       </p>
       {contract ? <>
         <p>A troca vale na próxima renovação, depois da confirmação do pagamento.</p>
