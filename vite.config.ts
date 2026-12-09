@@ -21,6 +21,8 @@ export default defineConfig({
   worker: { format: 'es' },
   plugins: [react(), buildIdentity()],
   build: {
+    // Keep fingerprinted build output separate from public, mutable assets.
+    assetsDir: 'assets/build',
     // Keep the shell and the most stable third-party dependencies cacheable
     // across deploys. Route-level React.lazy() splitting still controls when
     // the heavier admin tools are downloaded.
