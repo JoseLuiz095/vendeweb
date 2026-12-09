@@ -33,6 +33,8 @@ import { buildPixPayloadWithAmount } from '../../utils/pix';
 import { sharePixQrImage } from '../../utils/pixShare';
 import { buildComeBackMessage, buildOrderStatusMessage, buildSalesRecoveryMessage, normalizeWhatsappPhone, openCustomerWhatsapp } from '../../utils/customerSales';
 import { downloadCsv } from '../../utils/exportCsv';
+import { WhatsAppOrderImportPanel, type WhatsAppOrderImportApplyPayload } from '../../components/admin/WhatsAppOrderImportPanel';
+import type { KnownCustomerRef } from '../../utils/whatsappOrderParser';
 
 const statusOptions: Array<{ value: OrderStatus; label: string }> = [
   { value: 'received', label: 'Recebido' },
@@ -194,6 +196,8 @@ export default function OrdersAdmin() {
   const [manualPixChargeNow, setManualPixChargeNow] = useState(false);
   const [manualPixCopied, setManualPixCopied] = useState(false);
   const [manualFormError, setManualFormError] = useState('');
+  const [manualWhatsappOpen, setManualWhatsappOpen] = useState(false);
+  const [manualMoreOptionsOpen, setManualMoreOptionsOpen] = useState(false);
   const [savedFilters, setSavedFilters] = useState<SavedOrderFilter[]>([]);
   const [saveFilterName, setSaveFilterName] = useState('');
   const [showSaveFilter, setShowSaveFilter] = useState(false);
@@ -211,6 +215,8 @@ export default function OrdersAdmin() {
     ++manualSession.current;
     manualAttempts.current.clear();
     setManualOrderOpen(false);
+    setManualWhatsappOpen(false);
+    setManualMoreOptionsOpen(false);
     setManualLocationId('');
     setStockLocations([]);
     setLocationBalances([]);
@@ -318,7 +324,21 @@ export default function OrdersAdmin() {
     return () => { cancelled = true; };
   }, [manualPixPreviewPayload]);
 
-  const openManualOrder = () => {
+  const knownWhatsappCustomers = useMemo<KnownCustomerRef[]>(() => {
+    const map = new Map<string, KnownCustomerRef>();
+    for (const order of orders) {
+      const digits = normalizeWhatsappPhone(order.customerPhone);
+      const name = order.customerName?.trim();
+      if (!name || name === 'Venda anônima' || name === 'Cliente balcão') continue;
+      const key = digits || name.toLocaleLowerCase('pt-BR');
+      if (!map.has(key)) {
+        map.set(key, { name, phone: order.customerPhone || undefined });
+      }
+    }
+    return [...map.values()];
+  }, [orders]);
+
+  const openManualOrder = (startWithWhatsapp = false) => {
     const session = ++manualSession.current;
     const storeId = settings.id;
     manualAttempts.current.clear();
@@ -335,13 +355,69 @@ export default function OrdersAdmin() {
       .finally(() => { if (session === manualSession.current) setManualLocationsLoading(false); });
 
     setManualOrder(newManualOrder());
-    setManualOrderMode('quick');
+    setManualOrderMode(startWithWhatsapp ? 'scheduled' : 'quick');
+    if (startWithWhatsapp) {
+      setManualOrder((current) => ({ ...current, customerName: '', source: 'whatsapp', status: 'received', received: false }));
+      setManualPixChargeNow(false);
+    } else {
+      setManualPixChargeNow(true);
+    }
     setManualItems([]);
     setManualProductId(manualProducts[0]?.id || '');
     setManualQuantityDraft(1);
-    setManualPixChargeNow(true);
     setManualFormError('');
+    setManualWhatsappOpen(startWithWhatsapp);
+    setManualMoreOptionsOpen(startWithWhatsapp);
     setManualOrderOpen(true);
+  };
+
+  const applyWhatsappOrder = (parsed: WhatsAppOrderImportApplyPayload) => {
+    const deliveryRequestedWithoutConfig = parsed.fulfillment === 'delivery' && !settings.deliveryEnabled;
+    const fulfillment: ManualOrderInput['fulfillment'] =
+      parsed.fulfillment === 'delivery' && settings.deliveryEnabled ? 'delivery' : 'pickup';
+
+    const consolidatedItems = new Map<string, ManualOrderItemInput>();
+    for (const item of parsed.matchedItems) {
+      if (!item.productId) continue;
+      const existing = consolidatedItems.get(item.productId);
+      if (existing) {
+        existing.quantity = Math.min(99, existing.quantity + item.quantity);
+      } else {
+        consolidatedItems.set(item.productId, {
+          productId: item.productId,
+          quantity: Math.max(1, Math.min(99, item.quantity)),
+          options: item.options,
+        });
+      }
+    }
+
+    const extraDeliveryNote = deliveryRequestedWithoutConfig
+      ? 'Cliente pediu entrega, mas o delivery está desativado nas configurações.'
+      : '';
+    const finalNotes = [parsed.compiledNotes, extraDeliveryNote].filter(Boolean).join('\n').slice(0, 500);
+
+    setManualOrderMode('scheduled');
+    setManualPixChargeNow(false);
+    setManualItems([...consolidatedItems.values()]);
+    setManualOrder((current) => ({
+      ...current,
+      customerName: parsed.customerName?.trim() || 'Cliente WhatsApp',
+      customerPhone: parsed.customerPhone || '',
+      fulfillment,
+      source: 'whatsapp',
+      paymentMethod: parsed.paymentMethod || current.paymentMethod || 'pix',
+      status: 'received',
+      received: false,
+      notes: finalNotes,
+    }));
+    setManualWhatsappOpen(false);
+    setManualMoreOptionsOpen(true);
+    setManualFormError(
+      deliveryRequestedWithoutConfig
+        ? 'O cliente pediu entrega, mas o delivery está desativado nesta loja. Selecionamos Retirada para você revisar.'
+        : '',
+    );
+    showToast('Dados do WhatsApp preenchidos! Confira e toque em Registrar pedido.', 'success');
   };
 
   const changeManualOrderMode = (mode: ManualOrderMode) => {
@@ -1002,7 +1078,7 @@ export default function OrdersAdmin() {
 
   return <>
     {['food','confectionery'].includes(getBusinessSegment(settings.visualTheme).id)&&<PartyPreparationPanel/>}
-    <div className="admin-page-title"><div><span className="eyebrow">OPERAÇÃO</span><h1>Pedidos</h1><InfoHint label="Sobre Pedidos">Comece pelos pagamentos a conferir, acompanhe as entregas e prepare os agendados.</InfoHint></div><button type="button" className="primary-button" onClick={openManualOrder} disabled={!manualProducts.length}><Plus size={17}/>Lançar pedido avulso</button></div>
+    <div className="admin-page-title"><div><span className="eyebrow">OPERAÇÃO</span><h1>Pedidos</h1><InfoHint label="Sobre Pedidos">Comece pelos pagamentos a conferir, acompanhe as entregas e prepare os agendados.</InfoHint></div><div className="wa-page-title-actions"><button type="button" className="secondary-button" onClick={() => openManualOrder(true)} disabled={!manualProducts.length}><MessageCircle size={17}/>Colar WhatsApp / Print</button><button type="button" className="primary-button" onClick={() => openManualOrder(false)} disabled={!manualProducts.length}><Plus size={17}/>Lançar pedido avulso</button></div></div>
 
     <nav className="orders-priority-nav" aria-label="Filtros de pedidos">
       <button type="button" aria-pressed={!queue} onClick={() => selectQueue(null)}><ShoppingBag size={22}/><span><strong>Todos os pedidos</strong><small>Ver todas as etapas</small></span></button>
@@ -1097,6 +1173,32 @@ export default function OrdersAdmin() {
         <h2 id="manual-order-title">Pedido avulso</h2>
          <InfoHint>Registre uma venda feita fora do site. Escolha o fluxo mais rápido para o atendimento.</InfoHint>
          <fieldset className="manual-order-fields" disabled={manualSaving}>
+         {manualWhatsappOpen ? (
+           <WhatsAppOrderImportPanel
+             products={manualProducts}
+             knownCustomers={knownWhatsappCustomers}
+             productLabel={getBusinessSegment(settings.visualTheme).productLabel.toLocaleLowerCase('pt-BR')}
+             deliverySupported={settings.deliveryEnabled}
+             onApply={applyWhatsappOrder}
+             onClose={() => setManualWhatsappOpen(false)}
+             compact
+           />
+         ) : (
+           <div className="wa-modal-import-trigger">
+             <div>
+               <strong>Veio pelo WhatsApp? Cole a mensagem ou um Print</strong>
+               <small>Preenche cliente, itens, entrega e pagamento automaticamente em segundos.</small>
+             </div>
+             <button
+               type="button"
+               className="secondary-button compact-button"
+               onClick={() => setManualWhatsappOpen(true)}
+             >
+               <MessageCircle size={15} />
+               Colar WhatsApp / Print
+             </button>
+           </div>
+         )}
          <div className="manual-order-mode-switch" role="tablist" aria-label="Tipo de lançamento">
            <button type="button" role="tab" aria-selected={manualOrderMode === 'quick'} className={manualOrderMode === 'quick' ? 'is-active' : ''} onClick={() => changeManualOrderMode('quick')}>Venda rápida <small>anônima</small></button>
            <button type="button" role="tab" aria-selected={manualOrderMode === 'scheduled'} className={manualOrderMode === 'scheduled' ? 'is-active' : ''} onClick={() => changeManualOrderMode('scheduled')}>Agendar pedido <small>cliente e data</small></button>
@@ -1108,7 +1210,7 @@ export default function OrdersAdmin() {
              <label>Cliente<input required value={manualOrder.customerName} onChange={(event) => setManualOrder((current) => ({ ...current, customerName: event.target.value }))} placeholder="Nome do cliente"/></label>
              <label>Como será recebido?<select value={manualOrder.fulfillment || 'pickup'} onChange={(event) => { const fulfillment = event.target.value as ManualOrderInput['fulfillment']; setManualOrder((current) => ({ ...current, fulfillment })); setManualFormError(''); }}><option value="pickup">Retirada</option><option value="delivery" disabled={!settings.deliveryEnabled}>Delivery{settings.deliveryEnabled ? '' : ' (desativado)'}</option></select><small>Delivery respeita o início configurado; retirada não.</small></label>
              <label>Agendar pedido <span className="optional-label">opcional</span><input type="datetime-local" min={localDateTimeInputValue(manualOrder.fulfillment === 'delivery' ? nextDeliveryWindow(settings.deliveryStartTime) : tomorrowStart())} value={manualOrder.scheduledFor || ''} onChange={(event) => { setManualFormError(''); setManualOrder((current) => ({ ...current, scheduledFor: event.target.value || undefined })); }}/><span className="manual-order-schedule-actions"><button type="button" className="text-button" onClick={scheduleManualRestock}>Amanhã{manualOrder.fulfillment === 'delivery' ? ` às ${settings.deliveryStartTime || '18:00'}` : ''}</button><small>Para encomendas sem estoque, disponível somente a partir de amanhã{manualOrder.fulfillment === 'delivery' && settings.deliveryStartTime ? ` e delivery após ${settings.deliveryStartTime}` : ''}.</small></span></label>
-             <details className="manual-order-more-options"><summary>Mais opções <small>telefone, origem e recebimento</small></summary><div className="form-grid manual-order-more-options__grid"><label>Telefone <span className="optional-label">opcional</span><input value={manualOrder.customerPhone || ''} onChange={(event) => setManualOrder((current) => ({ ...current, customerPhone: event.target.value }))} placeholder="(27) 99999-9999"/></label><label>Origem<select value={manualOrder.source} onChange={(event) => setManualOrder((current) => ({ ...current, source: event.target.value as ManualOrderSource }))}>{manualSourceOptions.map((source) => <option key={source.value} value={source.value}>{source.label}</option>)}</select></label><label>Status inicial<select value={manualOrder.status} onChange={(event) => { const status = event.target.value as OrderStatus; setManualOrder((current) => ({ ...current, status, received: status === 'cancelled' ? false : current.received })); }}>{statusOptions.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}</select></label><label>Recebimento<select value={manualOrder.received ? 'paid' : 'pending'} disabled={manualOrder.status === 'cancelled'} onChange={(event) => setManualOrder((current) => ({ ...current, received: event.target.value === 'paid' }))}><option value="pending">A receber do cliente</option><option value="paid">Recebido</option></select><small>Use “A receber” para confirmar depois no painel.</small></label></div></details>
+             <details className="manual-order-more-options" open={manualMoreOptionsOpen} onToggle={(event) => setManualMoreOptionsOpen(event.currentTarget.open)}><summary>Mais opções <small>telefone, origem e recebimento</small></summary><div className="form-grid manual-order-more-options__grid"><label>Telefone <span className="optional-label">opcional</span><input value={manualOrder.customerPhone || ''} onChange={(event) => setManualOrder((current) => ({ ...current, customerPhone: event.target.value }))} placeholder="(27) 99999-9999"/></label><label>Origem<select value={manualOrder.source} onChange={(event) => setManualOrder((current) => ({ ...current, source: event.target.value as ManualOrderSource }))}>{manualSourceOptions.map((source) => <option key={source.value} value={source.value}>{source.label}</option>)}</select></label><label>Status inicial<select value={manualOrder.status} onChange={(event) => { const status = event.target.value as OrderStatus; setManualOrder((current) => ({ ...current, status, received: status === 'cancelled' ? false : current.received })); }}>{statusOptions.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}</select></label><label>Recebimento<select value={manualOrder.received ? 'paid' : 'pending'} disabled={manualOrder.status === 'cancelled'} onChange={(event) => setManualOrder((current) => ({ ...current, received: event.target.value === 'paid' }))}><option value="pending">A receber do cliente</option><option value="paid">Recebido</option></select><small>Use “A receber” para confirmar depois no painel.</small></label></div></details>
            </>}
            <div className="manual-location-field"><div className="manual-location-field__heading"><label htmlFor="manual-stock-location">Estoque de saída</label><InfoHint label="Como funciona o estoque de saída">A venda usa somente o saldo disponível do ponto selecionado. Entregue ou retirado faz a baixa física; os demais status mantêm a reserva.</InfoHint></div><select id="manual-stock-location" required disabled={manualLocationsLoading} value={manualLocationId} onChange={(event) => { setManualLocationId(event.target.value); setManualFormError(''); }}><option value="">Selecione o ponto</option>{stockLocations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select></div>
            <label>Pagamento<select value={manualOrder.paymentMethod} onChange={(event) => { const paymentMethod = event.target.value as PaymentMethod; setManualOrder((current) => ({ ...current, paymentMethod })); if (paymentMethod !== 'pix') setManualPixChargeNow(false); else if (manualOrderMode === 'quick') setManualPixChargeNow(true); }}>{Object.entries(paymentLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
