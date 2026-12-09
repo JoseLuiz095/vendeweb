@@ -124,7 +124,7 @@ function JobForm({ job, data, run, busy, close }: { job?: PrintJob; data: Snapsh
     {source&&<p>Fonte: {source.filename} · mesa {source.plate}. Os totais importados correspondem ao lote inteiro. {source.filaments.map(f=>`${f.type} ${f.color}`).join(' / ')}</p>}
     <PrintPlanFields plan={plan} onChange={v=>{setPlan(v);setCalculator(undefined);setQuote(undefined);}} quantity={quantity} items={data.items}/>
     {data.workflowAvailable&&<button className="button" type="button" onClick={prepareCost}>Calcular com a previsão e custos dos insumos</button>}
-    {calculator&&<><p>Custos por peça, rateados a partir deste lote. Materiais sem associação ou custo conhecido exigem informar o custo antes de usar o resultado.</p><PrintCalculator key={calcKey} items={data.items} initialUnknown={unknownCosts} extended initialCosts={calculator} urgencyBps={0} onApply={(costs,price)=>{setQuote(costs);if(classification!=='private')setAgreed(price*quantity);}}/></>}
+    {calculator&&<><p>Custos por peça, rateados a partir deste lote. Materiais sem associação ou custo conhecido exigem informar o custo antes de usar o resultado.</p><PrintCalculator batchQuantity={quantity} key={calcKey} items={data.items} initialUnknown={unknownCosts} extended initialCosts={calculator} urgencyBps={0} onApply={(costs,price)=>{setQuote(costs);if(classification!=='private')setAgreed(price*quantity);}}/></>}
     {quote&&<p>Estimativa aplicada ao lote. {classification!=='private'&&agreed!==null&&`Preço acordado do lote: ${moduleMoney(agreed)}.`}</p>}
     <div className="module-actions"><button className="button button-primary" disabled={busy}>Salvar preparação</button><button className="button" type="button" onClick={close} disabled={busy}>Cancelar</button></div></form>;
 }

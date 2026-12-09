@@ -385,3 +385,20 @@ test('fulfillment modes, color suggestions, and duration helpers stay consistent
   assert.deepEqual(splitHoursAndMinutes(1.75), { wholeHours: 1, minutes: 45 });
   assert.equal(formatDurationHuman(1.75), '1h 45min');
 });
+
+
+test('totais do lote preservam o preço unitário e o rateio da mesa', () => {
+  const costs = { grams: 20, hours: 2, cents_per_gram: 12, watts: 200, energy_cents_kwh: 100, machine_cents_hour: 200, labor_cents: 500, finishing_cents: 100, margin_bps: 3000, payment_fee_bps: 500 };
+  const rows = calculateBatchMetrics(costs, 2000, [1, 3, 7]).rows;
+  for (const row of rows) {
+    assert.equal(row.revenueTotalCents, 2000 * row.quantity);
+    assert.equal(row.costTotalCents, rows[0].costTotalCents * row.quantity);
+    assert.equal(row.profitTotalCents, rows[0].profitTotalCents * row.quantity);
+    assert.equal(row.gramsTotal, 20 * row.quantity);
+    assert.equal(row.hoursTotal, 2 * row.quantity);
+  }
+  const plate = calculateBatchMetrics({...costs, grams: 60 / 3, hours: 6 / 3}, 2000, [3]).rows[0];
+  assert.equal(plate.gramsTotal, 60);
+  assert.equal(plate.hoursTotal, 6);
+  assert.equal(calculateBatchMetrics(costs, 0, [3]).rows[0].profitTotalCents, -rows[1].costTotalCents);
+});
