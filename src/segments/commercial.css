@@ -335,3 +335,105 @@
 
 .food-sales-page--segments .commercial-modules-v2 .commercial-eyebrow{color:#667D54}
 .food-sales-page--segments .commercial-modules-v2__heading>p,.commercial-modules-v2__grid p,.commercial-modules-v2__grid b{color:#657657}
+
+.food-sales-page--segments #planos {
+  scroll-margin-top: 105px;
+}
+
+.sales-pricing-filter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+  max-width: 760px;
+  margin: 0 auto 28px;
+  padding: 16px 20px;
+  border: 1px solid #dce3d2;
+  border-radius: 14px;
+  background: #fffdf8;
+}
+
+.sales-pricing-filter__field {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.sales-pricing-filter__icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #e9efdf;
+  color: #31513a;
+}
+
+.sales-pricing-filter label,
+.sales-pricing-filter__summary strong {
+  display: block;
+  color: #24412f;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.sales-pricing-filter select {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 5px;
+  padding: 7px 12px;
+  border: 1px solid #a4b39d;
+  border-radius: 8px;
+  background: #fff;
+  color: #24412f;
+  font: inherit;
+  font-size: 14px;
+}
+
+.sales-pricing-filter__summary {
+  padding-inline-start: 20px;
+  border-inline-start: 1px solid #dce3d2;
+}
+
+.sales-pricing-filter__summary span {
+  display: block;
+  margin-top: 4px;
+  color: #4d614f;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.commercial-hero-pricing-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 10px;
+  color: #23452e;
+  font-size: 13px;
+  font-weight: 700;
+  text-underline-offset: 4px;
+}
+
+.food-sales-page--segments :is(.commercial-hero-pricing-link, .sales-pricing-filter select):focus-visible {
+  outline: 3px solid #a94726;
+  outline-offset: 3px;
+}
+
+@media (max-width: 560px) {
+  .sales-pricing-filter { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px; }
+  .sales-pricing-filter__summary { padding: 12px 0 0; border: 0; border-top: 1px solid #dce3d2; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .commercial-hero-v2__copy { animation: landing-arrive 440ms ease-out both; }
+  .commercial-hero-v2__visual { animation: landing-arrive 540ms ease-out 90ms both; }
+  .sales-plans .sales-plan-price strong { animation: landing-arrive 230ms ease-out; }
+  .sales-plans .sales-plan-card { transition: border-color 180ms ease, box-shadow 180ms ease; }
+  .sales-plans .sales-plan-card:is(:hover, :focus-within) { box-shadow: 0 12px 28px #243e2c16; }
+}
+
+@keyframes landing-arrive {
+  from { opacity: .5; translate: 0 8px; }
+  to { opacity: 1; translate: 0 0; }
+}
