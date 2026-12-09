@@ -27,11 +27,27 @@ export function FitnessProfessionalWorkspace({store,kind,messages}:{store:string
  if(kind==='general'||available===false)return <>{messages}</>;
  if(contextError)return <p role="alert">{contextError}</p>;
  if(available===null)return <p role="status">Conferindo áreas de atendimento…</p>;
+ const upcoming=appointments.filter(a=>['scheduled','confirmed'].includes(a.status)&&Date.parse(a.starts_at)>=Date.now())
+  .sort((a,b)=>a.starts_at.localeCompare(b.starts_at));
+ const next=upcoming[0];
  const tabs=[{id:'routine',label:'Minha rotina',icon:Home},{id:'students',label:kind==='nutrition'?'Pacientes e avaliações':'Alunos e avaliações',icon:Users},{id:'agenda',label:'Minha agenda',icon:CalendarDays},{id:'content',label:kind==='nutrition'?'Planos alimentares':'Treinos e modelos',icon:kind==='nutrition'?Salad:Dumbbell},{id:'deliveries',label:kind==='nutrition'?'Planos para entregar':'Fichas para entregar',icon:ClipboardCheck},{id:'messages',label:'Mensagens',icon:MessageSquare}];
  return <section className="fitness-professional-workspace fitness-office fo-professional-layout"><nav className="fo-professional-nav fitness-area-nav" aria-label="Atendimento profissional">{tabs.map(({id,label,icon:Icon})=><button type="button" key={id} aria-pressed={area===id} onClick={()=>setArea(id as ProfessionalArea)}><Icon size={19} aria-hidden="true"/>{label}</button>)}</nav><div className="fo-professional-body">
+ {area==='routine'&&<section className="business-card">
+  <h2>{kind==='nutrition'?'Hoje na Nutrição':'Meu próximo atendimento'}</h2>
+  {loading?<p role="status">Consultando agenda…</p>:error?<p role="alert">Não foi possível consultar a agenda. <button type="button" onClick={()=>setRevision(v=>v+1)}>Tentar novamente</button></p>
+   :next?<p><strong>{next.service_name}</strong> · {new Date(next.starts_at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})} · {appointmentLabels[next.status]}</p>
+   :<p>Nenhum próximo atendimento atribuído ao seu perfil.</p>}
+  <div className="business-actions">
+   <button className="primary-button" type="button" onClick={()=>setArea('agenda')}>Ver minha agenda</button>
+   <button className="secondary-button" type="button" onClick={()=>setArea('deliveries')}>Ver fila de entregas</button>
+  </div>
+  <div className="fitness-journey-start">
+   <a href="#" onClick={e=>{e.preventDefault();setArea('content')}}><strong>{kind==='nutrition'?'Preparar plano alimentar':'Criar e atribuir treino'}</strong><span>Abra seus rascunhos e revise antes de entregar.</span></a>
+   <a href="#" onClick={e=>{e.preventDefault();setArea('students','assessment')}}><strong>Avaliações da pessoa</strong><span>Selecione uma pessoa que autorizou seu perfil.</span></a>
+  </div>
+ </section>}
  {area==='routine'&&<FitnessReviewQueue store={store}/>}
- {area==='routine'&&<section className="business-card"><h2>Atendimento individual</h2><p>Prepare o conteúdo e acompanhe apenas alunos que autorizaram seu perfil.</p><div className="fitness-journey-start">{kind==='training'&&<a href="#" onClick={e=>{e.preventDefault();setArea('deliveries')}}><strong>Fichas para entregar</strong><span>Preparar e disponibilizar os atendimentos atribuídos ao seu perfil.</span></a>}<a href="#" onClick={e=>{e.preventDefault();setArea('content')}}><strong>{kind==='nutrition'?'Preparar plano alimentar':'Criar e atribuir treino'}</strong><span>Rascunho, revisão e aprovação separados.</span></a><a href="#" onClick={e=>{e.preventDefault();setArea('students')}}><strong>Acompanhar aluno</strong><span>Consulte autorizações e resultados do atendimento.</span></a><a href="#" onClick={e=>{e.preventDefault();setArea('students','assessment')}}><strong>Avaliações da pessoa</strong><span>Selecione a pessoa autorizada e continue sua avaliação.</span></a></div></section>}
- <div hidden={area!=='deliveries'}>{kind==='training'?<FitnessProfessionalDeliveries store={store}/>:<FitnessJointTasks store={store} nutrition/>}</div>
+ <div hidden={area!=='deliveries'}>{kind==='training'?<FitnessProfessionalDeliveries store={store}/>:<FitnessJointTasks store={store} nutrition showEmpty={area==='deliveries'}/>}</div>
  <div hidden={area!=='content'}>{kind==='nutrition'?<FitnessNutrition store={store} editor/>:<FitnessWorkouts store={store} professional professionalPortal/>}</div>
  <div hidden={area!=='students'}><FitnessProfessionalFollowup store={store} kind={kind} syncNavigation/></div>
  <div hidden={area!=='messages'}>{messages}</div>

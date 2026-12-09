@@ -1,6 +1,5 @@
 import { ClipboardCheck, Dumbbell, Home, Salad, UserRound } from 'lucide-react';
 import { FitnessStudentWorkspace } from './FitnessStudentWorkspace';
-import { FitnessQuickSheetPreview } from '../../fitness/FitnessQuickSheetPreview';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
@@ -11,8 +10,6 @@ import { fitnessStudentAuthMethods, fitnessStudentMfaFactor, type FitnessStudent
 import { getFitnessStudentAuthClient } from '../../lib/fitnessStudentAuth';
 import { isFitnessStoreId } from '../../services/fitnessAccessApi';
 import { fitnessApi, type FitnessStudentAccess } from '../../services/fitnessApi';
-import { fitnessPartnerComboApi, type PublicQuickSheet } from '../../services/fitnessPartnerComboApi';
-import type { NutritionPlan } from '../../services/fitnessNutritionApi';
 import '../../platform/fitness.css';
 
 const messageOf = (error: unknown) => error instanceof Error ? error.message : 'Não foi possível concluir. Tente novamente.';
@@ -30,7 +27,6 @@ type StudentIdentity = { client_id: string; name: string };
 export default function FitnessStudentPortal() {
   const { storeId = '' } = useParams();
   const [searchParams] = useSearchParams();
-  const quickCode = (searchParams.get('ficha') || '').trim();
   const returnPath=searchParams.get('loja')||'';
   const storePath=/^\/(?!\/)[a-zA-Z0-9/_-]*$/.test(returnPath)?returnPath:undefined;
   const validStore = isFitnessStoreId(storeId);
@@ -62,24 +58,6 @@ export default function FitnessStudentPortal() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [publicSheet, setPublicSheet] = useState<PublicQuickSheet | null>(null);
-  const [wantLoginFromSheet, setWantLoginFromSheet] = useState(false);
-  const [preassignedNutrition, setPreassignedNutrition] = useState<NutritionPlan | null>(null);
-
-  useEffect(() => {
-    if (!validStore || !quickCode) {
-      setPublicSheet(null);
-      return;
-    }
-    let alive = true;
-    void fitnessPartnerComboApi.getPublicQuickSheet(storeId, quickCode).then((sheet) => {
-      if (alive) setPublicSheet(sheet);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [storeId, validStore, quickCode]);
-
   useEffect(() => {
     if (!auth) { setInitializing(false); setError('O acesso ao Supabase não está configurado neste ambiente.'); return; }
     let alive = true;
@@ -89,7 +67,6 @@ export default function FitnessStudentPortal() {
         setAuthorized(false);
         setStudent(null);
         setProfileRequired(false);
-        setPreassignedNutrition(null);
       }
     });
     void auth.auth.getSession().then(({ data: current, error: sessionError }) => {
@@ -122,20 +99,12 @@ export default function FitnessStudentPortal() {
 
   const applyClaim = useCallback(async (identity: StudentIdentity, token: string) => {
     const result = await fitnessApi.studentSession(storeId, identity.client_id, 'claim', token);
-    if (result.authorized) {
-      const claimed = await fitnessPartnerComboApi.claimPreassignment(storeId, token, quickCode);
-      if (claimed?.nutrition_plan) {
-        setPreassignedNutrition(claimed.nutrition_plan);
-      } else {
-        setPreassignedNutrition(null);
-      }
-    }
     setStudent(identity);
     setProfileRequired(false);
     setAuthorized(result.authorized);
     setBlockedReason(result.authorized ? '' : result.reason || 'SESSION_REVOKED');
     if (result.authorized) setNotice('Entrada autorizada para esta loja e esta sessão Fitness.');
-  }, [storeId, quickCode]);
+  }, [storeId]);
 
   useEffect(() => {
     if (!session || !validStore || !auth) return;
@@ -311,11 +280,10 @@ export default function FitnessStudentPortal() {
     <main className="auth-recovery-card">
       {!workspaceReady&&<span className="eyebrow">ÁREA DO ALUNO</span>}
       <h1 className={workspaceReady?'fitness-student-title':undefined}>Meu espaço Fitness</h1>
-      {!workspaceReady&&<p>Entre com sua conta para acessar esta loja. Cada loja possui suas próprias permissões.</p>}
+      {!workspaceReady&&<p>Entre com a conta vinculada ao seu cadastro nesta loja para ver suas fichas e acompanhamentos.</p>}
       {!validStore ? <div className="form-error" role="alert">O link da loja é inválido. Peça ao profissional o endereço correto.</div>
         : initializing ? <p role="status">Verificando a sessão Fitness…</p>
         : !auth ? <div className="form-error" role="alert">O acesso ao Supabase não está configurado neste ambiente.</div>
-        : !session && publicSheet && !wantLoginFromSheet ? <FitnessQuickSheetPreview storeId={storeId} sheet={publicSheet} onWantLogin={() => setWantLoginFromSheet(true)} />
         : !session ? <>
           {methodsError?<div role="alert" className="form-error"><p>{methodsError}</p><button type="button" className="secondary-button" onClick={()=>setMethodsRetry(value=>value+1)}>Tentar novamente</button></div>:!methods?<p role="status">Consultando formas de entrada…</p>:<>
           {methods.email&&methods.phone&&<div className="business-actions" aria-label="Forma de entrada"><button type="button" className="secondary-button" aria-pressed={loginMethod==='email'} onClick={()=>{setLoginMethod('email');setCodeSent(false);setCaptcha('');setCaptchaReset(value=>value+1);}}>E-mail e senha</button><button type="button" className="secondary-button" aria-pressed={loginMethod==='phone'} onClick={()=>{setLoginMethod('phone');setCaptcha('');setCaptchaReset(value=>value+1);}}>Telefone por SMS</button></div>}
@@ -359,7 +327,7 @@ export default function FitnessStudentPortal() {
           <button className="primary-button full-button" disabled={busy || name.trim().length < 2}>{busy ? 'Salvando…' : 'Continuar'}</button>
         </form>
         : authorized && student ? <>
-          <FitnessStudentWorkspace storePath={storePath} key={`${storeId}:${session.user.id}`} store={storeId} token={session.access_token} userId={session.user.id} clientId={student.client_id} name={student.name} identity={identityEmail||identityPhone.replace(/\d(?=\d{4})/g,'•')} offer={searchParams.get('oferta')} onSignOut={()=>void signOutLocal(true)} busy={busy} preassignedNutrition={preassignedNutrition}/>
+          <FitnessStudentWorkspace storePath={storePath} key={`${storeId}:${session.user.id}`} store={storeId} token={session.access_token} userId={session.user.id} clientId={student.client_id} name={student.name} identity={identityEmail||identityPhone.replace(/\d(?=\d{4})/g,'•')} offer={searchParams.get('oferta')} onSignOut={()=>void signOutLocal(true)} busy={busy}/>
         </> : student ? <>
           <p role="alert">{blockedReason === 'SESSION_LIMIT'
             ? 'Sua conta já está em uso em outra sessão nesta loja. Se tiver acesso ao aparelho anterior, abra Perfil e segurança e toque em Sair do Fitness. Depois volte aqui e toque em Verificar liberação. Se não tiver acesso ao aparelho, procure o responsável pela loja para confirmar sua identidade e liberar a troca.'

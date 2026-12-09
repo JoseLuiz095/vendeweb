@@ -118,3 +118,10 @@ test('Fitness free access: SMS legado só aparece quando habilitado',async({page
   await expect(page.getByRole('textbox',{name:'Seu nome',exact:true})).toBeVisible();
   expect(calls.find(c=>c.path==='/auth/v1/otp')?.body.phone).toBe('+5527999991234');
 });
+
+test('convite antigo abre login sem consultar fichas privadas',async({page})=>{
+ const calls=await mockFreeAccess(page);
+ await page.goto(`/fitness/${store}/treinos?ficha=convite-antigo`);
+ await expect(page.getByRole('textbox',{name:'E-mail',exact:true})).toBeVisible();
+ expect(calls.some(call=>call.path.endsWith('/food_fitness_public_quick_sheet_v1'))).toBe(false);
+});

@@ -437,6 +437,33 @@ try {
   await testGuidedSales({db,rpc,session,store,other,owner,nutritionist,student,student2,manager});
   await testJointDelivery({db,rpc,session,store,other,owner,nutritionist,student,student2,manager});
   await testPartnerCombosAndIntake({db,rpc,session,store,other,owner,nutritionist,student,student2,stranger});
+  await db.exec('reset role');
+  await db.exec(readFileSync('supabase/migrations/20261209172213_food_fitness_pilot_authorized_delivery.sql','utf8'));
+  for (const signature of [
+    'public.food_fitness_public_quick_sheet_v1(uuid,text)',
+    'public.food_fitness_claim_preassignment_v1(uuid,text)',
+    'public.food_fitness_quick_assign_workout_v1(uuid,uuid,uuid,text,text,text,jsonb)',
+  ]) {
+    assert.equal((await one("select has_function_privilege('anon',$1,'execute') allowed",[signature])).allowed,false);
+    assert.equal((await one("select has_function_privilege('authenticated',$1,'execute') allowed",[signature])).allowed,false);
+  }
+
+  const returningStudent=randomUUID(), existingClient=randomUUID(), otherClient=randomUUID();
+  await db.query("insert into auth.users(id,email,email_confirmed_at) values($1,'novo-piloto@example.invalid',now())",[returningStudent]);
+  await db.query(`insert into public.food_business_clients(id,store_id,name,email)
+    values($1,$2,'Cadastro do piloto','NOVO-PILOTO@example.invalid'),
+      ($3,$4,'Cadastro na outra loja','novo-piloto@example.invalid')`,[existingClient,store,otherClient,other]);
+  await session(returningStudent);
+  assert.equal((await rpc('food_fitness_register_student',[store,'Nome confirmado',''])).client_id,existingClient);
+  assert.equal((await rpc('food_fitness_register_student',[store,'Nome confirmado',''])).client_id,existingClient);
+  await db.exec('reset role');
+  assert.equal((await one('select count(*)::int n from public.food_fitness_professional_authorizations where student_user_id=$1',[returningStudent])).n,0);
+  await session(stranger);
+  await assert.rejects(()=>rpc('food_fitness_quick_nutrition_action_v1',[store,existingClient,'request_partner']),{code:'42501'});
+  await session(owner,'authenticated','aal2');
+  await assert.rejects(()=>rpc('food_fitness_quick_nutrition_action_v1',[store,existingClient,'deliver_template']),{code:'42501'});
+  await assert.rejects(()=>rpc('food_fitness_quick_nutrition_action_v1',[store,otherClient,'request_partner']),{code:'22023'});
+  assert.equal((await rpc('food_fitness_quick_nutrition_action_v1',[store,existingClient,'request_partner'])).nutrition_status,'requested');
   console.log('OK Fitness: sessão por aluno/loja, MFA de Admin e isolamento entre alunos e lojas.');
 } finally {
   await db.close();

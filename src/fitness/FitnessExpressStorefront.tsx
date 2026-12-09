@@ -116,8 +116,6 @@ export function FitnessExpressStorefront({
       const response = await fitnessPartnerComboApi.createExpressOrder({
         store: storeId,
         offerId: selectedOffer.id,
-        offerName: selectedOffer.name,
-        priceCents: selectedOffer.price_cents,
         studentName: studentName.trim(),
         studentPhone: studentPhone.trim(),
         goalTag,
@@ -149,7 +147,7 @@ export function FitnessExpressStorefront({
             <span className="fitness-commerce-eyebrow">PEDIDO RÁPIDO NO CELULAR</span>
             <h2>Escolha e peça sem precisar criar senha antes</h2>
             <p>
-              Toque na opção desejada, informe apenas seu nome e WhatsApp e já veja o Pix na hora.
+              Escolha um acompanhamento e informe seu nome e WhatsApp para ver as opções de pagamento.
             </p>
           </header>
 
@@ -159,6 +157,7 @@ export function FitnessExpressStorefront({
                 <Check size={18} aria-hidden="true" style={{ verticalAlign: 'text-bottom', marginRight: 6 }} />
                 Pedido registrado: {orderResult.data.offer_name} ({formatMoneyCents(orderResult.data.total_cents)})
               </strong>
+              <p>Pagamento a conferir pela loja. A entrega tem uma etapa própria.</p>
               {orderResult.qrDataUrl && (
                 <img className="fo-quick-qr" src={orderResult.qrDataUrl} alt="QR Code Pix para pagamento" />
               )}
@@ -185,7 +184,7 @@ export function FitnessExpressStorefront({
                   className="fo-whatsapp-button"
                   href={buildWhatsAppShareUrl(
                     whatsapp,
-                    `Olá, ${storeName}! Acabei de pedir *${orderResult.data.offer_name}* (${formatMoneyCents(orderResult.data.total_cents)}). Meu nome é ${studentName.trim()}.`,
+                    `Olá, ${storeName}! Acabei de pedir *${orderResult.data.offer_name}* (${formatMoneyCents(orderResult.data.total_cents)}). Meu nome é ${studentName.trim()}. Pedido: ${orderResult.data.order_id}.`,
                   )}
                   target="_blank"
                   rel="noopener noreferrer"

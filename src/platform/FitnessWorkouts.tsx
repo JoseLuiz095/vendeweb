@@ -112,6 +112,7 @@ export function FitnessWorkouts({store,professional,professionalPortal=false,con
   };
   if(editing) return <section className="business-card fitness-workouts" aria-label="Editor de ficha">
     {error && <div className="business-message business-message--error" role="alert">{error.includes('Campos não permitidos no exercício') ? 'O servidor desta loja ainda não aceita os detalhes da ficha. Nenhum dado foi salvo; mantenha a ficha aberta enquanto a compatibilidade é corrigida.' : error}</div>}
+    {contextClient&&<p className="business-muted">Esta ficha está sendo preparada para o aluno selecionado. A atribuição ocorre após a revisão e a autorização.</p>}
     <FitnessWorkoutEditor key={editing.id || 'new'} workout={editing} busy={busy} onSave={saveEdit} onCancel={()=>setEditing(null)}/>
   </section>;
 

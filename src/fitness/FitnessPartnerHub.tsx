@@ -408,23 +408,25 @@ export function FitnessPartnerHub({ store, commercial, onOpenQuickSale }: Props)
                   )}
                 </div>
 
+                <p className="fo-muted">O registro de entrega acompanha o pedido. Para disponibilizar o conteúdo ao aluno, use a ficha do profissional responsável.</p>
                 <div className="fo-actions">
                   {isOwnerStore && order.payment_state === 'pending' && (
                     <button
                       type="button"
                       className="primary-button"
                       disabled={busy}
-                      onClick={() =>
+                      onClick={() => {
+                        if (!window.confirm('Você conferiu o recebimento deste pedido?')) return;
                         void runComboAction(
                           () =>
                             fitnessPartnerComboApi.updateComboOrderState(store, order.id, {
                               payment_state: 'paid',
                             }),
-                          'Pagamento confirmado!',
-                        )
-                      }
+                          'Recebimento registrado neste pedido.',
+                        );
+                      }}
                     >
-                      <Check size={16} aria-hidden="true" /> Confirmar pagamento
+                      <Check size={16} aria-hidden="true" /> Conferir e registrar recebimento
                     </button>
                   )}
 
@@ -435,12 +437,12 @@ export function FitnessPartnerHub({ store, commercial, onOpenQuickSale }: Props)
                       disabled={busy}
                       onClick={() =>
                         void runComboAction(
-                          () => fitnessPartnerComboApi.deliverComboPart(store, order.id, 'training'),
+                          () => fitnessPartnerComboApi.deliverComboPart(order.id, 'training'),
                           'Etapa de treino marcada como entregue!',
                         )
                       }
                     >
-                      Marcar treino entregue
+                      Registrar treino já entregue
                     </button>
                   )}
 
@@ -451,12 +453,12 @@ export function FitnessPartnerHub({ store, commercial, onOpenQuickSale }: Props)
                       disabled={busy}
                       onClick={() =>
                         void runComboAction(
-                          () => fitnessPartnerComboApi.deliverComboPart(store, order.id, 'nutrition'),
+                          () => fitnessPartnerComboApi.deliverComboPart(order.id, 'nutrition'),
                           'Etapa de nutrição marcada como entregue!',
                         )
                       }
                     >
-                      Marcar dieta entregue
+                      Registrar ficha nutricional já entregue
                     </button>
                   )}
 
