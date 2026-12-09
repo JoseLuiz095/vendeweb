@@ -13,9 +13,19 @@ export function segmentPrice(rows:SegmentPrice[],segment:BusinessSegment|undefin
  const cents=code==='ESSENTIAL'?row?.essential_cents:code==='STARTER'?row?.starter_cents:code==='PROFESSIONAL'?row?.professional_cents:undefined;
  return cents==null?fallback:cents/100;
 }
-export function useSegmentPrices(){
- const [rows,setRows]=useState<SegmentPrice[]>([]);
- const [error,setError]=useState('');
- useEffect(()=>{let active=true;listSegmentPrices().then(r=>{if(active)setRows(r)}).catch(()=>{if(active)setError('Tabela por ramo indisponível. Consulte os valores atuais.')});return()=>{active=false}},[]);
- return {rows,error,setRows};
+export function useSegmentPrices() {
+  const [rows, setRows] = useState<SegmentPrice[]>([]);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    listSegmentPrices()
+      .then(result => { if (active) setRows(result); })
+      .catch(() => { if (active) setError('Tabela por ramo indisponível. Consulte os valores atuais.'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  return { rows, error, loading, setRows };
 }
