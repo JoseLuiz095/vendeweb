@@ -16,7 +16,7 @@ const playbooksUrl = moduleUrl(compile('src/segments/segmentPlaybooks.ts'));
 const { BUSINESS_SEGMENTS } = await import(segmentUrl);
 const { SEGMENT_PLAYBOOKS, getSegmentPlaybook } = await import(playbooksUrl);
 
-assert.equal(BUSINESS_SEGMENTS.length, 11);
+assert.equal(BUSINESS_SEGMENTS.length, 12);
 
 for (const segment of BUSINESS_SEGMENTS) {
   const playbook = getSegmentPlaybook(segment.id);
@@ -37,4 +37,4 @@ for (const segment of BUSINESS_SEGMENTS) {
   }
 }
 
-console.log('OK phase3-operations: todos os 11 ramos possuem playbook operacional, sugestões de IA e atalhos mobile válidos.');
+console.log('OK phase3-operations: todos os 12 ramos possuem playbook operacional, sugestões de IA e atalhos mobile válidos.');
