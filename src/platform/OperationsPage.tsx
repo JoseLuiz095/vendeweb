@@ -27,7 +27,7 @@ const localDate=(value:unknown)=>{if(!value)return '';const date=new Date(String
 export default function OperationsPage() {
   const {settings}=useStore();
   const [marketingSource,setMarketingSource]=useState<MarketingSource|null>(null),[marketingBusy,setMarketingBusy]=useState('');
-  const [searchParams]=useSearchParams();
+  const [searchParams,setSearchParams]=useSearchParams();
   const navigate=useNavigate();
   const requestedEdit=searchParams.get('edit');
   const returnPath=localReturnPath(searchParams.get('returnTo'),['/admin/fitness/pessoas'],['person','busca','pagina']);
@@ -61,7 +61,7 @@ export default function OperationsPage() {
   const ownerTraining=profile?.id==='fitness'&&membership?.role==='owner'&&moduleIsActive(state,'training');
   const optionalRegistration=ownerTraining&&profileUser===user?.id&&profileKind==='training'&&profileCouncil==='CREF';
   const serviceKind=values.kind||'general';
-  const clientLabel=['personal','fitness'].includes(profile?.id||'')?'Alunos':'Clientes';
+  const clientLabel=['personal','fitness'].includes(profile?.id||'')?'Alunos':profile?.id==='nutrition'?'Pacientes':'Clientes';
   const fitnessClients=profile?.id==='fitness'&&tab==='clients';
   const labels:Record<Tab,string>={clients:clientLabel,services:'Serviços e pacotes',appointments:'Agenda',followups:'Acompanhamentos',campaigns:'Campanhas',links:'Links comerciais'};
   const permitted=(Object.keys(tabModules) as Tab[]).filter(key=>moduleIsActive(state,tabModules[key]));
@@ -89,18 +89,21 @@ export default function OperationsPage() {
   },[store,permissionKey]);
   useEffect(()=>{
     let active=true;setLists(emptyLists());setFailedLists([]);setError('');setNotice('');setValues({});setEditing('');setQuery('');
-    const permittedTabs=permissionKey.split(',').filter(Boolean) as Tab[];
-    const first=requestedTab&&permittedTabs.includes(requestedTab)?requestedTab:permittedTabs[0];if(first)setTab(first);
-    if(!first||!store){setLoading(false);return;}
+    if(!permissionKey||!store){setLoading(false);return;}
     setLoading(true);void load().then(next=>{if(active){setLists(next.lists);setFailedLists(next.failed);}}).catch(e=>{if(active)setError((e as Error).message);}).finally(()=>{if(active)setLoading(false);});
     return()=>{active=false;};
-  },[load,store,permissionKey,requestedTab]);
+  },[load,store,permissionKey]);
+  useEffect(()=>{
+    const permittedTabs=permissionKey.split(',').filter(Boolean) as Tab[];
+    const first=requestedTab&&permittedTabs.includes(requestedTab)?requestedTab:permittedTabs[0];
+    if(first){setTab(first);setValues({});setEditing('');setProviderUser('');setClientFormOpen(false);setCampaignDetail(undefined);setQuery('');setNotice('');}
+  },[permissionKey,requestedTab]);
   const choices=(key:Tab)=>lists[key].filter(item=>item.active!==false).map(item=>({id:item.id,name:String(item.name||item.title||item.label||item.id)}));
   const fields:Record<Tab,Field[]>={
     clients:[{key:'name',label:'Nome',required:true},{key:'email',label:'E-mail',type:'email'},{key:'phone',label:'Telefone'}],
     services:[{key:'name',label:'Nome do serviço ou pacote',required:true},{key:'description',label:'Descrição comercial'},{key:'price_cents',label:'Valor (R$)',type:'number',required:true},{key:'duration_minutes',label:'Duração da sessão (minutos)',type:'number',required:true},{key:'kind',label:'Tipo',options:[{id:'general',name:'Serviço geral'},...(moduleIsActive(state,'training')?[{id:'training',name:'Treinamento'}]:[]),...(moduleIsActive(state,'nutrition')?[{id:'nutrition',name:'Atendimento nutricional administrativo'}]:[])]}],
-    appointments:[{key:'client_id',label:profile?.id==='personal'?'Aluno':'Cliente',required:true,options:choices('clients')},{key:'service_id',label:'Serviço',required:true,options:choices('services')},{key:'starts_at',label:'Início',type:'datetime-local',required:true},{key:'ends_at',label:'Término',type:'datetime-local',required:true},{key:'status',label:'Situação',options:[{id:'scheduled',name:'Agendado'},{id:'confirmed',name:'Confirmado'}]}],
-    followups:[{key:'client_id',label:profile?.id==='personal'?'Aluno':'Cliente',required:true,options:choices('clients')},{key:'title',label:'Tarefa administrativa',required:true},{key:'type',label:'Tipo de acompanhamento',options:[{id:'administrative',name:'Administrativo'},...(moduleIsActive(state,'training')?[{id:'training',name:'Acompanhamento de treino'}]:[]),...(moduleIsActive(state,'nutrition')?[{id:'nutrition',name:'Retorno administrativo'}]:[])]},{key:'due_at',label:'Prazo',type:'datetime-local',required:true}],
+    appointments:[{key:'client_id',label:profile?.id==='personal'||profile?.id==='fitness'?'Aluno':profile?.id==='nutrition'?'Paciente':'Cliente',required:true,options:choices('clients')},{key:'service_id',label:'Serviço',required:true,options:choices('services')},{key:'starts_at',label:'Início',type:'datetime-local',required:true},{key:'ends_at',label:'Término',type:'datetime-local',required:true},{key:'status',label:'Situação',options:[{id:'scheduled',name:'Agendado'},{id:'confirmed',name:'Confirmado'}]}],
+    followups:[{key:'client_id',label:profile?.id==='personal'||profile?.id==='fitness'?'Aluno':profile?.id==='nutrition'?'Paciente':'Cliente',required:true,options:choices('clients')},{key:'title',label:'Tarefa administrativa',required:true},{key:'type',label:'Tipo de acompanhamento',options:[{id:'administrative',name:'Administrativo'},...(moduleIsActive(state,'training')?[{id:'training',name:'Acompanhamento de treino'}]:[]),...(moduleIsActive(state,'nutrition')?[{id:'nutrition',name:'Retorno administrativo'}]:[])]},{key:'due_at',label:'Prazo',type:'datetime-local',required:true}],
     campaigns:[{key:'title',label:'Nome da campanha',required:true},{key:'starts_at',label:'Início da campanha',type:'datetime-local',required:true},{key:'ends_at',label:'Prazo final',type:'datetime-local',required:true},{key:'status',label:'Situação',options:[{id:'draft',name:'Rascunho'},{id:'active',name:'Em andamento'},{id:'completed',name:'Concluída'},{id:'cancelled',name:'Cancelada'}]}],
     links:[{key:'label',label:'Título do link',required:true},{key:'url',label:'Endereço HTTPS',type:'url',required:true},{key:'campaign_id',label:'Campanha (opcional)',options:choices('campaigns')}],
   };
@@ -112,7 +115,7 @@ export default function OperationsPage() {
     return `${JSON.stringify(item)} ${recordStatus(item)}`.toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR'));
   }),[lists,tab,query,fitnessClients,clientFilter]);
   const reset=()=>{setValues({});setEditing('');setProviderUser('');};
-  const changeTab=(next:Tab)=>{setTab(next);reset();setClientFormOpen(false);setCampaignDetail(undefined);setQuery('');setNotice('');};
+  const changeTab=(next:Tab)=>{setTab(next);reset();setClientFormOpen(false);setCampaignDetail(undefined);setQuery('');setNotice('');setSearchParams(current=>{const params=new URLSearchParams(current);params.set('tab',next);params.delete('edit');params.delete('returnTo');return params;},{replace:true});};
   const showClientForm=()=>{setClientFormOpen(true);requestAnimationFrame(()=>{document.querySelector<HTMLElement>('#business-record-form input, #business-record-form select, #business-record-form textarea')?.focus();});};
   const submit=async(event:FormEvent)=>{
     event.preventDefault();if(busy)return;const returnAfterSave=tab==='clients'&&editing===requestedEdit?returnPath:undefined;setBusy(true);setError('');setNotice('');

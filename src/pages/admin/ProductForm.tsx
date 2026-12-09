@@ -411,7 +411,7 @@ export default function ProductForm() {
     )}
     <form id="product-form" className="admin-form-layout" onSubmit={submit} onInvalid={(event) => { const section = (event.target as HTMLElement).closest('details'); if (section) section.open = true; }}>
       <section className="admin-card form-section">
-        <div className="admin-card__header"><div><span className="eyebrow">INFORMAÇÕES</span><h2>Dados principais</h2></div></div>
+        <div className="admin-card__header"><div><span className="eyebrow">INFORMAÇÕES</span><h2>Dados principais</h2><p>Comece pelo nome, categoria e preço. Os detalhes opcionais ficam abaixo.</p></div></div>
         <div className="form-grid">
           <label className="full">Nome do produto<input required value={product.name} onChange={(event) => update('name', event.target.value)} placeholder={`Ex.: ${businessProfile.examples[0]}`}/></label>
           <label>Categoria<select required value={product.categoryId} onChange={(event) => update('categoryId', event.target.value)}><option value="">Selecione</option>{activeCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
@@ -420,8 +420,8 @@ export default function ProductForm() {
           {businessProfile.id === 'printing3d' ? (
             <div className="full p3-product-form-fulfillment">
               <fieldset className="p3-fulfillment-picker">
-                <legend>Regra de negócio: Estoque vs. Sob encomenda</legend>
-                <div className="p3-fulfillment-cards" role="radiogroup" aria-label="Regra de negócio da peça">
+                <legend>Como esta peça será vendida?</legend>
+                <div className="p3-fulfillment-cards" role="radiogroup" aria-label="Forma de venda da peça">
                   {FULFILLMENT_MODE_OPTIONS.map((modeOpt) => {
                     const currentMode = resolveFulfillmentMode(product);
                     return (
