@@ -1,3 +1,5 @@
+import { BUSINESS_SEGMENTS, type BusinessSegment } from '../../segments/businessSegments';
+import { useSegmentPrices, segmentPrice } from '../../services/segmentPricingApi';
 import { ArrowRight, Check, MessageCircle, ShieldCheck, Store, Utensils as UtensilsIcon } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { ProtectedContactButton } from '../../components/ProtectedContactButton';
@@ -111,6 +113,8 @@ const getPlanContent = (plan: LandingPlan, trialDays: number): PlanMarketingCont
 };
 
 export default function Landing() {
+  const {rows:segmentPrices}=useSegmentPrices();
+  const [priceSegment,setPriceSegment]=useState<BusinessSegment>('food');
   const [data, setData] = useState<PublicLanding | null>(null);
   const [deepDemoOpen, setDeepDemoOpen] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -155,7 +159,7 @@ export default function Landing() {
 
       <section id="lojas" className="sales-stores sales-stores-v43"><div className="sales-shell"><div className="sales-section-heading split"><div><span>NEGÓCIOS PUBLICADOS</span><h2>Cada loja, uma história. Cada marca, seu espaço.</h2></div><Store size={28} /></div>{view.stores.length ? <div className="sales-store-grid">{view.stores.map((store) => <a key={store.id} className="sales-store-card" href={`/${encodeURIComponent(store.slug)}`}><div className="sales-store-cover" style={store.coverUrl ? { backgroundImage: `url(${store.coverUrl})` } : undefined}></div><div className="sales-store-content"><img src={store.logoUrl || '/assets/marketing/app-splash-v2.png?v=20261015'} alt="" loading="lazy" decoding="async" /><div><h3>{store.name}</h3><p>{store.description}</p><span>{[store.city, store.state].filter(Boolean).join(' · ') || 'Atendimento online'}</span></div></div><div className="sales-store-footer"><span>{store.deliveryEnabled ? 'Delivery' : ''}{store.deliveryEnabled && store.pickupEnabled ? ' + ' : ''}{store.pickupEnabled ? 'Retirada' : ''}</span><strong>Conhecer a loja <ArrowRight size={15} /></strong></div></a>)}</div> : <div className="sales-empty-stores"><Store size={30} /><h3>As lojas publicadas aparecerão aqui automaticamente.</h3></div>}</div></section>
 
-      <section id="planos" className="sales-plans sales-plans-v43"><div className="sales-shell"><div className="sales-section-heading center"><span>PLANOS</span><h2>Escolha a base que combina com o seu momento.</h2><p>Experimente o Profissional por {trialDays} dias antes de decidir como continuar.</p></div><div className="sales-plan-grid">{view.plans.filter((plan) => !['DEMO', 'BUSINESS'].includes(plan.code.trim().toUpperCase())).map((plan) => {
+      <section id="planos" className="sales-plans sales-plans-v43"><div className="sales-shell"><div className="sales-section-heading center"><span>PLANOS</span><h2>Escolha a base que combina com o seu momento.</h2><p>Experimente o Profissional por {trialDays} dias antes de decidir como continuar.</p></div><label>Ramo de atuação <select value={priceSegment} onChange={e=>setPriceSegment(e.target.value as BusinessSegment)}>{BUSINESS_SEGMENTS.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select></label><div className="sales-plan-grid">{view.plans.filter((plan) => !['DEMO', 'BUSINESS'].includes(plan.code.trim().toUpperCase())).map((plan) => {
         const recommended = plan.code === 'STARTER';
         const content = getPlanContent(plan, trialDays);
         return <article key={plan.id} className={`sales-plan-card ${recommended ? 'recommended' : ''}`}>
@@ -163,7 +167,7 @@ export default function Landing() {
           <div className="sales-plan-header-v59">
             <small>{content.eyebrow}</small>
             <h3>{plan.name}</h3>
-            <div className="sales-plan-price"><strong>{currency.format(plan.monthlyPrice)}</strong><span>/mês</span></div>
+            <div className="sales-plan-price"><strong>{currency.format(segmentPrice(segmentPrices,priceSegment,plan.code,plan.monthlyPrice))}</strong><span>/mês</span></div>
             <p className="sales-plan-description-v59">{content.description}</p>
             <div className="sales-plan-fit-v59"><strong>Indicado para</strong><span>{content.idealFor}</span></div>
           </div>
