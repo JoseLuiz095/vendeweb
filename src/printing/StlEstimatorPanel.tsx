@@ -40,11 +40,13 @@ export default function StlEstimatorPanel({
   onUnitsChange,
   onApplyEstimate,
   onClearEstimate,
+  onProjectFile,
 }: {
   units?: number;
   onUnitsChange?: (units: number) => void;
   onApplyEstimate: (payload: StlCalculatedPayload) => void;
   onClearEstimate?: () => void;
+  onProjectFile?: (file: File | undefined) => void;
 }) {
   const [buffer, setBuffer] = useState<ArrayBuffer>();
   const [filename, setFilename] = useState('');
@@ -109,7 +111,7 @@ export default function StlEstimatorPanel({
     setBusy(false);
     setAppliedBadge(false);
     if (inputRef.current) inputRef.current.value = '';
-    if (notifyParent) onClearEstimate?.();
+    if (notifyParent) { onClearEstimate?.(); onProjectFile?.(undefined); }
   };
 
   const emitEstimate = (
@@ -146,6 +148,7 @@ export default function StlEstimatorPanel({
 
       const autoUnit: 'mm' | 'cm' = Math.max(...parsed.sizeRaw) > 0 && Math.max(...parsed.sizeRaw) < 4 ? 'cm' : 'mm';
       setBuffer(data);
+      onProjectFile?.(file);
       setFilename(file.name);
       setMetrics(parsed);
       setUnit(autoUnit);

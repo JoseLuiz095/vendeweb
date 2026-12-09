@@ -42,6 +42,10 @@ import type { PrintCosts } from '../types';
 export type PrintCalculatorPlan = { grams: number; hours: number; materialBasis: 'piece' | 'batch'; timeBasis: 'piece' | 'batch' };
 
 export type PrintCalculatorSnapshot = {
+  rawCosts: PrintCosts;
+  basis: PrintCostBasis;
+  cycles: number;
+  urgencyBps: number;
   costs: PrintCosts;
   finalCents: number | null;
   suggestedCents: number | null;
@@ -108,10 +112,20 @@ export default function PrintCalculator({
   onReset,
   batchQuantity,
   initialBasis,
+  initialUnits = 1,
+  initialCycles = 1,
+  initialUrgent = false,
+  initialFinalCents,
+  onProjectFile,
   enableBatch,
 }: {
   batchQuantity?: number;
   initialBasis?: PrintCostBasis;
+  initialUnits?: number;
+  initialCycles?: number;
+  initialUrgent?: boolean;
+  initialFinalCents?: number;
+  onProjectFile?: (file: File | undefined) => void;
   enableBatch?: boolean;
   applyLabel?: string;
   initialUnknown?: string[];
@@ -171,9 +185,9 @@ export default function PrintCalculator({
   );
   const [reviewed, setReviewed] = useState(false);
   const [reviewedUnits, setReviewedUnits] = useState<number>();
-  const [localUnits, setUnits] = useState(1);
+  const [localUnits, setUnits] = useState(initialUnits);
   const [basis, setBasis] = useState<PrintCostBasis>(() => initialBasis || {});
-  const [cycleCount, setCycleCount] = useState(1);
+  const [cycleCount, setCycleCount] = useState(initialCycles);
   const units = batchQuantity ?? localUnits;
   const hasCycle = Object.values(basis).includes('cycle');
   const hasSharedCosts = Object.values(basis).some(value => value !== 'piece');
@@ -198,8 +212,8 @@ export default function PrintCalculator({
   const [detailed, setDetailed] = useState(false);
   const [saved, setSaved] = useState('');
   const [saving, setSaving] = useState(false);
-  const [urgent, setUrgent] = useState(false);
-  const [final, setFinal] = useState('');
+  const [urgent, setUrgent] = useState(initialUrgent);
+  const [final, setFinal] = useState(initialFinalCents === undefined ? '' : (initialFinalCents/100).toFixed(2));
   const [resetNotice, setResetNotice] = useState('');
 
   useEffect(() => {
@@ -295,6 +309,7 @@ export default function PrintCalculator({
     setSaved('');
     setResetNotice('Cálculo limpo. Pronto para iniciar um novo projeto do zero.');
     onStlEstimate?.(undefined);
+    onProjectFile?.(undefined);
     onReset?.();
   };
 
@@ -435,6 +450,7 @@ export default function PrintCalculator({
     );
     onSnapshotChangeRef.current?.({
       costs: unitCosts,
+      rawCosts: costs, basis, cycles, urgencyBps: urgent ? urgencyBps : 0,
       finalCents: chosenCents ?? null,
       suggestedCents: result.price?.suggestedCents ?? null,
       baseCents: result.price?.baseCents ?? null,
@@ -446,6 +462,7 @@ export default function PrintCalculator({
     });
   }, [
     unitCosts,
+    costs, basis, cycles,
     chosenCents,
     result.price,
     visualInsights?.profit.profitCents,
@@ -456,6 +473,7 @@ export default function PrintCalculator({
     missing.length,
     imported,
     units,
+    urgencyBps,
     urgent,
   ]);
 
@@ -575,6 +593,7 @@ export default function PrintCalculator({
           key={stlResetKey}
           units={units}
           onUnitsChange={batchQuantity === undefined ? changeUnits : undefined}
+          onProjectFile={onProjectFile}
           onApplyEstimate={(payload) => {
             const label =
               payload.method === 'slicer'
@@ -656,7 +675,7 @@ export default function PrintCalculator({
             </div>
             <PrintImportPanel
               key={importResetKey}
-              onApply={(_, source, plateName) => {
+              onApply={(_, source, plateName, file) => {
                 if (!Number.isInteger(units) || units < 1 || units > 100000) {
                   setInputError('Informe quantas peças essa mesa produz.');
                   return;
@@ -670,6 +689,7 @@ export default function PrintCalculator({
                 applyImport(next.grams, next.hours, next.label);
                 setInputError('');
                 onImportedSource?.({ filename: source.filename, plateName, source });
+                onProjectFile?.(file);
               }}
             />
           </div>

@@ -104,6 +104,7 @@ export default function PrintingOffice({
   const [appliedPriceCents, setAppliedPriceCents] = useState<number | null>(null);
   const [appliedCosts, setAppliedCosts] = useState<PrintCosts>();
   const [importedInfo, setImportedInfo] = useState<{ filename: string; plateName: string; source: PrintSource }>();
+  const [projectFile, setProjectFile] = useState<File>();
   const [stlInfo, setStlInfo] = useState<StlCalculatedPayload>();
   const [makerPrefill, setMakerPrefill] = useState<ExternalModelPrefill>();
 
@@ -114,6 +115,7 @@ export default function PrintingOffice({
     setAppliedCosts(undefined);
     setImportedInfo(undefined);
     setStlInfo(undefined);
+    setProjectFile(undefined);
     setError('');
     if (showFeedback) {
       setNotice('Calculadora limpa. Pronto para começar um novo projeto do zero.');
@@ -531,7 +533,7 @@ export default function PrintingOffice({
             </>
           )}
 
-          {section === 'catalog' && !storeError && (storeLoading ? <p role="status">Carregando catálogo…</p> : <PrintingCatalog />)}
+          {section === 'catalog' && !storeError && (storeLoading ? <p role="status">Carregando catálogo…</p> : <PrintingCatalog items={office.snapshot?.items}/>)}
           {section === 'orders' && !storeError && (storeLoading ? <p role="status">Carregando pedidos…</p> : <PrintingOrders />)}
           {section === 'finance' && <PrintingFinance jobs={office.snapshot?.jobs} />}
           {enabled && office.loading && requiresModule && !office.snapshot && (
@@ -579,6 +581,7 @@ export default function PrintingOffice({
                     }
                     onImportedSource={setImportedInfo}
                     onStlEstimate={setStlInfo}
+                    onProjectFile={setProjectFile}
                     onSnapshotChange={(snapshot) => {
                       setCalcSnapshot(snapshot);
                       if (!snapshot.reviewed || !snapshot.valid) {
@@ -609,6 +612,7 @@ export default function PrintingOffice({
                     appliedCosts={appliedCosts}
                     importedInfo={importedInfo}
                     stlInfo={stlInfo}
+                    projectFile={projectFile}
                     inventoryItems={office.snapshot.items}
                     onOpenMakerWorld={(prefill) => setMakerPrefill(prefill)}
                     onResetAll={() => resetCalculatorSession(true)}

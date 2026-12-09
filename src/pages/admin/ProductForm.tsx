@@ -15,6 +15,7 @@ import { createProductCopy } from '../../utils/productCopy';
 import { getBusinessSegment, type BusinessSegment } from '../../segments/businessSegments';
 import { externalModelsApi, type ExternalModel } from '../../printing/externalModels';
 import { evaluateExternalCompliance } from '../../printing/licenseCompliance';
+import { readProjectDraft, clearProjectDraft, persistProjectDraft, projectSaveIds } from '../../printing/productProjects';
 import {
   FULFILLMENT_MODE_OPTIONS,
   PRINT_SPEC_PRESETS,
@@ -37,6 +38,7 @@ type CalculatorPrefillState = {
     trackStock?: boolean;
     stockQuantity?: number;
     optionGroups?: OptionGroup[];
+    projectToken?: string;
   };
 } | null;
 
@@ -183,6 +185,8 @@ export default function ProductForm() {
   });
   const [files, setFiles] = useState<File[]>([]);
   const [saving, setSaving] = useState(false);
+  const persistedId = useRef<string | undefined>(undefined);
+  const projectIds = useRef(projectSaveIds());
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const [externalSource, setExternalSource] = useState<ExternalModel>();
   const [externalReviewOpen, setExternalReviewOpen] = useState(false);
@@ -192,6 +196,7 @@ export default function ProductForm() {
     // fields that the merchant is editing. Hydrate once per route/store only.
     if (initializedEditorKey.current === editorKey || (id && !existing) || (duplicateId && !duplicateSource)) return;
     initializedEditorKey.current = editorKey;
+    persistedId.current=undefined; projectIds.current=projectSaveIds();
     const source = existing || duplicateSource;
     setFiles([]);
     if (source) {
@@ -309,7 +314,7 @@ export default function ProductForm() {
     event.preventDefault();
     if (saving) return;
     const fitnessDraft = businessProfile.id === 'fitness';
-    const activationConsumesSlot = !fitnessDraft && product.active && (!existing || !existing.active);
+    const activationConsumesSlot = !fitnessDraft && product.active && !persistedId.current && (!existing || !existing.active);
     if (activationConsumesSlot && !planUsage.canActivateProduct) {
       showToast(`Seu plano permite até ${planUsage.plan.productLimit} produtos ativos.`, 'error');
       return;
@@ -347,7 +352,15 @@ export default function ProductForm() {
         })),
         partyOrderConfig: partyConfig.enabled ? partyConfig : undefined,
       };
-      await saveProduct(normalized, { isNew: !existing });
+      await saveProduct(normalized, { isNew: !existing && persistedId.current!==normalized.id });
+      if(!existing) persistedId.current=normalized.id;
+      if (businessProfile.id==='printing3d' && fromCalculator?.projectToken) {
+        const draft=readProjectDraft(settings.id,fromCalculator.projectToken);
+        if(draft) {
+          await persistProjectDraft(settings.id,normalized.id,Math.round(normalized.price*100),draft,projectIds.current);
+          clearProjectDraft(settings.id,fromCalculator.projectToken);
+        }
+      }
       if (files.length) { const images = await uploadProductImages(normalized.id, files, normalized.images); setProduct((current) => ({ ...current, ...mediaFields(images) })); setFiles([]); }
       showToast(existing ? 'Produto atualizado.' : 'Produto cadastrado.', 'success');
       navigate('/admin/produtos');
@@ -381,6 +394,8 @@ export default function ProductForm() {
 
   return <>
     <div className="admin-page-title"><div><Link to="/admin/produtos" className="back-link"><ArrowLeft size={16}/>Produtos</Link><h1>{existing ? 'Editar produto' : duplicateSource ? 'Duplicar produto' : 'Novo produto'}</h1><p>{duplicateSource ? 'Revise a cópia antes de salvar. Ela começa oculta, sem estoque, reservas, imagens ou código interno. As opções são independentes do produto original.' : 'Comece com nome, categoria, preço e foto. Descrição, regras de encomenda e opções ficam em grupos separados abaixo.'}</p></div></div>
+    {businessProfile.id==='printing3d' && existing && <div className="admin-card"><Link className="secondary-button" to={'/admin/produtos?projeto='+existing.id}>Projeto 3D, arquivos e recalcular preço</Link><p className="muted">Salve as alterações desta ficha antes de abrir o histórico.</p></div>}
+    {fromCalculator?.projectToken && !readProjectDraft(settings.id,fromCalculator.projectToken) && !persistedId.current && <p role="status" className="admin-card">O arquivo ou cálculo da sessão anterior não está mais disponível. Após salvar, abra Projeto 3D e custos no catálogo para anexar o original e registrar uma revisão.</p>}
     {fromCalculator && <div className="admin-card p3-calc-prefill-banner" role="status"><strong>Preço e dados preenchidos pela Calculadora 3D.</strong><span> Revise o nome, a categoria e adicione suas fotos antes de salvar.</span></div>}
     {externalSource && externalCompliance && (
       <section className="admin-card p3-product-shield-card" aria-label="Escudo Anti-Copyright — Origem MakerWorld">

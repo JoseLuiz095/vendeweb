@@ -16,6 +16,7 @@ import { currency } from '../utils/format';
 import { publicStorefrontPath } from '../utils/storefrontRoute';
 import { ImageWithFallback } from '../components/ui/ImageWithFallback';
 import PrintingDialog from './PrintingDialog';
+const ProductProjectDialog = lazy(() => import('./ProductProjectDialog'));
 import ExternalModelDialog from './ExternalModelDialog';
 import { externalModelsApi, type ExternalModel } from './externalModels';
 import { evaluateExternalCompliance } from './licenseCompliance';
@@ -24,7 +25,7 @@ import { restFetch } from '../lib/supabaseRest';
 import { useBusinessStatus } from '../platform/useBusinessStatus';
 import { moduleIsActive } from '../platform/api';
 import { productMarketingSource, type MarketingSource } from '../marketing/offerMarketing';
-import type { Product } from '../types';
+import type { InventoryItem, Product } from '../types';
 import {
   FULFILLMENT_MODE_OPTIONS,
   fulfillmentFieldsForMode,
@@ -34,13 +35,14 @@ import {
 
 const OfferMarketingStudio = lazy(() => import('../marketing/OfferMarketingStudio'));
 
-export default function PrintingCatalog() {
+export default function PrintingCatalog({items=[]}:{items?:InventoryItem[]}) {
   const { products, categories, settings, updateProductCommercial, reloadAdmin } = useStore();
   const [searchParams, setSearchParams] = useSearchParams();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const [category, setCategory] = useState('all');
   const [editing, setEditing] = useState<Product>();
+  const [project,setProject]=useState<Product>();
   const [price, setPrice] = useState('');
   const [published, setPublished] = useState(true);
   const [editMode, setEditMode] = useState<PrintFulfillmentMode>('made_to_order');
@@ -108,6 +110,11 @@ export default function PrintingCatalog() {
     }
   }, [searchParams, setSearchParams, sourceError]);
 
+  useEffect(()=>{
+    const id=searchParams.get('projeto');
+    const found=id&&products.find(p=>p.id===id&&p.storeId===settings.id);
+    if(found){setProject(found);const next=new URLSearchParams(searchParams);next.delete('projeto');setSearchParams(next,{replace:true});}
+  },[searchParams,products,settings.id,setSearchParams]);
   const sourceByProduct = useMemo(() => new Map(sources.map((s) => [s.product_id, s])), [sources]);
 
   const complianceSummary = useMemo(() => {
@@ -326,6 +333,7 @@ export default function PrintingCatalog() {
                     Preço, estoque e publicação
                   </button>
                   <Link to={'/admin/produtos/' + p.id}>Editar ficha e opções</Link>
+                  <button type="button" className="secondary-button" onClick={()=>setProject(p)}><Calculator size={15}/> Projeto 3D e custos</button>
                   {moduleIsActive(business, 'creator') && (
                     <button
                       type="button"
@@ -384,6 +392,7 @@ export default function PrintingCatalog() {
           }}
         />
       )}
+      {project?.storeId===settings.id&&<Suspense fallback={<p role="status">Abrindo projeto…</p>}><ProductProjectDialog key={`${project.storeId}:${project.id}`} product={project} items={items} defaults={defaults} legacyCosts={sourceByProduct.get(project.id)?.costs||undefined} close={()=>setProject(undefined)} saved={async()=>{await reloadAdmin({silent:true,force:true});}}/></Suspense>}
       {editing && (
         <PrintingDialog
           title={'Regra de venda, preço e publicação · ' + editing.name}

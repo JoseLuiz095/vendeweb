@@ -24,6 +24,7 @@ import type { PrintCosts } from '../modules/types';
 import type { InventoryItem, OptionGroup, OptionItem, Product } from '../types';
 import { roundMoney, slugify } from '../utils/format';
 import { createId } from '../utils/id';
+import { holdProjectDraft, persistProjectDraft, projectSaveIds, type ProjectDraft, type ProjectSaveIds } from './productProjects';
 import type { StlCalculatedPayload } from './StlEstimatorPanel';
 import {
   FULFILLMENT_MODE_OPTIONS,
@@ -46,6 +47,7 @@ export type CalculatorMakerWorldPrefill = {
   trackStock?: boolean;
   productionDays?: number;
   stockQuantity?: number;
+  projectDraft?: ProjectDraft;
 };
 
 type Props = {
@@ -54,6 +56,7 @@ type Props = {
   appliedCosts?: PrintCosts;
   importedInfo?: { filename: string; plateName: string; source: PrintSource };
   stlInfo?: StlCalculatedPayload;
+  projectFile?: File;
   inventoryItems?: InventoryItem[];
   onOpenMakerWorld: (prefill: CalculatorMakerWorldPrefill) => void;
   onResetAll?: () => void;
@@ -65,6 +68,7 @@ export default function CalculatorProductBuilder({
   appliedCosts,
   importedInfo,
   stlInfo,
+  projectFile,
   inventoryItems = [],
   onOpenMakerWorld,
   onResetAll,
@@ -98,6 +102,8 @@ export default function CalculatorProductBuilder({
     specsCount: number;
   }>();
   const lock = useRef(false);
+  const pendingProject = useRef<{draft:ProjectDraft;ids:ProjectSaveIds;id:string;price:number} | undefined>(undefined);
+  const [projectPending,setProjectPending]=useState(false);
 
   useEffect(() => {
     if (!categoryId && activeCategories.length > 0) {
@@ -189,6 +195,7 @@ export default function CalculatorProductBuilder({
       : null;
 
   const isConfirmedCalculation = appliedPriceCents !== null || Boolean(snapshot?.valid && snapshot?.reviewed);
+  const projectDraft:ProjectDraft = {file:projectFile, calculation: snapshot?.reviewed && snapshot.valid ? {inputs:snapshot.rawCosts,basis:snapshot.basis,quantity:snapshot.units||1,cycles:snapshot.cycles,urgency_bps:snapshot.urgencyBps} : undefined};
   const canSubmitOwn =
     destination === 'catalog' &&
     origin === 'own' &&
@@ -345,6 +352,7 @@ export default function CalculatorProductBuilder({
 
   const resetBuilder = (alsoResetCalculator = false) => {
     setCreatedProduct(undefined);
+    pendingProject.current=undefined;setProjectPending(false);
     setName('');
     setDimensions('');
     setOptionGroups([]);
@@ -422,10 +430,7 @@ export default function CalculatorProductBuilder({
     setBusy(true);
     try {
       await saveProduct(newProduct, { isNew: true });
-      if (files.length > 0) {
-        await uploadProductImages(productId, files, []);
-      }
-      await reloadAdmin({ silent: true, force: true });
+      // A failed attachment must never cause a duplicate catalog product.
       setCreatedProduct({
         id: productId,
         name: newProduct.name,
@@ -434,13 +439,36 @@ export default function CalculatorProductBuilder({
         modeLabel: activeModeMeta.label,
         specsCount: validatedGroups.length,
       });
-      setFiles([]);
+      const warnings:string[]=[];
+      if (projectDraft.file || projectDraft.calculation) {
+        pendingProject.current={draft:projectDraft,ids:projectSaveIds(),id:productId,price:declaredCents};
+        setProjectPending(true);
+        try{
+          await persistProjectDraft(settings.id,productId,declaredCents,projectDraft,pendingProject.current.ids);
+          pendingProject.current=undefined;setProjectPending(false);
+        }catch(e){warnings.push('Projeto pendente: '+((e as {message?:string})?.message||'falha no envio'));}
+      }
+      if (files.length > 0) {
+        try{await uploadProductImages(productId, files, []);setFiles([]);}
+        catch{warnings.push('Fotos pendentes: abra a ficha do produto para enviá-las novamente.');}
+      }
+      await reloadAdmin({ silent: true, force: true });
+      setError(warnings.join(' '));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não foi possível criar o produto no catálogo.');
     } finally {
       lock.current = false;
       setBusy(false);
     }
+  };
+
+  const retryProject = async () => {
+    const pending=pendingProject.current;
+    if(!pending||lock.current)return;
+    lock.current=true;setBusy(true);setError('');
+    try{await persistProjectDraft(settings.id,pending.id,pending.price,pending.draft,pending.ids);pendingProject.current=undefined;setProjectPending(false);await reloadAdmin({silent:true,force:true});}
+    catch(e){setError((e as Error).message||'Não foi possível salvar o projeto.');}
+    finally{lock.current=false;setBusy(false);}
   };
 
   const handleOpenFullForm = () => {
@@ -459,6 +487,7 @@ export default function CalculatorProductBuilder({
           trackStock: fulfillment.trackStock,
           stockQuantity: fulfillment.stockQuantity ?? 0,
           optionGroups: safeGroups,
+          projectToken: projectDraft.file||projectDraft.calculation ? holdProjectDraft(settings.id,projectDraft) : undefined,
         },
       },
     });
@@ -490,6 +519,7 @@ export default function CalculatorProductBuilder({
       price: priceReais,
       costs: appliedCosts ?? snapshot?.costs,
       metadata: importedInfo?.source ?? null,
+      projectDraft,
       madeToOrder: fulfillment.madeToOrder,
       trackStock: fulfillment.trackStock,
       productionDays: fulfillment.productionDays,
@@ -531,6 +561,9 @@ export default function CalculatorProductBuilder({
             {createdProduct.specsCount > 0 ? ` · ${createdProduct.specsCount} grupo(s) de especificação` : ''} (
             {createdProduct.published ? 'publicado na vitrine' : 'salvo como rascunho oculto'}).
           </p>
+          {projectPending && <div role="status"><p>Produto criado, mas há dados do projeto pendentes. Não é necessário criar outro produto.</p><button type="button" className="primary-button" disabled={busy} onClick={()=>void retryProject()}>Tentar salvar projeto novamente</button></div>}
+          {error&&<p role="alert" className="p3-error">{error}</p>}
+          <Link to={'/admin/produtos?projeto='+createdProduct.id}>Abrir arquivos e histórico do produto</Link>
           <div className="p3-row">
             <Link className="primary-button" to={`/admin/produtos/${createdProduct.id}`}>
               Editar ficha completa
@@ -561,6 +594,7 @@ export default function CalculatorProductBuilder({
               </small>
               <strong>{declaredCents !== null ? moduleMoney(declaredCents) : 'R$ —'}</strong>
             </div>
+            {projectFile&&<p role="status">Arquivo 3D a salvar no catálogo: <strong>{projectFile.name}</strong></p>}
             {snapshot?.baseCents != null && snapshot?.profitCents != null && (
               <small className="p3-builder-internal-note">
                 Uso interno (oculto na loja): custo {moduleMoney(snapshot.baseCents)} · lucro est.{' '}

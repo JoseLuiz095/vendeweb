@@ -249,3 +249,65 @@ test('custos por lote e ciclo recalculam a partir dos valores originais', async 
   await grams.fill('100'); await quantity.fill('6'); await cycles.fill('2');
   await expect(batch).toHaveText(initial);
 });
+
+test('catálogo reabre cálculo original e salva revisão do mesmo produto; arquivos ficam associados', async ({page}) => {
+  const {product} = await import('./fixtures');
+  await mockBackend(page,{auth:true,enabled:true});
+  await page.route('**/rpc/food_business_status',r=>r.fulfill({json:{profile:{store_id:STORE,primary_segment:'printing3d'},legacy:false,modules:[{code:'custom',effective:true}]}}));
+  const initial={id:'a0000000-0000-4000-8000-000000000011',inputs:{grams:100,hours:3,cents_per_gram:12,watts:200,energy_cents_kwh:100,machine_cents_hour:200,labor_cents:300,finishing_cents:100,packaging_cents:50,margin_bps:3000},basis:{grams:'batch',hours:'batch'},quantity:5,cycles:1,urgency_bps:0,base_cents:822,batch_cents:4110,suggested_cents:1175,price_cents:1000,previous_price_cents:1000,created_at:'2026-12-09T12:00:00Z'};
+  let revisions:any[]=[initial];let files:any[]=[];
+  const calls:any[]=[];
+  await page.route('**/rest/v1/food_print_product_cost_revisions?**',r=>r.fulfill({json:revisions}));
+  await page.route('**/rest/v1/food_print_product_files?**',r=>r.fulfill({json:files}));
+  await page.route('**/rpc/food_print_product_cost_v1',r=>{
+    const b=r.request().postDataJSON();calls.push(b);
+    revisions=[{...initial,id:b.p_id,inputs:b.p_inputs,basis:b.p_basis,quantity:b.p_quantity,price_cents:b.p_price,previous_price_cents:b.p_expected},...revisions];
+    return r.fulfill({json:{id:b.p_id,price_cents:b.p_price}});
+  });
+  await page.route('**/storage/v1/object/food-print-product-files/**',r=>r.fulfill({json:{Key:'test'}}));
+  await page.route('**/rpc/food_print_product_file_v1',r=>{
+    const b=r.request().postDataJSON();calls.push(b);
+    files=[{id:b.p_id,filename:b.p_filename,object_path:b.p_path,size_bytes:b.p_size,created_at:'2026-12-09T12:00:00Z'}];
+    return r.fulfill({json:{id:b.p_id}});
+  });
+  await page.goto('/admin/produtos');
+  await page.getByRole('button',{name:'Projeto 3D e custos'}).click();
+  const dialog=page.getByRole('dialog');
+  await dialog.getByLabel('Adicionar arquivo 3D (até 50 MiB)').setInputFiles({name:'projeto.3mf',mimeType:'application/octet-stream',buffer:Buffer.from('arquivo de teste')});
+  await dialog.getByRole('button',{name:'Salvar arquivo no produto'}).click();
+  await expect(dialog.getByRole('button',{name:'Baixar arquivo original'})).toBeVisible();
+  expect(calls[0].p_product).toBe(product.id);expect(calls[0].p_filename).toBe('projeto.3mf');
+  await dialog.getByRole('button',{name:'Recalcular preço'}).click();
+  await expect(dialog.getByLabel('Filamento (g)',{exact:true})).toHaveValue('100');
+  await expect(dialog.getByLabel(/Quantidade de peças do lote/)).toHaveValue('5');
+  await expect(dialog.getByLabel('Base de Filamento (g)',{exact:true})).toHaveValue('batch');
+  await dialog.getByLabel(/Quantidade de peças do lote/).fill('10');
+  await expect(dialog.getByRole('region',{name:'Total do lote'})).toContainText('100 g · 3h');
+  await dialog.getByLabel('Preço final por unidade (R$)',{exact:true}).fill('15');
+  await dialog.getByLabel('Conferi peso, tempo, fontes e todos os custos desta estimativa.').check();
+  await dialog.getByRole('button',{name:'Salvar revisão e atualizar preço'}).click();
+  await expect(dialog.getByText('Preço atualizado no mesmo produto e revisão registrada.')).toBeVisible();
+  expect(calls[1]).toMatchObject({p_product:product.id,p_quantity:10,p_inputs:{grams:100,hours:3},p_basis:{grams:'batch',hours:'batch'},p_price:1500,p_expected:1000,p_apply:true});
+});
+
+test('produto gerado pela calculadora conserva arquivo original e parâmetros após criar catálogo', async ({page}) => {
+  await setup(page,'printing3d','costs');
+  const records:any[]=[];
+  await page.route('**/storage/v1/object/food-print-product-files/**',r=>r.fulfill({json:{Key:'project'}}));
+  await page.route('**/rpc/food_print_product_file_v1',r=>{const b=r.request().postDataJSON();records.push(b);return r.fulfill({json:{id:b.p_id}});});
+  await page.route('**/rpc/food_print_product_cost_v1',r=>{const b=r.request().postDataJSON();records.push(b);return r.fulfill({json:{id:b.p_id,price_cents:b.p_price}});});
+  await page.getByText('1. Preencher pelo arquivo do projeto',{exact:true}).click();
+  await page.getByLabel('Peças produzidas na mesa').fill('5');
+  await page.getByLabel('Arquivo fatiado',{exact:true}).setInputFiles({name:'mesa-original.gcode',mimeType:'text/plain',buffer:Buffer.from('; model printing time: 3h\n; total filament weight [g] : 100')});
+  await page.getByRole('button',{name:'Preencher previsão com esta mesa'}).click();
+  await page.getByLabel('Custo do filamento por grama (R$)',{exact:true}).fill('0.12');
+  await page.getByLabel('Conferi peso, tempo, fontes e todos os custos desta estimativa.').check();
+  await page.getByRole('button',{name:'Conferir preço sugerido'}).click();
+  await page.getByLabel('Nome do produto na vitrine').fill('Projeto arquivado');
+  await page.getByLabel('Publicar imediatamente na vitrine').uncheck();
+  await page.getByRole('button',{name:'Gerar produto no catálogo'}).click();
+  await expect.poll(()=>records.length).toBe(2);
+  expect(records[0]).toMatchObject({p_filename:'mesa-original.gcode',p_store:STORE});
+  expect(records[1]).toMatchObject({p_product:records[0].p_product,p_store:STORE,p_inputs:{grams:100,hours:3},p_basis:{grams:'batch',hours:'batch'},p_quantity:5,p_apply:false});
+  await expect(page.getByRole('link',{name:'Abrir arquivos e histórico do produto'})).toBeVisible();
+});
