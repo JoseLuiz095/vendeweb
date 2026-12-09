@@ -30,48 +30,48 @@
   X-Robots-Tag: noindex
 
 /admin
-  Cache-Control: private, no-store
   X-Robots-Tag: noindex
+  Cache-Control: private, no-store
 
 /admin/*
-  Cache-Control: private, no-store
   X-Robots-Tag: noindex
+  Cache-Control: private, no-store
 
 /admin-master
-  Cache-Control: private, no-store
   X-Robots-Tag: noindex
+  Cache-Control: private, no-store
 
 /admin-master/*
-  Cache-Control: private, no-store
   X-Robots-Tag: noindex
+  Cache-Control: private, no-store
 
 /carrinho
-  Cache-Control: private, no-store
   X-Robots-Tag: noindex
+  Cache-Control: private, no-store
 
 /:storeSlug/carrinho
-  Cache-Control: private, no-store
   X-Robots-Tag: noindex
+  Cache-Control: private, no-store
 
 /finalizar
-  Cache-Control: private, no-store
   X-Robots-Tag: noindex
+  Cache-Control: private, no-store
 
 /:storeSlug/finalizar
-  Cache-Control: private, no-store
   X-Robots-Tag: noindex
+  Cache-Control: private, no-store
 
 /pedido/*
-  Cache-Control: private, no-store
   X-Robots-Tag: noindex
+  Cache-Control: private, no-store
 
 /:storeSlug/pedido/*
-  Cache-Control: private, no-store
   X-Robots-Tag: noindex
+  Cache-Control: private, no-store
 
 /pagamento/*
-  Cache-Control: private, no-store
   X-Robots-Tag: noindex
+  Cache-Control: private, no-store
 
 /conversa/*
   X-Robots-Tag: noindex, nofollow, noarchive
