@@ -31,6 +31,9 @@ for(const width of [390,1366])test(`personal opera com conta própria e áreas s
 });
 test('nutricionista chega ao editor alimentar sem receber editor de treino',async({page})=>{
  await professional(page,'nutrition');await page.goto('/profissional');
+ await page.getByRole('button',{name:'Ver fila de entregas',exact:true}).click();
+ const deliveries=page.getByRole('region',{name:'Entregas do acompanhamento conjunto'});
+ await expect(deliveries.getByText('Nenhuma entrega encontrada para este perfil.')).toBeVisible();
  const navigation=page.getByRole('navigation',{name:'Atendimento profissional'});await expect(navigation).toBeVisible();
  await navigation.getByRole('button',{name:'Planos alimentares',exact:true}).click();
  await expect(page.getByRole('button',{name:'Novo rascunho alimentar'})).toBeEnabled();

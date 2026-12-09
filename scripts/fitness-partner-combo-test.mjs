@@ -330,7 +330,7 @@ test('all relative TS/TSX/CSS imports resolve on disk and portal/UI contracts ar
   assert.ok(mealViewCode.includes('Fiz esta refeição'));
 });
 
-test('goalToQuickTemplateIds, buildOneClickStudentWelcomeMessage and quickCode invite links work', async () => {
+test('goalToQuickTemplateIds, buildOneClickStudentWelcomeMessage and direct portal links work', async () => {
   const { goalToQuickTemplateIds, buildOneClickStudentWelcomeMessage } = await import(
     '../src/fitness/fitnessDidacticCatalog.ts'
   );
@@ -348,8 +348,8 @@ test('goalToQuickTemplateIds, buildOneClickStudentWelcomeMessage and quickCode i
   assert.equal(forca.workoutTemplateId, 'abc_hypertrophy');
   assert.equal(forca.nutritionTemplateId, 'massa_muscular');
 
-  const quickUrl = buildStudentPortalInviteLink('https://vendeweb.test', 'loja-1', 'treinos', 'ABC123');
-  assert.equal(quickUrl, 'https://vendeweb.test/fitness/loja-1/treinos?ficha=ABC123');
+  const quickUrl = buildStudentPortalInviteLink('https://vendeweb.test', 'loja-1', 'treinos');
+  assert.equal(quickUrl, 'https://vendeweb.test/fitness/loja-1/treinos');
 
   const welcome = buildOneClickStudentWelcomeMessage({
     studentName: 'João Pedro',
@@ -360,5 +360,5 @@ test('goalToQuickTemplateIds, buildOneClickStudentWelcomeMessage and quickCode i
   assert.ok(welcome.includes('João'));
   assert.ok(welcome.includes('Emagrecimento (Treino A/B)'));
   assert.ok(welcome.includes('Cardápio Emagrecimento'));
-  assert.ok(welcome.includes('ficha=ABC123'));
+  assert.ok(welcome.includes(quickUrl));
 });

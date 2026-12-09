@@ -16,7 +16,7 @@ const call=(s,ids,staff,day)=>one('select public.food_beauty_slots_v1($1,$2,$3,$
 try{
  await db.exec(`
  create role anon;create role authenticated;create role service_role bypassrls;
- create schema auth;create schema food_business_private;create schema food_segment_billing_private;
+ create schema auth;create schema food_business_private;
  create function auth.jwt() returns jsonb language sql stable as $$select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb$$;
  create function auth.uid() returns uuid language sql stable as $$select nullif(auth.jwt()->>'sub','')::uuid$$;
  create function auth.role() returns text language sql stable as $$select auth.jwt()->>'role'$$;
@@ -39,11 +39,20 @@ try{
  create table public.food_business_appointments(store_id uuid,status text,ends_at timestamptz);
  create table public.food_business_services(store_id uuid);
  create table public.food_business_clients(id uuid primary key default gen_random_uuid(),store_id uuid not null,name text not null,phone text not null default '',email text not null default '',active bool default true,created_at timestamptz default now(),updated_at timestamptz default now(),unique(id,store_id));
- create table public.food_segment_plan_prices(segment text primary key check(segment in ('creator','personal','services','confectionery','printing3d','rentals','retail','florist','nutrition','food','fitness')),essential_cents int,starter_cents int,professional_cents int);
- insert into public.food_segment_plan_prices values('services',2490,3990,6990);
- create table food_segment_billing_private.store_selection(store_id uuid primary key,active_segments text[] check(cardinality(active_segments) between 1 and 11),next_segments text[] check(cardinality(next_segments) between 1 and 11));
+ create table public.food_plans(id uuid primary key,code text);
+ create table public.food_store_subscriptions(id uuid primary key,store_id uuid,plan_id uuid,billing_mode text,billing_amount numeric,started_at timestamptz,intro_first_charge_on date);
+ create table public.food_subscription_payments(store_id uuid,subscription_id uuid,plan_id uuid,status text,due_date date,amount numeric,provider text,payment_intent text);
+ create table public.food_self_service_signup_requests(store_id uuid,status text);
  grant usage on schema auth to authenticated,anon,service_role;
  `);
+ for(const migration of [
+  '20261203120000_food_segment_billing_schedule.sql',
+  '20261203121000_food_segment_billing_status.sql',
+  '20261209143000_food_segment_plan_prices.sql',
+ ]){
+  await db.exec(readFileSync('supabase/migrations/'+migration,'utf8'));
+ }
+ const existingPrices=await q('select * from public.food_segment_plan_prices order by segment');
  await db.exec(readFileSync('supabase/migrations/20261209160000_food_beauty_segment.sql','utf8'));
  await db.exec(readFileSync('supabase/migrations/20261209160100_food_beauty_operations.sql','utf8'));
  await q('insert into auth.users(id) values($1),($2)',[user,other]);
@@ -51,7 +60,11 @@ try{
  await q("insert into public.food_store_users(store_id,user_id,role) values($1,$3,'owner'),($2,$4,'owner')",[a,b,user,other]);
  await q("insert into public.food_business_profiles(store_id,primary_segment) values($1,'beauty'),($2,'beauty')",[a,b]);
  ok((await one("select food_business_private.segment_defaults('beauty') as x")).x.includes('appointments'),'segmento e módulos');
- ok((await one("select starter_cents from public.food_segment_plan_prices where segment='beauty'")).starter_cents===3990,'faixa comercial sem alteração de outros ramos');
+ const prices=await q('select * from public.food_segment_plan_prices order by segment');
+ const services=existingPrices.find(row=>row.segment==='services');
+ assert.deepEqual(prices.filter(row=>row.segment!=='beauty'),existingPrices);
+ assert.deepEqual(prices.find(row=>row.segment==='beauty'),{...services,segment:'beauty'});
+ ok((await one("select food_segment_billing_private.tier_cents(array['beauty','food'],'STARTER') as cents")).cents===7990,'cadeia de migrations e faixa comercial sem alteração nos outros ramos');
  await claim(user);
  await reject(()=>admin(b,'snapshot'),'isolamento entre lojas');
  await reject(()=>q('select * from food_beauty_private.appointments'),'tabela privada sem leitura direta');

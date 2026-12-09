@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUpRight, CalendarDays, Check, CheckCircle2, Clock3, Dumbbell, Flower2, HeartPulse, LayoutDashboard, Link2, Megaphone, Minus, Monitor, Package, Plus, ShoppingBag, Smartphone, Store, Scissors, Users, Utensils, X } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, CalendarDays, Check, CheckCircle2, Clock3, Dumbbell, Flower2, HeartPulse, LayoutDashboard, Link2, Megaphone, Minus, Monitor, Package, Plus, Scissors, ShoppingBag, Smartphone, Store, Users, Utensils, X } from 'lucide-react';
 import { useState, type CSSProperties, type FormEvent } from 'react';
 import type { BusinessSegment } from '../../segments/businessSegments';
 import './segment-showcase.css';
@@ -12,6 +12,12 @@ const profiles: DemoProfile[] = [
     { id: 'prato', name: 'Prato da casa', category: 'Da cozinha', description: 'Arroz, legumes e frango grelhado.', price: 32 },
     { id: 'burger', name: 'Burger da Vila', category: 'Lanches', description: 'Pão artesanal, queijo e molho da casa.', price: 26 },
     { id: 'suco', name: 'Limonada fresca', category: 'Bebidas', description: 'Limão, hortelã e um dia mais leve.', price: 9 },
+  ] },
+  { id: 'beauty', label: 'Beleza e Estética', company: 'Studio Aurora', tagline: 'Beleza e cuidado com hora marcada.', headline: 'Do catálogo de serviços à agenda.', description: 'Veja como apresentar seus serviços, receber solicitações de horário e acompanhar os atendimentos no painel.', color: '#824162', pale: '#FAEAF0', icon: Scissors, mode: 'booking', features: ['Preço e duração por tamanho de cabelo', 'Agenda de profissionais', 'Sinal de reserva'], items: [
+    { id: 'escova-curta', name: 'Escova · Cabelo curto', category: 'Cabelo', description: 'Escova para cabelo curto.', price: 50, duration: '30 minutos' },
+    { id: 'escova-longa', name: 'Escova · Cabelo longo', category: 'Cabelo', description: 'Escova para cabelo longo.', price: 80, duration: '60 minutos' },
+    { id: 'barba', name: 'Barba e acabamento', category: 'Barbearia', description: 'Modelagem e acabamento com toalha quente.', price: 45, duration: '30 minutos' },
+    { id: 'manicure', name: 'Manicure', category: 'Unhas', description: 'Cuidados e esmaltação.', price: 40, duration: '40 minutos' },
   ] },
   { id: 'florist', label: 'Floricultura', company: 'Jardim Encantado', tagline: 'Flores para dizer o que importa.', headline: 'Seu cuidado, em cada entrega.', description: 'Buquês, mensagens de presente e encomendas com contexto. Monte um presente fictício com cartão e data desejada.', color: '#85455F', pale: '#F8EAF0', icon: Flower2, mode: 'cart', features: ['Buquês e arranjos', 'Mensagem para presente', 'Data de entrega'], items: [
     { id: 'buque', name: 'Buquê Afeto', category: 'Buquês', description: 'Flores da estação em tons delicados.', price: 89 },
@@ -35,7 +41,6 @@ const profiles: DemoProfile[] = [
     { id: 'consulta', name: 'Consulta inicial', category: 'Consultas', description: 'Atendimento individual com horário reservado.', price: 180, duration: '60 minutos' },
     { id: 'retorno', name: 'Consulta de retorno', category: 'Acompanhamento', description: 'Um novo encontro para acompanhar a rotina.', price: 120, duration: '45 minutos' },
   ] },
-  { id: 'beauty', label: 'Beleza e Estética', company: 'Studio Aurora', tagline: 'Seu momento de cuidado.', headline: 'Agende sua beleza.', description: 'Simule serviços e reserva de horários. Valores meramente ilustrativos.', color: '#79534A', pale: '#FAEEE8', icon: Scissors, mode: 'booking', features: ['Serviços e variações','Agenda e profissionais','Sinal e atendimento'], items: [{id:'escova-curta',name:'Escova · Curto',category:'Cabelo',description:'Exemplo de serviço para cabelo curto.',price:50,duration:'30 minutos'},{id:'escova-longa',name:'Escova · Longo',category:'Cabelo',description:'Exemplo de serviço para cabelo longo.',price:80,duration:'60 minutos'}] },
   { id: 'creator', label: 'Influenciador digital', company: 'Studio Prisma', tagline: 'Conteúdo com propósito. Negócio com direção.', headline: 'Sua audiência encontra o seu negócio.', description: 'Produtos digitais, links e campanhas em uma página própria. Teste um link e crie uma campanha no painel, sem publicar em redes sociais.', color: '#66509A', pale: '#F0EAF8', icon: Megaphone, mode: 'creator', features: ['Produtos digitais e serviços', 'Links comerciais', 'Campanhas e conteúdo'], items: [
     { id: 'guia', name: 'Guia de conteúdo criativo', category: 'Digitais', description: 'Um material de exemplo para organizar ideias.', price: 49 },
     { id: 'mentoria', name: 'Mentoria de conteúdo', category: 'Serviços', description: 'Uma conversa sobre seus próximos projetos.', price: 150, duration: '60 minutos' },
@@ -47,20 +52,24 @@ const days = ['Hoje', 'Amanhã', 'Próxima semana'];
 const slots = ['09:00', '11:00', '14:00', '16:00'];
 type LocalOrder = { id: number; title: string; value: number; status: string; detail: string };
 
-export function SegmentShowcase({ trialDays }: { trialDays: number }) {
+export function SegmentShowcase({ trialDays, onViewPlans }: { trialDays: number; onViewPlans: (segment: BusinessSegment) => void }) {
   const [segment, setSegment] = useState<DemoId>('food');
   const profile = profiles.find(item => item.id === segment)!;
   return <section id="demonstracao" className="segment-lab" aria-labelledby="segment-lab-title">
     <div className="sales-shell">
       <div className="segment-lab__heading"><div><span className="commercial-eyebrow">SEU NEGÓCIO. SUA EXPERIÊNCIA.</span><h2 id="segment-lab-title">Veja como o VendeWeb funciona<br />para o <em>seu negócio.</em></h2></div><p>Escolha um segmento. Explore a vitrine, faça uma simulação e veja o reflexo no painel.</p></div>
       <div id="ramos" className="segment-lab__segments" role="group" aria-label="Escolha o segmento da demonstração">{profiles.map(item => { const Icon = item.icon; return <button type="button" key={item.id} aria-pressed={segment === item.id} onClick={() => setSegment(item.id)}><Icon size={20} aria-hidden="true" /><span>{item.label}</span></button>; })}</div>
-      <DemoExperience key={profile.id} profile={profile} trialDays={trialDays} />
+      <DemoExperience key={profile.id} profile={profile} trialDays={trialDays} onViewPlans={onViewPlans} />
       <p className="segment-lab__disclaimer"><CheckCircle2 size={16} aria-hidden="true" />Demonstração com dados fictícios. Nenhuma conta, reserva, compra, cobrança ou publicação real é criada. Recursos da sua loja dependem do plano e dos módulos liberados.</p>
     </div>
   </section>;
 }
 
-function DemoExperience({ profile, trialDays }: { profile: DemoProfile; trialDays: number }) {
+function DemoExperience({ profile, trialDays, onViewPlans }: {
+  profile: DemoProfile;
+  trialDays: number;
+  onViewPlans: (segment: BusinessSegment) => void;
+}) {
   const [view, setView] = useState<'storefront' | 'admin'>('storefront');
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [category, setCategory] = useState('Todos');
@@ -120,7 +129,7 @@ function DemoExperience({ profile, trialDays }: { profile: DemoProfile; trialDay
   }
   const theme = { '--lab-color': profile.color, '--lab-pale': profile.pale } as CSSProperties;
   return <div className={`segment-workbench segment-workbench--${profile.id}`} style={theme}>
-    <aside className="segment-workbench__story"><span className="segment-workbench__icon"><Icon size={28} aria-hidden="true" /></span><span className="commercial-eyebrow">{profile.label}</span><h3>{profile.headline}</h3><p>{profile.description}</p><ul>{profile.features.map(feature => <li key={feature}><Check size={15} aria-hidden="true" />{feature}</li>)}</ul><a href={`/cadastro?plan=DEMO&segment=${profile.id as BusinessSegment}`}>Começar com este segmento <ArrowRight size={17} aria-hidden="true" /></a><small>Teste por {trialDays} dias. Módulos adicionais mediante liberação.</small></aside>
+    <aside className="segment-workbench__story"><span className="segment-workbench__icon"><Icon size={28} aria-hidden="true" /></span><span className="commercial-eyebrow">{profile.label}</span><h3>{profile.headline}</h3><p>{profile.description}</p><ul>{profile.features.map(feature => <li key={feature}><Check size={15} aria-hidden="true" />{feature}</li>)}</ul><a href={`/cadastro?plan=DEMO&segment=${profile.id}`}>Começar com este segmento <ArrowRight size={17} aria-hidden="true" /></a><a href="#planos" onClick={() => onViewPlans(profile.id)}>Ver planos e preços <ArrowRight size={17} aria-hidden="true" /></a><small>Teste por {trialDays} dias. Módulos adicionais mediante liberação.</small></aside>
     <div className="segment-workbench__playground">
       <div className="segment-workbench__toolbar"><div className="lab-switch" role="group" aria-label="Visão da demonstração"><button type="button" aria-pressed={view === 'storefront'} onClick={() => setView('storefront')}><Store size={15} />Vitrine</button><button type="button" aria-pressed={view === 'admin'} onClick={() => setView('admin')}><LayoutDashboard size={15} />Painel{orders.length > 0 && <span>{orders.length}</span>}</button></div><div className="lab-device-switch" role="group" aria-label="Formato da prévia"><button type="button" title="Visualizar desktop" aria-label="Visualizar desktop" aria-pressed={device === 'desktop'} onClick={() => setDevice('desktop')}><Monitor size={17} /></button><button type="button" title="Visualizar mobile" aria-label="Visualizar mobile" aria-pressed={device === 'mobile'} onClick={() => setDevice('mobile')}><Smartphone size={17} /></button></div></div>
       <div className={`lab-device lab-device--${device}`}>

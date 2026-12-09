@@ -1,6 +1,6 @@
 import { BUSINESS_SEGMENTS, type BusinessSegment } from '../../segments/businessSegments';
 import { useSegmentPrices, segmentPrice } from '../../services/segmentPricingApi';
-import { ArrowRight, Check, MessageCircle, ShieldCheck, Store, Utensils as UtensilsIcon } from 'lucide-react';
+import { ArrowRight, Check, MessageCircle, ShieldCheck, SlidersHorizontal, Store, Utensils as UtensilsIcon } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { ProtectedContactButton } from '../../components/ProtectedContactButton';
 import { LoadingState } from '../../components/ui/AsyncState';
@@ -113,8 +113,8 @@ const getPlanContent = (plan: LandingPlan, trialDays: number): PlanMarketingCont
 };
 
 export default function Landing() {
-  const {rows:segmentPrices}=useSegmentPrices();
-  const [priceSegment,setPriceSegment]=useState<BusinessSegment>('food');
+  const { rows: segmentPrices, loading: pricesLoading } = useSegmentPrices();
+  const [priceSegment, setPriceSegment] = useState<BusinessSegment>('food');
   const [data, setData] = useState<PublicLanding | null>(null);
   const [deepDemoOpen, setDeepDemoOpen] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -131,13 +131,15 @@ export default function Landing() {
     <header className="sales-nav"><div className="sales-shell"><a className="sales-brand" href="/">VendeWeb</a><nav aria-label="Navegação comercial"><a href="#recursos">Recursos</a><a href="#ramos">Para seu negócio</a><a href="#planos">Planos</a></nav></div></header>
     <CommercialHero/>
     <section id="recursos" className="sales-shell"><h2>Venda online com uma operação organizada</h2><p>Publique seu catálogo, compartilhe o link da loja, receba pedidos e acompanhe seus produtos. Recursos adicionais dependem do plano e da liberação para cada negócio.</p></section>
-    <section id="ramos" className="sales-shell"><h2 id="demonstracao">Uma vitrine para diferentes negócios</h2><p>Alimentação, floricultura, comércio e serviços podem começar com o catálogo e os recursos adequados ao seu segmento.</p></section>
+    <section id="ramos" className="sales-shell"><h2 id="demonstracao">Uma vitrine para diferentes negócios</h2><p>Alimentação, floricultura, comércio, salões e barbearias podem começar com o catálogo e os recursos adequados ao seu segmento.</p></section>
     <section id="planos" className="sales-shell"><h2>Conheça os planos da VendeWeb</h2>{loadError ? <div role="alert"><p>Não foi possível consultar os planos e as lojas. Tente novamente.</p><button type="button" onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button></div> : <p role="status">Consultando planos e lojas disponíveis…</p>}</section>
   </div>;
 
   const view = data;
   const demoHref = `/${encodeURIComponent(view.demoStoreSlug)}`;
   const trialDays = view.demoEnabled ? view.demoDurationDays : 14;
+  const hasSegmentPrices = segmentPrices.some(row => row.segment === priceSegment);
+  const segmentLabel = BUSINESS_SEGMENTS.find(segment => segment.id === priceSegment)?.label;
 
   return <div className="food-sales-page food-sales-page-v43 food-sales-page-v44 food-sales-page-v59 food-sales-page--segments">
     <header className="sales-nav sales-nav-v44"><div className="sales-shell">
@@ -149,7 +151,7 @@ export default function Landing() {
     <main className="sales-main">
       <CommercialHero trialDays={trialDays} />
 
-      <Suspense fallback={<section id="demonstracao" className="sales-shell showcase-loading" aria-label="Demonstração por segmento"><strong>Diferentes negócios. Muitas maneiras de experimentar.</strong><span>Preparando os exemplos interativos…</span></section>}><SegmentShowcase trialDays={trialDays} /></Suspense>
+      <Suspense fallback={<section id="demonstracao" className="sales-shell showcase-loading" aria-label="Demonstração por segmento"><strong>Experimente o VendeWeb para o seu negócio.</strong><span>Preparando os exemplos interativos…</span></section>}><SegmentShowcase trialDays={trialDays} onViewPlans={setPriceSegment} /></Suspense>
 
       <ExistingValueSection variant="food" />
 
@@ -159,22 +161,58 @@ export default function Landing() {
 
       <section id="lojas" className="sales-stores sales-stores-v43"><div className="sales-shell"><div className="sales-section-heading split"><div><span>NEGÓCIOS PUBLICADOS</span><h2>Cada loja, uma história. Cada marca, seu espaço.</h2></div><Store size={28} /></div>{view.stores.length ? <div className="sales-store-grid">{view.stores.map((store) => <a key={store.id} className="sales-store-card" href={`/${encodeURIComponent(store.slug)}`}><div className="sales-store-cover" style={store.coverUrl ? { backgroundImage: `url(${store.coverUrl})` } : undefined}></div><div className="sales-store-content"><img src={store.logoUrl || '/assets/marketing/app-splash-v2.png?v=20261015'} alt="" loading="lazy" decoding="async" /><div><h3>{store.name}</h3><p>{store.description}</p><span>{[store.city, store.state].filter(Boolean).join(' · ') || 'Atendimento online'}</span></div></div><div className="sales-store-footer"><span>{store.deliveryEnabled ? 'Delivery' : ''}{store.deliveryEnabled && store.pickupEnabled ? ' + ' : ''}{store.pickupEnabled ? 'Retirada' : ''}</span><strong>Conhecer a loja <ArrowRight size={15} /></strong></div></a>)}</div> : <div className="sales-empty-stores"><Store size={30} /><h3>As lojas publicadas aparecerão aqui automaticamente.</h3></div>}</div></section>
 
-      <section id="planos" className="sales-plans sales-plans-v43"><div className="sales-shell"><div className="sales-section-heading center"><span>PLANOS</span><h2>Escolha a base que combina com o seu momento.</h2><p>Experimente o Profissional por {trialDays} dias antes de decidir como continuar.</p></div><label>Ramo de atuação <select value={priceSegment} onChange={e=>setPriceSegment(e.target.value as BusinessSegment)}>{BUSINESS_SEGMENTS.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select></label><div className="sales-plan-grid">{view.plans.filter((plan) => !['DEMO', 'BUSINESS'].includes(plan.code.trim().toUpperCase())).map((plan) => {
-        const recommended = plan.code === 'STARTER';
-        const content = getPlanContent(plan, trialDays);
-        return <article key={plan.id} className={`sales-plan-card ${recommended ? 'recommended' : ''}`}>
-          {recommended && <span className="sales-plan-badge">Teste por {trialDays} dias</span>}
-          <div className="sales-plan-header-v59">
-            <small>{content.eyebrow}</small>
-            <h3>{plan.name}</h3>
-            <div className="sales-plan-price"><strong>{currency.format(segmentPrice(segmentPrices,priceSegment,plan.code,plan.monthlyPrice))}</strong><span>/mês</span></div>
-            <p className="sales-plan-description-v59">{content.description}</p>
-            <div className="sales-plan-fit-v59"><strong>Indicado para</strong><span>{content.idealFor}</span></div>
+      <section id="planos" className="sales-plans sales-plans-v43" aria-labelledby="sales-plans-title">
+        <div className="sales-shell">
+          <div className="sales-section-heading center">
+            <h2 id="sales-plans-title">Compare os planos para o seu negócio</h2>
+            <p>Selecione seu ramo para consultar as mensalidades e comparar os recursos.</p>
           </div>
-          <ul>{planFeatures(plan, content).map((feature) => <li key={`${plan.id}-${feature}`}><Check size={15} />{feature}</li>)}</ul>
-          <ProtectedContactButton className={`sales-plan-contact-v59 ${recommended ? 'sales-plan-contact-v59--featured' : ''}`} intent={content.intent}><MessageCircle size={16} />{content.contactLabel}</ProtectedContactButton>
-        </article>;
-      })}</div><div className="commercial-plan-note"><ShieldCheck size={19} /><p><strong>Recursos e limites conforme o plano contratado.</strong> Módulos complementares precisam da liberação do Admin Master para cada negócio. Pagamentos, sinais e repasses que exigem conferência continuam com confirmação manual.</p></div></div></section>
+          <div className="sales-pricing-filter">
+            <div className="sales-pricing-filter__field">
+              <span className="sales-pricing-filter__icon" aria-hidden="true"><SlidersHorizontal size={21} /></span>
+              <div>
+                <label htmlFor="sales-price-segment">Ramo de atuação</label>
+                <select id="sales-price-segment" value={priceSegment} onChange={event => setPriceSegment(event.target.value as typeof priceSegment)}>
+                  {BUSINESS_SEGMENTS.map(segment => <option key={segment.id} value={segment.id}>{segment.label}</option>)}
+                </select>
+              </div>
+            </div>
+            <div className="sales-pricing-filter__summary" role="status">
+              <strong>{segmentLabel}</strong>
+              <span>{pricesLoading ? 'Consultando mensalidades…' : hasSegmentPrices
+                ? 'Mensalidades vigentes para este ramo.'
+                : 'Valores gerais vigentes. Consulte a equipe para confirmar o preço do seu ramo.'}</span>
+            </div>
+          </div>
+          <div className="sales-plan-grid">
+            {view.plans.filter((plan) => !['DEMO', 'BUSINESS'].includes(plan.code.trim().toUpperCase())).map((plan) => {
+              const recommended = plan.code === 'STARTER';
+              const content = getPlanContent(plan, trialDays);
+              return <article key={plan.id} className={`sales-plan-card ${recommended ? 'recommended' : ''}`}>
+                {recommended && <span className="sales-plan-badge">Teste por {trialDays} dias</span>}
+                <div className="sales-plan-header-v59">
+                  <small>{content.eyebrow}</small>
+                  <h3>{plan.name}</h3>
+                  <div className="sales-plan-price">
+                    {pricesLoading ? <span>Consultando valor…</span> : <>
+                      <strong key={priceSegment}>{currency.format(segmentPrice(segmentPrices, priceSegment, plan.code, plan.monthlyPrice))}</strong>
+                      <span>/mês</span>
+                    </>}
+                  </div>
+                  <p className="sales-plan-description-v59">{content.description}</p>
+                  <div className="sales-plan-fit-v59"><strong>Indicado para</strong><span>{content.idealFor}</span></div>
+                </div>
+                <ul>{planFeatures(plan, content).map((feature) => <li key={`${plan.id}-${feature}`}><Check size={15} />{feature}</li>)}</ul>
+                <ProtectedContactButton className={`sales-plan-contact-v59 ${recommended ? 'sales-plan-contact-v59--featured' : ''}`} intent={content.intent}><MessageCircle size={16} />{content.contactLabel}</ProtectedContactButton>
+              </article>;
+            })}
+          </div>
+          <div className="commercial-plan-note">
+            <ShieldCheck size={19} aria-hidden="true" />
+            <p><strong>Recursos e limites conforme o plano contratado.</strong> Módulos complementares precisam da liberação do Admin Master para cada negócio. Pagamentos, sinais e repasses que exigem conferência continuam com confirmação manual.</p>
+          </div>
+        </div>
+      </section>
 
       <CommercialFinal trialDays={trialDays} />
     </main>
