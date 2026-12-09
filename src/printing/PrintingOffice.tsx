@@ -579,7 +579,13 @@ export default function PrintingOffice({
                     }
                     onImportedSource={setImportedInfo}
                     onStlEstimate={setStlInfo}
-                    onSnapshotChange={setCalcSnapshot}
+                    onSnapshotChange={(snapshot) => {
+                      setCalcSnapshot(snapshot);
+                      if (!snapshot.reviewed || !snapshot.valid) {
+                        setAppliedPriceCents(null);
+                        setAppliedCosts(undefined);
+                      }
+                    }}
                     onReset={() => {
                       setAppliedPriceCents(null);
                       setAppliedCosts(undefined);
