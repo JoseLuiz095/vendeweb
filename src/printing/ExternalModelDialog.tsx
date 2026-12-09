@@ -66,6 +66,7 @@ export default function ExternalModelDialog({
   const [price, setPrice] = useState(() => prefill?.price || '');
   const [costs, setCosts] = useState<Partial<PrintCosts> | undefined>(() => prefill?.costs);
   const [calcKey, setCalcKey] = useState(0);
+  const [importedPlateCosts, setImportedPlateCosts] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -144,6 +145,7 @@ export default function ExternalModelDialog({
       estimated_grams: plate.grams,
     };
     setSelectedPlateId(plate.id);
+    setImportedPlateCosts(true);
     update({ metadata: printSource });
     setCosts({
       ...defaults,
@@ -736,6 +738,7 @@ export default function ExternalModelDialog({
                 <PrintImportPanel
                   onApply={(_, metadata) => {
                     update({ metadata });
+                    setImportedPlateCosts(true);
                     setCosts({
                       ...defaults,
                       ...(metadata.estimated_grams == null ? {} : { grams: metadata.estimated_grams }),
@@ -746,12 +749,14 @@ export default function ExternalModelDialog({
                   }}
                 />
                 <p>
-                  A mesa deve corresponder a uma unidade deste produto. Para várias peças, ajuste os valores por unidade na calculadora. O arquivo
+                  Informe a quantidade de peças produzidas na mesa. O peso e o tempo importados são do lote inteiro; o preço final é por unidade. O arquivo
                   é analisado localmente; são guardados apenas os metadados e a origem.
                 </p>
                 <PrintCalculator
                   key={calcKey}
                   extended
+                  enableBatch
+                  initialBasis={importedPlateCosts ? { grams: 'batch', hours: 'batch' } : undefined}
                   allowImport={false}
                   initialCosts={costs || defaults}
                   initialUnknown={

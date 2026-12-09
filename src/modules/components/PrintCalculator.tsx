@@ -28,7 +28,6 @@ import {
   FILAMENT_PRESETS,
   MARGIN_PRESETS,
   PRINTER_PRESETS,
-  calculateBatchMetrics,
   calculateBreakEvenUnits,
   combineHoursAndMinutes,
   costCompositionSlices,
@@ -36,9 +35,11 @@ import {
   splitHoursAndMinutes,
 } from '../../printing/printPresets';
 import type { InventoryItem } from '../../types';
-import { calculatePrintPrice, defaultPrintCosts, moduleMoney, printProfit } from '../calculator';
+import { allocatePrintCosts, calculateAllocatedPrintPrice, calculatePrintBatch, defaultPrintCosts, moduleMoney, printProfit, printQuantityFields, type PrintCostBasis, type PrintQuantityField } from '../calculator';
 import type { PrintSource } from '../printing3d';
 import type { PrintCosts } from '../types';
+
+export type PrintCalculatorPlan = { grams: number; hours: number; materialBasis: 'piece' | 'batch'; timeBasis: 'piece' | 'batch' };
 
 export type PrintCalculatorSnapshot = {
   costs: PrintCosts;
@@ -106,8 +107,12 @@ export default function PrintCalculator({
   onSnapshotChange,
   onReset,
   batchQuantity,
+  initialBasis,
+  enableBatch,
 }: {
   batchQuantity?: number;
+  initialBasis?: PrintCostBasis;
+  enableBatch?: boolean;
   applyLabel?: string;
   initialUnknown?: string[];
   items?: InventoryItem[];
@@ -117,7 +122,7 @@ export default function PrintCalculator({
   initialCosts?: Partial<PrintCosts>;
   extended?: boolean;
   onSaveDefaults?: (costs: PrintCosts) => Promise<boolean>;
-  onApply: (costs: PrintCosts, finalCents: number, urgent: boolean) => void;
+  onApply: (costs: PrintCosts, finalCents: number, urgent: boolean, plan: PrintCalculatorPlan) => void;
   initialMaterialId?: string;
   storeId?: string;
   onImportedSource?: (info: { filename: string; plateName: string; source: PrintSource }) => void;
@@ -126,6 +131,7 @@ export default function PrintCalculator({
   onReset?: () => void;
 }) {
   const showStlEstimator = allowStlEstimate ?? allowImport;
+  const showBatch = enableBatch ?? (showStlEstimator || allowImport || batchQuantity !== undefined);
   const initialMaterial = initialMaterialId
     ? items.find((i) => i.id === initialMaterialId && i.active && inventoryCostPerGram(i) !== null)
     : undefined;
@@ -164,9 +170,18 @@ export default function PrintCalculator({
     ),
   );
   const [reviewed, setReviewed] = useState(false);
+  const [reviewedUnits, setReviewedUnits] = useState<number>();
   const [localUnits, setUnits] = useState(1);
+  const [basis, setBasis] = useState<PrintCostBasis>(() => initialBasis || {});
+  const [cycleCount, setCycleCount] = useState(1);
   const units = batchQuantity ?? localUnits;
-  const validUnits = Number.isInteger(units) && units >= 1 && units <= 100000;
+  const hasCycle = Object.values(basis).includes('cycle');
+  const hasSharedCosts = Object.values(basis).some(value => value !== 'piece');
+  const cycles = hasCycle ? cycleCount : 1;
+  const validUnits = Number.isInteger(units) && units >= 1 && units <= 100000 &&
+    Number.isInteger(cycles) && cycles >= 1 && cycles <= units;
+  const unitCosts = useMemo(() => validUnits ? allocatePrintCosts(costs, units, basis, cycles) : costs,
+    [costs, units, basis, cycles, validUnits]);
   const [rollPrice, setRollPrice] = useState('');
   const [rollGrams, setRollGrams] = useState('1000');
   const [inputError, setInputError] = useState('');
@@ -263,6 +278,8 @@ export default function PrintCalculator({
     );
     setReviewed(false);
     setUnits(1);
+    setBasis(initialBasis || {});
+    setCycleCount(1);
     setRollPrice('');
     setRollGrams('1000');
     setInputError('');
@@ -334,8 +351,9 @@ export default function PrintCalculator({
   }, [initialMaterialId, items]);
 
   const missing = missingQuoteInputs(costs, known);
-  const applyImport = (grams: number | null, hours: number | null, count: number, label: string) => {
-    setCosts((c) => ({ ...c, grams: (grams ?? 0) / count, hours: (hours ?? 0) / count }));
+  const applyImport = (grams: number | null, hours: number | null, label: string) => {
+    setCosts((c) => ({ ...c, grams: grams ?? 0, hours: hours ?? 0 }));
+    setBasis(b => ({ ...b, grams: 'batch', hours: 'batch' }));
     setKnown((k) => {
       const next = new Set(k);
       for (const [key, value] of [
@@ -361,21 +379,28 @@ export default function PrintCalculator({
     if (batchQuantity !== undefined) return;
     setUnits(next);
     setReviewed(false);
-    if (imported && Number.isInteger(next) && next >= 1 && next <= 100000) {
-      applyImport(imported.grams, imported.hours, next, imported.label);
-    }
+    if (hasSharedCosts) setFinal('');
   };
+
+  // Quantity supplied by the parent must invalidate a previously reviewed quote too.
+  const lastUnits = useRef(units);
+  useEffect(() => {
+    if (lastUnits.current === units) return;
+    lastUnits.current = units;
+    setReviewed(false);
+    if (hasSharedCosts) setFinal('');
+  }, [units, hasSharedCosts]);
 
   const finalCents = final === '' ? null : Math.round(Number(final) * 100);
   const validFinal =
     finalCents === null || (Number.isSafeInteger(finalCents) && finalCents >= 0 && finalCents <= 100_000_000);
   const result = useMemo(() => {
     try {
-      return { price: missing.length ? null : calculatePrintPrice(costs, urgent ? urgencyBps : 0), error: '' };
+      return { price: missing.length || !validUnits ? null : calculateAllocatedPrintPrice(costs, units, basis, cycles, urgent ? urgencyBps : 0), error: '' };
     } catch (error) {
       return { price: null, error: (error as Error).message };
     }
-  }, [costs, urgent, urgencyBps, missing.join()]);
+  }, [costs, units, basis, cycles, urgent, urgencyBps, missing.join(), validUnits]);
   const chosenCents = finalCents ?? result.price?.suggestedCents;
   const validChosen =
     chosenCents !== undefined && Number.isSafeInteger(chosenCents) && chosenCents >= 0 && chosenCents <= 100_000_000;
@@ -384,15 +409,19 @@ export default function PrintCalculator({
     if (!result.price || !validFinal) return null;
     const sale = final === '' ? result.price.suggestedCents : finalCents!;
     try {
-      const profit = printProfit(costs, sale);
-      const slices = costCompositionSlices(costs, sale);
-      const batch = calculateBatchMetrics(costs, sale, [...new Set([1, 5, 10, 25, ...(validUnits ? [units] : [])])].sort((a, b) => a - b));
-      const selectedBatch = batch.rows.find((row) => row.quantity === units);
+      const profit = printProfit(unitCosts, sale);
+      const slices = costCompositionSlices(unitCosts, sale);
+      const selectedBatch = calculatePrintBatch(costs, units, sale, basis, cycles);
+      const quantities = hasSharedCosts ? [units] : [...new Set([1, 5, 10, 25, units])].sort((a, b) => a - b);
+      const batch = {
+        rows: quantities.map(q => calculatePrintBatch(costs, q, sale, basis, cycles)),
+        profitPerHourCents: selectedBatch.hoursTotal > 0 ? Math.round(selectedBatch.profitTotalCents / selectedBatch.hoursTotal) : null,
+      };
       return { sale, profit, slices, batch, selectedBatch };
     } catch {
       return null;
     }
-  }, [costs, final, finalCents, result.price, validFinal, units, validUnits]);
+  }, [costs, unitCosts, final, finalCents, result.price, validFinal, units, basis, cycles, hasSharedCosts]);
 
   const onSnapshotChangeRef = useRef(onSnapshotChange);
   onSnapshotChangeRef.current = onSnapshotChange;
@@ -405,22 +434,23 @@ export default function PrintCalculator({
         validUnits,
     );
     onSnapshotChangeRef.current?.({
-      costs,
+      costs: unitCosts,
       finalCents: chosenCents ?? null,
       suggestedCents: result.price?.suggestedCents ?? null,
       baseCents: result.price?.baseCents ?? null,
       profitCents: visualInsights?.profit.profitCents ?? null,
-      reviewed,
+      reviewed: reviewed && reviewedUnits === units,
       valid,
       urgent,
       units,
     });
   }, [
-    costs,
+    unitCosts,
     chosenCents,
     result.price,
     visualInsights?.profit.profitCents,
     reviewed,
+    reviewedUnits,
     validChosen,
     validFinal,
     missing.length,
@@ -453,7 +483,7 @@ export default function PrintCalculator({
           <div className="p3-calc-title-row">
             <h2>Calculadora de impressão 3D</h2>
             <InfoHint label="Sobre Calculadora de impressão 3D">
-              Custos por unidade. Margem sobre o preço de venda. A urgência depende de aceite da loja.
+              Informe a base de cada custo: peça, lote ou ciclo. Margem sobre o preço de venda. A urgência depende de aceite da loja.
             </InfoHint>
           </div>
           <p>
@@ -479,7 +509,7 @@ export default function PrintCalculator({
       <div className="p3-calc-pillars" aria-label="Pilares do cálculo por peça">
         <div className={'p3-calc-pillar ' + (known.has('grams') && costs.grams > 0 ? 'is-ok' : 'is-pending')}>
           <span className="p3-calc-pillar__label">
-            <Box size={14} aria-hidden="true" /> Peso / peça
+            <Box size={14} aria-hidden="true" /> Peso / {basis.grams === 'batch' ? 'lote' : basis.grams === 'cycle' ? 'ciclo' : 'peça'}
           </span>
           <strong>
             {known.has('grams') ? `${costs.grams.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} g` : 'Falta informar'}
@@ -488,7 +518,7 @@ export default function PrintCalculator({
         </div>
         <div className={'p3-calc-pillar ' + (known.has('hours') && costs.hours > 0 ? 'is-ok' : 'is-pending')}>
           <span className="p3-calc-pillar__label">
-            <Clock3 size={14} aria-hidden="true" /> Tempo / peça
+            <Clock3 size={14} aria-hidden="true" /> Tempo / {basis.hours === 'batch' ? 'lote' : basis.hours === 'cycle' ? 'ciclo' : 'peça'}
           </span>
           <strong>{known.has('hours') ? formatDurationHuman(costs.hours) : 'Falta informar'}</strong>
           <small>{sources.hours}</small>
@@ -551,6 +581,7 @@ export default function PrintCalculator({
                 ? `${payload.filename} · STL fatiado no navegador`
                 : `${payload.filename} · geometria 3D STL (${payload.dimensionsLabel})`;
             setImported(undefined);
+            setBasis(b => ({ ...b, grams: 'piece', hours: 'piece' }));
             setCosts((c) => ({ ...c, grams: payload.grams, hours: payload.hours }));
             setKnown((k) => {
               const next = new Set(k);
@@ -570,6 +601,7 @@ export default function PrintCalculator({
             onStlEstimate?.(payload);
           }}
           onClearEstimate={() => {
+            setImported(undefined);
             setCosts((c) => ({ ...c, grams: 0, hours: 0 }));
             setKnown((k) => {
               const next = new Set(k);
@@ -607,6 +639,7 @@ export default function PrintCalculator({
                   min="1"
                   max="100000"
                   value={units}
+                  readOnly={batchQuantity !== undefined}
                   onChange={(e) => changeUnits(Number(e.target.value))}
                 />
                 <small>Se a mesa imprime várias unidades iguais de uma vez, dividimos peso e tempo por peça.</small>
@@ -634,7 +667,7 @@ export default function PrintCalculator({
                   label: `${source.filename} · mesa ${source.plate}`,
                 };
                 setImported(next);
-                applyImport(next.grams, next.hours, units, next.label);
+                applyImport(next.grams, next.hours, next.label);
                 setInputError('');
                 onImportedSource?.({ filename: source.filename, plateName, source });
               }}
@@ -882,7 +915,7 @@ export default function PrintCalculator({
                 {visible.map(({ key, label, factor = 1 }) => (
                   <div className="p3-calc-field-wrap" key={key}>
                     <label>
-                      {label}
+                      {showBatch ? label.replace(' por unidade', '') : label}
                       <input
                         type="number"
                         min="0"
@@ -917,6 +950,22 @@ export default function PrintCalculator({
                         }}
                       />
                     </label>
+
+                    {showBatch && printQuantityFields.includes(key as PrintQuantityField) && (
+                      <label>
+                        Base do valor
+                        <select aria-label={`Base de ${label}`} value={basis[key as PrintQuantityField] || 'piece'} onChange={e => {
+                          setBasis(b => ({ ...b, [key]: e.target.value as NonNullable<PrintCostBasis[PrintQuantityField]> }));
+                          if (key === 'grams' || key === 'hours') setImported(undefined);
+                          setReviewed(false);
+                          setFinal('');
+                        }}>
+                          <option value="piece">Por peça</option>
+                          <option value="batch">Lote inteiro</option>
+                          <option value="cycle">Por ciclo de impressão</option>
+                        </select>
+                      </label>
+                    )}
 
                     {key === 'hours' && (
                       <div className="p3-duration-helper" aria-label="Conversor rápido de horas e minutos">
@@ -964,7 +1013,7 @@ export default function PrintCalculator({
 
                     {key === 'grams' && known.has('grams') && known.has('cents_per_gram') && (
                       <small className="p3-field-live-note">
-                        Custo de material nesta peça: {moduleMoney(Math.round(costs.grams * costs.cents_per_gram))}
+                        {showBatch ? 'Custo de material na base informada:' : 'Custo de material nesta peça:'} {moduleMoney(Math.round(costs.grams * costs.cents_per_gram))}
                       </small>
                     )}
 
@@ -995,7 +1044,7 @@ export default function PrintCalculator({
         <div className="p3-basic-extras">
           <label>
             <span>
-              <ShoppingBag size={14} aria-hidden="true" /> Acessórios ou embalagem por peça (argola, ímã, caixa… R$)
+              <ShoppingBag size={14} aria-hidden="true" /> Acessórios ou embalagem {showBatch ? '' : 'por peça'} (argola, ímã, caixa… R$)
             </span>
             <input
               type="number"
@@ -1006,6 +1055,13 @@ export default function PrintCalculator({
                 change('packaging_cents', Math.round(Number(e.target.value || 0) * 100), 'Acessórios / embalagem')
               }
             />
+            {showBatch && <select aria-label="Base de embalagem" value={basis.packaging_cents || 'piece'} onChange={e => {
+              setBasis(b => ({ ...b, packaging_cents: e.target.value as NonNullable<PrintCostBasis['packaging_cents']> }));
+              setReviewed(false);
+              setFinal('');
+            }}>
+              <option value="piece">Por peça</option><option value="batch">Lote inteiro</option><option value="cycle">Por ciclo</option>
+            </select>}
           </label>
         </div>
       )}
@@ -1034,7 +1090,7 @@ export default function PrintCalculator({
             <h3>Diagnóstico e preço da peça</h3>
             {result.price ? (
               <p>
-                Custo operacional: <strong>{moduleMoney(result.price.baseCents)}</strong> · Sugerido pela margem:{' '}
+                Custo operacional por peça: <strong>{moduleMoney(result.price.baseCents)}</strong> · Sugerido pela margem:{' '}
                 <strong>{moduleMoney(result.price.suggestedCents)}</strong>
               </p>
             ) : (
@@ -1057,11 +1113,17 @@ export default function PrintCalculator({
         </div>
 
         <div className="p3-final-price-row">
-          {(showStlEstimator || allowImport || batchQuantity !== undefined) && <label>
+          {showBatch && <label>
             <span>Quantidade de peças do lote</span>
             <input type="number" min="1" max="100000" step="1" value={units || ''} readOnly={batchQuantity !== undefined}
               onChange={(e) => changeUnits(Number(e.target.value))} />
-            <small>{batchQuantity !== undefined ? 'Quantidade definida no formulário de orçamento ou produção.' : imported ? 'Peso e tempo da mesa são rateados por esta quantidade.' : 'Peso, tempo e preços unitários são multiplicados para estimar o lote.'}</small>
+            <small>{batchQuantity !== undefined ? 'Quantidade definida no formulário de orçamento ou produção.' : 'Valores por lote não aumentam com a quantidade; por ciclo usam o número de ciclos informado.'}</small>
+          </label>}
+          {hasCycle && <label>Quantidade de ciclos de impressão
+            <input type="number" min="1" max={units} step="1" value={cycleCount || ''} onChange={e => {
+              setCycleCount(Number(e.target.value)); setReviewed(false); setFinal('');
+            }} />
+            <small>Informe quantas vezes a mesa será impressa, considerando o tempo e consumo de cada ciclo.</small>
           </label>}
           <label>
             <span>
@@ -1094,7 +1156,7 @@ export default function PrintCalculator({
           )}
         </div>
 
-        {!validUnits && <p role="alert" className="p3-error">Informe uma quantidade inteira entre 1 e 100.000 peças.</p>}
+        {!validUnits && <p role="alert" className="p3-error">Informe de 1 a 100.000 peças e de 1 até a quantidade de peças em ciclos.</p>}
 
         {!validFinal && (
           <p role="alert" className="p3-error">
@@ -1106,7 +1168,7 @@ export default function PrintCalculator({
           <>
             <div className="p3-calc-kpis" aria-label="Resumo visual do preço">
               <article>
-                <span>Custo base</span>
+                <span>Custo base / un.</span>
                 <strong>{moduleMoney(result.price.baseCents)}</strong>
               </article>
               <article>
@@ -1127,7 +1189,7 @@ export default function PrintCalculator({
               </article>
             </div>
 
-            {(showStlEstimator || allowImport || batchQuantity !== undefined) && validUnits && visualInsights.selectedBatch && (
+            {showBatch && validUnits && visualInsights.selectedBatch && (
               <section aria-label="Total do lote" aria-live="polite">
                 <h4>Total do lote · {units.toLocaleString('pt-BR')} peça(s)</h4>
                 <div className="p3-calc-kpis">
@@ -1136,6 +1198,9 @@ export default function PrintCalculator({
                   <article className={visualInsights.selectedBatch.profitTotalCents < 0 ? 'is-loss' : 'is-profit'}><span>Lucro total</span><strong>{moduleMoney(visualInsights.selectedBatch.profitTotalCents)}</strong></article>
                   <article><span>Filamento e tempo totais</span><strong>{visualInsights.selectedBatch.gramsTotal.toLocaleString('pt-BR')} g · {formatDurationHuman(visualInsights.selectedBatch.hoursTotal)}</strong></article>
                 </div>
+                <p>Taxas do lote: {moduleMoney(visualInsights.selectedBatch.feesTotalCents)} · Margem do lote: {visualInsights.selectedBatch.revenueTotalCents > 0
+                  ? (visualInsights.selectedBatch.profitTotalCents / visualInsights.selectedBatch.revenueTotalCents * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + '%' : '—'}</p>
+                <small>O custo total é arredondado uma vez; os valores unitários são arredondados em centavos. Em custos compartilhados, o preço sugerido é arredondado para cima.</small>
               </section>
             )}
 
@@ -1194,15 +1259,15 @@ export default function PrintCalculator({
             )}
 
             <details className="p3-batch-details">
-              <summary>Composição detalhada, simulação de lote e ponto de equilíbrio</summary>
+              <summary>Composição detalhada, {hasSharedCosts ? 'lote informado' : 'simulação de lote'} e ponto de equilíbrio</summary>
               <dl className="print-cost-breakdown">
                 {[
                   ['Filamento', result.price.filamentCents],
                   ['Energia elétrica', result.price.energyCents],
                   ['Máquina: depreciação e manutenção', result.price.machineCents],
                   ['Margem de perdas / falhas', result.price.lossCents],
-                  ['Mão de obra', costs.labor_cents],
-                  ['Acabamento', costs.finishing_cents],
+                  ['Mão de obra', unitCosts.labor_cents],
+                  ['Acabamento', unitCosts.finishing_cents],
                   ['Embalagem / acessórios', result.price.packagingCents],
                   ['Outros custos', result.price.otherCents],
                   ['Taxa fixa alocada', result.price.fixedFeeCents],
@@ -1270,7 +1335,7 @@ export default function PrintCalculator({
                 setSaving(true);
                 setSaved('');
                 try {
-                  if (await onSaveDefaults(costs)) {
+                  if (await onSaveDefaults(unitCosts)) {
                     setSaved('Padrões salvos nesta loja para os próximos cálculos.');
                   }
                 } catch (e) {
@@ -1292,7 +1357,7 @@ export default function PrintCalculator({
 
         <div className="p3-confirm-box">
           <label className="module-check">
-            <input type="checkbox" checked={reviewed} onChange={(e) => setReviewed(e.target.checked)} />
+            <input type="checkbox" checked={reviewed && reviewedUnits === units} onChange={(e) => { setReviewed(e.target.checked); setReviewedUnits(units); }} />
             <span>Conferi peso, tempo, fontes e todos os custos desta estimativa.</span>
           </label>
           <div className="p3-confirm-actions">
@@ -1300,20 +1365,25 @@ export default function PrintCalculator({
               type="button"
               className="button button-primary p3-apply-btn"
               disabled={
-                !result.price ||
+                !result.price || !visualInsights ||
                 !validChosen ||
-                !reviewed ||
+                (!reviewed || reviewedUnits !== units) ||
                 !validUnits ||
                 !validFinal
               }
               onClick={() =>
-                reviewed &&
+                reviewed && reviewedUnits === units &&
                 validChosen &&
                 validFinal &&
                 validUnits &&
                 !missing.length &&
-                result.price &&
-                onApply(costs, final === '' ? result.price.suggestedCents : finalCents!, urgent)
+                result.price && visualInsights &&
+                onApply(unitCosts, final === '' ? result.price.suggestedCents : finalCents!, urgent, {
+                  grams: basis.grams && basis.grams !== 'piece' ? visualInsights.selectedBatch.gramsTotal : unitCosts.grams,
+                  hours: basis.hours && basis.hours !== 'piece' ? visualInsights.selectedBatch.hoursTotal : unitCosts.hours,
+                  materialBasis: basis.grams && basis.grams !== 'piece' ? 'batch' : 'piece',
+                  timeBasis: basis.hours && basis.hours !== 'piece' ? 'batch' : 'piece',
+                })
               }
             >
               <CheckCircle2 size={17} aria-hidden="true" />

@@ -18,7 +18,8 @@ test('estimativa de lotes exclui uso próprio e nova tentativa da receita',()=>{
  assert.deepEqual(result,{count:1,revenue:9000,cost:3000});
 });
 test('áreas operacionais possuem destinos distintos e compatíveis com as rotas existentes',()=>{
- assert.equal(new Set(Object.values(printingSections).map(s=>s.path)).size,8);
+ assert.equal(new Set(Object.values(printingSections).map(s=>s.path)).size,9);
  assert.equal(printingSections.orders.path,'/admin/pedidos');
  assert.equal(printingSections.finance.path,'/admin/financeiro');
+ assert.equal(printingSections.partnership.path,'/admin/impressao-3d/sociedade');
 });

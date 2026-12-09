@@ -228,3 +228,24 @@ test('calculadora 3D atualiza totais do lote sem alterar preço unitário', asyn
   await quantity.fill('1');
   await expect(batch).toContainText(/R\$\s*20,00/);
 });
+
+test('custos por lote e ciclo recalculam a partir dos valores originais', async ({page}) => {
+  await setup(page,'printing3d','costs');
+  const grams=page.getByLabel('Filamento (g)',{exact:true});
+  const hours=page.getByLabel('Tempo de máquina (h)',{exact:true});
+  await grams.fill('100'); await hours.fill('3');
+  await page.getByLabel('Custo do filamento por grama (R$)',{exact:true}).fill('0.12');
+  await page.getByLabel('Base de Filamento (g)',{exact:true}).selectOption('batch');
+  await page.getByLabel('Base de Tempo de máquina (h)',{exact:true}).selectOption('cycle');
+  const quantity=page.getByLabel(/Quantidade de peças do lote/);
+  await quantity.fill('6');
+  const cycles=page.getByLabel('Quantidade de ciclos de impressão',{exact:true});
+  await cycles.fill('2');
+  const batch=page.getByRole('region',{name:'Total do lote'});
+  await expect(batch).toContainText('100 g · 6h');
+  const initial=await batch.innerText();
+  await quantity.fill('9'); await cycles.fill('3'); await grams.fill('150');
+  await expect(batch).toContainText('150 g · 9h');
+  await grams.fill('100'); await quantity.fill('6'); await cycles.fill('2');
+  await expect(batch).toHaveText(initial);
+});
