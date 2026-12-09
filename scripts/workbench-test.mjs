@@ -27,7 +27,7 @@ test('STL binário e ASCII são reconhecidos sem calcular consumo ou preço',()=
 test('STL truncado, sem faces e excessivo é rejeitado antes do carregador',()=>{
  assert.throws(()=>inspectStl(binary().slice(0,90)));
  assert.throws(()=>inspectStl(new TextEncoder().encode('solid x\nendsolid x').buffer));
- assert.throws(()=>inspectStl(binary(MAX_STL_TRIANGLES+1)),/250 mil/);
+ assert.throws(()=>inspectStl(binary(MAX_STL_TRIANGLES+1)),/1,5 milhão/);
 });
 test('geometria deve ter triângulos completos e coordenadas finitas',()=>{
  assert.doesNotThrow(()=>validateStlPositions([0,0,0,10,0,0,0,10,0]));

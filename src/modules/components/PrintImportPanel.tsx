@@ -18,7 +18,7 @@ export default function PrintImportPanel({onApply}:{onApply:(plan:PrintPlan,sour
       onApply({hours:selected.hours??0,time_basis:'batch',materials},{sha256:data.sha256,plate:selected.id,filename:data.filename,format:data.format,printer:selected.printer,filaments:selected.filaments,estimated_hours:selected.hours,estimated_grams:selected.grams},selected.name,originalFile);
     }}>Preencher previsão com esta mesa</button></>}
   {import.meta.env.VITE_EXPERIMENTAL_SLICER==='true'&&<details onToggle={event=>setExperiment(event.currentTarget.open)}><summary>Estimar STL sem sair do sistema (teste)</summary>{experiment&&<Suspense fallback={<p role="status">Preparando fatiador…</p>}><ExperimentalSlicer onApply={onApply}/></Suspense>}</details>}
-  <details onToggle={event=>setPreview(event.currentTarget.open)}><summary>Conferir a forma de um modelo STL</summary>{preview&&<Suspense fallback={<p role="status">Abrindo prévia do modelo…</p>}><STLPreview/></Suspense>}</details>
+  <details onToggle={event=>setPreview(event.currentTarget.open)}><summary>Conferir a forma de um modelo STL ou 3MF</summary>{preview&&<Suspense fallback={<p role="status">Abrindo prévia do modelo…</p>}><STLPreview/></Suspense>}</details>
   </section>;
 }
 

@@ -1,12 +1,12 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Box, CheckCircle2, Layers3, RotateCcw, Sparkles, Trash2 } from 'lucide-react';
 import {
-  MAX_STL_BYTES,
   computeStlMeshMetrics,
   estimatePrintFromStlMetrics,
   type StlMeshMetrics,
 } from './stlInspection';
 import { formatDurationHuman } from './printPresets';
+import { loadPrintableModel, downloadConvertedStl } from './loadPrintableModel';
 import './stl-preview.css';
 
 const STLViewport = lazy(() => import('./STLViewport'));
@@ -50,6 +50,7 @@ export default function StlEstimatorPanel({
 }) {
   const [buffer, setBuffer] = useState<ArrayBuffer>();
   const [filename, setFilename] = useState('');
+  const [converted, setConverted] = useState(false);
   const [metrics, setMetrics] = useState<StlMeshMetrics>();
   const [unit, setUnit] = useState<'mm' | 'cm'>('mm');
   const [densityId, setDensityId] = useState<string>('pla');
@@ -103,6 +104,7 @@ export default function StlEstimatorPanel({
     workerRef.current = null;
     setBuffer(undefined);
     setFilename('');
+    setConverted(false);
     setMetrics(undefined);
     setSlicedOverride(undefined);
     setSliceBusy(false);
@@ -139,14 +141,13 @@ export default function StlEstimatorPanel({
     const currentSeq = ++seqRef.current;
     setBusy(true);
     try {
-      if (!/\.stl$/i.test(file.name) || file.size > MAX_STL_BYTES) {
-        throw new Error('Escolha um arquivo .STL válido de até 20 MiB.');
-      }
-      const data = await file.arrayBuffer();
+      const loaded = await loadPrintableModel(file);
+      const data = loaded.buffer;
       const parsed = computeStlMeshMetrics(data);
       if (currentSeq !== seqRef.current) return;
 
-      const autoUnit: 'mm' | 'cm' = Math.max(...parsed.sizeRaw) > 0 && Math.max(...parsed.sizeRaw) < 4 ? 'cm' : 'mm';
+      const autoUnit: 'mm' | 'cm' = !loaded.converted && Math.max(...parsed.sizeRaw) > 0 && Math.max(...parsed.sizeRaw) < 4 ? 'cm' : 'mm';
+      setConverted(loaded.converted);
       setBuffer(data);
       onProjectFile?.(file);
       setFilename(file.name);
@@ -257,10 +258,10 @@ export default function StlEstimatorPanel({
       <div className="p3-stl-estimator__head">
         <div>
           <h3>
-            <Box size={18} aria-hidden="true" /> Projeto em STL · Visualizar 3D e estimar peso/tempo (Padrão)
+            <Box size={18} aria-hidden="true" /> Projeto em STL ou 3MF · Visualizar 3D e estimar peso/tempo
           </h3>
           <p>
-            Abra o arquivo <code>.stl</code> para conferir o modelo em 3D e preencher peso, tempo e dimensões
+            Abra o arquivo <code>.stl</code> ou <code>.3mf</code> para conferir o modelo em 3D e preencher peso, tempo e dimensões
             automaticamente na calculadora.
           </p>
         </div>
@@ -275,13 +276,13 @@ export default function StlEstimatorPanel({
         <label className="p3-stl-dropzone">
           <Box size={22} aria-hidden="true" />
           <div>
-            <strong>Selecionar modelo .STL para visualizar e calcular</strong>
-            <small>Binário ou ASCII · até 20 MiB · processado 100% neste navegador</small>
+            <strong>Selecionar modelo .STL ou .3MF para visualizar e calcular</strong>
+            <small>STL até 80 MiB ou 3MF até 25 MiB · processado neste dispositivo</small>
           </div>
           <input
             ref={inputRef}
             type="file"
-            accept=".stl"
+            accept=".stl,.3mf"
             disabled={busy}
             onChange={(e) => void handleFileChange(e.target.files?.[0])}
           />
@@ -293,6 +294,7 @@ export default function StlEstimatorPanel({
               <strong>{filename}</strong>
               <span>{metrics?.triangles.toLocaleString('pt-BR')} triângulos</span>
             </div>
+            {converted && <div><p>Prévia da montagem completa: contém todas as peças imprimíveis encontradas. Confirme a quantidade e revise o peso e o tempo no Bambu Studio. O 3MF original será mantido; o STL não conserva cores, configurações ou separação das peças.</p><button type="button" className="secondary-button" onClick={()=>downloadConvertedStl(buffer,filename)}>Baixar STL da geometria</button></div>}
             <Suspense fallback={<p role="status">Carregando prévia 3D interativa…</p>}>
               <STLViewport buffer={buffer} onDimensions={() => {}} onError={setError} />
             </Suspense>
@@ -500,10 +502,10 @@ export default function StlEstimatorPanel({
                 )}
 
                 <label className="p3-text-button p3-stl-replace-label">
-                  Trocar arquivo .STL
+                  Trocar arquivo .STL ou .3MF
                   <input
                     type="file"
-                    accept=".stl"
+                    accept=".stl,.3mf"
                     disabled={busy || sliceBusy}
                     onChange={(e) => {
                       void handleFileChange(e.target.files?.[0]);
