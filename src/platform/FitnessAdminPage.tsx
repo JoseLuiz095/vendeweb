@@ -1,3 +1,4 @@
+import { fitnessSlotDay } from '../fitness/uxNavigation';
 import {FitnessSecondFactor} from '../fitness/FitnessSecondFactor';
 import { FitnessProfessionalFollowup } from './FitnessFollowup';
 import './fitnessJourneys.css';
@@ -52,6 +53,14 @@ export default function FitnessAdminPage({embeddedArea}:{embeddedArea?:'agenda-f
   const [cancelBefore,setCancelBefore]=useState(24);
   const [priceConfirmed,setPriceConfirmed]=useState(false);
   const [agendaDate,setAgendaDate]=useState('');
+  const [agendaRange,setAgendaRange]=useState<'upcoming'|'today'|'week'|'date'>('upcoming');
+  const selectedDay=new URLSearchParams(location.search).get('dia');
+  useEffect(()=>{
+    if(selectedDay&&/^\d{4}-\d{2}-\d{2}$/.test(selectedDay)){
+      setAgendaDate(selectedDay);
+      setAgendaRange('date');
+    }
+  },[selectedDay]);
   const [agendaSettingsOpen,setAgendaSettingsOpen]=useState(false);
   const [extraWeekdays,setExtraWeekdays]=useState<number[]>([]);
   const ownerTraining=membership?.role==='owner'&&business?.profile?.primary_segment==='fitness'&&moduleIsActive(business,'training');
@@ -167,9 +176,15 @@ export default function FitnessAdminPage({embeddedArea}:{embeddedArea?:'agenda-f
   if(businessError||error&&!status)return <div className="business-workspace"><div className="business-message business-message--error" role="alert"><strong>Agenda indisponível</strong><p>{businessError||error}</p><button type="button" onClick={()=>{setLoading(true);void reload().catch(cause=>setError((cause as Error).message)).finally(()=>setLoading(false));}}>Tentar novamente</button></div></div>;
   if(!isFitness)return <div className="business-workspace"><section className="business-card"><h1>Agenda Fitness/Academia</h1><p>Este painel pertence ao segmento Fitness/Academia.</p><Link to="/admin/negocio">Ver segmento da loja</Link></section></div>;
   const appointments=(status?.appointments||[]).filter(item=>Number.isFinite(Date.parse(item.starts_at))).slice().sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at));
-  const localDate=(value:string)=>{const d=new Date(value);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
-  const nextAppointment=appointments.find(item=>Date.parse(item.starts_at)>=Date.now()&&!['cancelled','completed'].includes(item.status));
-  const visibleAppointments=agendaDate?appointments.filter(item=>localDate(item.starts_at)===agendaDate):appointments.filter(item=>Date.parse(item.starts_at)>=Date.now()&&!['cancelled','completed'].includes(item.status));
+  const today=fitnessSlotDay(new Date().toISOString());
+  const endOfWeek=fitnessSlotDay(new Date(Date.now()+6*86400000).toISOString());
+  const visibleAppointments=appointments.filter(item=>{
+    const day=fitnessSlotDay(item.starts_at);
+    if(agendaRange==='date')return day===agendaDate;
+    if(agendaRange==='today')return day===today;
+    if(['cancelled','completed'].includes(item.status)||Date.parse(item.starts_at)<Date.now())return false;
+    return agendaRange!=='week'||day<=endOfWeek;
+  });
   return <div className="business-workspace fitness-admin">
     <header hidden={Boolean(embeddedArea)} className="business-heading"><div><span className="eyebrow">FITNESS/ACADEMIA</span><h1>Fitness da loja</h1><InfoHint label="Sobre Agenda do Personal Trainer">Defina a disponibilidade real e publique serviços somente depois de confirmar as condições.</InfoHint></div><Link className="secondary-button" to="/admin/operacao?tab=services">Gerenciar serviços</Link></header>
     {error&&<div className="business-message business-message--error" role="alert"><strong>Não foi possível concluir</strong><p>{error}</p></div>}
@@ -177,15 +192,19 @@ export default function FitnessAdminPage({embeddedArea}:{embeddedArea?:'agenda-f
     <nav hidden={Boolean(embeddedArea)} className="fitness-area-nav" aria-label="Áreas do Fitness">{[['inicio','Início'],['treinos','Treinos'],['evolucao','Alunos e evolução'],['agenda-fitness','Agenda'],['ofertas-fitness','Vendas e ofertas'],...(moduleIsActive(business,'nutrition')?[['nutricao','Nutrição']]:[]),['alunos-fitness','Equipe e acesso']].filter(([id])=>!['treinos','evolucao','ofertas-fitness'].includes(id)||moduleIsActive(business,'training')).map(([id,label])=><a key={id} href={`#${id}`} aria-current={area===id?'page':undefined}>{label}</a>)}</nav>
     {area==='inicio'&&<section className="business-card"><h2>Sua rotina, por próximo passo</h2><p>Prepare a ficha, aprove a versão e escolha entre atribuir ao aluno ou criar uma oferta.</p><div className="fitness-journey-start"><a href="#treinos"><strong>Criar e atribuir treinos</strong><span>Modelos, dias A–G e revisão profissional.</span></a><a href="/admin/operacao?tab=clients"><strong>Cadastrar alunos</strong><span>Cadastro e vínculo de acesso são etapas distintas.</span></a><a href="#ofertas-fitness"><strong>Ofertas e pagamentos</strong><span>Pedido, confirmação e entrega separados.</span></a><a href="#agenda-fitness"><strong>Agenda individual</strong><span>Próximos atendimentos e disponibilidade.</span></a></div></section>}
     {moduleIsActive(business,'appointments')&&<section hidden={area!=='agenda-fitness'} id="agenda-fitness" className="business-card fitness-agenda" aria-labelledby="fitness-agenda-title">
-      <div className="business-card-heading"><div><h2 id="fitness-agenda-title">Agenda</h2><p className="business-muted">Horários exibidos no fuso deste aparelho.</p></div><a href="#configuracoes-agenda" className="secondary-button" onClick={()=>setAgendaSettingsOpen(true)}>Disponibilidade e bloqueios</a></div>
-      <label className="fitness-agenda-date">Consultar dia <input type="date" value={agendaDate} onChange={event=>setAgendaDate(event.target.value)}/></label>
-      {agendaDate&&<button className="secondary-button" type="button" onClick={()=>setAgendaDate('')}>Ver próximos atendimentos</button>}
-      {!agendaDate&&nextAppointment&&<h3>Próximo atendimento</h3>}
+      <div className="business-card-heading"><div><h2 id="fitness-agenda-title">Agenda</h2><p className="business-muted">Horário de Brasília.</p></div><a href="#configuracoes-agenda" className="secondary-button" onClick={()=>setAgendaSettingsOpen(true)}>Disponibilidade e bloqueios</a></div>
+      <div className="business-actions" aria-label="Período da agenda">
+        <button type="button" className="secondary-button" aria-pressed={agendaRange==='upcoming'} onClick={()=>{setAgendaRange('upcoming');setAgendaDate('');}}>Próximos</button>
+        <button type="button" className="secondary-button" aria-pressed={agendaRange==='today'} onClick={()=>{setAgendaRange('today');setAgendaDate(today);}}>Hoje</button>
+        <button type="button" className="secondary-button" aria-pressed={agendaRange==='week'} onClick={()=>{setAgendaRange('week');setAgendaDate('');}}>7 dias</button>
+        <label className="fitness-agenda-date">Consultar dia <input type="date" value={agendaDate} onChange={event=>{setAgendaDate(event.target.value);setAgendaRange(event.target.value?'date':'upcoming');}}/></label>
+      </div>
       {visibleAppointments.length?<ul className="fitness-agenda-list">{visibleAppointments.map(item=><li key={item.id}>
-        <strong>{dateTime(item.starts_at)} · {String(services.find(service=>service.id===item.service_id)?.name||'Serviço')}</strong>
+        <strong>{new Date(item.starts_at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})} · {String(services.find(service=>service.id===item.service_id)?.name||'Serviço')}</strong>
         {item.client_id&&studentSessions.find(student=>student.client_id===item.client_id)&&<span>{studentSessions.find(student=>student.client_id===item.client_id)?.name}</span>}
         <span>Situação: {appointmentStatus[item.status]||item.status}</span>
-      </li>)}</ul>:<p className="business-muted">{agendaDate?'Nenhum atendimento neste dia entre os registros carregados.':'Nenhum próximo atendimento entre os registros carregados.'}</p>}
+        {embeddedArea&&item.client_id&&moduleIsActive(business,'clients')&&<Link className="secondary-button" to={`/admin/fitness/pessoas?person=${encodeURIComponent(item.client_id)}`}>Abrir ficha do aluno</Link>}
+      </li>)}</ul>:<p className="business-muted">{(agendaRange==='date'||agendaRange==='today')?'Nenhum atendimento neste dia entre os registros carregados.':'Nenhum próximo atendimento no período entre os registros carregados.'}</p>}
       {appointments.length>=200&&<p className="business-muted">A consulta retorna até 200 registros; outros atendimentos podem não aparecer.</p>}
       {moduleIsActive(business,'training')&&<p><a href="#ofertas-fitness">Consultar pedidos e ofertas Fitness</a> · Um pedido não significa que o horário esteja confirmado.</p>}
     </section>}

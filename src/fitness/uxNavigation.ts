@@ -29,7 +29,7 @@ export type ProfessionalArea = 'routine' | 'students' | 'agenda' | 'content' | '
 export function professionalArea(value: string | null, kind: string): ProfessionalArea {
   if(kind!=='training'&&kind!=='nutrition')return 'routine';
   if (value === 'assessment') return 'students';
-  if (value === 'deliveries') return kind === 'training' ? value : 'routine';
+  if (value === 'deliveries') return value;
   return ['students', 'agenda', 'content', 'messages'].includes(value || '') ? value as ProfessionalArea : 'routine';
 }
 

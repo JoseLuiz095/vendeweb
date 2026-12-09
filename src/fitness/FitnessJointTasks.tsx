@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { fitnessJointApi, isMissingFitnessRpcError, type JointDelivery } from '../services/fitnessJointApi';
 
-export function FitnessJointTasks({ store, order, token, nutrition = false }: { store: string; order?: string; token?: string; nutrition?: boolean }) {
+export function FitnessJointTasks({ store, order, token, nutrition = false, showEmpty = false }: { store: string; order?: string; token?: string; nutrition?: boolean; showEmpty?: boolean }) {
   const scope = useRef('');
   scope.current = store + ':' + (order || '') + ':' + (token || '');
   const [rows, setRows] = useState<JointDelivery[]>([]);
@@ -41,14 +41,17 @@ export function FitnessJointTasks({ store, order, token, nutrition = false }: { 
     return () => { live = false; };
   }, [store, order, token, nutrition, revision]);
 
-  if (unavailable || (!loading && !error && !rows.length)) return null;
+  const visibleRows=nutrition?rows.filter(t=>t.purpose==='nutrition'):rows;
+  if (!showEmpty&&(unavailable||!loading&&!error&&!visibleRows.length)) return null;
 
   return <section className="fo-panel fo-stack" aria-label="Entregas do acompanhamento conjunto">
-    <h3>Entregas de treinamento e Nutrição</h3>
+    <h3>{nutrition?'Planos para entregar':'Entregas de treinamento e Nutrição'}</h3>
     <p>Uma contratação, etapas próprias. Recebimento e autorização profissional continuam separados.</p>
     {loading ? <p role="status">Consultando etapas…</p>
       : error ? <p role="alert">{error} <button type="button" onClick={() => setRevision(v => v + 1)}>Tentar novamente</button></p>
-      : rows.filter(t => !nutrition || t.purpose === 'nutrition' && t.can_deliver).map(t => <article className="fitness-next-task" key={t.id}>
+      : unavailable ? <p>A fila de entregas não está disponível nesta loja.</p>
+      : !visibleRows.length ? <p>Nenhuma entrega encontrada para este perfil.</p>
+      : visibleRows.map(t => <article className="fitness-next-task" key={t.id}>
         <h4>{t.purpose === 'training' ? 'Treinamento' : 'Nutrição'} · {t.professional_name}</h4>
         <p>{!order && `${t.student_name} · `}{t.offer_name}</p>
         <p>{t.status === 'delivered' ? 'Etapa entregue' : t.status === 'cancelled' ? 'Etapa cancelada' : t.payment_state !== 'paid' ? 'Aguarda recebimento confirmado' : 'Aguarda revisão e entrega profissional'}</p>

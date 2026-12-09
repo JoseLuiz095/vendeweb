@@ -197,3 +197,22 @@ for (const width of [320,390,768,1366]) test(`student can configure and disable 
   await page.getByRole('button',{name:'Desligar'}).click();
   await expect(page.getByText(/Desligado/)).toBeVisible();
 });
+
+test('vitrine não gera cobrança sem pedido confirmado pelo servidor',async({page})=>{
+  await mockStore(page,[]);
+  await page.route('**/rpc/food_fitness_offers_v1',route=>route.fulfill({json:[{
+    id:'50000000-0000-4000-8000-000000000001',kind:'workout',name:'Treino de teste',
+    price_cents:9900,professional_name:'Personal de teste',
+  }]}));
+  await page.route('**/rpc/food_fitness_express_lead_order_v1',route=>route.fulfill({
+    status:404,json:{code:'PGRST202',message:'Função indisponível'},
+  }));
+  await page.goto('/fabriciofitness');
+  const express=page.getByRole('region',{name:'Contratação rápida sem complicação'});
+  await express.getByRole('button',{name:'Quero este acompanhamento'}).click();
+  await express.getByLabel('Seu nome completo').fill('Aluno fictício');
+  await express.getByLabel('Seu WhatsApp (com DDD)').fill('27999990000');
+  await express.getByRole('button',{name:'Confirmar pedido e ver Pix'}).click();
+  await expect(express.getByRole('alert')).toContainText('O pedido online está indisponível');
+  await expect(express.getByRole('button',{name:'Copiar código Pix'})).toHaveCount(0);
+});

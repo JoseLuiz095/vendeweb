@@ -64,7 +64,7 @@ export function FitnessQuickSaleModal({
   const [splitBps, setSplitBps] = useState(partnerLink?.default_split_bps ?? 5000);
   const [goalTag, setGoalTag] = useState('emagrecimento');
   const [paymentMethod, setPaymentMethod] = useState<'pix' | 'cash' | 'card'>('pix');
-  const [paymentDone, setPaymentDone] = useState(true);
+  const [paymentDone, setPaymentDone] = useState(false);
   const [whatsappImportOpen, setWhatsappImportOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -72,10 +72,10 @@ export function FitnessQuickSaleModal({
     order: FitnessComboOrder;
     pixCode: string;
     qrDataUrl: string;
-    localOnly: boolean;
   } | null>(null);
   const [copiedPix, setCopiedPix] = useState(false);
   const requestKeyRef = useRef(crypto.randomUUID());
+  const savedClientRef = useRef<{ id: string; name: string; phone: string } | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -241,16 +241,23 @@ export function FitnessQuickSaleModal({
 
     setBusy(true);
     try {
-      if (modeNewClient) {
+      if (modeNewClient && !savedClientRef.current) {
         const created = await businessApi.operate(store, 'clients.save', {
           name: finalName,
           phone: finalPhone || null,
           email: null,
           active: true,
         });
-        if (created?.item?.id) finalClientId = created.item.id;
+        if (!created.item?.id) throw new Error('Aluno sem identificação. Confira a lista antes de repetir o cadastro.');
+        savedClientRef.current={ id:created.item.id,name:finalName,phone:finalPhone };
       }
 
+      if (modeNewClient&&savedClientRef.current) {
+        const savedClient=savedClientRef.current;
+        finalClientId=savedClient.id;
+        finalName=savedClient.name;
+        finalPhone=savedClient.phone;
+      }
       const saved = await fitnessPartnerComboApi.createQuickSale({
         store,
         partnerLink,
@@ -268,7 +275,7 @@ export function FitnessQuickSaleModal({
         requestKey: requestKeyRef.current,
       });
 
-      const pixCode = !paymentDone && paymentMethod === 'pix' ? generatePixPayload(parsedCents) : '';
+      const pixCode = saved.payment_state === 'pending' && saved.payment_method === 'pix' ? generatePixPayload(saved.total_cents) : '';
       let qrDataUrl = '';
       if (pixCode && pixCode.startsWith('000201')) {
         try {
@@ -279,14 +286,15 @@ export function FitnessQuickSaleModal({
       }
 
       setResult({
-        order: saved.item,
+        order: saved,
         pixCode,
         qrDataUrl,
-        localOnly: saved.localOnly,
       });
-      await onCompleted();
+      try{await onCompleted();}
+      catch{setError('Venda salva. Atualize a lista de pedidos para consultar o registro.');}
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível registrar a venda rápida.');
+      const message=cause instanceof Error ? cause.message : 'Não foi possível registrar a venda rápida.';
+      setError(savedClientRef.current ? 'Aluno cadastrado. Tente registrar a venda novamente na mesma ficha. ' + message : message);
     } finally {
       setBusy(false);
     }
@@ -312,7 +320,7 @@ export function FitnessQuickSaleModal({
             </strong>
             <span>
               Total: {formatMoneyCents(result.order.total_cents)} ·{' '}
-              {result.order.payment_state === 'paid' ? 'Pagamento confirmado ✅' : 'Aguardando pagamento Pix'}
+              {result.order.payment_state === 'paid' ? 'Recebimento registrado' : 'Pagamento a conferir'}
             </span>
             {result.order.partner_share_cents > 0 && partnerLink && (
               <small>
@@ -322,13 +330,7 @@ export function FitnessQuickSaleModal({
             )}
           </div>
 
-          {result.localOnly && (
-            <p className="fo-note">
-              Registro salvo localmente nesta loja até a revisão da nova tabela no banco remoto.
-            </p>
-          )}
-
-          {result.order.payment_state === 'pending' && (
+          {result.order.payment_state === 'pending' && result.order.payment_method === 'pix' && (
             <div className="fo-quick-pix-box">
               <strong>
                 <QrCode size={18} aria-hidden="true" style={{ verticalAlign: 'text-bottom', marginRight: 6 }} />
@@ -377,7 +379,7 @@ export function FitnessQuickSaleModal({
             Enviar link e resumo no WhatsApp do aluno
           </a>
 
-          {result.order.package_kind === 'combo' && partnerLink && (
+          {result.order.package_kind === 'combo' && result.order.partner_link_id === partnerLink?.id && partnerLink?.whatsapp && (
             <a
               className="secondary-button"
               style={{ justifyContent: 'center', minHeight: 48 }}
@@ -406,6 +408,7 @@ export function FitnessQuickSaleModal({
               className="secondary-button"
               onClick={() => {
                 requestKeyRef.current = crypto.randomUUID();
+                savedClientRef.current = null;
                 setResult(null);
                 setCopiedPix(false);
                 setWhatsappImportOpen(false);
@@ -451,6 +454,8 @@ export function FitnessQuickSaleModal({
 
           <div className="fo-quick-sale-step">
             <h3>1. Quem comprou?</h3>
+            {savedClientRef.current&&<p role="status">Cadastro salvo para {savedClientRef.current.name}. A tentativa usa esta pessoa.</p>}
+            <fieldset disabled={Boolean(savedClientRef.current)} className="fo-inline-fieldset">
             <div className="fo-actions">
               {activeClients.length > 0 && (
                 <button
@@ -525,6 +530,7 @@ export function FitnessQuickSaleModal({
                 </label>
               </div>
             )}
+            </fieldset>
           </div>
 
           <div className="fo-quick-sale-step">
@@ -615,8 +621,8 @@ export function FitnessQuickSaleModal({
                 aria-pressed={paymentDone}
                 onClick={() => setPaymentDone(true)}
               >
-                <span>✅ Já pagou agora</span>
-                <small>Pix, dinheiro ou maquininha confirmada</small>
+                <span>Registrei o recebimento</span>
+                <small>Marque após conferir o Pix, dinheiro ou cartão.</small>
               </button>
               <button
                 type="button"
@@ -627,7 +633,7 @@ export function FitnessQuickSaleModal({
                   setPaymentMethod('pix');
                 }}
               >
-                <span>📱 Gerar Pix para cobrar agora</span>
+                <span>Pagamento pendente</span>
                 <small>Mostra QR Code e código copia-e-cola</small>
               </button>
             </div>

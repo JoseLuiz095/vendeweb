@@ -110,7 +110,7 @@ test('a workout opened from a person stays scoped to that recipient and shows sa
   return route.fulfill({json:[{workout_id:workout}]});
  });
  await page.goto(`/admin/fitness/pessoas?person=${CLIENT}`);
- await page.getByRole('link',{name:'Usar modelo',exact:true}).click();
+ await page.getByRole('link',{name:'Ver fichas e modelos',exact:true}).click();
  await expect(page.getByText('Preparando treino para')).toContainText('Ana de teste');
  await expect(page.getByText('Entregue',{exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Atribuir ficha',exact:true})).toBeDisabled();
@@ -140,4 +140,24 @@ test('oculta revisões futuras sem alerta vermelho quando RPC de 02/12 ainda nã
  await page.goto('/admin/fitness/atendimentos');
  await expect(page.getByRole('heading',{name:'Atendimentos e acompanhamento',exact:true})).toBeVisible();
  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('cadastro salva uma vez e abre o treino contextualizado',async({page})=>{
+ await office(page);
+ const rpc='**/rpc/food_business_operate';
+ const saved='a1000000-0000-4000-8000-000000000021';
+ let creates=0;
+ await page.route(rpc,route=>{
+  const body=route.request().postDataJSON();
+  if(body.p_action!=='clients.save')return route.fallback();
+  creates+=1;
+  return route.fulfill({json:{item:{id:saved,store_id:STORE,name:'Pessoa de teste',active:true}}});
+ });
+ await page.goto('/admin');
+ await page.getByRole('link',{name:'Cadastrar aluno',exact:true}).click();
+ await page.getByRole('textbox',{name:'Nome',exact:true}).fill('Pessoa de teste');
+ await page.getByRole('button',{name:'Salvar e preparar treino',exact:true}).click();
+ await expect(page).toHaveURL(new RegExp('/admin/fitness/treinos\\?person='+saved+'&action=new'));
+ await expect(page.getByRole('heading',{name:'Criar ficha de treino'})).toBeVisible();
+ expect(creates).toBe(1);
 });

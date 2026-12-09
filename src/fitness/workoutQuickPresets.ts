@@ -862,11 +862,9 @@ export function buildStudentPortalInviteLink(
   origin: string,
   storeId: string,
   section: 'treinos' | 'authorizations' = 'treinos',
-  quickCode?: string | null,
 ): string {
   const cleanOrigin = origin.replace(/\/+$/, '');
-  const codeParam = quickCode?.trim() ? `?ficha=${encodeURIComponent(quickCode.trim())}` : '';
-  const base = `${cleanOrigin}/fitness/${encodeURIComponent(storeId)}/treinos${codeParam}`;
+  const base = `${cleanOrigin}/fitness/${encodeURIComponent(storeId)}/treinos`;
   return section === 'authorizations' ? `${base}#fitness-portal-authorizations` : base;
 }
 
