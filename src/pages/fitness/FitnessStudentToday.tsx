@@ -30,9 +30,9 @@ export function FitnessStudentToday({store,token,clientId,name,training,nutritio
   <a className="primary-button" href="#fitness-portal-workouts">Começar ou continuar treino <ArrowRight size={18} aria-hidden="true"/></a>
  </article>}
  {!workouts.length&&pending[0]&&<article className="fitness-today-focus">
-  <ShoppingBag aria-hidden="true"/><h3>Acompanhar minha compra</h3>
+  <ShoppingBag aria-hidden="true"/><h3>{pending[0].offer_name}</h3>
   <FitnessOrderProgress order={pending[0]}/>
-  <a className="primary-button" href={fitnessPurchasePath(location.search,pending[0].id)}>Abrir esta compra e suas etapas <ArrowRight size={18} aria-hidden="true"/></a>
+  <a className="primary-button" href={fitnessPurchasePath(location.search,pending[0].id)}>Acompanhar minha compra <ArrowRight size={18} aria-hidden="true"/></a>
  </article>}
  {!workouts.length&&!pending.length&&training&&!errors.length&&<article className="fitness-today-focus">
   <Dumbbell aria-hidden="true"/><h3>Aguardando ficha de treino</h3>
