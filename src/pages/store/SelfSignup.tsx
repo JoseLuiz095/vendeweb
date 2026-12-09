@@ -1,3 +1,4 @@
+import { useSegmentPrices, segmentPrice } from '../../services/segmentPricingApi';
 import { storeNameValidation } from '../../utils/storeName';
 import { ArrowLeft, ArrowRight, Check, Clock3, Eye, EyeOff, ShieldCheck, Store, UserPlus } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -24,6 +25,7 @@ const allowedPlan=(code:string)=>['DEMO','ESSENTIAL','STARTER','PROFESSIONAL'].i
 export default function SelfSignup(){
   const navigate=useNavigate();
   const[searchParams]=useSearchParams();
+  const {rows:segmentPrices}=useSegmentPrices();
   const requestedPlan=(searchParams.get('plan')||'DEMO').toUpperCase();
   const[plans,setPlans]=useState<LandingPlan[]>([DEMO_PLAN]);
   const[demoDays,setDemoDays]=useState(30);
@@ -147,7 +149,7 @@ export default function SelfSignup(){
             <details className="self-signup-optional"><summary>Adicionar cidade, UF ou CNPJ (opcional)</summary><div className="self-signup-grid"><label>Cidade<input value={form.city||''} onChange={e=>setField('city',e.target.value)} placeholder="Cidade"/></label><label>UF<input maxLength={2} value={form.state||''} onChange={e=>setField('state',e.target.value.toUpperCase())} placeholder="ES"/></label></div><label>CNPJ<input inputMode="numeric" value={form.businessDocument||''} onChange={e=>setField('businessDocument',e.target.value)} placeholder="00.000.000/0001-00"/></label></details>
           <label>Senha<div className="self-signup-password"><input required minLength={8} type={showPassword?'text':'password'} autoComplete={mode==='new'?'new-password':'current-password'} value={form.password} onChange={(e)=>setField('password',e.target.value)} placeholder="Mínimo de 8 caracteres"/><button type="button" onClick={()=>setShowPassword((value)=>!value)} aria-label="Mostrar ou ocultar senha">{showPassword?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></label>
 
-          <fieldset className="self-signup-plans"><legend>Escolha seu plano</legend>{plans.map((plan)=><label key={plan.code} className={form.planCode===plan.code?'selected':''}><input type="radio" name="plan" value={plan.code} checked={form.planCode===plan.code} onChange={()=>setField('planCode',plan.code)}/><div><strong>{plan.name}</strong><span>{plan.code==='DEMO'?`${demoDays} dias gratuitos`:`${currency.format(plan.monthlyPrice)} / mês`}</span></div>{form.planCode===plan.code&&<Check size={18}/>}</label>)}</fieldset>
+          <fieldset className="self-signup-plans"><legend>Escolha seu plano</legend>{plans.map((plan)=><label key={plan.code} className={form.planCode===plan.code?'selected':''}><input type="radio" name="plan" value={plan.code} checked={form.planCode===plan.code} onChange={()=>setField('planCode',plan.code)}/><div><strong>{plan.name}</strong><span>{plan.code==='DEMO'?`${demoDays} dias gratuitos`:`${currency.format(segmentPrice(segmentPrices,form.businessSegment,plan.code,plan.monthlyPrice))} / mês`}</span></div>{form.planCode===plan.code&&<Check size={18}/>}</label>)}</fieldset>
 
           {isDemo&&demoEnabled&&<div className="self-signup-notice"><Clock3 size={17}/><span>O período gratuito começa após a liberação do Admin Master. A elegibilidade é verificada pelos dados cadastrais do negócio.</span></div>}
           {!isDemo&&<div className="self-signup-notice"><ShieldCheck size={17}/><span>Você poderá preparar o sistema, mas a vitrine permanecerá indisponível até o Admin Master liberar o cadastro.</span></div>}
