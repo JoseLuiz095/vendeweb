@@ -1,3 +1,4 @@
+import { SegmentPriceEditor } from './SegmentPriceEditor';
 import { InfoHint } from '../../components/ui/InfoHint';
 import {
   BarChart3,
@@ -383,7 +384,7 @@ export default function MasterPlans() {
         </section>
       </section>
 
-      <div className="master-plan-grid master-plan-grid-food-unified">
+      <SegmentPriceEditor/><div className="master-plan-grid master-plan-grid-food-unified">
         {orderedPlans.map((plan) => {
           const summary = planHighlightCopy(plan);
           const featured = plan.code === 'PREMIUM';
