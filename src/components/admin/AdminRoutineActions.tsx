@@ -1,5 +1,7 @@
 import SalesNextSteps from '../../workbench/SalesNextSteps';
 import {useState} from 'react';
+import {getBusinessSegment} from '../../segments/businessSegments';
+import {visibleAdminShortcuts,type AdminShortcutAccess} from '../../segments/adminShortcutPolicy';
 import {Link} from 'react-router-dom';
 import {moduleIsActive,type BusinessStatus} from '../../platform/api';
 import {useStore} from '../../contexts/StoreContext';
@@ -8,21 +10,24 @@ import {planHasFeature} from '../../utils/plan';
 import './admin-routine-actions.css';
 import RoutineWorkspace from '../../workbench/RoutineWorkspace';
 
-export default function AdminRoutineActions({business}:{business:BusinessStatus|null}){
+export default function AdminRoutineActions({business,access:providedAccess}:{business:BusinessStatus|null;access?:AdminShortcutAccess}){
  const {settings,planUsage,products}=useStore();const {membership}=useAuth();
+ const access=providedAccess||{segment:getBusinessSegment(business?.profile?.primary_segment||settings.visualTheme).id,role:membership?.role,limited:Boolean(membership?.limitedAccess),finance:planHasFeature(planUsage.plan,'finance'),analytics:planHasFeature(planUsage.plan,'analytics'),counterSales:false,support:false,tracksStock:products.some(p=>p.trackStock),printingOffice:false,modules:business?.modules.filter(m=>m.effective).map(m=>m.code)||[]};
  const [query,setQuery]=useState('');const [expanded,setExpanded]=useState(false);
  const students=['personal','fitness'].includes(business?.profile?.primary_segment||'');
- const actions=[
+ const actions=visibleAdminShortcuts([
   ...(business?.profile?.primary_segment==='rentals'&&moduleIsActive(business,'rentals')&&!membership?.limitedAccess&&['owner','admin','manager'].includes(membership?.role||'')?[{label:'Reservas e equipamentos',detail:'Datas, disponibilidade e devoluções',to:'/admin/modulos?tab=rentals'}]:[]),
   {label:'Cadastrar item',detail:'Produto ou serviço no catálogo',to:'/admin/produtos/novo'},
   {label:'Preços e disponibilidade',detail:'Atualizar o catálogo',to:'/admin/produtos'},
   ...(!membership?.limitedAccess?[
+   {label:'Registrar venda pelo WhatsApp ou fora do site',detail:'Abra Pedidos e escolha Lançar pedido avulso',to:'/admin/pedidos'},
+   {label:'Cobrar no balcão',detail:'Selecione os itens e registre o pagamento da venda presencial',to:'/admin/vendas-presenciais'},
    {label:'Conferir pagamentos',detail:'Pedidos e comprovantes a conferir',to:'/admin/pedidos?queue=payment'},
    {label:'Preparar e entregar',detail:'Pedidos em operação',to:'/admin/pedidos?queue=fulfillment'},
    {label:'Pedidos agendados',detail:'Conferir prazos combinados',to:'/admin/pedidos?queue=scheduled'},
    ...(planHasFeature(planUsage.plan,'finance')?[{label:'Financeiro',detail:'Receitas, despesas e compras',to:'/admin/financeiro'}]:[]),
    ...(moduleIsActive(business,'clients')?[
-    {label:students?'Alunos':'Clientes',detail:'Cadastro e identificação dos atendimentos',to:'/admin/operacao?tab=clients'},
+    {label:students?'Alunos':access.segment==='nutrition'?'Pacientes':'Clientes',detail:'Cadastro e identificação dos atendimentos',to:'/admin/operacao?tab=clients'},
     {label:'Acompanhamentos',detail:'Tarefas e retornos administrativos',to:'/admin/operacao?tab=followups'}]:[]),
    ...(moduleIsActive(business,'appointments')?[
     {label:'Agenda',detail:'Organizar atendimentos',to:business?.profile?.primary_segment==='fitness'?'/admin/fitness':'/admin/operacao?tab=appointments'},
@@ -34,12 +39,12 @@ export default function AdminRoutineActions({business}:{business:BusinessStatus|
   ]:[]),
   ...(products.some(p=>p.trackStock)?[{label:'Estoque e locais',detail:'Saldos, reservas e transferências',to:'/admin/estoque'}]:[]),
   {label:'Configurações da loja',detail:'Contatos, horários e pagamentos',to:'/admin/configuracoes'},
- ];
+ ],access);
  const normalize=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
  const words=normalize(query).trim().split(/\s+/);
  const serviceFirst=['personal','fitness','nutrition','creator','services'].includes(business?.profile?.primary_segment||'');
  const ordered=serviceFirst?[...actions.filter(a=>a.to.startsWith('/admin/operacao')||a.to.startsWith('/admin/fitness')),...actions.filter(a=>!a.to.startsWith('/admin/operacao')&&!a.to.startsWith('/admin/fitness'))]:actions;
- const priorities=serviceFirst?['/admin/operacao?tab=appointments','/admin/operacao?tab=clients','/admin/operacao?tab=campaigns']:['/admin/modulos?tab=rentals','/admin/pedidos?queue=payment','/admin/pedidos?queue=fulfillment','/admin/pedidos?queue=scheduled'];
+ const priorities=serviceFirst?['/admin/operacao?tab=appointments','/admin/operacao?tab=clients','/admin/operacao?tab=campaigns']:['/admin/modulos?tab=rentals','/admin/pedidos','/admin/vendas-presenciais','/admin/pedidos?queue=payment','/admin/pedidos?queue=fulfillment','/admin/pedidos?queue=scheduled'];
  ordered.sort((a,b)=>(priorities.includes(a.to)?priorities.indexOf(a.to):99)-(priorities.includes(b.to)?priorities.indexOf(b.to):99));
  const visible=ordered.filter(a=>words.every(w=>normalize(a.label+' '+a.detail).includes(w)));
  const shown=query.trim()||expanded?visible:visible.slice(0,4);

@@ -5,7 +5,9 @@ import { useAuth } from '../../contexts/AuthContext';
 import {useBusinessStatus} from '../../platform/useBusinessStatus';
 import { InfoHint } from '../../components/ui/InfoHint';
 import { ArrowUpRight, Boxes, CalendarDays, CheckCircle2, Circle, CircleDollarSign, Clock3, Eye, Link2, Megaphone, MessageCircle, PackageCheck, PackageOpen, PackageX, Rocket, ShoppingBag, Tags, Users } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
+import { type AdminShortcutAccess } from '../../segments/adminShortcutPolicy';
+import {planHasFeature} from '../../utils/plan';
 import { useEffect, useState } from 'react';
 import { ErrorState, LoadingState } from '../../components/ui/AsyncState';
 import { ImageWithFallback } from '../../components/ui/ImageWithFallback';
@@ -23,6 +25,7 @@ import './dashboard-simple.css';
 export default function Dashboard(){
   const {products,categories,deliveryZones,orders,settings,planUsage,loading,error,reloadAdmin}=useStore();
   const {membership}=useAuth();
+  const outletAccess=useOutletContext<AdminShortcutAccess | undefined>();
   const {state:business}=useBusinessStatus(settings.id);
   const [metricState,setMetricState]=useState<{storeId:string;data:DashboardMetrics|null;error:string;loading:boolean}|null>(null);
   const [metricRetry,setMetricRetry]=useState(0);
@@ -52,6 +55,7 @@ export default function Dashboard(){
   const metricCaption=(text:string)=>metrics?text:metricsLoading?'Consultando servidor…':metricsError?'Falha na consulta; tente atualizar.':'Aguardando dados do servidor';
   const segment=getBusinessSegment(business?.profile?.primary_segment || settings.visualTheme);
   const segmentPresentation=segment.id!=='food';
+  const access: AdminShortcutAccess = outletAccess || {segment:segment.id,role:membership?.role,limited:Boolean(membership?.limitedAccess),finance:planHasFeature(planUsage.plan,'finance'),analytics:planHasFeature(planUsage.plan,'analytics'),counterSales:false,support:false,tracksStock:products.some(p=>p.trackStock),printingOffice:false,modules:business?.modules.filter(m=>m.effective).map(m=>m.code)||[]};
   const serviceFirst=['personal','nutrition','creator'].includes(segment.id);
   const hasCommerceActivity=products.length>0||categories.length>0||orders.length>0||(metrics?.ordersTotal??0)>0;
   const showCommerce= !serviceFirst||hasCommerceActivity;
@@ -88,20 +92,22 @@ export default function Dashboard(){
     <div className="admin-page-title"><div><span className="eyebrow">VISÃO GERAL</span><h1>{segmentPresentation?segment.adminTitle:'Painel do estabelecimento'}</h1><p>{serviceFirst?`Acesse primeiro as rotinas de ${segment.id==='personal'?'alunos e atendimentos':segment.id==='nutrition'?'clientes e consultas':'campanhas e conteúdo'} e mantenha o catálogo comercial organizado.`:segmentPresentation?'Seu catálogo, pedidos e recebimentos em um só lugar. Organize a operação e acompanhe cada venda.':'Acompanhe a operação e deixe o cardápio pronto para receber pedidos.'}</p></div><a className="secondary-button" href={publicStorefrontPath(settings.slug)} target="_blank" rel="noreferrer"><Eye size={17}/>Abrir loja <ArrowUpRight size={16}/></a></div>
 
 
-    <AdminRoutineActions key={settings.id} business={business}/>
+    <AdminRoutineActions key={settings.id} business={business} access={access}/>
     <SegmentDailyFocus
       segmentId={segment.id}
-      pendingOrders={metrics?.processingOrders ?? 0}
-      lowStockCount={lowStockProducts.length}
-      scheduledToday={metrics?.scheduledToday ?? 0}
+      access={access}
+      pendingOrders={metrics?.processingOrders}
+      lowStockCount={hasPhysicalStock ? lowStockProducts.length : undefined}
+      scheduledToday={metrics?.scheduledToday}
+      metricsUnavailable={Boolean(metricsError)}
     />
 
-    {showCommerce&&<section className="admin-card dashboard-today-card" aria-labelledby="dashboard-today-title">
+    {showCommerce&&!access.limited&&<section className="admin-card dashboard-today-card" aria-labelledby="dashboard-today-title">
       <div className="dashboard-today-card__header"><div><span className="eyebrow">CAIXA E OPERAÇÃO</span><h2 id="dashboard-today-title">O que importa hoje</h2><InfoHint>Comece pelo faturamento, recebimentos e pendências antes de entrar no catálogo.</InfoHint></div><div className="dashboard-metrics-actions"><span className="dashboard-today-card__date"><CalendarDays size={15}/>{storeDateLabel(new Date(),timezone)} · horário da loja</span><button type="button" className="secondary-button compact-button" disabled={metricsLoading} onClick={()=>{setMetricRetry((value)=>value+1);void reloadAdmin();}}>Atualizar indicadores</button></div></div>
       {metricsError&&<div role="alert" className="dashboard-metrics-error"><strong>Indicadores de pedidos e recebimentos indisponíveis</strong><p>{metricsError}</p><button type="button" className="secondary-button" onClick={()=>setMetricRetry((value)=>value+1)}>Tentar novamente</button></div>}
       {metricsLoading&&<p role="status">Consultando indicadores do servidor…</p>}
       <div className="dashboard-today-grid" aria-busy={metricsLoading}>
-        <Link to="/admin/financeiro" className="dashboard-today-metric"><span className="dashboard-today-metric__icon is-green"><CircleDollarSign size={17}/></span><span><small>Recebido hoje</small><strong>{amount(metrics?.receivedToday)}</strong><em>{metricCaption(`${metrics?.receivedTodayCount ?? 0} pedido(s) recebido(s)`)}</em></span><ArrowUpRight size={15}/></Link>
+        <Link to={access.finance?"/admin/financeiro":"/admin/pedidos"} className="dashboard-today-metric"><span className="dashboard-today-metric__icon is-green"><CircleDollarSign size={17}/></span><span><small>Recebido hoje</small><strong>{amount(metrics?.receivedToday)}</strong><em>{metricCaption(`${metrics?.receivedTodayCount ?? 0} pedido(s) recebido(s)`)}</em></span><ArrowUpRight size={15}/></Link>
         <Link to="/admin/pedidos?queue=payment" className={`dashboard-today-metric ${metrics?.pendingPayments?'is-attention':''}`}><span className="dashboard-today-metric__icon is-yellow"><CircleDollarSign size={17}/></span><span><small>A receber</small><strong>{amount(metrics?.pendingAmount)}</strong><em>{metricCaption(`${metrics?.pendingPayments ?? 0} aguardando conferência`)}</em></span><ArrowUpRight size={15}/></Link>
         <Link to="/admin/pedidos?queue=payment" className={`dashboard-today-metric ${metrics?.receiptsToReview?'is-attention':''}`}><span className="dashboard-today-metric__icon is-purple"><MessageCircle size={17}/></span><span><small>Comprovantes a conferir</small><strong>{amount(metrics?.receiptsToReviewAmount)}</strong><em>{metricCaption(`${metrics?.receiptsToReview ?? 0} informado(s) pelo cliente`)}</em></span><ArrowUpRight size={15}/></Link>
         <Link to="/admin/pedidos?queue=fulfillment" className="dashboard-today-metric"><span className="dashboard-today-metric__icon is-orange"><ShoppingBag size={17}/></span><span><small>Pedidos novos</small><strong>{count(metrics?.ordersToday)}</strong><em>{metricCaption(`${metrics?.processingOrders ?? 0} em processamento`)}</em></span><ArrowUpRight size={15}/></Link>
@@ -114,7 +120,7 @@ export default function Dashboard(){
 
     {showCommerce&&<details className="admin-card dashboard-indicators"><summary>Mais indicadores do catálogo e estoque</summary><div className="stat-grid">{cards.map(({label,value,icon:Icon})=><article className="stat-card" key={label}><div className="stat-icon"><Icon size={20}/></div><span>{label}</span><strong>{value}</strong></article>)}</div></details>}
 
-    <div className={`dashboard-grid ${showCommerce?'':'dashboard-grid--single'}`}>{showCommerce&&<section className="admin-card"><div className="admin-card__header"><div><span className="eyebrow">PLANO {planUsage.plan.name.toUpperCase()}</span><h2>Uso do catálogo</h2></div><span>{active}/{limit??'∞'} ativos</span></div>{limit!=null&&<div className="progress-track"><div style={{width:`${usage}%`}}/></div>}<p>{limit==null?'Seu plano não possui limite de produtos ativos.':planUsage.canActivateProduct?`Você ainda pode publicar ${Math.max(0,limit-active)} produto(s). Cadastros ocultos não entram no limite.`:'O limite de produtos ativos deste plano foi atingido. Você pode continuar cadastrando itens ocultos ou desativar um produto para publicar outro.'}</p><div className="dashboard-plan-links"><Link to="/admin/produtos" className="text-link">Gerenciar produtos →</Link><Link to="/admin/plano" className="text-link">Ver plano e vantagens →</Link></div></section>}<section className="admin-card"><div className="admin-card__header"><div><span className="eyebrow">IDENTIDADE</span><h2>Sua loja</h2></div><ImageWithFallback className="dashboard-store-logo" src={logoUrl} fallbackSrc={segmentPresentation?'/assets/placeholder-catalog.svg':undefined} alt="Logo da loja"/></div><div className="store-data-list"><div><span>Nome</span><strong>{settings.name}</strong></div><div><span>WhatsApp</span><strong>{settings.whatsapp||'Não informado'}</strong></div><div><span>Localização</span><strong>{settings.city} · {settings.state}</strong></div></div><Link to="/admin/configuracoes" className="text-link">Editar configurações →</Link></section></div>
+    <div className={`dashboard-grid ${showCommerce?'':'dashboard-grid--single'}`}>{showCommerce&&<section className="admin-card"><div className="admin-card__header"><div><span className="eyebrow">PLANO {planUsage.plan.name.toUpperCase()}</span><h2>Uso do catálogo</h2></div><span>{active}/{limit??'∞'} ativos</span></div>{limit!=null&&<div className="progress-track"><div style={{width:`${usage}%`}}/></div>}<p>{limit==null?'Seu plano não possui limite de produtos ativos.':planUsage.canActivateProduct?`Você ainda pode publicar ${Math.max(0,limit-active)} produto(s). Cadastros ocultos não entram no limite.`:'O limite de produtos ativos deste plano foi atingido. Você pode continuar cadastrando itens ocultos ou desativar um produto para publicar outro.'}</p><div className="dashboard-plan-links"><Link to="/admin/produtos" className="text-link">Gerenciar produtos →</Link>{!access.limited&&<Link to="/admin/plano" className="text-link">Ver plano e vantagens →</Link>}</div></section>}<section className="admin-card"><div className="admin-card__header"><div><span className="eyebrow">IDENTIDADE</span><h2>Sua loja</h2></div><ImageWithFallback className="dashboard-store-logo" src={logoUrl} fallbackSrc={segmentPresentation?'/assets/placeholder-catalog.svg':undefined} alt="Logo da loja"/></div><div className="store-data-list"><div><span>Nome</span><strong>{settings.name}</strong></div><div><span>WhatsApp</span><strong>{settings.whatsapp||'Não informado'}</strong></div><div><span>Localização</span><strong>{settings.city} · {settings.state}</strong></div></div><Link to="/admin/configuracoes" className="text-link">Editar configurações →</Link></section></div>
 
 
   </>;

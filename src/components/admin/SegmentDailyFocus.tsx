@@ -1,21 +1,27 @@
 import { ArrowUpRight, CheckSquare, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { getBusinessSegment, type BusinessSegment } from '../../segments/businessSegments';
+import { visibleAdminShortcuts, type AdminShortcutAccess } from '../../segments/adminShortcutPolicy';
 import { getSegmentPlaybook } from '../../segments/segmentPlaybooks';
 
 export function SegmentDailyFocus({
   segmentId,
-  pendingOrders = 0,
-  lowStockCount = 0,
-  scheduledToday = 0,
+  access,
+  pendingOrders,
+  lowStockCount,
+  scheduledToday,
+  metricsUnavailable = false,
 }: {
   segmentId: BusinessSegment;
+  access: AdminShortcutAccess;
+  metricsUnavailable?: boolean;
   pendingOrders?: number;
   lowStockCount?: number;
   scheduledToday?: number;
 }) {
   const segment = getBusinessSegment(segmentId);
   const playbook = getSegmentPlaybook(segment.id);
+  const actions = visibleAdminShortcuts(playbook.quickActions, access);
 
   return (
     <section className="admin-card segment-daily-focus" aria-labelledby="segment-daily-focus-title">
@@ -28,20 +34,18 @@ export function SegmentDailyFocus({
         <Sparkles size={20} aria-hidden="true" />
       </div>
 
-      <div className="ops-pill-row" aria-label="Resumo de hoje">
-        <span className={`ops-pill ${pendingOrders > 0 ? 'is-info' : 'is-neutral'}`}>
-          {pendingOrders} em andamento
-        </span>
-        <span className={`ops-pill ${scheduledToday > 0 ? 'is-info' : 'is-neutral'}`}>
-          {scheduledToday} agendado(s) hoje
-        </span>
-        <span className={`ops-pill ${lowStockCount > 0 ? 'is-warn' : 'is-ok'}`}>
-          {lowStockCount > 0 ? `${lowStockCount} alerta(s) de estoque` : 'Estoque sob controle'}
-        </span>
-      </div>
+      {!access.limited && <div className="ops-pill-row" aria-label="Resumo de hoje">
+        {pendingOrders == null || scheduledToday == null ? <span className="ops-pill is-neutral">{metricsUnavailable ? 'Indicadores indisponíveis · confira Pedidos' : 'Consultando indicadores de pedidos…'}</span> : <>
+          <span className={`ops-pill ${pendingOrders > 0 ? 'is-info' : 'is-neutral'}`}>{pendingOrders} pedido(s) em andamento</span>
+          <span className={`ops-pill ${scheduledToday > 0 ? 'is-info' : 'is-neutral'}`}>{scheduledToday} pedido(s) agendado(s) hoje</span>
+        </>}
+        {lowStockCount != null && <span className={`ops-pill ${lowStockCount > 0 ? 'is-warn' : 'is-ok'}`}>
+          {lowStockCount > 0 ? `${lowStockCount} produto(s) com estoque baixo` : 'Nenhum alerta nos produtos com estoque controlado'}
+        </span>}
+      </div>}
 
-      <div className="ops-quick-grid">
-        {playbook.quickActions.map((action) => (
+      {actions.length > 0 && <div className="ops-quick-grid">
+        {actions.map((action) => (
           <Link key={action.to + action.label} to={action.to} className="ops-quick-card">
             <span>
               <strong>{action.label}</strong>
@@ -50,9 +54,9 @@ export function SegmentDailyFocus({
             <ArrowUpRight size={16} aria-hidden="true" />
           </Link>
         ))}
-      </div>
+      </div>}
 
-      <details className="operational-details ops-disclosure" style={{ marginTop: '12px' }}>
+      {!access.limited && <details className="operational-details ops-disclosure" style={{ marginTop: '12px' }}>
         <summary>
           <span><CheckSquare size={15} aria-hidden="true" /> Checklist diário sugerido para {segment.label}</span>
         </summary>
@@ -61,7 +65,7 @@ export function SegmentDailyFocus({
             <li key={item}>{item}</li>
           ))}
         </ul>
-      </details>
+      </details>}
     </section>
   );
 }

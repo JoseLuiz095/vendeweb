@@ -27,7 +27,7 @@ export const SEGMENT_PLAYBOOKS: Record<BusinessSegment, SegmentPlaybook> = {
     dailyFocusTitle: 'Cozinha, pedidos e estoque do dia',
     quickActions: [
       { label: 'Painel de preparo', to: '/admin/pedidos', hint: 'Acompanhe pedidos novos e etapas da cozinha' },
-      { label: 'PDV rápido', to: '/admin/vendas-presenciais', hint: 'Registre vendas de balcão em segundos' },
+      { label: 'Cobrar no balcão', to: '/admin/vendas-presenciais', hint: 'Registre vendas de balcão em segundos' },
       { label: 'Ingredientes e estoque', to: '/admin/estoque', hint: 'Confira itens críticos antes do pico' },
     ],
     dailyChecklist: [
@@ -147,8 +147,8 @@ export const SEGMENT_PLAYBOOKS: Record<BusinessSegment, SegmentPlaybook> = {
     dailyFocusTitle: 'Agenda técnica, ordens e atendimentos',
     quickActions: [
       { label: 'Agenda de atendimentos', to: '/admin/operacao?tab=appointments', hint: 'Organize horários por profissional' },
-      { label: 'Contratações e OS', to: '/admin/pedidos', hint: 'Acompanhe aprovações e execução' },
-      { label: 'Atendimento ao cliente', to: '/admin/atendimento', hint: 'Envie orçamentos e tire dúvidas' },
+      { label: 'Contratações e serviços', to: '/admin/pedidos', hint: 'Acompanhe aprovações e execução' },
+      { label: 'Atendimento ao cliente', to: '/admin/atendimento', hint: 'Converse com clientes e confira solicitações' },
     ],
     dailyChecklist: [
       'Confirmar horários agendados e responsáveis de hoje.',
