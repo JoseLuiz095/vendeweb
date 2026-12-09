@@ -97,6 +97,8 @@ jobs:
       - run: node scripts/sales-stock-db-test.mjs
       - run: node scripts/order-item-location-db-test.mjs
       - run: node scripts/dashboard-metrics-db-test.mjs
+      - run: node scripts/infra-efficiency-db-test.mjs
+      - run: npm run test:pwa
       - run: node scripts/dashboard-error-test.mjs
       - run: node scripts/order-relocation-db-test.mjs
       - run: node --test scripts/store-name-test.mjs
