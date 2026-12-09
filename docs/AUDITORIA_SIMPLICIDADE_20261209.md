@@ -39,6 +39,13 @@ Princípios: termos cotidianos; ação principal clara; instruções sob demanda
 - Validar CI (typecheck, testes existentes e novos) antes de merge. Não equiparar inspeção da fonte ou testes simulados à validação em todas as lojas reais.
 - Pendente: inspeção e prova visual autenticada dos estados específicos em cada ramo (dados vazios, erro, bloqueios, registros representativos, tablet e mobile). A tarefa ampla deve progredir por fluxo operacional; preservar o trabalho recente e não esconder funcionalidades.
 
+## Evidência da primeira execução da PR #340
+- Typecheck e build integral aprovados no job Catálogo; a falha daquele job ocorreu exclusivamente na instalação de Chromium em `ubuntu-latest` (imagem Ubuntu 26.04 não suportada pelo Playwright instalado). A correção fixa apenas a imagem deste workflow em Ubuntu 24.04, igual à suíte de UX.
+- As cinco verificações novas de navegador passaram na CI: ajuda para 320, 390 e 1366 px, atalhos sem módulos e URL/aba Agenda/Clientes. A suíte de Navegação por ramo também passou. Localmente, o componente de ajuda foi compilado em um harness sem backend e executou abertura, Escape e devolução de foco nas mesmas três larguras; não é uma página completa autenticada.
+- A verificação estática de suporte flutuante precisava reconhecer o novo componente sem deixar de testar que o portal público não o contém; foi atualizada na correção.
+- A PR anterior #339 já apresentava as mesmas falhas em `admin-routine.spec.ts` (indicador da oficina 3D), `offer-marketing.spec.ts` (rótulo Legenda) e `ux-shared-clarity.spec.ts` (Observação, Descrição opcional e comparação de plano). Evidências: runs 47922452916, 47922452818 e 47922453126. Não remover testes nem declarar essas suítes aprovadas. A PR #340 também teve falha em caso de calculadora Discovery; não foi alterado o módulo da calculadora nesta rodada. A correção dos fluxos específicos exige análise própria de comportamento e critério atual.
+- Novos checks seguem o commit de correção; até a execução final, não declarar todos os checks verdes ou autorizar produção.
+
 ## Inventário de arquivos de interface recuperados
 Os títulos abaixo são sinais extraídos da marcação. Linhas sem título explícito geralmente são diálogos com títulos dinâmicos, componentes auxiliares, provedores de interface ou composição de páginas. A lista é evidência de cobertura da fonte, não uma declaração de teste funcional de cada arquivo.
 
