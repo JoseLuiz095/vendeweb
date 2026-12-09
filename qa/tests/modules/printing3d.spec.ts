@@ -311,3 +311,28 @@ test('produto gerado pela calculadora conserva arquivo original e parâmetros ap
   expect(records[1]).toMatchObject({p_product:records[0].p_product,p_store:STORE,p_inputs:{grams:100,hours:3},p_basis:{grams:'batch',hours:'batch'},p_quantity:5,p_apply:false});
   await expect(page.getByRole('link',{name:'Abrir arquivos e histórico do produto'})).toBeVisible();
 });
+
+test('composição 3D conecta cores da barra, dos cards e dos campos em tela móvel', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await setup(page,'printing3d','costs');
+  await page.getByLabel('Filamento (g)',{exact:true}).fill('15');
+  await page.getByLabel('Tempo de máquina (h)',{exact:true}).fill('0.833');
+  await page.getByLabel('Custo do filamento por grama (R$)',{exact:true}).fill('0.06');
+  const composition=page.getByRole('region',{name:'Composição do preço por peça'});
+  await expect(composition.getByRole('heading',{name:'Máquina, energia e perdas',exact:true})).toBeVisible();
+  await expect(composition.getByRole('heading',{name:'Trabalho, acabamento e embalagem',exact:true})).toBeVisible();
+  const filament=composition.locator('article[data-cost-category="filament"]');
+  await expect(filament).toContainText(/R\$\s*0,90/);
+  const field=page.locator('.p3-calc-field-wrap[data-cost-category="filament"]').first();
+  const bar=composition.locator('.p3-composition-track [data-cost-category="filament"]');
+  const color=await filament.evaluate(el=>getComputedStyle(el).borderInlineStartColor);
+  expect(await bar.evaluate(el=>getComputedStyle(el).backgroundColor)).toBe(color);
+  expect(await field.evaluate(el=>getComputedStyle(el).borderInlineStartColor)).toBe(color);
+  await page.getByLabel('Filamento (g)',{exact:true}).fill('30');
+  await expect(filament).toContainText(/R\$\s*1,80/);
+  await page.getByLabel('Preço final por unidade (R$)',{exact:true}).fill('1');
+  const loss=composition.locator('article[data-cost-category="profit"]');
+  await expect(loss.getByRole('heading',{name:'Prejuízo estimado'})).toBeVisible();
+  await expect(loss).toHaveCSS('border-left-color','rgb(220, 38, 38)');
+  expect(await composition.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+});

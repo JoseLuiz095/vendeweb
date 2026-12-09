@@ -28,6 +28,7 @@ import {
   FILAMENT_PRESETS,
   MARGIN_PRESETS,
   PRINTER_PRESETS,
+  PRINT_COST_COLORS,
   calculateBreakEvenUnits,
   combineHoursAndMinutes,
   costCompositionSlices,
@@ -84,6 +85,19 @@ const groups = [
   },
   { title: '4. Sua margem de lucro', keys: ['margin_bps'] },
 ];
+const costFieldCategory: Record<keyof PrintCosts, Exclude<keyof typeof PRINT_COST_COLORS, 'loss'>> = {
+  grams: 'filament', cents_per_gram: 'filament',
+  watts: 'machine', energy_cents_kwh: 'machine', hours: 'machine', machine_cents_hour: 'machine', loss_bps: 'machine',
+  labor_cents: 'labor', finishing_cents: 'labor', packaging_cents: 'labor', other_cents: 'labor', fixed_fee_cents: 'labor',
+  payment_fee_bps: 'fees', tax_bps: 'fees', margin_bps: 'profit',
+};
+const costCategoryDescription = {
+  filament: 'Material consumido na impressão.',
+  machine: 'Depreciação, manutenção, energia e risco de falhas.',
+  labor: 'Mão de obra, acabamento, acessórios, embalagem, outros custos e taxa fixa.',
+  fees: 'Taxas de pagamento e impostos sobre a venda.',
+  profit: 'Valor que sobra após os custos e taxas.',
+};
 const extraFields = new Set([
   'loss_bps',
   'packaging_cents',
@@ -933,7 +947,13 @@ export default function PrintCalculator({
               <legend>{group.title}</legend>
               <div className="module-grid p3-calc-inputs-grid">
                 {visible.map(({ key, label, factor = 1 }) => (
-                  <div className="p3-calc-field-wrap" key={key}>
+                  <div
+                    className={`p3-calc-field-wrap${showBatch ? ' p3-cost-field-colored' : ''}`}
+                    key={key}
+                    style={showBatch ? { borderInlineStartColor: costFieldCategory[key] === 'profit' && (visualInsights?.profit.profitCents ?? 0) < 0
+                      ? PRINT_COST_COLORS.loss : PRINT_COST_COLORS[costFieldCategory[key]] } : undefined}
+                    data-cost-category={showBatch ? costFieldCategory[key] : undefined}
+                  >
                     <label>
                       {showBatch ? label.replace(' por unidade', '') : label}
                       <input
@@ -1061,7 +1081,7 @@ export default function PrintCalculator({
       )}
 
       {!detailed && extended && (
-        <div className="p3-basic-extras">
+        <div className={`p3-basic-extras${showBatch ? " p3-cost-field-colored" : ""}`} style={showBatch ? {borderInlineStartColor:PRINT_COST_COLORS.labor} : undefined}>
           <label>
             <span>
               <ShoppingBag size={14} aria-hidden="true" /> Acessórios ou embalagem {showBatch ? '' : 'por peça'} (argola, ímã, caixa… R$)
@@ -1195,8 +1215,9 @@ export default function PrintCalculator({
                 <span>Venda / un.</span>
                 <strong>{moduleMoney(visualInsights.sale)}</strong>
               </article>
-              <article className={visualInsights.profit.profitCents < 0 ? 'is-loss' : 'is-profit'}>
-                <span>Lucro / un.</span>
+              <article className={`${visualInsights.profit.profitCents < 0 ? 'is-loss' : 'is-profit'}${showBatch ? ' p3-kpi-profit-border' : ''}`}
+                style={showBatch ? {borderInlineStartColor:visualInsights.profit.profitCents < 0 ? PRINT_COST_COLORS.loss : PRINT_COST_COLORS.profit} : undefined}>
+                <span>{showBatch && visualInsights.profit.profitCents < 0 ? 'Prejuízo / un.' : 'Lucro / un.'}</span>
                 <strong>{moduleMoney(visualInsights.profit.profitCents)}</strong>
               </article>
               <article>
@@ -1209,13 +1230,42 @@ export default function PrintCalculator({
               </article>
             </div>
 
+            {showBatch && (
+              <section className="p3-cost-composition" aria-label="Composição do preço por peça" aria-live="polite">
+                <header>
+                  <h4>Onde entra cada valor · por peça</h4>
+                  <p>As cores dos cards correspondem à barra e aos campos de cálculo acima.</p>
+                </header>
+                <div className="p3-cost-composition-cards">
+                  {visualInsights.slices.map(slice => (
+                    <article className={`p3-cost-component${slice.id === 'profit' && slice.cents < 0 ? ' is-loss' : ''}`}
+                      key={slice.id} data-cost-category={slice.id} style={{borderInlineStartColor:slice.color}}>
+                      <h5>{slice.label}</h5>
+                      <strong>{moduleMoney(slice.cents)}</strong>
+                      <small>{slice.id === 'profit' && slice.cents < 0 ? 'Valor que falta para cobrir custos e taxas.' : costCategoryDescription[slice.id]}</small>
+                    </article>
+                  ))}
+                </div>
+                <div className="p3-composition-bar">
+                  <div className="p3-composition-track" aria-hidden="true">
+                    {visualInsights.slices.filter(slice => slice.percent > 0).map(slice => (
+                      <span key={slice.id} data-cost-category={slice.id} style={{width:`${slice.percent}%`,backgroundColor:slice.color}}
+                        title={`${slice.label}: ${moduleMoney(slice.cents)} (${slice.percent}%)`}/>
+                    ))}
+                  </div>
+                  <small>{visualInsights.profit.profitCents < 0 ? 'A barra mostra apenas custos e taxas quando há prejuízo.' : 'Distribuição visual do preço de venda.'}</small>
+                </div>
+              </section>
+            )}
+
             {showBatch && validUnits && visualInsights.selectedBatch && (
               <section aria-label="Total do lote" aria-live="polite">
                 <h4>Total do lote · {units.toLocaleString('pt-BR')} peça(s)</h4>
                 <div className="p3-calc-kpis">
                   <article><span>Custo total</span><strong>{moduleMoney(visualInsights.selectedBatch.costTotalCents)}</strong></article>
                   <article><span>Venda total</span><strong>{moduleMoney(visualInsights.selectedBatch.revenueTotalCents)}</strong></article>
-                  <article className={visualInsights.selectedBatch.profitTotalCents < 0 ? 'is-loss' : 'is-profit'}><span>Lucro total</span><strong>{moduleMoney(visualInsights.selectedBatch.profitTotalCents)}</strong></article>
+                  <article className={`${visualInsights.selectedBatch.profitTotalCents < 0 ? 'is-loss' : 'is-profit'} p3-kpi-profit-border`}
+                    style={{borderInlineStartColor:visualInsights.selectedBatch.profitTotalCents < 0 ? PRINT_COST_COLORS.loss : PRINT_COST_COLORS.profit}}><span>{visualInsights.selectedBatch.profitTotalCents < 0 ? 'Prejuízo total' : 'Lucro total'}</span><strong>{moduleMoney(visualInsights.selectedBatch.profitTotalCents)}</strong></article>
                   <article><span>Filamento e tempo totais</span><strong>{visualInsights.selectedBatch.gramsTotal.toLocaleString('pt-BR')} g · {formatDurationHuman(visualInsights.selectedBatch.hoursTotal)}</strong></article>
                 </div>
                 <p>Taxas do lote: {moduleMoney(visualInsights.selectedBatch.feesTotalCents)} · Margem do lote: {visualInsights.selectedBatch.revenueTotalCents > 0
@@ -1224,7 +1274,8 @@ export default function PrintCalculator({
               </section>
             )}
 
-            <div className="p3-composition-bar" aria-label="Distribuição visual do preço">
+            {!showBatch && (
+              <div className="p3-composition-bar" aria-label="Distribuição visual do preço">
               <div className="p3-composition-track">
                 {visualInsights.slices
                   .filter((slice) => slice.percent > 0)
@@ -1246,6 +1297,8 @@ export default function PrintCalculator({
                 ))}
               </ul>
             </div>
+
+            )}
 
             {visualInsights.profit.profitCents < 0 && (
               <p className="print-loss-warning" role="status">
@@ -1281,18 +1334,18 @@ export default function PrintCalculator({
             <details className="p3-batch-details">
               <summary>Composição detalhada, {hasSharedCosts ? 'lote informado' : 'simulação de lote'} e ponto de equilíbrio</summary>
               <dl className="print-cost-breakdown">
-                {[
-                  ['Filamento', result.price.filamentCents],
-                  ['Energia elétrica', result.price.energyCents],
-                  ['Máquina: depreciação e manutenção', result.price.machineCents],
-                  ['Margem de perdas / falhas', result.price.lossCents],
-                  ['Mão de obra', unitCosts.labor_cents],
-                  ['Acabamento', unitCosts.finishing_cents],
-                  ['Embalagem / acessórios', result.price.packagingCents],
-                  ['Outros custos', result.price.otherCents],
-                  ['Taxa fixa alocada', result.price.fixedFeeCents],
-                ].map(([label, value]) => (
-                  <div key={label}>
+                {([
+                  ['Filamento', result.price.filamentCents, 'filament'],
+                  ['Energia elétrica', result.price.energyCents, 'machine'],
+                  ['Máquina: depreciação e manutenção', result.price.machineCents, 'machine'],
+                  ['Margem de perdas / falhas', result.price.lossCents, 'machine'],
+                  ['Mão de obra', unitCosts.labor_cents, 'labor'],
+                  ['Acabamento', unitCosts.finishing_cents, 'labor'],
+                  ['Embalagem / acessórios', result.price.packagingCents, 'labor'],
+                  ['Outros custos', result.price.otherCents, 'labor'],
+                  ['Taxa fixa alocada', result.price.fixedFeeCents, 'labor'],
+                ] as const).map(([label, value, category]) => (
+                  <div key={label} className={showBatch ? 'p3-cost-detail-colored' : undefined} style={showBatch ? {borderInlineStartColor:PRINT_COST_COLORS[category]} : undefined}>
                     <dt>{label}</dt>
                     <dd>{moduleMoney(Number(value))}</dd>
                   </div>

@@ -68,6 +68,16 @@ export type CostCompositionSlice = {
   color: string;
 };
 
+/** Shared visual palette for the cost bar, cards and corresponding input fields. */
+export const PRINT_COST_COLORS = {
+  filament: '#4e51ad',
+  machine: '#0ea5e9',
+  labor: '#f59e0b',
+  fees: '#64748b',
+  profit: '#16a34a',
+  loss: '#dc2626',
+} as const;
+
 export function costCompositionSlices(costs: PrintCosts, saleCents: number): CostCompositionSlice[] {
   const breakdown = calculatePrintPrice(costs);
   const profit = printProfit(costs, saleCents);
@@ -86,16 +96,16 @@ export function costCompositionSlices(costs: PrintCosts, saleCents: number): Cos
   const pct = (cents: number) => Math.max(0, Math.round((cents / denominator) * 1000) / 10);
 
   return [
-    { id: 'filament', label: 'Filamento', cents: filamentCents, percent: pct(filamentCents), color: '#4e51ad' },
-    { id: 'machine', label: 'Máquina, energia e perdas', cents: machineAndEnergyCents, percent: pct(machineAndEnergyCents), color: '#0ea5e9' },
-    { id: 'labor', label: 'Trabalho, acabamento e embalagem', cents: laborAndPackCents, percent: pct(laborAndPackCents), color: '#f59e0b' },
-    { id: 'fees', label: 'Taxas e impostos', cents: feesCents, percent: pct(feesCents), color: '#64748b' },
+    { id: 'filament', label: 'Filamento', cents: filamentCents, percent: pct(filamentCents), color: PRINT_COST_COLORS.filament },
+    { id: 'machine', label: 'Máquina, energia e perdas', cents: machineAndEnergyCents, percent: pct(machineAndEnergyCents), color: PRINT_COST_COLORS.machine },
+    { id: 'labor', label: 'Trabalho, acabamento e embalagem', cents: laborAndPackCents, percent: pct(laborAndPackCents), color: PRINT_COST_COLORS.labor },
+    { id: 'fees', label: 'Taxas e impostos', cents: feesCents, percent: pct(feesCents), color: PRINT_COST_COLORS.fees },
     {
       id: 'profit',
       label: profitCents < 0 ? 'Prejuízo estimado' : 'Lucro estimado',
       cents: profitCents,
       percent: profitCents < 0 ? 0 : pct(profitCents),
-      color: profitCents < 0 ? '#dc2626' : '#16a34a',
+      color: profitCents < 0 ? PRINT_COST_COLORS.loss : PRINT_COST_COLORS.profit,
     },
   ];
 }
