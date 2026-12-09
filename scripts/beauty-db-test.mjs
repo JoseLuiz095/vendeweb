@@ -29,7 +29,6 @@ try{
  create table public.food_module_settings(store_id uuid,events_enabled bool,combos_enabled bool,rentals_enabled bool,custom_enabled bool);
  create table public.food_products(store_id uuid,active bool);
  create table public.food_categories(store_id uuid,name text,slug text,active bool,sort_order int,unique(store_id,slug));
- create table public.food_catalog_initializations(store_id uuid primary key,offering text,categories jsonb);
  create function public.food_is_platform_admin() returns bool language sql as $$select false$$;
  create function public.food_is_store_admin(uuid) returns bool language sql as $$select true$$;
  create function food_business_private.is_master() returns bool language sql as $$select false$$;
@@ -46,6 +45,7 @@ try{
  grant usage on schema auth to authenticated,anon,service_role;
  `);
  for(const migration of [
+  '20261202160000_food_catalog_initialization.sql',
   '20261203120000_food_segment_billing_schedule.sql',
   '20261203121000_food_segment_billing_status.sql',
   '20261209143000_food_segment_plan_prices.sql',
@@ -66,6 +66,9 @@ try{
  assert.deepEqual(prices.find(row=>row.segment==='beauty'),{...services,segment:'beauty'});
  ok((await one("select food_segment_billing_private.tier_cents(array['beauty','food'],'STARTER') as cents")).cents===7990,'cadeia de migrations e faixa comercial sem alteração nos outros ramos');
  await claim(user);
+ const initialization=await one("select public.food_catalog_initialize_v1($1,'beauty','Salão de beleza',jsonb_build_array('Cabelo')) as result",[a]);
+ ok(initialization.result.existing===false&&initialization.result.categories[0]==='Cabelo','cadastro inicial aceita categorias de Beleza');
+ await reject(()=>q("select public.food_catalog_initialize_v1($1,'beauty','Outro salão',jsonb_build_array('Cabelo'))",[b]),'cadastro inicial não altera catálogo de outra loja');
  await reject(()=>admin(b,'snapshot'),'isolamento entre lojas');
  await reject(()=>q('select * from food_beauty_private.appointments'),'tabela privada sem leitura direta');
  const service=(await admin(a,'service.save',{name:'Escova',category:'Cabelo',description:'',active:true})).id;
