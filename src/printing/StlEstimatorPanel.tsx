@@ -314,8 +314,8 @@ export default function StlEstimatorPanel({
 
               {units > 1 && (
                 <small className="p3-field-live-note">
-                  Lote de {units} peças na mesa: {(activeGrams * units).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} g ·{' '}
-                  {formatDurationHuman(activeHours * units)} totais (cálculo abaixo já por 1 unidade).
+                  Estimativa para {units} peças: {(activeGrams * units).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} g ·{' '}
+                  {formatDurationHuman(activeHours * units)} totais (preço unitário e total do lote abaixo).
                 </small>
               )}
 
@@ -420,6 +420,7 @@ export default function StlEstimatorPanel({
                     max="100000"
                     step="1"
                     value={units}
+                    readOnly={!onUnitsChange}
                     onChange={(e) => {
                       const next = Math.max(1, Math.min(100000, Math.trunc(Number(e.target.value) || 1)));
                       onUnitsChange?.(next);
