@@ -1,13 +1,17 @@
-import { Banknote, CheckCircle2, Copy, CreditCard, QrCode, RefreshCw, Search, ShoppingBag } from 'lucide-react';
+import { Banknote, CheckCircle2, Copy, CreditCard, MessageCircle, QrCode, RefreshCw, Search, ShoppingBag } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore } from '../../contexts/StoreContext';
 import { useToast } from '../../contexts/ToastContext';
-import type { ManualOrderItemInput, PaymentMethod, Product } from '../../types';
+import { getBusinessSegment } from '../../segments/businessSegments';
+import type { ManualOrderItemInput, ManualOrderSource, PaymentMethod, Product } from '../../types';
 import { copyText } from '../../utils/clipboard';
+import { normalizeWhatsappPhone } from '../../utils/customerSales';
 import { currency } from '../../utils/format';
 import { buildPixPayloadWithAmount } from '../../utils/pix';
+import type { KnownCustomerRef } from '../../utils/whatsappOrderParser';
+import { WhatsAppOrderImportPanel, type WhatsAppOrderImportApplyPayload } from './WhatsAppOrderImportPanel';
 
 const PARTY_CONFIG_GROUP = '__foodweb_party_order_config__';
 
@@ -34,7 +38,7 @@ type ChargeResult = {
 };
 
 export default function CounterQuickCharge() {
-  const { settings, products, createManualOrder, confirmOrderPayment } = useStore();
+  const { settings, products, orders, createManualOrder, confirmOrderPayment } = useStore();
   const { showToast } = useToast();
 
   const [query, setQuery] = useState('');
@@ -42,12 +46,27 @@ export default function CounterQuickCharge() {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('pix');
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
+  const [orderNotes, setOrderNotes] = useState('');
+  const [orderSource, setOrderSource] = useState<ManualOrderSource>('counter');
+  const [whatsappImportOpen, setWhatsappImportOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<ChargeResult | null>(null);
   const [qrImage, setQrImage] = useState('');
   const requestIdRef = useRef<string>(typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}`);
+
+  const knownCustomers = useMemo<KnownCustomerRef[]>(() => {
+    const map = new Map<string, KnownCustomerRef>();
+    for (const order of orders) {
+      const name = order.customerName?.trim();
+      if (!name || name === 'Venda anônima' || name === 'Cliente balcão') continue;
+      const digits = normalizeWhatsappPhone(order.customerPhone);
+      const key = digits || name.toLocaleLowerCase('pt-BR');
+      if (!map.has(key)) map.set(key, { name, phone: order.customerPhone || undefined });
+    }
+    return [...map.values()];
+  }, [orders]);
 
   const availableProducts = useMemo(() => {
     const term = query.trim().toLocaleLowerCase('pt-BR');
@@ -60,6 +79,18 @@ export default function CounterQuickCharge() {
         (!term || `${product.name} ${product.internalCode || ''}`.toLocaleLowerCase('pt-BR').includes(term)),
       );
   }, [products, settings.id, query]);
+
+  const allAvailableProducts = useMemo(
+    () =>
+      products.filter(
+        (product) =>
+          product.storeId === settings.id &&
+          product.active &&
+          product.availabilityStatus === 'available' &&
+          product.stockStatus !== 'unavailable',
+      ),
+    [products, settings.id],
+  );
 
   const selectedItems = useMemo(() => {
     return Object.entries(quantities)
@@ -106,10 +137,50 @@ export default function CounterQuickCharge() {
     setQuantities({});
     setCustomerName('');
     setCustomerPhone('');
+    setOrderNotes('');
+    setOrderSource('counter');
+    setWhatsappImportOpen(false);
     setError('');
     setResult(null);
     setQrImage('');
     requestIdRef.current = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
+  };
+
+  const applyWhatsappImport = (parsed: WhatsAppOrderImportApplyPayload) => {
+    const nextQuantities: Record<string, number> = {};
+    const unavailableNames: string[] = [];
+
+    for (const item of parsed.matchedItems) {
+      if (!item.productId) continue;
+      const product = allAvailableProducts.find((candidate) => candidate.id === item.productId);
+      if (!product) {
+        unavailableNames.push(item.productName || item.rawFragment);
+        continue;
+      }
+      const maxStock = product.trackStock
+        ? Math.max(0, Number(product.stockQuantity || 0) - Number(product.stockReservedQuantity || 0))
+        : 99;
+      const currentQty = nextQuantities[product.id] || 0;
+      const bounded = Math.max(0, Math.min(currentQty + item.quantity, Math.min(99, maxStock)));
+      if (bounded > 0) nextQuantities[product.id] = bounded;
+      else unavailableNames.push(product.name);
+    }
+
+    setQuantities(nextQuantities);
+    if (parsed.customerName) setCustomerName(parsed.customerName);
+    if (parsed.customerPhone) setCustomerPhone(parsed.customerPhone);
+    if (parsed.paymentMethod === 'pix' || parsed.paymentMethod === 'cash' || parsed.paymentMethod === 'card') {
+      setPaymentMethod(parsed.paymentMethod);
+    }
+    setOrderNotes(parsed.compiledNotes);
+    setOrderSource('whatsapp');
+    setWhatsappImportOpen(false);
+    if (unavailableNames.length) {
+      setError(`Sem estoque disponível no balcão para: ${unavailableNames.join(', ')}. Use Pedidos > Lançar pedido avulso se precisar agendar.`);
+    } else {
+      setError('');
+    }
+    showToast('Itens e cliente preenchidos pelo WhatsApp! Confira e finalize.', 'success');
   };
 
   const submit = async () => {
@@ -121,10 +192,11 @@ export default function CounterQuickCharge() {
         customerName: customerName.trim() || 'Cliente balcão',
         customerPhone: customerPhone.trim() || undefined,
         fulfillment: 'pickup',
-        source: 'counter',
+        source: orderSource,
         paymentMethod,
         status: 'picked_up',
         received: paymentMethod !== 'pix',
+        notes: orderNotes.trim() || undefined,
         items: selectedItems.map(({ product, quantity }) => ({
           productId: product.id,
           quantity,
@@ -255,6 +327,29 @@ export default function CounterQuickCharge() {
         <ShoppingBag size={22} />
       </div>
 
+      <div className="ops-toolbar" style={{ marginTop: 0, marginBottom: '12px' }}>
+        <button
+          type="button"
+          className={whatsappImportOpen ? 'primary-button compact-button' : 'secondary-button compact-button'}
+          onClick={() => setWhatsappImportOpen((current) => !current)}
+        >
+          <MessageCircle size={16} />
+          {whatsappImportOpen ? 'Fechar importação do WhatsApp' : 'Colar pedido ou Print do WhatsApp'}
+        </button>
+      </div>
+
+      {whatsappImportOpen && (
+        <WhatsAppOrderImportPanel
+          products={allAvailableProducts}
+          knownCustomers={knownCustomers}
+          productLabel={getBusinessSegment(settings.visualTheme).productLabel.toLocaleLowerCase('pt-BR')}
+          deliverySupported={false}
+          onApply={applyWhatsappImport}
+          onClose={() => setWhatsappImportOpen(false)}
+          compact
+        />
+      )}
+
       {error && <p role="alert" className="counter-error">{error}</p>}
 
       <div className="ops-pdv-layout">
@@ -340,6 +435,12 @@ export default function CounterQuickCharge() {
               WhatsApp <span className="optional-label">opcional</span>
               <input value={customerPhone} maxLength={20} inputMode="tel" onChange={(event) => setCustomerPhone(event.target.value)} placeholder="(27) 99999-9999" />
             </label>
+            {orderNotes && (
+              <label className="full">
+                Observações do pedido <span className="optional-label">importadas</span>
+                <textarea rows={2} maxLength={500} value={orderNotes} onChange={(event) => setOrderNotes(event.target.value)} />
+              </label>
+            )}
           </div>
 
           <button

@@ -1,6 +1,7 @@
 import { Check, Copy, MessageCircle, QrCode, Zap } from 'lucide-react';
 import QRCode from 'qrcode';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { WhatsAppOrderImportPanel, type WhatsAppOrderImportApplyPayload } from '../components/admin/WhatsAppOrderImportPanel';
 import { useStore } from '../contexts/StoreContext';
 import { businessApi, type BusinessRecord } from '../platform/api';
 import { fitnessOffersApi, type FitnessOffer } from '../services/fitnessOffersApi';
@@ -10,6 +11,7 @@ import {
   type FitnessPartnerLink,
 } from '../services/fitnessPartnerComboApi';
 import { buildPixPayloadWithAmount } from '../utils/pix';
+import { normalizeText, type KnownCustomerRef, type ParserCatalogProduct } from '../utils/whatsappOrderParser';
 import WorkbenchDialog from '../workbench/WorkbenchDialog';
 import {
   buildPartnerNotifyWhatsAppMessage,
@@ -63,6 +65,7 @@ export function FitnessQuickSaleModal({
   const [goalTag, setGoalTag] = useState('emagrecimento');
   const [paymentMethod, setPaymentMethod] = useState<'pix' | 'cash' | 'card'>('pix');
   const [paymentDone, setPaymentDone] = useState(true);
+  const [whatsappImportOpen, setWhatsappImportOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<{
@@ -96,7 +99,31 @@ export function FitnessQuickSaleModal({
     }
   }, [initialClientId]);
 
-  const activeClients = clients.filter((c) => c.active !== false);
+  const activeClients = useMemo(() => clients.filter((c) => c.active !== false), [clients]);
+  const fitnessCatalogItems = useMemo<ParserCatalogProduct[]>(() => {
+    const offerItems: ParserCatalogProduct[] = offers.map((offer) => ({
+      id: `offer:${offer.id}`,
+      name: offer.name,
+      price: offer.price_cents / 100,
+      active: true,
+    }));
+    const presetItems: ParserCatalogProduct[] = QUICK_PACKAGE_PRESETS.map((preset) => ({
+      id: `preset:${preset.id}`,
+      name: preset.label,
+      price: preset.defaultPriceCents / 100,
+      active: true,
+    }));
+    return [...offerItems, ...presetItems];
+  }, [offers]);
+  const knownFitnessClients = useMemo<KnownCustomerRef[]>(
+    () =>
+      activeClients.map((client) => ({
+        id: client.id,
+        name: String(client.name || ''),
+        phone: client.phone ? String(client.phone) : undefined,
+      })),
+    [activeClients],
+  );
   const selectedClient = activeClients.find((c) => c.id === clientId);
   const parsedCents = Math.max(0, Math.round(Number(priceReais.replace(',', '.')) * 100 || 0));
   const activeSplitBps =
@@ -128,6 +155,48 @@ export function FitnessQuickSaleModal({
     setPackageTitle(offer.name);
     setPriceReais((offer.price_cents / 100).toFixed(2).replace('.', ','));
     requestKeyRef.current = crypto.randomUUID();
+  };
+
+  const applyWhatsappImport = (parsed: WhatsAppOrderImportApplyPayload) => {
+    const byId = parsed.matchedCustomerId
+      ? activeClients.find((client) => client.id === parsed.matchedCustomerId)
+      : undefined;
+    const byName = !byId && parsed.customerName
+      ? activeClients.find((client) => normalizeText(String(client.name || '')) === normalizeText(parsed.customerName!))
+      : undefined;
+    const matchedClient = byId || byName;
+
+    if (matchedClient) {
+      setModeNewClient(false);
+      setClientId(matchedClient.id);
+    } else if (parsed.customerName || parsed.customerPhone) {
+      setModeNewClient(true);
+      if (parsed.customerName) setNewName(parsed.customerName);
+      if (parsed.customerPhone) setNewPhone(parsed.customerPhone);
+    }
+
+    const firstProductId = parsed.matchedItems.find((item) => Boolean(item.productId))?.productId;
+    if (firstProductId?.startsWith('offer:')) {
+      const target = offers.find((offer) => offer.id === firstProductId.slice(6));
+      if (target) selectPublishedOffer(target);
+    } else if (firstProductId?.startsWith('preset:')) {
+      const kind = firstProductId.slice(7) as QuickPackageKind;
+      if (QUICK_PACKAGE_PRESETS.some((preset) => preset.id === kind)) {
+        selectPreset(kind);
+      }
+    }
+
+    const norm = normalizeText(parsed.cleanedText);
+    if (/\b(?:emagrec|secar|perder peso|definicao)\b/.test(norm)) setGoalTag('emagrecimento');
+    else if (/\b(?:massa|hipertrofia|ganhar|forca|musculo)\b/.test(norm)) setGoalTag('forca_massa');
+    else if (/\b(?:dor|joelho|lombar|coluna|mobilidade|60)\b/.test(norm)) setGoalTag('mobilidade');
+    else if (/\b(?:disposicao|saude|condicionamento)\b/.test(norm)) setGoalTag('disposicao');
+
+    if (parsed.paymentMethod === 'pix' || parsed.paymentMethod === 'cash' || parsed.paymentMethod === 'card') {
+      setPaymentMethod(parsed.paymentMethod);
+    }
+    setError('');
+    setWhatsappImportOpen(false);
   };
 
   const generatePixPayload = (amountCents: number): string => {
@@ -339,6 +408,7 @@ export function FitnessQuickSaleModal({
                 requestKeyRef.current = crypto.randomUUID();
                 setResult(null);
                 setCopiedPix(false);
+                setWhatsappImportOpen(false);
                 setNewName('');
                 setNewPhone('');
               }}
@@ -352,6 +422,33 @@ export function FitnessQuickSaleModal({
         </div>
       ) : (
         <div className="fo-quick-sale">
+          {whatsappImportOpen ? (
+            <WhatsAppOrderImportPanel
+              products={fitnessCatalogItems}
+              knownCustomers={knownFitnessClients}
+              productLabel="pacote ou oferta"
+              deliverySupported={false}
+              onApply={applyWhatsappImport}
+              onClose={() => setWhatsappImportOpen(false)}
+              compact
+            />
+          ) : (
+            <div className="wa-modal-import-trigger">
+              <div>
+                <strong>O aluno fechou pelo WhatsApp? Cole o texto ou Print</strong>
+                <small>Preenche aluno, pacote/combo e pagamento em segundos.</small>
+              </div>
+              <button
+                type="button"
+                className="secondary-button compact-button"
+                onClick={() => setWhatsappImportOpen(true)}
+              >
+                <MessageCircle size={15} />
+                Colar WhatsApp / Print
+              </button>
+            </div>
+          )}
+
           <div className="fo-quick-sale-step">
             <h3>1. Quem comprou?</h3>
             <div className="fo-actions">
