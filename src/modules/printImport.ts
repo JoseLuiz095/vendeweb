@@ -106,7 +106,7 @@ function crc32(bytes: Uint8Array) {
 
 type ZipTargetSpec = { maxSize: number; optional?: boolean };
 
-function readZipEntries(bytes: Uint8Array, matchTarget: (name: string) => ZipTargetSpec | null): Map<string, Uint8Array> {
+export function readZipEntries(bytes: Uint8Array, matchTarget: (name: string) => ZipTargetSpec | null, maxTotal = Infinity): Map<string, Uint8Array> {
   if(bytes.length<22 || bytes.length>MAX_FILE)throw new Error('Arquivo ZIP/3MF inválido.');
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let end = bytes.length - 22;
@@ -116,6 +116,7 @@ function readZipEntries(bytes: Uint8Array, matchTarget: (name: string) => ZipTar
   const count=v.getUint16(end+10,true), centralSize=v.getUint32(end+12,true), centralStart=v.getUint32(end+16,true), centralEnd=centralStart+centralSize; let offset=centralStart;
   if (count > 4096 || !count || offset+centralSize > end) throw new Error('Estrutura 3MF não suportada.');
   const entries = new Map<string, Uint8Array>();
+  let totalSize = 0;
   for (let i=0;i<count;i++) {
     if (offset+46>centralEnd || v.getUint32(offset,true)!==0x02014b50) throw new Error('Diretório 3MF inválido.');
     const flags=v.getUint16(offset+8,true), method=v.getUint16(offset+10,true), crc=v.getUint32(offset+16,true), compressed=v.getUint32(offset+20,true), size=v.getUint32(offset+24,true);
@@ -124,6 +125,8 @@ function readZipEntries(bytes: Uint8Array, matchTarget: (name: string) => ZipTar
     const name=decoder.decode(bytes.subarray(offset+46,offset+46+length)); offset+=46+length+extra+comment;
     const spec = matchTarget(name);
     if (!spec) continue;
+    totalSize += size;
+    if (totalSize > maxTotal) throw new Error('Arquivo 3MF excede o limite total de leitura segura.');
     if (entries.has(name) || flags & 1 || ![0,8].includes(method) || size>spec.maxSize || compressed>spec.maxSize || !size || size>Math.max(1024,compressed*200)) {
       if (spec.optional) continue;
       throw new Error('Metadados 3MF excedem os limites de leitura segura.');

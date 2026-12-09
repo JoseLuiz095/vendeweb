@@ -40,6 +40,11 @@ export const productProjectsApi = {
     if (error && String((error as unknown as {statusCode?: string}).statusCode) !== '409') throw error;
     return restFetch<{id:string}>('rpc/food_print_product_file_v1', {method:'POST',body:{p_store:store,p_product:product,p_id:id,p_filename:file.name,p_path:path,p_size:file.size}});
   },
+  async getFile(file: ProductProjectFile) {
+    const {data,error}=await getSupabaseClient().storage.from(bucket).download(file.object_path);
+    if(error || !data)throw error || new Error('Arquivo indisponível.');
+    return new File([data],file.filename,{type:'application/octet-stream'});
+  },
   async download(file: ProductProjectFile) {
     const {data,error} = await getSupabaseClient().storage.from(bucket).createSignedUrl(file.object_path,60,{download:file.filename});
     if (error || !data) throw error || new Error('Arquivo indisponível.');

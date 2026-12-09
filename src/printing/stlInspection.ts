@@ -1,5 +1,5 @@
-export const MAX_STL_BYTES = 20 * 1024 * 1024;
-export const MAX_STL_TRIANGLES = 250000;
+export const MAX_STL_BYTES = 80 * 1024 * 1024;
+export const MAX_STL_TRIANGLES = 1500000;
 
 export type StlInspectionInfo = {
   format: 'binary' | 'ascii';
@@ -37,14 +37,14 @@ export type StlPrintEstimate = {
 
 export function inspectStl(buffer: ArrayBuffer): StlInspectionInfo {
   if (!buffer.byteLength || buffer.byteLength > MAX_STL_BYTES) {
-    throw new Error('Use um STL de até 20 MiB para a prévia.');
+    throw new Error('Use um STL de até 80 MiB para a prévia.');
   }
   const bytes = new Uint8Array(buffer);
   if (bytes.length >= 84) {
     const count = new DataView(buffer).getUint32(80, true);
     if (84 + count * 50 === bytes.length) {
       if (!count || count > MAX_STL_TRIANGLES) {
-        throw new Error('A prévia aceita até 250 mil triângulos. Simplifique uma cópia do modelo.');
+        throw new Error('A prévia aceita até 1,5 milhão de triângulos. Simplifique uma cópia do modelo.');
       }
       return { format: 'binary' as const, triangles: count };
     }
@@ -58,7 +58,7 @@ export function inspectStl(buffer: ArrayBuffer): StlInspectionInfo {
   for (const unused of text.matchAll(/\bfacet\s+normal\b/gi)) {
     void unused;
     if (++triangles > MAX_STL_TRIANGLES) {
-      throw new Error('A prévia aceita até 250 mil triângulos. Simplifique uma cópia do modelo.');
+      throw new Error('A prévia aceita até 1,5 milhão de triângulos. Simplifique uma cópia do modelo.');
     }
   }
   for (const unused of text.matchAll(/\bvertex\s+/gi)) {
