@@ -17,6 +17,7 @@ function harness({ offline = false, quota = false, body = 'asset', headers = {} 
   const puts = [];
   const notifications = [];
   const opened = [];
+  let fetches = 0;
   const key = input => new URL(typeof input === 'string' ? input : input.url, origin).href;
   const caches = {
     keys: async () => [...buckets.keys()],
@@ -34,7 +35,7 @@ function harness({ offline = false, quota = false, body = 'asset', headers = {} 
   };
   vm.runInNewContext(source, {
     URL, Request, Response, AbortController, setTimeout, clearTimeout, caches,
-    fetch: async () => { if (offline) throw new Error('offline'); return response(body, headers); },
+    fetch: async () => { fetches++; if (offline) throw new Error('offline'); return response(body, headers); },
     self: {
       location: { origin }, addEventListener: (name, handler) => handlers.set(name, handler),
       skipWaiting: async () => {},
@@ -51,7 +52,7 @@ function harness({ offline = false, quota = false, body = 'asset', headers = {} 
     return output;
   };
   const request = (path, options = {}) => new Request(`${origin}${path}`, options);
-  return { dispatch, request, caches, puts, notifications, opened, buckets };
+  return { dispatch, request, caches, puts, notifications, opened, buckets, get fetches() { return fetches; } };
 }
 
 test('navegação privada nunca substitui o shell público', async () => {
@@ -137,4 +138,34 @@ test('manifest padrão da plataforma oferece ícones PNG válidos para instalaç
   assert.ok(manifest.icons.some(icon => icon.sizes === '512x512' && icon.purpose === 'maskable'));
   const apple = readFileSync(new URL('../public/assets/vendeweb-apple-touch-180.png', import.meta.url));
   assert.equal(apple.readUInt32BE(16), 180);
+});
+
+test('fingerprinted bundles are read from cache without another network request', async () => {
+  const app = harness({ headers: { 'Cache-Control': 'public, max-age=31536000, immutable', 'Content-Type': 'application/javascript' } });
+  const path='/assets/build/react-vendor-Abc12345.js';
+  for(let i=0;i<2;i++) assert.equal(await (await app.dispatch('fetch',{request:app.request(path)})).text(),'asset');
+  assert.equal(app.fetches,1);
+  assert.equal(await (await app.dispatch('fetch',{request:app.request(path,{cache:'reload'})})).text(),'asset');
+  assert.equal(app.fetches,2);
+});
+
+test('mutable public assets keep revalidating; authenticated requests stay outside SW', async () => {
+  const app=harness();
+  for(let i=0;i<2;i++) await app.dispatch('fetch',{request:app.request('/assets/vendeweb-logo.svg')});
+  assert.equal(app.fetches,2);
+  assert.equal(await app.dispatch('fetch',{request:app.request('/assets/build/main-Abc12345.js',{headers:{Authorization:'Bearer example'}})}),undefined);
+  assert.equal(app.fetches,2);
+});
+
+test('immutable cache policy is restricted to the Vite build directory', () => {
+  const headers=readFileSync(new URL('../public/_headers',import.meta.url),'utf8');
+  const vite=readFileSync(new URL('../vite.config.ts',import.meta.url),'utf8');
+  assert.match(vite,/assetsDir:\s*'assets\/build'/);
+  const immutable= headers.split(/\r?\n\r?\n/).filter(block=>block.includes('immutable'));
+  assert.equal(immutable.length,1);
+  assert.match(immutable[0],/^\/assets\/build\/\*/);
+  for(const route of ['/admin','/admin/*','/admin-master/*','/finalizar','/pedido/*','/conversa/*']){
+    const block=headers.split(/\r?\n\r?\n/).find(x=>x.startsWith(route+'\n')||x.startsWith(route+'\r\n'));
+    assert.ok(block,route);assert.match(block,/Cache-Control:.*no-store/);
+  }
 });

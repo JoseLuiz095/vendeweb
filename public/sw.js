@@ -108,12 +108,26 @@ self.addEventListener('fetch', event => {
   // Apenas arte e bundles públicos de /assets/. JSON, APIs e uploads privados
   // ficam na rede e continuam sujeitos à autenticação e à política do servidor.
   if (STATIC_ASSET.test(url.pathname) && [...url.searchParams.keys()].every(key => key === 'v')) {
+    // Vite emits content-addressed files exclusively under /assets/build/.
+    // A cache hit needs no network refresh; mutable public artwork still revalidates.
+    if (url.pathname.startsWith('/assets/build/') && !['reload', 'no-cache'].includes(request.cache)) {
+      event.respondWith((async () => {
+        const cached = await matchCache(RUNTIME_CACHE, request);
+        if (cached) return cached;
+        try {
+          const response = await fetchWithTimeout(request);
+          if (!response.headers.get('content-type')?.includes('text/html')) await cacheResponse(RUNTIME_CACHE, request, response);
+          return response;
+        } catch { return offlineResponse(); }
+      })());
+      return;
+    }
     const refresh = fetchWithTimeout(request).then(async response => {
       // Evita gravar fallback HTML da SPA no lugar de um bundle ou imagem.
       if (!response.headers.get('content-type')?.includes('text/html')) await cacheResponse(RUNTIME_CACHE, request, response);
       return response;
     }).catch(() => undefined);
     event.waitUntil(refresh);
-    event.respondWith((async () => (await matchCache(RUNTIME_CACHE, request)) || (await refresh) || offlineResponse())());
+    event.respondWith((async () => (['reload','no-cache'].includes(request.cache) ? (await refresh) || (await matchCache(RUNTIME_CACHE, request)) : (await matchCache(RUNTIME_CACHE, request)) || (await refresh)) || offlineResponse())());
   }
 });

@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { PGlite } from '@electric-sql/pglite';
+const db=new PGlite();
+const migration=readFileSync(new URL('../supabase/migrations/20261209130814_food_infra_dashboard_and_access_indexes.sql',import.meta.url),'utf8');
+const q=async(sql,args=[]) => (await db.query(sql,args)).rows;
+const definition="CREATE OR REPLACE FUNCTION public.food_dashboard_metrics_v1(p_store_id uuid)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare v_tz text; v_today date; v_result jsonb; v_now timestamptz:=now();\nbegin\n  if auth.uid() is null or not public.food_is_store_admin(p_store_id) then\n    raise exception 'Sem permissão para visualizar os indicadores desta loja.' using errcode='42501'; end if;\n  select nullif(opening_hours->>'timezone','') into v_tz from public.food_stores where id=p_store_id;\n  if not found then raise exception 'Loja indisponível.' using errcode='22023'; end if;\n  if v_tz is null or not exists(select 1 from pg_catalog.pg_timezone_names where name=v_tz) then v_tz:='America/Sao_Paulo'; end if;\n  v_today:=(v_now at time zone v_tz)::date;\n  select jsonb_build_object(\n    'timezone',v_tz,'asOf',v_now,'ordersTotal',count(*),\n    'cancelledOrders',count(*) filter(where status='cancelled'),\n    'ordersToday',count(*) filter(where status not in ('cancelled','delivered','picked_up') and (created_at at time zone v_tz)::date=v_today),\n    'pendingPayments',count(*) filter(where status not in ('cancelled','delivered','picked_up') and payment_status<>'paid'),\n    'pendingAmount',coalesce(sum(total) filter(where status not in ('cancelled','delivered','picked_up') and payment_status<>'paid'),0),\n    'processingOrders',count(*) filter(where status not in ('cancelled','delivered','picked_up') and payment_status='paid'),\n    'scheduledToday',count(*) filter(where status not in ('cancelled','delivered','picked_up') and scheduled_for is not null and (scheduled_for at time zone v_tz)::date=v_today),\n    'paidOrders',count(*) filter(where status<>'cancelled' and payment_status='paid'),\n    'totalReceived',coalesce(sum(total) filter(where status<>'cancelled' and payment_status='paid'),0),\n    'receivedToday',coalesce(sum(total) filter(where status<>'cancelled' and payment_status='paid' and payment_received_at is not null and (payment_received_at at time zone v_tz)::date=v_today),0),\n    'receivedTodayCount',count(*) filter(where status<>'cancelled' and payment_status='paid' and payment_received_at is not null and (payment_received_at at time zone v_tz)::date=v_today),\n    -- The customer declaration feature is not installed with this standalone RPC.\n    'receiptsToReview',0,'receiptsToReviewAmount',0\n  ) into v_result from public.food_orders where store_id=p_store_id;\n  return v_result;\nend $function$\n";
+const store='00000000-0000-4000-8000-000000000001', other='00000000-0000-4000-8000-000000000002';
+try {
+ await db.exec(`create role anon; create role authenticated; create role service_role;
+ create schema auth;
+ create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('test.uid',true),'')::uuid$$;
+ create function public.food_is_store_admin(uuid) returns boolean language sql stable as $$select $1::text=current_setting('test.store',true)$$;
+ create table public.food_stores(id uuid primary key,opening_hours jsonb);
+ create table public.food_orders(id uuid primary key default gen_random_uuid(),store_id uuid,status text,payment_status text,total numeric,created_at timestamptz,scheduled_for timestamptz,payment_received_at timestamptz);
+ create table public.food_product_images(product_id uuid,sort_order int);
+ create table public.food_delivery_zones(store_id uuid);
+ create table public.food_store_users(user_id uuid,store_id uuid);
+ create table public.food_order_items(product_id uuid);
+ create table public.food_platform_event_log(store_id uuid,created_at timestamptz);
+ `);
+ await db.exec(definition);
+ await db.exec('revoke execute on function public.food_dashboard_metrics_v1(uuid) from public,anon; grant execute on function public.food_dashboard_metrics_v1(uuid) to authenticated,service_role;');
+ await q("insert into food_stores values ($1,'{}'),($2,'{}')",[store,other]);
+ await q("insert into food_orders(store_id,status,payment_status,total,created_at,payment_received_at) values ($1,'received','paid',20,now(),now()),($1,'received','pending',5,now(),null),($2,'received','paid',500,now(),now())",[store,other]);
+ await q("select set_config('test.uid',$1,false),set_config('test.store',$2,false)",[store,store]);
+ async function metric(tz){await q('update food_stores set opening_hours=jsonb_build_object(\'timezone\',$1::text) where id=$2',[tz,store]);let r=(await q('select food_dashboard_metrics_v1($1) as m',[store]))[0].m;delete r.asOf;return r;}
+ const zones=[null,'','America/Sao_Paulo','UTC','America/New_York','invalid/fuso','PST'];
+ const before=[]; for(const tz of zones)before.push(await metric(tz));
+ await db.exec(migration);await db.exec(migration);
+ for(const [i,tz] of zones.entries())assert.deepEqual(await metric(tz),before[i],String(tz));
+ assert.equal(before[0].ordersTotal,2);assert.equal(before[0].totalReceived,20);
+ const guard=(await q("select has_function_privilege('anon','public.food_dashboard_metrics_v1(uuid)','execute') as anon,has_function_privilege('authenticated','public.food_dashboard_metrics_v1(uuid)','execute') as member"))[0];
+ assert.deepEqual(guard,{anon:false,member:true});
+ await assert.rejects(()=>q('select food_dashboard_metrics_v1($1)',[other]),/permiss/);
+ await q("select set_config('test.uid','',false)");await assert.rejects(()=>q('select food_dashboard_metrics_v1($1)',[store]),/permiss/);
+ const idx=await q("select count(*)::int n from pg_indexes where schemaname='public' and indexname in ('food_product_images_product_sort_idx','food_delivery_zones_store_idx','food_store_users_user_store_idx','food_order_items_product_idx','food_platform_event_log_store_created_idx')");
+ assert.equal(idx[0].n,5);
+ console.log('OK: 7 timezone cases preserve metrics, tenant guard, grants, 5 indexes, idempotency.');
+} finally {await db.close();}
