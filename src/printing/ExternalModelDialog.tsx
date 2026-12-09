@@ -23,6 +23,8 @@ import { moduleMoney } from '../modules/calculator';
 import { inspect3mfProject, type ImportedPlate, type Project3mfMetadata } from '../modules/printImport';
 import type { PrintSource } from '../modules/printing3d';
 import type { PrintCosts } from '../modules/types';
+import { persistProjectDraft, projectSaveIds, productProjectsApi, projectFileExtension, type ProjectDraft } from './productProjects';
+import type { PrintCalculatorSnapshot } from '../modules/components/PrintCalculator';
 
 export type ExternalModelPrefill = {
   name?: string;
@@ -35,6 +37,7 @@ export type ExternalModelPrefill = {
   trackStock?: boolean;
   productionDays?: number;
   stockQuantity?: number;
+  projectDraft?: ProjectDraft;
 };
 
 export default function ExternalModelDialog({
@@ -71,6 +74,10 @@ export default function ExternalModelDialog({
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [created, setCreated] = useState('');
+  const [projectFile,setProjectFile]=useState<File|undefined>(prefill?.projectDraft?.file);
+  const [projectCalculation,setProjectCalculation]=useState(prefill?.projectDraft?.calculation);
+  const projectSnapshot=useRef<PrintCalculatorSnapshot|undefined>(undefined);
+  const projectIds=useRef(projectSaveIds());
 
   // Deep 3MF inspection state
   const [inspectBusy, setInspectBusy] = useState(false);
@@ -161,7 +168,9 @@ export default function ExternalModelDialog({
     setError('');
     setNotice('');
     try {
+      projectFileExtension(file);
       const inspected = await inspect3mfProject(file);
+      setProjectFile(file);projectIds.current=projectSaveIds();
       setInspectedMeta(inspected.metadata);
       setInspectedPlates(inspected.plates);
       setInspectedHash(inspected.sha256);
@@ -302,6 +311,13 @@ export default function ExternalModelDialog({
               stock_quantity: prefill?.stockQuantity,
             },
       );
+      if(projectFile || (!model&&projectCalculation)) {
+        if(model) {
+          if(projectFile) await productProjectsApi.upload(settings.id,id.current,projectFile,projectIds.current.fileId);
+        } else {
+          await persistProjectDraft(settings.id,id.current,price===''?0:Math.round(Number(price)*100),{file:projectFile,calculation:projectCalculation},projectIds.current);
+        }
+      }
       if (model && publishAfterSave) {
         await updateProductCommercial(model.product_id, { active: true });
       }
@@ -434,6 +450,7 @@ export default function ExternalModelDialog({
                 }}
               />
             </label>
+            {projectFile&&<p>Arquivo a guardar no catálogo: {projectFile.name}</p>}
             {inspectBusy && <p role="status">Lendo metadados e licença do arquivo…</p>}
             {notice && (
               <p className="p3-success" role="status">
@@ -736,7 +753,8 @@ export default function ExternalModelDialog({
               <details className="print-cost-group">
                 <summary>Preencher peso, tempo e preço pelo arquivo</summary>
                 <PrintImportPanel
-                  onApply={(_, metadata) => {
+                  onApply={(_, metadata, _name, file) => {
+                    if(file){setProjectFile(file);projectIds.current=projectSaveIds();}
                     update({ metadata });
                     setImportedPlateCosts(true);
                     setCosts({
@@ -756,9 +774,9 @@ export default function ExternalModelDialog({
                   key={calcKey}
                   extended
                   enableBatch
-                  initialBasis={importedPlateCosts ? { grams: 'batch', hours: 'batch' } : undefined}
+                  initialBasis={importedPlateCosts ? { grams: 'batch', hours: 'batch' } : prefill?.projectDraft?.calculation?.basis}
                   allowImport={false}
-                  initialCosts={costs || defaults}
+                  initialCosts={(!importedPlateCosts && prefill?.projectDraft?.calculation?.inputs) || costs || defaults}
                   initialUnknown={
                     source.metadata
                       ? [
@@ -769,7 +787,12 @@ export default function ExternalModelDialog({
                       : []
                   }
                   urgencyBps={0}
+                  initialUnits={prefill?.projectDraft?.calculation?.quantity}
+                  initialCycles={prefill?.projectDraft?.calculation?.cycles}
+                  onSnapshotChange={s=>{projectSnapshot.current=s;}}
                   onApply={(next, value) => {
+                    const s=projectSnapshot.current;
+                    if(s?.valid&&s.reviewed){setProjectCalculation({inputs:s.rawCosts,basis:s.basis,quantity:s.units||1,cycles:s.cycles,urgency_bps:s.urgencyBps});projectIds.current=projectSaveIds();}
                     setCosts(next);
                     setPrice((value / 100).toFixed(2));
                     update({ costs: next });

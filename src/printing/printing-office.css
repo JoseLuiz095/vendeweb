@@ -377,3 +377,18 @@
 .p3-office-costs .print-cost-group{border:1px solid #e6e9f2;border-radius:12px;padding:1rem;background:#fafbfe}
 .p3-office-costs .print-cost-group>legend{display:inline-flex;align-items:center;gap:.45rem;font-weight:700;padding:0 .45rem;color:#1b2436}
 .p3-office-costs .p3-calc-kpis article{border-radius:12px;border:1px solid #e2e6f0;padding:.85rem;background:#fff}
+
+/* A cor é a mesma da barra de composição; os rótulos continuam explícitos. */
+.p3-cost-composition{display:grid;gap:.65rem;min-width:0}
+.p3-cost-composition>header h4{margin:0;font-size:.95rem;color:var(--p3-ink)}
+.p3-cost-composition>header p{margin:.25rem 0 0;font-size:.82rem;color:#495369}
+.p3-cost-composition-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:.65rem}
+.p3-cost-component{display:grid;align-content:start;gap:.35rem;min-width:0;padding:.8rem .85rem;background:#fff;border:1px solid var(--p3-line);border-inline-start:5px solid;border-radius:10px}
+.p3-cost-component h5{font-size:.84rem;font-weight:650;line-height:1.35;color:#334155;margin:0;overflow-wrap:anywhere}
+.p3-cost-component>strong{font-size:1.15rem;font-variant-numeric:tabular-nums;color:var(--p3-ink);overflow-wrap:anywhere}
+.p3-cost-component>small,.p3-cost-composition .p3-composition-bar>small{color:#495369;font-size:.75rem;line-height:1.4}
+.p3-cost-component.is-loss>strong{color:#9a2822}
+.p3-cost-composition .p3-composition-track>span{min-width:0}
+.p3-calc-field-wrap.p3-cost-field-colored,.p3-basic-extras.p3-cost-field-colored{border-inline-start:4px solid;padding-inline-start:.65rem}
+.print-cost-breakdown>.p3-cost-detail-colored{border-inline-start:4px solid;padding-inline-start:.55rem}
+.p3-calc-kpis>article.p3-kpi-profit-border,.p3-office-costs .p3-calc-kpis>article.p3-kpi-profit-border{border-inline-start-width:5px;border-inline-start-style:solid}

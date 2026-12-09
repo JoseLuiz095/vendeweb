@@ -19,6 +19,7 @@ jobs:
       - run: npm run test:printing-office
       - run: node --test scripts/printing3d-cost-basis-test.mjs scripts/printing3d-planning-test.mjs scripts/printing3d-import-test.mjs scripts/printing3d-public-handler-test.mjs scripts/printing3d-quote-preparation-test.mjs
       - run: node scripts/printing3d-external-db-test.mjs
+      - run: node scripts/printing3d-product-projects-db-test.mjs
       - run: node scripts/printing3d-workflow-db-test.mjs
       - run: npm run test:cart && npm run test:critical
       - run: npm run build
