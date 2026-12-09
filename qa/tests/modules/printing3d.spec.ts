@@ -64,7 +64,7 @@ async function setup(page:Page,segment='printing3d',section='production') {
     if(body.p_action==='retry')jobs.push({...jobs[0],id:'retry',status:'waiting',revision:0,retry_of:jobs[0].id});
     await r.fulfill({json:{id:d.id||'created'}});
   });
-  await page.goto(segment==='printing3d'?section==='production'?'/admin/impressao-3d/producao':section==='materials'?'/admin/estoque':'/admin/impressao-3d/orcamentos':'/admin/modulos?tab=custom');
+  await page.goto(segment==='printing3d'?section==='production'?'/admin/impressao-3d/producao':section==='materials'?'/admin/estoque':section==='costs'?'/admin/impressao-3d/custos':'/admin/impressao-3d/orcamentos':'/admin/modulos?tab=custom');
   return {writes,jobs};
 }
 
@@ -204,3 +204,27 @@ test('menu principal e destinos reais apresentam a oficina de impressão 3D',asy
  await expect(page.getByRole('heading',{name:'Uma vitrine organizada para vender',exact:true})).toBeVisible();
 });
 
+
+
+test('calculadora 3D atualiza totais do lote sem alterar preço unitário', async ({page}) => {
+  await setup(page,'printing3d','costs');
+  await page.getByLabel('Filamento (g)',{exact:true}).fill('20');
+  await page.getByLabel('Tempo de máquina (h)',{exact:true}).fill('2');
+  await page.getByLabel('Custo do filamento por grama (R$)',{exact:true}).fill('0.12');
+  const unitPrice=page.getByLabel(/Preço final por unidade/);
+  await unitPrice.fill('20');
+  const quantity=page.getByLabel(/Quantidade de peças do lote/);
+  const batch=page.getByRole('region',{name:'Total do lote'});
+  await quantity.fill('3');
+  await expect(batch).toContainText(/R\$\s*60,00/);
+  await expect(batch).toContainText('60 g');
+  await expect(unitPrice).toHaveValue('20');
+  await quantity.fill('7');
+  await expect(batch).toContainText(/R\$\s*140,00/);
+  await expect(batch).toContainText('140 g');
+  await quantity.fill('0');
+  await expect(batch).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Conferir preço sugerido'})).toBeDisabled();
+  await quantity.fill('1');
+  await expect(batch).toContainText(/R\$\s*20,00/);
+});
