@@ -1,9 +1,9 @@
-import { ArrowRight, ArrowUpRight, CalendarDays, Check, CheckCircle2, Clock3, Dumbbell, Flower2, HeartPulse, LayoutDashboard, Link2, Megaphone, Minus, Monitor, Package, Plus, ShoppingBag, Smartphone, Store, Users, Utensils, X } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, CalendarDays, Check, CheckCircle2, Clock3, Dumbbell, Flower2, HeartPulse, LayoutDashboard, Link2, Megaphone, Minus, Monitor, Package, Plus, ShoppingBag, Smartphone, Store, Scissors, Users, Utensils, X } from 'lucide-react';
 import { useState, type CSSProperties, type FormEvent } from 'react';
 import type { BusinessSegment } from '../../segments/businessSegments';
 import './segment-showcase.css';
 
-type DemoId = 'food' | 'florist' | 'retail' | 'rentals' | 'personal' | 'nutrition' | 'creator';
+type DemoId = 'food' | 'florist' | 'retail' | 'rentals' | 'personal' | 'nutrition' | 'creator' | 'beauty';
 type DemoItem = { id: string; name: string; category: string; description: string; price: number; stock?: number; duration?: string };
 type DemoProfile = { id: DemoId; label: string; company: string; tagline: string; headline: string; description: string; color: string; pale: string; icon: typeof Store; items: DemoItem[]; mode: 'cart' | 'booking' | 'creator'; features: string[] };
 
@@ -35,6 +35,7 @@ const profiles: DemoProfile[] = [
     { id: 'consulta', name: 'Consulta inicial', category: 'Consultas', description: 'Atendimento individual com horário reservado.', price: 180, duration: '60 minutos' },
     { id: 'retorno', name: 'Consulta de retorno', category: 'Acompanhamento', description: 'Um novo encontro para acompanhar a rotina.', price: 120, duration: '45 minutos' },
   ] },
+  { id: 'beauty', label: 'Beleza e Estética', company: 'Studio Aurora', tagline: 'Seu momento de cuidado.', headline: 'Agende sua beleza.', description: 'Simule serviços e reserva de horários. Valores meramente ilustrativos.', color: '#79534A', pale: '#FAEEE8', icon: Scissors, mode: 'booking', features: ['Serviços e variações','Agenda e profissionais','Sinal e atendimento'], items: [{id:'escova-curta',name:'Escova · Curto',category:'Cabelo',description:'Exemplo de serviço para cabelo curto.',price:50,duration:'30 minutos'},{id:'escova-longa',name:'Escova · Longo',category:'Cabelo',description:'Exemplo de serviço para cabelo longo.',price:80,duration:'60 minutos'}] },
   { id: 'creator', label: 'Influenciador digital', company: 'Studio Prisma', tagline: 'Conteúdo com propósito. Negócio com direção.', headline: 'Sua audiência encontra o seu negócio.', description: 'Produtos digitais, links e campanhas em uma página própria. Teste um link e crie uma campanha no painel, sem publicar em redes sociais.', color: '#66509A', pale: '#F0EAF8', icon: Megaphone, mode: 'creator', features: ['Produtos digitais e serviços', 'Links comerciais', 'Campanhas e conteúdo'], items: [
     { id: 'guia', name: 'Guia de conteúdo criativo', category: 'Digitais', description: 'Um material de exemplo para organizar ideias.', price: 49 },
     { id: 'mentoria', name: 'Mentoria de conteúdo', category: 'Serviços', description: 'Uma conversa sobre seus próximos projetos.', price: 150, duration: '60 minutos' },

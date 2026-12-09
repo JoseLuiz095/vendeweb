@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'src/layouts/**'
+      - 'src/beauty/**'
+      - 'qa/beauty-preview/**'
       - 'src/components/admin/AdminRoutineActions.tsx'
       - 'src/workbench/**'
       - 'qa/tests/modules/segment-navigation.spec.ts'
@@ -24,6 +26,7 @@ jobs:
       - run: npm --prefix qa ci
       - run: npm run typecheck
       - run: cd qa && npx playwright install --with-deps chromium
+      - run: npm run test:beauty:ui
       - run: qa/node_modules/.bin/playwright test -c qa/segment-navigation.config.ts
       - uses: actions/upload-artifact@v4
         if: failure()

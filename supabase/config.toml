@@ -62,3 +62,7 @@ verify_jwt = false
 [functions.food-printing3d-public]
 verify_jwt = false
 
+
+# Public beauty booking uses verified Turnstile, bounded payload and service-role RPC.
+[functions.food-beauty-booking]
+verify_jwt = false

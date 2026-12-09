@@ -149,7 +149,7 @@ export default function Landing() {
     <main className="sales-main">
       <CommercialHero trialDays={trialDays} />
 
-      <Suspense fallback={<section id="demonstracao" className="sales-shell showcase-loading" aria-label="Demonstração por segmento"><strong>Sete negócios. Sete jeitos de experimentar.</strong><span>Preparando os exemplos interativos…</span></section>}><SegmentShowcase trialDays={trialDays} /></Suspense>
+      <Suspense fallback={<section id="demonstracao" className="sales-shell showcase-loading" aria-label="Demonstração por segmento"><strong>Diferentes negócios. Muitas maneiras de experimentar.</strong><span>Preparando os exemplos interativos…</span></section>}><SegmentShowcase trialDays={trialDays} /></Suspense>
 
       <ExistingValueSection variant="food" />
 

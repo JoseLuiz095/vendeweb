@@ -124,7 +124,7 @@ Deno.serve(async (req) => {
     const businessOffering = String(body.businessOffering || '').trim();
     const hasCatalogSetup = body.businessOffering !== undefined || body.catalogCategories !== undefined;
     const catalogCategories = body.catalogCategories;
-    if (hasCatalogSetup && (!['food','confectionery','retail','printing3d','rentals','services','florist','personal','fitness','nutrition','creator'].includes(businessSegment) || businessOffering.length < 2 || businessOffering.length > 500 || !Array.isArray(catalogCategories) || catalogCategories.length < 1 || catalogCategories.length > 12 || catalogCategories.some((name:unknown)=>typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 80))) throw new Error('Confira o ramo, o que será vendido e as categorias iniciais.');
+    if (hasCatalogSetup && (!['food','confectionery','retail','printing3d','rentals','services','florist','personal','fitness','nutrition','creator','beauty'].includes(businessSegment) || businessOffering.length < 2 || businessOffering.length > 500 || !Array.isArray(catalogCategories) || catalogCategories.length < 1 || catalogCategories.length > 12 || catalogCategories.some((name:unknown)=>typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 80))) throw new Error('Confira o ramo, o que será vendido e as categorias iniciais.');
     const billingExempt = body.billingExempt === true;
     const planId = String(body.planId||'').trim();
     const accessStatus = body.accessStatus === 'suspended' ? 'suspended' : 'online';

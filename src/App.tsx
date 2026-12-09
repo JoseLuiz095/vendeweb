@@ -53,6 +53,8 @@ const NotFound=lazy(()=>import('./pages/NotFound'));
 const ModulesPage=lazy(()=>import('./modules/ModulesPage'));
 const EventsPage=lazy(()=>import('./modules/EventsPage'));
 const BusinessModules=lazy(()=>import('./platform/BusinessModules'));
+const BeautyAdmin=lazy(()=>import('./beauty/BeautyAdmin'));
+const BeautyHomeRoute=lazy(()=>import('./beauty/BeautyHomeRoute'));
 const BusinessOperations=lazy(()=>import('./platform/OperationsPage'));
 const FitnessAdmin=lazy(()=>import('./platform/FitnessAdminPage'));
 const ProfessionalPortal=lazy(()=>import('./platform/ProfessionalPortal'));
@@ -135,7 +137,7 @@ export default function App() {
     <Route path="/admin/redefinir-senha" element={<ResetPassword />} />
     <Route element={<ProtectedAdmin />}>
       <Route path="/admin/primeiro-acesso" element={<FirstAccessPassword />} />
-      <Route path="/admin" element={<PrintingAdminRoute section="overview"><Dashboard /></PrintingAdminRoute>} />
+      <Route path="/admin" element={<BeautyHomeRoute><PrintingAdminRoute section="overview"><Dashboard /></PrintingAdminRoute></BeautyHomeRoute>} />
       <Route path="/admin/primeiros-passos" element={<Onboarding />} />
       <Route path="/admin/analytics" element={<Analytics />} />
       <Route path="/admin/financeiro" element={<PrintingAdminRoute section="finance"><Finance /></PrintingAdminRoute>} />
@@ -156,7 +158,8 @@ export default function App() {
       <Route path="/admin/impressao-3d/sociedade" element={<PrintingAdminRoute section="partnership"/>}/>
       <Route path="/admin/modulos" element={<ModulesPage />} />
       <Route path="/admin/negocio" element={<BusinessModules />} />
-      <Route path="/admin/operacao" element={<BusinessOperations />} />
+      <Route path="/admin/operacao" element={<BeautyHomeRoute legacyOperation><BusinessOperations /></BeautyHomeRoute>} />
+      <Route path="/admin/beleza" element={<BeautyAdmin />} />
       <Route path="/admin/fitness" element={<FitnessAdmin />} />
       <Route path="/admin/fitness/:officeArea" element={<Navigate to="/admin" replace/>} />
       <Route path="/admin/ia" element={<StoreAI />} />

@@ -24,6 +24,7 @@ import { PickupPointSelector, PointStockNotice } from './PickupPointSelector';
 import { pointStock, usePickupAvailability } from './usePickupAvailability';
 import { storefrontAvailabilityRank } from '../../utils/storefrontAvailability';
 import { getWhatsAppUrl } from '../../utils/whatsapp';
+const BeautyBooking=lazy(()=>import('../../beauty/BeautyBooking'));
 const PrintCustomRequest=lazy(()=>import('../../modules/components/PrintCustomRequest'));
 
 export default function Home(){
@@ -44,7 +45,7 @@ function StorefrontHome(){
   const [query,setQuery]=useState('');
   const [fitnessType,setFitnessType]=useState<'all'|'products'|'services'|'consultations'|'content'>('all');
   const [catalogType,setCatalogType]=useState<'all'|'products'|'services'|'consultations'|'content'>('all');
-  const pickup = usePickupAvailability(segment.id!=='fitness');
+  const pickup = usePickupAvailability(segment.id!=='fitness'&&segment.id!=='beauty');
   const [searchParams]=useSearchParams();
   const resolvingPoint=Boolean((searchParams.get('ponto') || pickup.pickupLocationId) && (pickup.pointsLoading || !pickup.selectedPoint && !pickup.invalidQr && !pickup.pointsError));
   const productCard = (product: typeof products[number], category?: typeof categories[number]) => {
@@ -99,12 +100,12 @@ function StorefrontHome(){
       {traditionalPresentation&&<h2 className="storefront-welcome">Escolha seu favorito</h2>}
       {!traditionalPresentation&&<div className="fitness-discovery" role="search"><label className="fitness-catalog-search"><Search size={19}/><span className="sr-only">Buscar no catálogo</span><input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Buscar produtos, serviços e conteúdos"/></label><label className="fitness-type-select">Tipo<select value={catalogType} onChange={event=>setCatalogType(event.target.value as typeof catalogType)}><option value="all">Tudo</option><option value="products">Produtos</option><option value="services">Serviços</option><option value="consultations">Consultas</option><option value="content">Conteúdos</option></select></label></div>}
       {enhanced&&(catalogType==='all'||catalogType==='products')&&<section className="catalog-discovery-tools" aria-label="Organizar produtos do catálogo"><label>Ordenar produtos<select aria-label="Ordenar produtos" value={sort} onChange={e=>setSort(e.target.value)}><option value="recommended">Sugestão da loja</option><option value="price-low">Menor preço</option><option value="name">Nome do produto</option></select></label><button type="button" aria-pressed={savedOnly} onClick={()=>{setSavedOnly(!savedOnly);setSelectedCategory('all');}}>Produtos salvos ({activeProducts.filter(p=>saved.includes(p.id)).length})</button><button type="button" onClick={()=>{setSavedOnly(false);setSort('recommended');setSelectedCategory('all');setQuery('');}}>Limpar filtros</button><p>{savedOnly?'Mostrando seus produtos salvos neste navegador.':'Toque no coração para guardar produtos e decidir com calma. A seleção fica separada por loja neste navegador.'}</p>{savedOnly&&visible.length===0&&!query&&<p role="status">Nenhum produto salvo disponível. Salve um produto no coração ou limpe os filtros para explorar o catálogo.</p>}</section>}
-      <PublicBusinessOffers query={traditionalPresentation?'':query} type={traditionalPresentation?'all':catalogType}/>
-      {!traditionalPresentation&&<>{pointSelection}</>}
+      {segment.id==='beauty' ? (catalogType!=='products'&&<Suspense fallback={<p>Carregando agenda…</p>}><BeautyBooking key={settings.id} store={settings.id} name={settings.name} whatsapp={settings.whatsapp}/></Suspense>) : <PublicBusinessOffers query={traditionalPresentation?'':query} type={traditionalPresentation?'all':catalogType}/> }
+      {!traditionalPresentation&&segment.id!=='beauty'&&<>{pointSelection}</>}
       {!traditionalPresentation&&(catalogType==='all'||catalogType==='products')&&<section className="segment-catalog-intro" aria-label={`Catálogo de ${segment.label}`}><div><span className="eyebrow">{segment.heroEyebrow}</span><h2>{segment.heroTitle}</h2><p>{segment.heroDescription}</p></div><a href="#catalogo-produtos" className="segment-catalog-intro__link">Explorar {segment.catalogLabel.toLocaleLowerCase('pt-BR')} <ChevronRight size={17}/></a></section>}
       {segment.id==='printing3d' && import.meta.env.VITE_PRINTING3D_PUBLIC_ENABLED!=='false' && <Suspense fallback={<p>Carregando projetos personalizados…</p>}><PrintCustomRequest key={settings.id} store={settings.id}/></Suspense>}
       {segment.id==='printing3d' && settings.showWhatsApp !== false && settings.whatsapp.replace(/\D/g,'').length >= 10 && <section className="segment-custom-quote" aria-label="Contato para projeto personalizado"><div><h2>Prefere conversar com a loja?</h2><p>Combine os detalhes do seu projeto pelo WhatsApp.</p><small>A conversa não cria um pedido automaticamente.</small></div><a href={getWhatsAppUrl(settings.whatsapp, `Olá, ${settings.name}! Gostaria de um orçamento para uma impressão 3D personalizada.`)} target="_blank" rel="noopener noreferrer">Pedir orçamento no WhatsApp <ChevronRight size={17}/></a></section>}
-      {!traditionalPresentation&&<>{orderGuide}</>}
+      {!traditionalPresentation&&segment.id!=='beauty'&&<>{orderGuide}</>}
 
       {(traditionalPresentation||catalogType==='all'||catalogType==='products')&&<div className="food-discovery-bar">
         {traditionalPresentation&&<label className="store-search"><Search size={20}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar item no cardápio" aria-label="Buscar no cardápio"/></label>}

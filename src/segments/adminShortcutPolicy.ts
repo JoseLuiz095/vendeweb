@@ -36,8 +36,10 @@ export function isAdminShortcutAvailable(to: string, access: AdminShortcutAccess
   if (path === '/admin/entregas') return stockSegments.includes(access.segment);
   if (path === '/admin/modulos' && tab === 'rentals') return manager && has('rentals');
   if (path === '/admin/modulos' && tab === 'custom') return manager && has('custom');
+  if (path === '/admin/operacao' && access.segment==='beauty' && (!tab || ['appointments','services','clients'].includes(tab))) return false;
   if (path === '/admin/operacao') return tab ? Boolean(operationModules[tab] && has(operationModules[tab])) : Object.values(operationModules).some(has);
   if (path.startsWith('/admin/impressao-3d/')) return access.printingOffice;
+  if (path === '/admin/beleza') return manager && access.segment==='beauty' && has('clients') && has('appointments');
   if (path === '/admin/fitness') return access.segment === 'fitness' && (to.endsWith('#treinos') ? has('training') : ['clients','appointments','training'].some(code => has(code as ModuleCode)));
   return true;
 }
@@ -49,6 +51,7 @@ export function isAdminShortcutCurrent(to: string, pathname: string, search: str
   const target = new URLSearchParams(targetSearch);
   const current = new URLSearchParams(search);
   if (targetHash && '#' + targetHash !== hash) return false;
+  if (targetPath === '/admin/beleza') return (target.get('tab')||'agenda') === (current.get('tab')||'agenda');
   if (targetPath === '/admin/operacao' && target.get('tab') !== current.get('tab')) return false;
   if (targetPath === '/admin/modulos' && (target.has('tab') ? target.get('tab') !== current.get('tab') : ['rentals','custom'].includes(current.get('tab') || ''))) return false;
   return [...target.entries()].every(([key, value]) => current.get(key) === value);

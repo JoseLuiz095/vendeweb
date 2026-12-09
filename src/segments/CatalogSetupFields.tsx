@@ -6,6 +6,7 @@ export const catalogExamples: Record<BusinessSegment, string> = {
   florist: 'Buquês, Arranjos, Plantas', rentals: 'Brinquedos, Equipamentos, Decoração',
   services: 'Instalação, Manutenção, Consultoria', personal: 'Avaliações, Consultorias, Treinos',
   fitness: 'Avaliações, Planos, Produtos', nutrition: 'Consultas, Retornos, Acompanhamento',
+  beauty: 'Cortes, Escovas, Coloração, Unhas, Sobrancelhas',
   creator: 'Materiais digitais, Consultorias, Parcerias',
 };
 
