@@ -15,7 +15,7 @@ import '../../segments/product-detail-mobile.css';
 import '../../segments/event-order-builder.css';
 import { PickupPointSelector, PointStockNotice } from './PickupPointSelector';
 import { pointStock, usePickupAvailability } from './usePickupAvailability';
-import { cartLineLimit, availableStock, canScheduleStockShortage } from '../../utils/cartAvailability';
+import { cartLineLimit, availableStock, canScheduleStockShortage, isProductAvailable, isEventLine, purchaseBasePrice } from '../../utils/cartAvailability';
 import { catalogNavigationLabels, getBusinessSegment } from '../../segments/businessSegments';
 import { FitnessProductDetail } from '../../platform/FitnessCatalog';
 
@@ -52,11 +52,6 @@ const instagramHref = (value: string) => {
   if (/^https?:\/\//i.test(normalized)) return normalized;
   return `https://www.instagram.com/${normalized.replace(/^@+/, '')}/`;
 };
-const instagramLabel = (value: string) => {
-  const normalized = value.trim().replace(/\/$/, '');
-  if (/^https?:\/\//i.test(normalized)) return `@${normalized.split('/').filter(Boolean).pop() || 'Instagram'}`;
-  return normalized.startsWith('@') ? normalized : `@${normalized}`;
-};
 const InstagramGlyph = ({ size = 15 }: { size?: number }) => <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".7" fill="currentColor" stroke="none"/></svg>;
 
 export default function ProductDetail() {
@@ -70,6 +65,7 @@ function CommerceProductDetail() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const quickMode = searchParams.get('compra') === 'rapida';
+  const eventMode = searchParams.get('eventos') === '1';
   const { products, categories, settings, loading, storeBasePath } = useStore();
   const catalogLabels = catalogNavigationLabels(settings.visualTheme);
   const { addItem, items } = useCart();
@@ -79,7 +75,7 @@ function CommerceProductDetail() {
   const [rentalLink,setRentalLink]=useState<{store_id:string;offer_id:string}|null>(null);
   const [rentalLinkError,setRentalLinkError]=useState('');
   useEffect(()=>{let live=true;setRentalLink(null);setRentalLinkError('');if(!product||getBusinessSegment(settings.visualTheme).id!=='rentals')return;void restFetch<{store_id:string;offer_id:string}|null>('rpc/food_catalog_rental_link_v1',{method:'POST',body:{p_product:product.id}}).then(value=>{if(live)setRentalLink(value)}).catch(()=>{if(live)setRentalLinkError('Não foi possível conferir o vínculo de aluguel. Atualize antes de contratar.')});return()=>{live=false}},[product?.id,settings.id,settings.visualTheme]);
-  const partyConfig = product?.partyOrderConfig?.enabled ? product.partyOrderConfig : product ? readPartyConfig(product.optionGroups) : undefined;
+  const partyConfig = eventMode && product ? (product.partyOrderConfig?.enabled ? product.partyOrderConfig : readPartyConfig(product.optionGroups)) : undefined;
   const [quantity, setQuantity] = useState(1);
   const [partyPackageWeightGrams, setPartyPackageWeightGrams] = useState(100);
   const [selections, setSelections] = useState<Record<string, Record<string, number>>>({});
@@ -93,12 +89,12 @@ function CommerceProductDetail() {
       defaults[group.id] = {};
       if (group.minChoices > 0 && group.maxChoices === 1 && activeItems[0]) defaults[group.id][activeItems[0].id] = 1;
     });
-    const config = product.partyOrderConfig?.enabled ? product.partyOrderConfig : readPartyConfig(product.optionGroups);
+    const config = eventMode ? (product.partyOrderConfig?.enabled ? product.partyOrderConfig : readPartyConfig(product.optionGroups)) : undefined;
     setQuantity(config?.minimumPackages ?? 1);
     setPartyPackageWeightGrams(config?.packageWeightGrams ?? 100);
     setSelections(defaults);
     setImageIndex(0);
-  }, [product?.id]);
+  }, [product?.id,eventMode]);
 
   useEffect(() => {
     if (!loading && product?.id && settings.id) void trackPublicEvent(settings.id, 'product_view', product.id);
@@ -125,7 +121,7 @@ function CommerceProductDetail() {
   const total = useMemo(() => {
     if (!product) return 0;
     const selectedPartyWeight = partyConfig ? Math.max(1, Math.trunc(Number(partyPackageWeightGrams) || partyConfig.packageWeightGrams)) : undefined;
-    const base = partyConfig?.pricePerGram ? roundMoney(partyConfig.pricePerGram * (selectedPartyWeight || partyConfig.packageWeightGrams)) : (product.promotionalPrice ?? product.price);
+    const base = roundMoney(purchaseBasePrice(product,selectedPartyWeight));
     const optionsTotal = selectedOptions.reduce((sum, option) => sum + option.priceDelta * option.quantity, 0);
     return roundMoney((base + optionsTotal) * quantity);
   }, [product, partyConfig, partyPackageWeightGrams, selectedOptions, quantity]);
@@ -144,7 +140,7 @@ function CommerceProductDetail() {
     if (gallery.length < 2) return;
     setImageIndex((current) => (current + direction + gallery.length) % gallery.length);
   };
-  const unavailable = product.stockStatus === 'unavailable' || product.availabilityStatus !== 'available';
+  const unavailable = !isProductAvailable(product,eventMode) || (eventMode&&!partyConfig);
   const localStock = pickup.selectedPoint && product.trackStock ? pointStock(pickup.availability, product.id) : undefined;
   const outOfStock = pickup.selectedPoint ? Boolean(localStock && Number(localStock.available) <= 0) : product.trackStock && Number(product.stockQuantity || 0) - Number(product.stockReservedQuantity || 0) <= 0;
   const stock = availableStock(product, pickup.selectedPoint ? localStock ? Number(localStock.available) : null : undefined);
@@ -205,7 +201,7 @@ function CommerceProductDetail() {
   };
 
   const share = async () => {
-    const url = publicProductUrl(settings.slug, product.slug);
+    const url = publicProductUrl(settings.slug, product.slug)+(partyConfig?'?eventos=1':'');
     try {
       if (navigator.share) await navigator.share({ title: product.name, text: product.description, url });
       else { await navigator.clipboard.writeText(url); showToast('Link do produto copiado.', 'success'); }
@@ -218,7 +214,7 @@ function CommerceProductDetail() {
       showToast('Confirme o ponto de retirada e aguarde a consulta de disponibilidade.', 'error');
       return;
     }
-    if (!scheduled && localStock && Number(localStock.available) < quantity + items.filter((item) => item.productId === product.id).reduce((sum, item) => sum + item.quantity, 0)) {
+    if (!scheduled && localStock && Number(localStock.available) < quantity + items.filter((item) => item.productId === product.id && !isEventLine(item)).reduce((sum, item) => sum + item.quantity, 0)) {
       showToast(`Quantidade indisponível em ${pickup.selectedPoint?.name}. Ajuste o pedido ou escolha outro ponto.`, 'error');
       return;
     }
@@ -229,7 +225,7 @@ function CommerceProductDetail() {
       showToast(`Este item tem limite de ${MAX_CART_ITEM_QUANTITY} unidades por combinação de opções. Ajuste a quantidade no carrinho.`, 'error');
       return;
     }
-    const availableLimit = cartLineLimit(product, items, cartItemIdFor(product.id, selectedOptions, selectedPartyWeight), localStock ? Number(localStock.available) : undefined);
+    const availableLimit = cartLineLimit(product, items, cartItemIdFor(product.id, selectedOptions, selectedPartyWeight), localStock ? Number(localStock.available) : undefined,Boolean(partyConfig));
     if (quantity + existingQuantity > availableLimit) {
       showToast('Quantidade acima da disponibilidade. Ajuste o carrinho ou escolha outro ponto.', 'error');
       return;
@@ -270,13 +266,13 @@ function CommerceProductDetail() {
         <p className="product-long-description">{product.description}</p>
         {!partyConfig && <p className="storefront-product-price">{currency.format(product.promotionalPrice ?? product.price)}</p>}
         {settings.pickupEnabled && <PickupPointSelector points={pickup.points} value={pickup.pickupLocationId} onChange={pickup.setPickupLocationId} loading={pickup.pointsLoading} error={pickup.pointsError} invalidQr={pickup.invalidQr} compact/>}
-        {pickup.selectedPoint && <PointStockNotice product={product} pointName={pickup.selectedPoint.name} row={localStock} quantity={quantity}/>}
+        {pickup.selectedPoint && <PointStockNotice product={product} pointName={pickup.selectedPoint.name} row={localStock} quantity={quantity} eventMode={Boolean(partyConfig)}/>}
         {pickup.selectedPoint && pickup.availabilityError && <p className="store-point-stock store-point-stock--warning" role="status">{pickup.availabilityError}</p>}
         {partyConfig && <section className="event-order-builder">
           <div className="event-order-heading"><Package size={22}/><div><strong>Monte sua encomenda</strong><small>Agende a data na finalização{partyConfig.leadTimeDays>0?` · antecedência de ${partyConfig.leadTimeDays} dia(s)`:''}.</small></div></div>
           <label>1. Peso de cada pacote (g)<input type="number" inputMode="numeric" min="1" max="10000" step="1" value={partyPackageWeightGrams} onChange={event=>setPartyPackageWeightGrams(Math.max(1, Math.min(10000, Math.trunc(Number(event.target.value)||partyConfig.packageWeightGrams))))}/><small>Padrão: {partyConfig.packageWeightGrams} g{partyConfig.pricePerGram>0?` · ${currency.format(roundMoney(partyConfig.pricePerGram*partyPackageWeightGrams))} por pacote`:''}</small></label>
           <label>2. Quantos pacotes?<input type="number" inputMode="numeric" min={partyConfig.minimumPackages} max={MAX_CART_ITEM_QUANTITY} step="1" value={quantity} onChange={event=>setQuantity(Math.max(partyConfig.minimumPackages,Math.min(MAX_CART_ITEM_QUANTITY,Math.trunc(Number(event.target.value)||partyConfig.minimumPackages))))}/><small>Mínimo: {partyConfig.minimumPackages} · Total: {quantity*partyPackageWeightGrams} g</small></label>
-          {(partyConfig.artworkInstructions||storeInstagramHref)&&<details><summary>Personalização e detalhes do evento</summary>{partyConfig.artworkInstructions&&<p>{partyConfig.artworkInstructions}</p>}{storeInstagramHref&&<a href={storeInstagramHref} target="_blank" rel="noreferrer"><InstagramGlyph/> Falar com {instagramLabel(settings.instagram)}</a>}</details>}
+          {(partyConfig.artworkInstructions||storeInstagramHref)&&<details><summary>Personalização e detalhes do evento</summary>{partyConfig.artworkInstructions&&<p>{partyConfig.artworkInstructions}</p>}{storeInstagramHref&&<a className="event-instagram-button" href={storeInstagramHref} target="_blank" rel="noopener noreferrer" aria-label="Falar com a loja no Instagram (abre em nova aba)"><InstagramGlyph size={20}/><span>Falar pelo Instagram</span><ChevronRight size={17} aria-hidden="true"/></a>}</details>}
         </section>}
         {!partyConfig && scheduled && <div className="made-to-order"><Clock3 size={19}/><div><strong>Sob encomenda</strong><span>{product.trackStock ? `Prazo mínimo de ${Math.max(1,product.productionDays)} dia(s). Escolha a data ao finalizar.` : product.productionDays>0 ? `Prazo estimado de produção: ${product.productionDays} dia(s).` : 'Produzido após confirmação do pedido.'}</span></div></div>}
         {!partyConfig && blocked && outOfStock && <p className="store-point-stock store-point-stock--warning">Esgotado. Consulte outro ponto de retirada.</p>}

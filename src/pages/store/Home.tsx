@@ -53,28 +53,28 @@ function StorefrontHome(){
   const productCard = (product: typeof products[number], category?: typeof categories[number]) => {
     const row = pointStock(pickup.availability, product.id);
     const hasPointContext = Boolean(pickup.selectedPoint);
-    const globallyEmpty = !hasPointContext && product.trackStock && Number(product.stockQuantity || 0) - Number(product.stockReservedQuantity || 0) <= 0 && canScheduleStockShortage(product,0);
-    const unavailableHere = Boolean(hasPointContext && row && Number(row.available) < 1);
+    const globallyEmpty = !eventMode && !hasPointContext && product.trackStock && Number(product.stockQuantity || 0) - Number(product.stockReservedQuantity || 0) <= 0 && canScheduleStockShortage(product,0);
+    const unavailableHere = Boolean(!eventMode && hasPointContext && row && Number(row.available) < 1);
     const pointAvailable = (resolvingPoint || pickup.invalidQr || Boolean(searchParams.get('ponto') && pickup.pointsError)) && product.trackStock ? null : hasPointContext && product.trackStock
       ? pickup.availability === null ? null : Number(row?.available ?? 0)
       : undefined;
-    return <div key={product.id} className={`store-point-product${globallyEmpty ? ' store-point-product--global-empty' : ''}${unavailableHere ? ' store-point-product--unavailable' : ''}`}><ProductCard product={product} category={category} pointAvailable={pointAvailable}/>{hasPointContext ? <PointStockNotice product={product} pointName={pickup.selectedPoint?.name ?? ''} row={row}/> : globallyEmpty ? <p className="store-point-stock store-point-stock--warning">Sob encomenda. Escolha a data ao finalizar.</p> : null}</div>;
+    return <div key={product.id} className={`store-point-product${globallyEmpty ? ' store-point-product--global-empty' : ''}${unavailableHere ? ' store-point-product--unavailable' : ''}`}><ProductCard product={product} category={category} pointAvailable={pointAvailable} eventMode={eventMode}/>{hasPointContext ? <PointStockNotice product={product} pointName={pickup.selectedPoint?.name ?? ''} row={row} eventMode={eventMode}/> : globallyEmpty ? <p className="store-point-stock store-point-stock--warning">Sob encomenda. Escolha a data ao finalizar.</p> : null}</div>;
   };
 
   useEffect(()=>{if(!loading&&!error&&settings.id)void trackPublicEvent(settings.id,'storefront_view')},[loading,error,settings.id]);
 
   const eventCount=products.filter(product=>product.active&&isEventProduct(product)).length;
-  const activeProducts=useMemo(()=>products.filter(product=>product.active&&(segment.id==='fitness'||isEventProduct(product)===eventMode)),[products,eventMode,segment.id]);
+  const activeProducts=useMemo(()=>products.filter(product=>product.active&&(segment.id==='fitness'||(!eventMode||isEventProduct(product)))),[products,eventMode,segment.id]);
   const availabilityRanks=useMemo(()=>new Map(activeProducts.map(product=>[product.id,
     storefrontAvailabilityRank(product,resolvingPoint||pickup.invalidQr?null:pickup.selectedPoint
       ? pickup.availability===null?null:Number(pointStock(pickup.availability,product.id)?.available||0)
-      : undefined)])),[activeProducts,resolvingPoint,pickup.invalidQr,pickup.selectedPoint,pickup.availability]);
+      : undefined,eventMode)])),[activeProducts,resolvingPoint,pickup.invalidQr,pickup.selectedPoint,pickup.availability,eventMode]);
   const normalizedQuery=normalizeText(query);
   const visible=useMemo(()=>activeProducts.filter((product)=>{
     const categoryMatch=selectedCategory==='all'||product.categoryId===selectedCategory;
     const textMatch=!normalizedQuery||normalizeText(`${product.name} ${product.description}`).includes(normalizedQuery);
     return categoryMatch&&textMatch&&(!enhanced||!savedOnly||saved.includes(product.id));
-  }).sort((a,b)=>enhanced&&sort==='price-low'?((a.promotionalPrice??a.price)-(b.promotionalPrice??b.price)):enhanced&&sort==='name'?a.name.localeCompare(b.name,'pt-BR'):(availabilityRanks.get(a.id)||0)-(availabilityRanks.get(b.id)||0)),[activeProducts,selectedCategory,normalizedQuery,availabilityRanks,enhanced,savedOnly,savedKey,sort]);
+  }).sort((a,b)=>enhanced&&sort==='price-low'?((eventMode&&a.partyOrderConfig?.pricePerGram?a.partyOrderConfig.pricePerGram*a.partyOrderConfig.packageWeightGrams:a.promotionalPrice??a.price)-(eventMode&&b.partyOrderConfig?.pricePerGram?b.partyOrderConfig.pricePerGram*b.partyOrderConfig.packageWeightGrams:b.promotionalPrice??b.price)):enhanced&&sort==='name'?a.name.localeCompare(b.name,'pt-BR'):(availabilityRanks.get(a.id)||0)-(availabilityRanks.get(b.id)||0)),[activeProducts,selectedCategory,normalizedQuery,availabilityRanks,enhanced,savedOnly,savedKey,sort,eventMode]);
   const featured=useMemo(()=>visible.filter((product)=>product.featured&&availabilityRanks.get(product.id)===0).slice(0,6),[visible,availabilityRanks]);
   const grouped=useMemo(()=>categories.filter((category)=>category.active).map((category)=>({category,items:visible.filter((product)=>product.categoryId===category.id&&(!featured.some((featuredProduct)=>featuredProduct.id===product.id)||selectedCategory!=='all'||Boolean(normalizedQuery)))})).filter((group)=>group.items.length),[categories,featured,normalizedQuery,selectedCategory,visible]);
 
