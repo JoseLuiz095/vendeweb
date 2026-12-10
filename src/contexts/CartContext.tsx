@@ -1,3 +1,4 @@
+import { isProductAvailable, isEventLine, purchaseBasePrice } from '../utils/cartAvailability';
 import {useReceiptSourceCode} from '../hooks/useReceiptSourceCode';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { CartItem, Product, SelectedOption } from '../types';
@@ -95,9 +96,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
     totalItems: items.reduce((sum, item) => sum + item.quantity, 0),
     subtotal: calculateCartSubtotal(items),
     addItem: (product, quantity, options = [], metadata = {}) => {
-      const partyConfig = product.partyOrderConfig?.enabled ? product.partyOrderConfig : undefined;
+      const partyConfig = metadata.partyPackageWeightGrams != null && product.partyOrderConfig?.enabled ? product.partyOrderConfig : undefined;
+      if(metadata.partyPackageWeightGrams != null && !partyConfig) return;
       const partyWeight = partyConfig ? Math.max(1, Math.trunc(Number(metadata.partyPackageWeightGrams || partyConfig.packageWeightGrams))) : undefined;
-      const base = partyConfig?.pricePerGram ? partyConfig.pricePerGram * (partyWeight || partyConfig.packageWeightGrams) : (product.promotionalPrice ?? product.price);
+      const base = purchaseBasePrice(product,partyWeight);
       const id = cartItemIdFor(product.id, options, partyWeight);
       const normalizedOptions = options
         .map((option) => ({ ...option, quantity: Math.max(1, option.quantity || 1) }))
@@ -123,7 +125,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     clear: () => setItems(() => []),
     validateAgainstProducts: (products) => setItems((current) => {
       const next = current.flatMap((item) => {
-      const product = products.find((candidate) => candidate.id === item.productId && candidate.active && candidate.stockStatus !== 'unavailable' && candidate.availabilityStatus === 'available');
+      const product = products.find((candidate) => candidate.id === item.productId && candidate.active && isProductAvailable(candidate,isEventLine(item)));
       if (!product) return [];
       const optionIndex = new Map(product.optionGroups.flatMap((group) => group.items.map((option) => [option.id, { group, option }] as const)));
       const nextOptions: SelectedOption[] = [];
@@ -140,9 +142,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
           quantity: Math.max(1, selected.quantity || 1),
         });
       }
-       const partyConfig = product.partyOrderConfig?.enabled ? product.partyOrderConfig : undefined;
+       const partyConfig = isEventLine(item)&&product.partyOrderConfig?.enabled ? product.partyOrderConfig : undefined;
        const partyWeight = partyConfig ? Math.max(1, Math.trunc(Number(item.partyPackageWeightGrams || partyConfig.packageWeightGrams))) : undefined;
-       const unitPrice = roundMoney(partyConfig?.pricePerGram ? partyConfig.pricePerGram * (partyWeight || partyConfig.packageWeightGrams) : (product.promotionalPrice ?? product.price));
+       const unitPrice = roundMoney(purchaseBasePrice(product,partyWeight));
         const unchanged = item.productName === product.name
           && item.imageUrl === product.imageUrl
           && item.visualEmoji === product.visualEmoji

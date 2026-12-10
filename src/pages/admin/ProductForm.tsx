@@ -9,7 +9,7 @@ import { FloatingSaveBar } from '../../components/admin/FloatingSaveBar';
 import { useStore } from '../../contexts/StoreContext';
 import { useToast } from '../../contexts/ToastContext';
 import type { OptionGroup, OptionGroupKind, OptionItem, PartyOrderConfig, Product, ProductImage } from '../../types';
-import { currency, roundMoney, slugify } from '../../utils/format';
+import { currency, slugify } from '../../utils/format';
 import { createId } from '../../utils/id';
 import { createProductCopy } from '../../utils/productCopy';
 import { getBusinessSegment, type BusinessSegment } from '../../segments/businessSegments';
@@ -328,18 +328,13 @@ export default function ProductForm() {
 
     setSaving(true);
     try {
-      const partyPackagePrice = partyConfig.enabled && partyConfig.pricePerGram > 0
-        ? roundMoney(partyConfig.pricePerGram * partyConfig.packageWeightGrams)
-        : undefined;
       const normalized: Product = {
         ...product,
         storeId: settings.id,
         active: fitnessDraft ? false : product.active,
         slug: product.slug || slugify(product.name),
-        // Mantém o preço-base do catálogo alinhado ao valor por pacote. A
-        // vitrine exibe o preço por grama, mas o servidor também recalcula o
-        // item usando este preço seguro caso o cliente altere o carrinho.
-        price: partyPackagePrice ?? product.price,
+        // O preço da venda normal é independente da modalidade evento.
+        price: product.price,
         preparationTimeMinutes: Math.max(0, Math.trunc(product.preparationTimeMinutes || 0)),
         trackStock: product.trackStock,
         stockQuantity: product.trackStock ? Math.max(0, Math.trunc(product.stockQuantity ?? 0)) : undefined,
@@ -430,7 +425,7 @@ export default function ProductForm() {
         <div className="form-grid">
           <label className="full">Nome do produto<input required value={product.name} onChange={(event) => update('name', event.target.value)} placeholder={`Ex.: ${businessProfile.examples[0]}`}/></label>
           <label>Categoria<select required value={product.categoryId} onChange={(event) => update('categoryId', event.target.value)}><option value="">Selecione</option>{activeCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
-          <label>Preço<input required type="number" inputMode="decimal" min="0" step="0.01" value={product.price} onChange={(event) => update('price', Number(event.target.value))}/></label>
+          <label>Preço da venda normal<input required type="number" inputMode="decimal" min="0" step="0.01" value={product.price} onChange={(event) => update('price', Number(event.target.value))}/></label>
           <label>Status<select value={product.availabilityStatus} onChange={(event) => update('availabilityStatus', event.target.value as Product['availabilityStatus'])}><option value="available">Disponível</option><option value="unavailable">Indisponível temporariamente</option><option value="sold_out">Esgotado</option></select></label>
           {businessProfile.id === 'printing3d' ? (
             <div className="full p3-product-form-fulfillment">
@@ -524,8 +519,8 @@ export default function ProductForm() {
             <>
               <label className="switch-row full"><span><strong>{businessProfile.id === 'rentals' ? 'Controlar estoque físico separado da agenda' : 'Controlar estoque deste produto'}</strong><small>{businessProfile.id === 'rentals' ? 'Para locação por data, deixe desativado e defina as unidades iguais em Módulos → Aluguel.' : 'Ative para itens físicos. Serviços e produtos digitais podem ficar sem controle de quantidade.'}</small></span><input type="checkbox" checked={product.trackStock} onChange={(event) => update('trackStock', event.target.checked)} /></label>
               {product.trackStock && <div className="stock-physical-summary"><label>{existing ? 'Estoque físico atual' : 'Estoque físico inicial'}<input type="number" inputMode="numeric" min="0" step="1" value={product.stockQuantity ?? 0} onChange={(event) => update('stockQuantity', Math.max(0, Math.trunc(Number(event.target.value) || 0)))} readOnly={Boolean(existing)}/></label>{existing ? <small className="muted">{-Number(existing.stockReservedQuantity || 0)} reservado(s) · {Number(existing.stockQuantity || 0) - Number(existing.stockReservedQuantity || 0)} disponível(is). Para ajustar o saldo físico e registrar o motivo, use <Link to="/admin/estoque">Estoque e insumos</Link>.</small> : <small className="muted">O disponível começa igual ao físico. Pedidos pendentes são descontados automaticamente; produtos sem saldo poderão ser agendados conforme as regras da loja.</small>}</div>}
-              {product.trackStock && !partyConfig.enabled && businessProfile.id !== 'rentals' && businessProfile.id !== 'fitness' && <>
-                <label className="switch-row full"><span><strong>Quando o estoque zerar, aceitar encomendas</strong><small>Desativado: o produto fica esgotado. Ativado: o cliente pode agendar a produção sem saldo pronto.</small></span><input type="checkbox" checked={product.madeToOrder} onChange={event => setProduct(current => ({...current, madeToOrder: event.target.checked, productionDays: event.target.checked ? Math.max(1, current.productionDays || 1) : 0}))}/></label>
+              {product.trackStock && businessProfile.id !== 'rentals' && businessProfile.id !== 'fitness' && <>
+                <label className="switch-row full"><span><strong>Venda normal: aceitar encomendas quando zerar</strong><small>Desativado: o produto fica esgotado no catálogo comum. Ativado: o cliente pode agendar a produção. Não altera a configuração de eventos.</small></span><input type="checkbox" checked={product.madeToOrder} onChange={event => setProduct(current => ({...current, madeToOrder: event.target.checked, productionDays: event.target.checked ? Math.max(1, current.productionDays || 1) : 0}))}/></label>
                 {product.madeToOrder && <label>Prazo mínimo de produção (dias)<input type="number" min="1" max="365" step="1" value={product.productionDays || 1} onChange={event => update('productionDays', Math.max(1, Math.min(365, Math.trunc(Number(event.target.value) || 1))))}/></label>}
               </>}
             </>
@@ -545,12 +540,12 @@ export default function ProductForm() {
         </details>
 
         <details className="catalog-disclosure">
-          <summary><strong>{businessProfile.id === 'printing3d' ? 'Preparo operacional do pedido' : businessProfile.id === 'rentals' ? 'Regras e agenda de locação' : 'Prazo e regras de encomenda'}</strong><span>{partyConfig.enabled ? `Encomenda por peso · mínimo ${partyConfig.minimumPackages} pacote(s)` : businessProfile.id === 'printing3d' ? 'Tempo adicional de preparo e status inicial ao receber pedido' : businessProfile.id === 'rentals' ? 'Montagem, instalação e status inicial ao receber agendamento' : 'Preparo, status inicial e encomendas por peso'}</span></summary>
+          <summary><strong>{businessProfile.id === 'printing3d' ? 'Preparo operacional do pedido' : businessProfile.id === 'rentals' ? 'Regras e agenda de locação' : 'Eventos e personalização'}</strong><span>{partyConfig.enabled ? `Encomenda por peso · mínimo ${partyConfig.minimumPackages} pacote(s)` : businessProfile.id === 'printing3d' ? 'Tempo adicional de preparo e status inicial ao receber pedido' : businessProfile.id === 'rentals' ? 'Montagem, instalação e status inicial ao receber agendamento' : 'Preparo, status inicial e encomendas por peso'}</span></summary>
           <div className="catalog-disclosure__body"><div className="form-grid">
           <label>{businessProfile.id === 'rentals' ? 'Tempo adicional de montagem/instalação (min)' : 'Tempo adicional de preparo (min)'}<input type="number" min="0" step="1" value={product.preparationTimeMinutes} onChange={(event) => update('preparationTimeMinutes', Number(event.target.value))}/></label>
           <label>Status inicial do pedido<select value={product.defaultOrderStatus || 'received'} onChange={(event) => update('defaultOrderStatus', event.target.value as Product['defaultOrderStatus'])}><option value="received">Recebido</option><option value="confirmed">Confirmado</option><option value="preparing">{businessProfile.id === 'rentals' ? 'Em montagem / separação' : 'Em preparo'}</option><option value="ready">Pronto</option><option value="out_for_delivery">{businessProfile.id === 'rentals' ? 'Saiu para instalação' : 'Saiu para entrega'}</option></select><small>Usado como sugestão em lançamentos deste produto. Pedidos existentes não são alterados.</small></label>
           {((businessProfile.id !== 'printing3d' && businessProfile.id !== 'rentals') || partyConfig.enabled) && <div className="party-order-editor full">
-            <label className="switch-row"><span><strong>Exibir em Pedidos para eventos</strong><small>Este produto aparece apenas na área de eventos, com gramatura, quantidade mínima e data agendada. Para venda comum, cadastre um produto separado.</small></span><input type="checkbox" checked={partyConfig.enabled} onChange={(event) => setPartyConfig((current) => ({ ...current, enabled: event.target.checked }))} /></label>
+            <label className="switch-row"><span><strong>Exibir em Pedidos para eventos</strong><small>Adiciona uma forma de compra exclusiva para eventos, sem alterar a venda normal. Configure gramatura, preço e antecedência próprios.</small></span><input type="checkbox" checked={partyConfig.enabled} onChange={(event) => setPartyConfig((current) => ({ ...current, enabled: event.target.checked }))} /></label>
             {partyConfig.enabled && <div className="form-grid party-order-editor__fields">
               <label>Preço por grama (R$)<input type="number" min="0" step="0.001" value={partyConfig.pricePerGram || ''} onChange={(event) => setPartyConfig((current) => ({ ...current, pricePerGram: Math.max(0, Number(event.target.value) || 0) }))}/><small>Ex.: 0,08 para R$ 8,00 a cada 100 g.</small></label>
               <label>Peso de cada pacote (g)<input type="number" min="1" step="1" value={partyConfig.packageWeightGrams} onChange={(event) => setPartyConfig((current) => ({ ...current, packageWeightGrams: Math.max(1, Math.trunc(Number(event.target.value) || 1)) }))}/></label>
@@ -602,7 +597,7 @@ export default function ProductForm() {
       </section>
 
       <aside>
-        <section className="admin-card form-section"><span className="eyebrow">PUBLICAÇÃO</span><h2>Disponibilidade</h2><label className="switch-row"><span><strong>Produto ativo</strong><small>{businessProfile.id==='fitness'?'Rascunho obrigatório até confirmar preço, variantes e estoque por variante.':'Aparece no '+businessProfile.catalogLabel.toLowerCase()+' público'}</small></span><input type="checkbox" checked={businessProfile.id==='fitness'?false:product.active} disabled={businessProfile.id==='fitness'} onChange={(event) => update('active', event.target.checked)}/></label><label className="switch-row"><span><strong>Destaque</strong><small>Produto em evidência</small></span><input type="checkbox" checked={product.featured} onChange={(event) => update('featured', event.target.checked)}/></label><div className="product-form-preview"><span>{businessProfile.id==='fitness'&&product.price<=0?'Preço a confirmar':'Preço atual'}</span><strong>{businessProfile.id==='fitness'&&product.price<=0?'Pendente':partyConfig.enabled && partyConfig.pricePerGram > 0 ? `${currency.format(partyConfig.pricePerGram)}/g` : currency.format(product.promotionalPrice ?? product.price)}</strong>{product.visualEmoji && <span className="product-form-emoji-preview-v060" aria-label="Emoji do produto">{product.visualEmoji}</span>}{partyConfig.enabled && <small>Encomenda para festas · mínimo de {partyConfig.minimumPackages} pacote(s)</small>}<small>{product.optionGroups.length} grupo(s) de personalização</small></div></section>
+        <section className="admin-card form-section"><span className="eyebrow">PUBLICAÇÃO</span><h2>Disponibilidade</h2><label className="switch-row"><span><strong>Produto ativo</strong><small>{businessProfile.id==='fitness'?'Rascunho obrigatório até confirmar preço, variantes e estoque por variante.':'Aparece no '+businessProfile.catalogLabel.toLowerCase()+' público'}</small></span><input type="checkbox" checked={businessProfile.id==='fitness'?false:product.active} disabled={businessProfile.id==='fitness'} onChange={(event) => update('active', event.target.checked)}/></label><label className="switch-row"><span><strong>Destaque</strong><small>Produto em evidência</small></span><input type="checkbox" checked={product.featured} onChange={(event) => update('featured', event.target.checked)}/></label><div className="product-form-preview"><span>{businessProfile.id==='fitness'&&product.price<=0?'Preço a confirmar':'Preço atual'}</span><strong>{businessProfile.id==='fitness'&&product.price<=0?'Pendente':currency.format(product.promotionalPrice ?? product.price)}</strong>{product.visualEmoji && <span className="product-form-emoji-preview-v060" aria-label="Emoji do produto">{product.visualEmoji}</span>}{partyConfig.enabled && <small>Encomenda para festas · mínimo de {partyConfig.minimumPackages} pacote(s)</small>}<small>{product.optionGroups.length} grupo(s) de personalização</small></div></section>
         <div className="product-form-save-hint">{hasUnsavedChanges ? 'Alterações pendentes. Use o botão flutuante para salvar.' : existing ? 'Tudo salvo.' : 'Preencha os dados para cadastrar o produto.'}</div>
       </aside>
     </form>

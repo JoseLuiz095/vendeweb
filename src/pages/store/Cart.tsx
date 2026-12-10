@@ -12,7 +12,7 @@ import { storefrontPath } from '../../utils/storefrontRoute';
 import type { SelectedOption } from '../../types';
 import { PickupPointSelector, PointStockNotice } from './PickupPointSelector';
 import { pointStock, usePickupAvailability } from './usePickupAvailability';
-import { canAddWithoutOptions, cartLineLimit, canScheduleStockShortage } from '../../utils/cartAvailability';
+import { canAddWithoutOptions, cartLineLimit, canScheduleStockShortage, isEventLine, isProductAvailable } from '../../utils/cartAvailability';
 import { catalogNavigationLabels } from '../../segments/businessSegments';
 
 export default function Cart() {
@@ -23,9 +23,9 @@ export default function Cart() {
   const insufficient = pickup.selectedPoint && pickup.availability ? items.filter((item) => {
     const product = products.find((candidate) => candidate.id === item.productId);
     if (!product?.trackStock) return false;
-    const totalQuantity = items.filter((candidate) => candidate.productId === item.productId).reduce((sum, candidate) => sum + candidate.quantity, 0);
+    const totalQuantity = items.filter((candidate) => candidate.productId === item.productId && isEventLine(candidate)===isEventLine(item)).reduce((sum, candidate) => sum + candidate.quantity, 0);
     const row = pointStock(pickup.availability, item.productId);
-    return row && Number(row.available) < totalQuantity && !canScheduleStockShortage(product, Number(row.available));
+    return row && Number(row.available) < totalQuantity && !canScheduleStockShortage(product, Number(row.available),isEventLine(item));
   }) : [];
   const pickupOnlyShortage = insufficient.length > 0 && !settings.deliveryEnabled;
   const lineLimit = (productId: string, lineId: string) => {
@@ -51,7 +51,7 @@ export default function Cart() {
     if (!recentOrder) return;
     let added = 0;
     for (const saved of recentOrder.items) {
-      const product = products.find((candidate) => candidate.id === saved.productId && candidate.active && candidate.stockStatus !== 'unavailable' && candidate.availabilityStatus === 'available');
+      const product = products.find((candidate) => candidate.id === saved.productId && candidate.active && isProductAvailable(candidate,isEventLine(saved)));
       if (!product) continue;
       const options: SelectedOption[] = saved.options.flatMap((selected) => {
         const group = product.optionGroups.find((candidate) => candidate.id === selected.groupId && candidate.active);
@@ -61,7 +61,7 @@ export default function Cart() {
       });
       const missingRequired = product.optionGroups.some((group) => group.active && group.minChoices > 0 && !options.some((option) => option.groupId === group.id));
       if (missingRequired) continue;
-      addItem(product, saved.quantity, options);
+      addItem(product, saved.quantity, options,{partyPackageWeightGrams:saved.partyPackageWeightGrams});
       added += 1;
     }
     if (!added) window.alert(catalogLabels.changed);
@@ -84,13 +84,13 @@ export default function Cart() {
         {pickup.selectedPoint && pickup.availabilityError && <p className="store-point-stock store-point-stock--warning" role="status">{pickup.availabilityError}</p>}
         <div className="cart-list">{items.map((item) => <article key={item.id} className="cart-item">
           <ProductMedia src={item.imageUrl} emoji={item.visualEmoji} alt={item.productName} emojiClassName="cart-item__emoji-v060"/>
-          <div className="cart-item__main"><strong>{item.productName}</strong>
+          <div className="cart-item__main"><strong>{item.productName}</strong>{isEventLine(item)&&<small>Evento · {item.partyPackageWeightGrams} g por pacote</small>}
             {item.options.length > 0 && <div className="cart-option-summary">{Array.from(new Set(item.options.map((option) => option.groupId))).map((groupId) => {
               const groupOptions = item.options.filter((option) => option.groupId === groupId);
               return <span key={groupId}><b>{groupOptions[0].groupName}:</b> {groupOptions.map((option) => `${option.itemName}${option.quantity > 1 ? ` ×${option.quantity}` : ''}`).join(', ')}</span>;
             })}</div>}
             <b>{currency.format(cartItemUnitTotal(item))} / un.</b>
-            {pickup.selectedPoint && products.find((product) => product.id === item.productId) && <PointStockNotice product={products.find((product) => product.id === item.productId)!} pointName={pickup.selectedPoint.name} row={pointStock(pickup.availability,item.productId)} quantity={items.filter((candidate) => candidate.productId === item.productId).reduce((sum, candidate) => sum + candidate.quantity, 0)}/>}
+            {pickup.selectedPoint && products.find((product) => product.id === item.productId) && <PointStockNotice product={products.find((product) => product.id === item.productId)!} pointName={pickup.selectedPoint.name} row={pointStock(pickup.availability,item.productId)} eventMode={isEventLine(item)} quantity={items.filter((candidate) => candidate.productId === item.productId).reduce((sum, candidate) => sum + candidate.quantity, 0)}/>}
           </div>
           <QuantityControl value={item.quantity} max={lineLimit(item.productId,item.id)} onChange={(value) => updateQuantity(item.id, value)}/>
           <strong className="cart-item__total">{currency.format(cartItemUnitTotal(item) * item.quantity)}</strong>

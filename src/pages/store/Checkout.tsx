@@ -3,7 +3,7 @@ import { AlertCircle, ArrowLeft, Banknote, CheckCircle2, CreditCard, LocateFixed
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { QuantityControl } from '../../components/QuantityControl';
-import { cartLineLimit, availableStock, canScheduleStockShortage } from '../../utils/cartAvailability';
+import { cartLineLimit, availableStock, canScheduleStockShortage, isEventLine, isProductAvailable } from '../../utils/cartAvailability';
 import './checkout-simple.css';
 import { TurnstileWidget } from '../../components/ui/TurnstileWidget';
 import { calculateCartSubtotal, cartItemUnitTotal, useCart } from '../../contexts/CartContext';
@@ -203,16 +203,16 @@ export default function Checkout({ embedded = false }: { embedded?: boolean } = 
     const product=products.find(candidate=>candidate.id===item.productId);
     if(!product?.trackStock) return [];
     const stock=stockFor(product);
-    const requested=items.filter(candidate=>candidate.productId===item.productId).reduce((sum,candidate)=>sum+candidate.quantity,0);
-    return stock!==null&&stock<requested ? [{product,stock}] : [];
+    const requested=items.filter(candidate=>candidate.productId===item.productId&&isEventLine(candidate)===isEventLine(item)).reduce((sum,candidate)=>sum+candidate.quantity,0);
+    return stock!==null&&stock<requested ? [{product,stock,eventMode:isEventLine(item)}] : [];
   });
-  const pointInsufficientItems=stockShortages.filter(({product,stock})=>!canScheduleStockShortage(product,stock));
-  const stockUnavailableItems=stockShortages.filter(({product,stock})=>canScheduleStockShortage(product,stock));
+  const pointInsufficientItems=stockShortages.filter(({product,stock,eventMode})=>!canScheduleStockShortage(product,stock,eventMode));
+  const stockUnavailableItems=stockShortages.filter(({product,stock,eventMode})=>canScheduleStockShortage(product,stock,eventMode));
   const stockSchedulingRequired=stockUnavailableItems.length>0;
-  const stockLeadDays=stockUnavailableItems.reduce((max,{product})=>Math.max(max,product.partyOrderConfig?.leadTimeDays??product.productionDays??1),1);
+  const stockLeadDays=stockUnavailableItems.reduce((max,{product,eventMode})=>Math.max(max,eventMode?(product.partyOrderConfig?.leadTimeDays??1):product.productionDays??1),1);
   const partyOrderItems = items.map((item) => {
     const product = products.find((candidate) => candidate.id === item.productId);
-    return { item, config: product?.partyOrderConfig?.enabled ? product.partyOrderConfig : readPartyConfig(product?.optionGroups || []) };
+    return { item, config: isEventLine(item) ? (product?.partyOrderConfig?.enabled ? product.partyOrderConfig : readPartyConfig(product?.optionGroups || [])) : undefined };
   }).filter((entry): entry is { item: typeof items[number]; config: PartyOrderConfig } => Boolean(entry.config));
   const partySchedulingRequired = partyOrderItems.length > 0;
   const partyLeadTimeDays = partyOrderItems.reduce((max, entry) => Math.max(max, entry.config.leadTimeDays), 0);
@@ -365,6 +365,7 @@ export default function Checkout({ embedded = false }: { embedded?: boolean } = 
       if(receiptContactsEnabled&&receiptSourceCode){if(pickup.pointsLoading)return 'Aguarde a consulta do ponto de origem do comprovante.';if(pickup.pointsError||!pickup.points.some(p=>p.short_code.toUpperCase()===receiptSourceCode))return 'O ponto do link está indisponível. Abra o link geral da loja ou confira outro link antes de confirmar.';}
       if (form.fulfillment === 'pickup' && pickup.pointsLoading) return 'Aguarde a consulta dos pontos de retirada.';
       if (form.fulfillment === 'pickup' && pickup.pointsError) return pickup.pointsError;
+      if (items.some(item=>{const product=products.find(p=>p.id===item.productId);return !product||!isProductAvailable(product,isEventLine(item));})) return 'Um produto não está disponível para a modalidade escolhida. Revise o carrinho.';
       if (partyOrderItems.some(({item,config})=>item.quantity<config.minimumPackages)) return 'Confira a quantidade mínima de pacotes de cada encomenda para evento.';
       if (pointInsufficientItems.length) return `Estoque insuficiente${pickup.selectedPoint&&form.fulfillment==='pickup'?` em ${pickup.selectedPoint.name}`:''}. Ajuste as quantidades ou escolha outro ponto.`;
       if (form.customerName.trim().length < 2) return 'Informe seu nome.';
@@ -434,8 +435,8 @@ export default function Checkout({ embedded = false }: { embedded?: boolean } = 
           const product = products.find((candidate) => candidate.id === item.productId);
           if (!product?.trackStock) return false;
           const row = pointStock(fresh, item.productId);
-          const requested = items.filter((candidate) => candidate.productId === item.productId).reduce((sum, candidate) => sum + candidate.quantity, 0);
-          return row && Number(row.available) < requested && (!canScheduleStockShortage(product,Number(row.available)) || !form.scheduledFor || new Date(form.scheduledFor).getTime()<scheduleMinimum.getTime());
+          const requested = items.filter((candidate) => candidate.productId === item.productId && isEventLine(candidate)===isEventLine(item)).reduce((sum, candidate) => sum + candidate.quantity, 0);
+          return row && Number(row.available) < requested && (!canScheduleStockShortage(product,Number(row.available),isEventLine(item)) || !form.scheduledFor || new Date(form.scheduledFor).getTime()<scheduleMinimum.getTime());
         });
         if (unavailable) throw new Error(`${unavailable.productName} está sem quantidade suficiente em ${pickup.selectedPoint.name}. Ajuste o carrinho ou escolha outro ponto.`);
       }
@@ -589,7 +590,7 @@ export default function Checkout({ embedded = false }: { embedded?: boolean } = 
         <span className="eyebrow">RESUMO</span>
         <div className="store-checkout-context"><strong>{settings.name}</strong><span>{form.fulfillment === 'pickup' ? pickup.selectedPoint ? `Retirada em ${pickup.selectedPoint.name} · validação no pedido` : pickup.pointsLoading ? 'Consultando ponto de retirada…' : 'Estoque principal · retirada a combinar com a loja' : 'Entrega no endereço informado'}</span></div>
         <details key={step} className="checkout-summary-products" open={step === 1}><summary>Produtos ({items.reduce((count, item) => count + item.quantity, 0)})</summary>
-         <div className="checkout-items-mini">{items.map((item) => { const product = products.find((candidate) => candidate.id === item.productId); const config = product?.partyOrderConfig?.enabled ? product.partyOrderConfig : readPartyConfig(product?.optionGroups || []); return <div key={item.id}><span>{item.quantity}x {item.productName}{config && <small>{item.partyPackageWeightGrams || config.packageWeightGrams} g por pacote · encomenda para festa</small>}{item.options.length > 0 && <small>{item.options.map((option) => option.itemName).join(' · ')}</small>}</span><strong>{currency.format(cartItemUnitTotal(item) * item.quantity)}</strong></div>; })}</div>
+         <div className="checkout-items-mini">{items.map((item) => { const product = products.find((candidate) => candidate.id === item.productId); const config = isEventLine(item) ? (product?.partyOrderConfig?.enabled ? product.partyOrderConfig : readPartyConfig(product?.optionGroups || [])) : undefined; return <div key={item.id}><span>{item.quantity}x {item.productName}{config && <small>{item.partyPackageWeightGrams || config.packageWeightGrams} g por pacote · encomenda para festa</small>}{item.options.length > 0 && <small>{item.options.map((option) => option.itemName).join(' · ')}</small>}</span><strong>{currency.format(cartItemUnitTotal(item) * item.quantity)}</strong></div>; })}</div>
         {!quickId && <details className="checkout-quantity-editor"><summary>Editar quantidades</summary>{items.map(item => {
           const product=products.find(candidate=>candidate.id===item.productId);
           const limit=product ? cartLineLimit(product,items,item.id,form.fulfillment==='pickup' && pickup.selectedPoint ? pickup.availability===null ? null : Number(pointStock(pickup.availability,item.productId)?.available || 0) : undefined) : 0;

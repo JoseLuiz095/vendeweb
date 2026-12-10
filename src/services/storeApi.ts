@@ -626,8 +626,8 @@ export const storeApi = {
   async saveProduct(product: Product, options: { isNew?: boolean } = {}): Promise<Product> {
     if(isDemoMode){const db=readDemo();const existing=db.products.find((item)=>item.id===product.id);const activeCount=db.products.filter((item)=>item.active&&item.id!==product.id).length;const limit=db.planUsage.plan.productLimit;if(product.active&&limit!=null&&activeCount>=limit)throw new Error(`Seu plano permite até ${limit} produtos ativos.`);db.products=existing?db.products.map((item)=>item.id===product.id?clone(product):item):[clone(product),...db.products];writeDemo(db);return product;}
     const partyConfig = product.partyOrderConfig?.enabled ? product.partyOrderConfig : undefined;
-    const effectiveMadeToOrder = Boolean(partyConfig?.enabled || product.madeToOrder);
-    const effectiveProductionDays = partyConfig?.leadTimeDays ?? product.productionDays ?? 0;
+    const effectiveMadeToOrder = Boolean(product.madeToOrder);
+    const effectiveProductionDays = product.productionDays ?? 0;
     const effectiveMode: 'made_to_order' | 'in_stock' | 'hybrid' =
       product.trackStock && effectiveMadeToOrder
         ? 'hybrid'

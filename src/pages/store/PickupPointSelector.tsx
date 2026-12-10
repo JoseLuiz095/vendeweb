@@ -1,7 +1,7 @@
 import { MapPin } from 'lucide-react';
 import type { PickupPoint } from './usePickupAvailability';
 import type { PointAvailability } from './usePickupAvailability';
-import { canScheduleStockShortage, isEventProduct } from '../../utils/cartAvailability';
+import { canScheduleStockShortage } from '../../utils/cartAvailability';
 import type { Product } from '../../types';
 import './pickup-point.css';
 
@@ -38,10 +38,10 @@ export function PickupPointSelector({ points, value, onChange, loading, error, i
   </div>;
 }
 
-export function PointStockNotice({ product, pointName, row, quantity = 1 }: { product: Product; pointName: string; row?: PointAvailability; quantity?: number }) {
+export function PointStockNotice({ product, pointName, row, quantity = 1,eventMode=false }: { product: Product; pointName: string; row?: PointAvailability; quantity?: number;eventMode?:boolean }) {
   if (!product.trackStock || !row) return null;
   const available = Math.max(0, Number(row.available) || 0);
-  const label = isEventProduct(product) ? 'Encomenda para evento' : canScheduleStockShortage(product, available) && available < quantity ? 'Sob encomenda' : `${available} ${available === 1 ? 'disponível' : 'disponíveis'}`;
+  const label = eventMode ? 'Encomenda para evento' : canScheduleStockShortage(product, available) && available < quantity ? 'Sob encomenda' : `${available} ${available === 1 ? 'disponível' : 'disponíveis'}`;
   const insufficient = available < quantity;
   return <p className={`store-point-stock${insufficient ? ' store-point-stock--warning' : ''}`} role="status" aria-label={`Disponibilidade em ${pointName}: ${label}`}>{label}</p>;
 }
