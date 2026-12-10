@@ -62,8 +62,9 @@ export function ProductCard({product,category,pointAvailable,eventMode=false}:Pr
       {product.featured&&<span className="product-card__featured">Destaque</span>}
       <span className="product-card__category">{category?.name??profile.catalogLabel}</span>
       <h3>{product.name}</h3>
+      {!blocked&&scheduled&&!eventProduct&&<span className="product-card__made-to-order product-card__made-to-order--stock"><Clock3 size={16} aria-hidden="true"/>Sob encomenda</span>}
       <p>{product.description}</p>
-      {!blocked&&scheduled&&<span className="product-card__made-to-order"><Clock3 size={14} aria-hidden="true"/>{eventProduct?'Para eventos':'Sob encomenda'}</span>}
+      {!blocked&&scheduled&&eventProduct&&<span className="product-card__made-to-order"><Clock3 size={14} aria-hidden="true"/>Para eventos</span>}
       <div className="product-card__price">{eventProduct&&product.partyOrderConfig?.pricePerGram?<strong>{currency.format(purchaseBasePrice(product,product.partyOrderConfig.packageWeightGrams))} / pacote</strong>:product.promotionalPrice!=null&&!eventProduct?<><strong>{currency.format(product.promotionalPrice)}</strong><del>{currency.format(product.price)}</del></>:<strong>{currency.format(product.price)}</strong>}</div>
     </div>
     <div className="product-card__image-wrap">
