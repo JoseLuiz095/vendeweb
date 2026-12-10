@@ -25,6 +25,7 @@ import { pointStock, usePickupAvailability } from './usePickupAvailability';
 import { isEventProduct, canScheduleStockShortage } from '../../utils/cartAvailability';
 import { storefrontAvailabilityRank } from '../../utils/storefrontAvailability';
 import { getWhatsAppUrl } from '../../utils/whatsapp';
+import { EventBudgetPage, EventBudgetCTA } from './EventBudgetPage';
 const BeautyBooking=lazy(()=>import('../../beauty/BeautyBooking'));
 const PrintCustomRequest=lazy(()=>import('../../modules/components/PrintCustomRequest'));
 
@@ -47,7 +48,7 @@ function StorefrontHome(){
   const [fitnessType,setFitnessType]=useState<'all'|'products'|'services'|'consultations'|'content'>('all');
   const [catalogType,setCatalogType]=useState<'all'|'products'|'services'|'consultations'|'content'>('all');
   const pickup = usePickupAvailability(segment.id!=='fitness'&&segment.id!=='beauty');
-  const [searchParams,setSearchParams]=useSearchParams();
+  const [searchParams]=useSearchParams();
   const eventMode=searchParams.get('eventos')==='1';
   const resolvingPoint=Boolean((searchParams.get('ponto') || pickup.pickupLocationId) && (pickup.pointsLoading || !pickup.selectedPoint && !pickup.invalidQr && !pickup.pointsError));
   const productCard = (product: typeof products[number], category?: typeof categories[number]) => {
@@ -93,6 +94,12 @@ function StorefrontHome(){
       {settings.pickupEnabled && <PickupPointSelector points={pickup.points} value={pickup.pickupLocationId} onChange={pickup.setPickupLocationId} loading={pickup.pointsLoading} error={pickup.pointsError} invalidQr={pickup.invalidQr}/>}
       {pickup.selectedPoint && pickup.availabilityError && <p className="store-point-stock store-point-stock--warning" role="status">{pickup.availabilityError}</p>}
   </>;
+  const eventParams=new URLSearchParams(searchParams);
+  eventParams.set('eventos','1');
+  const catalogParams=new URLSearchParams(searchParams);
+  catalogParams.delete('eventos');
+  if(eventMode)return <EventBudgetPage storeName={settings.name} products={activeProducts} returnSearch={catalogParams.toString()} pointSelection={pointSelection} renderProduct={product=>productCard(product,categories.find(category=>category.id===product.categoryId))}/>;
+
   const orderGuide = <>
       <details className="food-order-guide"><summary>Informações para comprar</summary><section className="food-order-summary"><div><Truck size={17}/><strong>{settings.deliveryEnabled&&settings.pickupEnabled?'Delivery ou retirada':settings.deliveryEnabled?'Delivery':'Retirada'}</strong><span>{settings.minimumOrder>0?`Pedido mínimo ${currency.format(settings.minimumOrder)}`:'Sem pedido mínimo'}</span></div><div><Sparkles size={17}/><strong>{traditionalPresentation?'Peça em poucos minutos':'Escolha com tranquilidade'}</strong><span>{traditionalPresentation?'Personalize e finalize online':'Confira os detalhes de cada item'}</span></div></section></details>
   </>;
@@ -100,8 +107,7 @@ function StorefrontHome(){
   return <>
     <StoreHeader/>
     <section id="cardapio" className="container storefront-body food-marketplace-body">
-      {(eventCount>0||eventMode)&&<nav className="category-strip" aria-label="Tipo de pedido"><button type="button" className={!eventMode?'active':''} aria-pressed={!eventMode} onClick={()=>{const params=new URLSearchParams(searchParams);params.delete('eventos');setSearchParams(params);setSelectedCategory('all');setQuery('');}}>Catálogo</button><button type="button" className={eventMode?'active':''} aria-pressed={eventMode} onClick={()=>{const params=new URLSearchParams(searchParams);params.set('eventos','1');setSearchParams(params);setSelectedCategory('all');setQuery('');}}>Pedidos para eventos ({eventCount})</button></nav>}
-      {eventMode?<section className="segment-catalog-intro"><div><h2>Planeje seu evento</h2><p>Escolha o produto, personalize a quantidade e informe a data ao finalizar.</p></div></section>:traditionalPresentation&&<h2 className="storefront-welcome">Escolha seu favorito</h2>}
+      {traditionalPresentation&&<h2 className="storefront-welcome">Escolha seu favorito</h2>}
       {!traditionalPresentation&&<div className="fitness-discovery" role="search"><label className="fitness-catalog-search"><Search size={19}/><span className="sr-only">Buscar no catálogo</span><input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Buscar produtos, serviços e conteúdos"/></label><label className="fitness-type-select">Tipo<select value={catalogType} onChange={event=>setCatalogType(event.target.value as typeof catalogType)}><option value="all">Tudo</option><option value="products">Produtos</option><option value="services">Serviços</option><option value="consultations">Consultas</option><option value="content">Conteúdos</option></select></label></div>}
       {enhanced&&(catalogType==='all'||catalogType==='products')&&<section className="catalog-discovery-tools" aria-label="Organizar produtos do catálogo"><label>Ordenar produtos<select aria-label="Ordenar produtos" value={sort} onChange={e=>setSort(e.target.value)}><option value="recommended">Sugestão da loja</option><option value="price-low">Menor preço</option><option value="name">Nome do produto</option></select></label><button type="button" aria-pressed={savedOnly} onClick={()=>{setSavedOnly(!savedOnly);setSelectedCategory('all');}}>Produtos salvos ({activeProducts.filter(p=>saved.includes(p.id)).length})</button><button type="button" onClick={()=>{setSavedOnly(false);setSort('recommended');setSelectedCategory('all');setQuery('');}}>Limpar filtros</button><p>{savedOnly?'Mostrando seus produtos salvos neste navegador.':'Toque no coração para guardar produtos e decidir com calma. A seleção fica separada por loja neste navegador.'}</p>{savedOnly&&visible.length===0&&!query&&<p role="status">Nenhum produto salvo disponível. Salve um produto no coração ou limpe os filtros para explorar o catálogo.</p>}</section>}
       {segment.id==='beauty' ? (catalogType!=='products'&&<Suspense fallback={<p>Carregando agenda…</p>}><BeautyBooking key={settings.id} store={settings.id} name={settings.name} whatsapp={settings.whatsapp}/></Suspense>) : <PublicBusinessOffers query={traditionalPresentation?'':query} type={traditionalPresentation?'all':catalogType}/> }
@@ -122,6 +128,7 @@ function StorefrontHome(){
       {(catalogType==='all'||catalogType==='products'||traditionalPresentation)&&!normalizedQuery&&selectedCategory==='all'&&(!enhanced||(!savedOnly&&sort==='recommended'))&&featured.length>0&&<section className="food-featured-section"><div className="food-section-title"><div><span>{traditionalPresentation?'Para pedir sem pensar muito':'Uma seleção para começar'}</span><h2>{traditionalPresentation?'Os queridinhos da casa':'Destaques do catálogo'}</h2></div><Sparkles size={22}/></div><div className="food-featured-rail" aria-label="Produtos em destaque">{featured.map(product=>productCard(product,categories.find(category=>category.id===product.categoryId)))}</div></section>}
 
       {(catalogType==='all'||catalogType==='products'||traditionalPresentation)&&(selectedCategory==='all'&&!normalizedQuery&&(!enhanced||(!savedOnly&&sort==='recommended'))?grouped.map(({category,items})=><section className="food-category-section" key={category.id}><div className="food-section-title"><div><h2>{category.name}</h2>{category.description&&<p>{category.description}</p>}</div><button type="button" onClick={()=>setSelectedCategory(category.id)}>Ver categoria <ChevronRight size={16}/></button></div><div className={'product-grid food-product-grid'+(enhanced?' catalog-enhanced-grid':'')}>{items.map(product=>productCard(product,category))}</div></section>):<section className="food-category-section"><div className="food-section-title"><div><h2 key={selectedCategory} className="storefront-filter-heading">{selectedCategory==='all'?'Resultados':categories.find(c=>c.id===selectedCategory)?.name||(traditionalPresentation?'Cardápio':segment.catalogLabel)}</h2><p>{visible.length} {visible.length===1?'item encontrado':'itens encontrados'}</p></div></div>{visible.length?<div className={'product-grid food-product-grid'+(enhanced?' catalog-enhanced-grid':'')}>{visible.map(product=>productCard(product,categories.find(category=>category.id===product.categoryId)))}</div>:<div className="empty-state"><Search size={28}/><h3>Nenhum item encontrado</h3><p>Tente outra categoria ou termo de pesquisa.</p></div>}</section>)}
+      {eventCount>0&&<EventBudgetCTA count={eventCount} search={eventParams.toString()}/>}
     </section>
     {traditionalPresentation && cartItems.length>0 && <section id="continuar-pedido" aria-label="Finalização do pedido"><Checkout embedded /></section>}
   </>;
