@@ -11,6 +11,7 @@ type Dependencies = {
   authorizedOrder: (jwt: string, storeId: string, orderId: string) => Promise<PaymentOrder | null>;
   order: (storeId: string, orderId: string) => Promise<PaymentOrder | null>;
   store: (storeId: string) => Promise<PaymentStore | null>;
+  onlinePayment?: (storeId: string, orderId: string) => Promise<boolean>;
   orderItems: (orderId:string)=>Promise<ReceiptOrderItem[]>;
 };
 type ReceiptOrderItem = { productName:string; quantity:number; variantName?:string };
@@ -99,6 +100,9 @@ export const createOrderPaymentHandler = (deps: Dependencies) => async (req: Req
         ...(ended==='paid'&&order.payment_reported_by_customer?{paymentReportedByCustomer:true,total:Number(order.total),items:receiptItems,
           receiptDestinations:deps.receiptDestinations?await deps.receiptDestinations(grant.storeId,order.pickup_location_id,order.id):undefined}:{}),
       });
+    if (await deps.onlinePayment?.(order.store_id, order.id)) {
+      return reply(409, { error: 'Use o checkout online que foi gerado para este pedido.' });
+    }
     if (order.payment_method !== 'pix' || order.payment_status !== 'pending' || !store.pix_enabled || !Number.isFinite(Number(order.total)) || Number(order.total) <= 0) return reply(410, { error: 'Pagamento indisponível. Fale com a loja.' });
     let pixPayload: string;
     try { pixPayload = payloadFor(order, store); } catch { return reply(409, { error: 'A loja precisa revisar a configuração do Pix.' }); }

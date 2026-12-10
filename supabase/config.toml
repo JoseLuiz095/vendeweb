@@ -66,3 +66,7 @@ verify_jwt = false
 # Public beauty booking uses verified Turnstile, bounded payload and service-role RPC.
 [functions.food-beauty-booking]
 verify_jwt = false
+
+# Public callbacks are revalidated against the provider; other operations verify JWT or order capability.
+[functions.food-infinitepay]
+verify_jwt = false
