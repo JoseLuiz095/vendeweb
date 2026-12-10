@@ -365,6 +365,7 @@ export default function Checkout({ embedded = false }: { embedded?: boolean } = 
       if(receiptContactsEnabled&&receiptSourceCode){if(pickup.pointsLoading)return 'Aguarde a consulta do ponto de origem do comprovante.';if(pickup.pointsError||!pickup.points.some(p=>p.short_code.toUpperCase()===receiptSourceCode))return 'O ponto do link está indisponível. Abra o link geral da loja ou confira outro link antes de confirmar.';}
       if (form.fulfillment === 'pickup' && pickup.pointsLoading) return 'Aguarde a consulta dos pontos de retirada.';
       if (form.fulfillment === 'pickup' && pickup.pointsError) return pickup.pointsError;
+      if (partyOrderItems.some(({item,config})=>item.quantity<config.minimumPackages)) return 'Confira a quantidade mínima de pacotes de cada encomenda para evento.';
       if (pointInsufficientItems.length) return `Estoque insuficiente${pickup.selectedPoint&&form.fulfillment==='pickup'?` em ${pickup.selectedPoint.name}`:''}. Ajuste as quantidades ou escolha outro ponto.`;
       if (form.customerName.trim().length < 2) return 'Informe seu nome.';
       const phoneDigits = form.customerPhone.replace(/\D/g, '');
