@@ -12,7 +12,7 @@ import { storefrontPath } from '../../utils/storefrontRoute';
 import type { SelectedOption } from '../../types';
 import { PickupPointSelector, PointStockNotice } from './PickupPointSelector';
 import { pointStock, usePickupAvailability } from './usePickupAvailability';
-import { canAddWithoutOptions, cartLineLimit } from '../../utils/cartAvailability';
+import { canAddWithoutOptions, cartLineLimit, canScheduleStockShortage } from '../../utils/cartAvailability';
 import { catalogNavigationLabels } from '../../segments/businessSegments';
 
 export default function Cart() {
@@ -25,7 +25,7 @@ export default function Cart() {
     if (!product?.trackStock) return false;
     const totalQuantity = items.filter((candidate) => candidate.productId === item.productId).reduce((sum, candidate) => sum + candidate.quantity, 0);
     const row = pointStock(pickup.availability, item.productId);
-    return row && Number(row.available) < totalQuantity;
+    return row && Number(row.available) < totalQuantity && !canScheduleStockShortage(product, Number(row.available));
   }) : [];
   const pickupOnlyShortage = insufficient.length > 0 && !settings.deliveryEnabled;
   const lineLimit = (productId: string, lineId: string) => {

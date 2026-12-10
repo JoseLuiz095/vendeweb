@@ -13,7 +13,7 @@ import { storefrontPath } from '../utils/storefrontRoute';
 import { getBusinessSegment } from '../segments/businessSegments';
 import { cartItemIdFor, useCart } from '../contexts/CartContext';
 import { useToast } from '../contexts/ToastContext';
-import { canAddWithoutOptions, cartLineLimit } from '../utils/cartAvailability';
+import { canAddWithoutOptions, cartLineLimit, canScheduleStockShortage, isEventProduct } from '../utils/cartAvailability';
 import { trackPublicEvent } from '../services/analyticsApi';
 
 type ProductCardProps = { product: Product; category?: Category; pointAvailable?: number | null };
@@ -32,6 +32,9 @@ export function ProductCard({product,category,pointAvailable}:ProductCardProps){
   const outOfStock = product.trackStock && (hasPointContext
     ? pointAvailable !== null && Number(pointAvailable) <= 0
     : Number(product.stockQuantity || 0) - Number(product.stockReservedQuantity || 0) <= 0);
+  const eventProduct=isEventProduct(product);
+  const scheduled=eventProduct||(!unavailable&&outOfStock&&canScheduleStockShortage(product,0))||(!unavailable&&product.madeToOrder&&!product.trackStock);
+  const blocked=unavailable||(outOfStock&&!scheduled);
   const productPath=storefrontPath(storeBasePath,`/produto/${product.slug}`);
   const productUrl=pointCode ? `${productPath}?${new URLSearchParams({ponto:pointCode})}` : productPath;
   const quickParams = new URLSearchParams({ compra: 'rapida' });
@@ -53,28 +56,28 @@ export function ProductCard({product,category,pointAvailable}:ProductCardProps){
     if(pointCode)params.set('ponto',pointCode);
     navigate(`${storefrontPath(storeBasePath,'/finalizar')}?${params.toString()}`);
   };
-  return <div className={"product-card-shell"+(enhancedCatalog(profile.id,settings.visualTheme.preset)?" catalog-enhanced":"")}>{enhancedCatalog(profile.id,settings.visualTheme.preset)&&<SavedProductButton store={settings.id} id={product.id} name={product.name}/>}<Link to={productUrl} className={`product-card product-card--food ${unavailable?'is-unavailable':''}`}>
+  return <div className={"product-card-shell"+(enhancedCatalog(profile.id,settings.visualTheme.preset)?" catalog-enhanced":"")}>{enhancedCatalog(profile.id,settings.visualTheme.preset)&&<SavedProductButton store={settings.id} id={product.id} name={product.name}/>}<Link to={productUrl} className={`product-card product-card--food ${blocked?'is-unavailable':''}`}>
     <div className="product-card__content">
       {product.featured&&<span className="product-card__featured">Destaque</span>}
       <span className="product-card__category">{category?.name??profile.catalogLabel}</span>
       <h3>{product.name}</h3>
       <p>{product.description}</p>
-      {profile.id==='food'&&!unavailable&&outOfStock&&!hasPointContext&&<span className="product-card__made-to-order"><Clock3 size={14} aria-hidden="true"/>Sob encomenda</span>}
+      {!blocked&&scheduled&&<span className="product-card__made-to-order"><Clock3 size={14} aria-hidden="true"/>{eventProduct?'Para eventos':'Sob encomenda'}</span>}
       <div className="product-card__price">{product.promotionalPrice!=null?<><strong>{currency.format(product.promotionalPrice)}</strong><del>{currency.format(product.price)}</del></>:<strong>{currency.format(product.price)}</strong>}</div>
     </div>
     <div className="product-card__image-wrap">
       <ProductMedia src={product.imageUrl} emoji={product.visualEmoji} imageCount={product.images.length} alt={product.name} className="product-card__image" emojiClassName="product-card__emoji-v060"/>
-      <div className="product-card__badges">{product.promotionalPrice!=null&&<Badge tone="rose">Oferta</Badge>}{unavailable&&<Badge tone="amber">Indisponível</Badge>}{!unavailable&&!hasPointContext&&(outOfStock||(profile.id==='printing3d'&&product.madeToOrder&&!product.trackStock))&&<Badge tone="amber">Sob encomenda</Badge>}</div>
-      {!unavailable&&<span className="product-card__open" aria-hidden="true"><Plus size={20}/></span>}
+      <div className="product-card__badges">{product.promotionalPrice!=null&&<Badge tone="rose">Oferta</Badge>}{blocked&&<Badge tone="amber">{outOfStock?'Esgotado':'Indisponível'}</Badge>}</div>
+      {!blocked&&<span className="product-card__open" aria-hidden="true"><Plus size={20}/></span>}
     </div>
-  </Link>{!unavailable && <div className="product-card-actions">
-    {simple && !outOfStock && !checkingPointStock ? quantity ? <div className="product-card-stepper" role="group" aria-label={`Quantidade de ${product.name}`}>
+  </Link>{!blocked && <div className="product-card-actions">
+    {simple && !scheduled && !outOfStock && !checkingPointStock ? quantity ? <div className="product-card-stepper" role="group" aria-label={`Quantidade de ${product.name}`}>
       <button type="button" aria-label={`Diminuir ${product.name}`} onClick={()=>quantity===1?removeItem(lineId):updateQuantity(lineId,quantity-1)}><Minus size={18}/></button>
       <span aria-live="polite">{quantity} no carrinho</span>
       <button type="button" aria-label={`Adicionar ${product.name}`} disabled={quantity>=limit} onClick={add}><Plus size={18}/></button>
     </div> : <button type="button" className="product-card-add" onClick={add} disabled={limit<1} aria-label={`Adicionar ${product.name}`}><Plus size={18}/><span>Adicionar</span></button>
     : checkingPointStock ? <span role="status" className="product-card-checking">Consultando disponibilidade…</span>
-    : <Link className="product-card-add" to={productUrl}>{outOfStock ? hasPointContext ? 'Ver disponibilidade' : 'Encomendar' : 'Escolher opções'}</Link>}
-    {!outOfStock && !checkingPointStock && (simple ? <button type="button" className="product-card-buy" onClick={buyNow} disabled={!quantity&&limit<1} aria-label={`Compra relâmpago: ${product.name}`}><Zap size={14} aria-hidden="true"/>Comprar agora</button> : <Link className="product-card-buy" to={`${productPath}?${quickParams.toString()}`} aria-label={`Compra relâmpago: ${product.name}`}><Zap size={14} aria-hidden="true"/>Comprar agora</Link>)}
+    : <Link className="product-card-add" to={productUrl}>{eventProduct?'Montar pedido':scheduled?'Encomendar':'Escolher opções'}</Link>}
+    {!scheduled && !outOfStock && !checkingPointStock && (simple ? <button type="button" className="product-card-buy" onClick={buyNow} disabled={!quantity&&limit<1} aria-label={`Compra relâmpago: ${product.name}`}><Zap size={14} aria-hidden="true"/>Comprar agora</button> : <Link className="product-card-buy" to={`${productPath}?${quickParams.toString()}`} aria-label={`Compra relâmpago: ${product.name}`}><Zap size={14} aria-hidden="true"/>Comprar agora</Link>)}
   </div>}</div>;
 }

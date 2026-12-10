@@ -6,5 +6,5 @@ export function storefrontAvailabilityRank(product:Product, pointAvailable?:numb
   if(!product.trackStock)return 0;
   if(pointAvailable===null)return 1;
   const available=pointAvailable??Number(product.stockQuantity||0)-Number(product.stockReservedQuantity||0);
-  return available>0?0:1;
+  return available>0&&!product.partyOrderConfig?.enabled?0:product.madeToOrder||product.partyOrderConfig?.enabled?1:2;
 }

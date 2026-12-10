@@ -3,7 +3,7 @@ import { AlertCircle, ArrowLeft, Banknote, CheckCircle2, CreditCard, LocateFixed
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { QuantityControl } from '../../components/QuantityControl';
-import { cartLineLimit } from '../../utils/cartAvailability';
+import { cartLineLimit, availableStock, canScheduleStockShortage } from '../../utils/cartAvailability';
 import './checkout-simple.css';
 import { TurnstileWidget } from '../../components/ui/TurnstileWidget';
 import { calculateCartSubtotal, cartItemUnitTotal, useCart } from '../../contexts/CartContext';
@@ -198,19 +198,18 @@ export default function Checkout({ embedded = false }: { embedded?: boolean } = 
   const whatsappAvailable = settings.showWhatsApp !== false && Boolean(settings.whatsapp?.trim());
   const openStatus = getStoreOpenStatus(settings.openingSchedule, new Date(), { start: settings.pickupStartTime || '07:00', end: settings.pickupEndTime || '22:00' });
   const additionalPrep = items.reduce((max, item) => Math.max(max, products.find((product) => product.id === item.productId)?.preparationTimeMinutes || 0), 0);
-  const stockUnavailableItems = items.filter((item) => {
-    const product = products.find((candidate) => candidate.id === item.productId);
-    const requested = items.filter(candidate => candidate.productId === item.productId).reduce((sum, candidate) => sum + candidate.quantity, 0);
-    return Boolean(form.fulfillment !== 'pickup' && product?.trackStock && Number(product.stockQuantity || 0) - Number(product.stockReservedQuantity || 0) < requested);
+  const stockFor = (product: typeof products[number]) => availableStock(product, form.fulfillment === 'pickup' && pickup.selectedPoint ? pickup.availability === null ? null : Number(pointStock(pickup.availability,product.id)?.available ?? 0) : undefined);
+  const stockShortages = items.flatMap(item => {
+    const product=products.find(candidate=>candidate.id===item.productId);
+    if(!product?.trackStock) return [];
+    const stock=stockFor(product);
+    const requested=items.filter(candidate=>candidate.productId===item.productId).reduce((sum,candidate)=>sum+candidate.quantity,0);
+    return stock!==null&&stock<requested ? [{product,stock}] : [];
   });
-  const pointInsufficientItems = form.fulfillment === 'pickup' && pickup.selectedPoint && pickup.availability ? items.filter((item) => {
-    const product = products.find((candidate) => candidate.id === item.productId);
-    if (!product?.trackStock) return false;
-    const row = pointStock(pickup.availability, item.productId);
-    const requested = items.filter((candidate) => candidate.productId === item.productId).reduce((sum, candidate) => sum + candidate.quantity, 0);
-    return Boolean(row && Number(row.available) < requested);
-  }) : [];
-  const stockSchedulingRequired = stockUnavailableItems.length > 0;
+  const pointInsufficientItems=stockShortages.filter(({product,stock})=>!canScheduleStockShortage(product,stock));
+  const stockUnavailableItems=stockShortages.filter(({product,stock})=>canScheduleStockShortage(product,stock));
+  const stockSchedulingRequired=stockUnavailableItems.length>0;
+  const stockLeadDays=stockUnavailableItems.reduce((max,{product})=>Math.max(max,product.partyOrderConfig?.leadTimeDays??product.productionDays??1),1);
   const partyOrderItems = items.map((item) => {
     const product = products.find((candidate) => candidate.id === item.productId);
     return { item, config: product?.partyOrderConfig?.enabled ? product.partyOrderConfig : readPartyConfig(product?.optionGroups || []) };
@@ -261,10 +260,10 @@ export default function Checkout({ embedded = false }: { embedded?: boolean } = 
       pickupStart.setHours(Math.floor(pickupStartMinutes / 60), pickupStartMinutes % 60, 0, 0);
       if (pickupStart > base) base.setTime(pickupStart.getTime());
     }
-    if (partySchedulingRequired && partyLeadTimeDays > 0) {
+    if ((partySchedulingRequired || stockSchedulingRequired) && Math.max(partyLeadTimeDays, stockSchedulingRequired?stockLeadDays:0) > 0) {
       const partyMinimum = new Date();
       partyMinimum.setHours(0, 0, 0, 0);
-      partyMinimum.setDate(partyMinimum.getDate() + partyLeadTimeDays);
+      partyMinimum.setDate(partyMinimum.getDate() + Math.max(partyLeadTimeDays,stockSchedulingRequired?stockLeadDays:0));
       if (partyMinimum > base) base.setTime(partyMinimum.getTime());
     }
     if (form.fulfillment !== 'delivery' || deliveryStartMinutes == null) return base;
@@ -366,14 +365,15 @@ export default function Checkout({ embedded = false }: { embedded?: boolean } = 
       if(receiptContactsEnabled&&receiptSourceCode){if(pickup.pointsLoading)return 'Aguarde a consulta do ponto de origem do comprovante.';if(pickup.pointsError||!pickup.points.some(p=>p.short_code.toUpperCase()===receiptSourceCode))return 'O ponto do link está indisponível. Abra o link geral da loja ou confira outro link antes de confirmar.';}
       if (form.fulfillment === 'pickup' && pickup.pointsLoading) return 'Aguarde a consulta dos pontos de retirada.';
       if (form.fulfillment === 'pickup' && pickup.pointsError) return pickup.pointsError;
-      if (pointInsufficientItems.length) return `Estoque insuficiente em ${pickup.selectedPoint?.name}. Ajuste as quantidades ou escolha outro ponto.`;
+      if (partyOrderItems.some(({item,config})=>item.quantity<config.minimumPackages)) return 'Confira a quantidade mínima de pacotes de cada encomenda para evento.';
+      if (pointInsufficientItems.length) return `Estoque insuficiente${pickup.selectedPoint&&form.fulfillment==='pickup'?` em ${pickup.selectedPoint.name}`:''}. Ajuste as quantidades ou escolha outro ponto.`;
       if (form.customerName.trim().length < 2) return 'Informe seu nome.';
       const phoneDigits = form.customerPhone.replace(/\D/g, '');
       if (phoneDigits.length < 10 || phoneDigits.length > 15) return 'Informe um telefone válido.';
       if (form.customerEmail && !/^\S+@\S+\.\S+$/.test(form.customerEmail.trim())) return 'Confira o e-mail informado ou deixe esse campo em branco.';
       if (outsideHours && !settings.allowScheduledOrders) return form.fulfillment === 'pickup' ? `A retirada funciona das ${settings.pickupStartTime || '07:00'} às ${settings.pickupEndTime || '22:00'}.` : `${settings.name} está fechada agora. ${openStatus.detail}.`;
       if (form.scheduledFor && new Date(form.scheduledFor).getTime() <= Date.now()) return 'O agendamento precisa estar no futuro.';
-      if (stockSchedulingRequired && (!form.scheduledFor || new Date(form.scheduledFor).getTime() < tomorrowStart.getTime())) return 'Há item sem disponibilidade hoje. Escolha um horário a partir de amanhã para agendar o pedido.';
+      if (stockSchedulingRequired && (!form.scheduledFor || new Date(form.scheduledFor).getTime() < scheduleMinimum.getTime())) return 'Há item sob encomenda. Escolha uma data a partir do prazo mínimo informado.';
       if (partySchedulingRequired && (!form.scheduledFor || new Date(form.scheduledFor).getTime() < scheduleMinimum.getTime())) return partyLeadTimeDays > 0 ? `Esta encomenda para festa precisa ser agendada com pelo menos ${partyLeadTimeDays} dia${partyLeadTimeDays === 1 ? '' : 's'} de antecedência.` : 'Escolha um horário futuro para esta encomenda para festa.';
       if (scheduleRequired && !form.scheduledFor) return form.fulfillment === 'pickup' ? `A retirada funciona das ${settings.pickupStartTime || '07:00'} às ${settings.pickupEndTime || '22:00'}. Escolha um horário para agendar.` : 'Escolha um horário para agendar este pedido.';
       if (scheduledDeliveryBeforeStart) return `As entregas começam às ${settings.deliveryStartTime}. Escolha um horário de entrega a partir desse horário.`;
@@ -435,7 +435,7 @@ export default function Checkout({ embedded = false }: { embedded?: boolean } = 
           if (!product?.trackStock) return false;
           const row = pointStock(fresh, item.productId);
           const requested = items.filter((candidate) => candidate.productId === item.productId).reduce((sum, candidate) => sum + candidate.quantity, 0);
-          return row && Number(row.available) < requested;
+          return row && Number(row.available) < requested && (!canScheduleStockShortage(product,Number(row.available)) || !form.scheduledFor || new Date(form.scheduledFor).getTime()<scheduleMinimum.getTime());
         });
         if (unavailable) throw new Error(`${unavailable.productName} está sem quantidade suficiente em ${pickup.selectedPoint.name}. Ajuste o carrinho ou escolha outro ponto.`);
       }
@@ -555,7 +555,7 @@ export default function Checkout({ embedded = false }: { embedded?: boolean } = 
         </section>
 
         {(!embedded || fulfillmentChosen) && <>
-        {scheduleNoticeVisible && <div className="checkout-alert" role="status"><AlertCircle size={19}/><div><strong>{partySchedulingRequired ? 'Agendamento da encomenda de festa' : stockSchedulingRequired ? 'Agendamento necessário para este pedido' : flexibleTimingAvailable ? 'Pedido sem horário fixo' : currentBeforeDeliveryStart ? 'Entregas começam mais tarde' : form.fulfillment === 'pickup' ? 'Retirada fora da janela' : 'Loja fechada agora'}</strong><span>{partySchedulingRequired ? `Este produto é preparado sob encomenda. ${partyLeadTimeDays > 0 ? `Escolha a data com pelo menos ${partyLeadTimeDays} dia${partyLeadTimeDays === 1 ? '' : 's'} de antecedência` : 'Escolha um horário futuro'} e confirme os detalhes da arte pelo Instagram.` : stockSchedulingRequired ? 'Um ou mais itens estão sem saldo suficiente hoje. Escolha um horário a partir de amanhã.' : flexibleTimingAvailable ? timingConfirmationLabel : currentBeforeDeliveryStart ? `A janela de entrega começa às ${settings.deliveryStartTime}. Se não quiser aguardar, selecione retirada.` : form.fulfillment === 'pickup' ? `A retirada funciona das ${settings.pickupStartTime || '07:00'} às ${settings.pickupEndTime || '22:00'}.` : `${openStatus.detail}. ${settings.allowScheduledOrders ? 'Você pode continuar sem agendar, confirmando a próxima janela, ou escolher um horário.' : 'Novos pedidos ficam bloqueados fora do horário.'}`}</span>{showScheduleField && <label className="scheduled-order-field">Agendar para <span className="scheduled-order-field__optional">{scheduleRequired ? 'obrigatório para este pedido' : 'opcional'}</span><input type="datetime-local" value={form.scheduledFor} min={localDateTimeInputValue(scheduleMinimum)} onChange={(event)=>{ const value=event.target.value; setForm((current)=>({...current,scheduledFor:value,scheduledForExplicit:Boolean(value),flexibleTimingConfirmed:false})); setSubmitError(''); }}/><small>{partySchedulingRequired ? `Disponível a partir de ${localDateTimeInputValue(scheduleMinimum).replace('T', ', ')}` : stockSchedulingRequired ? `Disponível a partir de amanhã${form.fulfillment === 'delivery' && settings.deliveryStartTime ? ` e para delivery após ${settings.deliveryStartTime}` : '.'}` : form.fulfillment === 'delivery' && settings.deliveryStartTime ? `Escolha ${settings.deliveryStartTime} ou mais tarde para delivery.` : `Escolha um horário entre ${settings.pickupStartTime || '07:00'} e ${settings.pickupEndTime || '22:00'}.`}</small></label>}{flexibleTimingRequired && <label className="schedule-flexible-confirmation"><input type="checkbox" checked={Boolean(form.flexibleTimingConfirmed)} onChange={(event)=>update('flexibleTimingConfirmed',event.target.checked)}/><span><strong>Confirmo que posso aguardar</strong><small>{timingConfirmationLabel}</small></span></label>}</div></div>}
+        {scheduleNoticeVisible && <div className="checkout-alert" role="status"><AlertCircle size={19}/><div><strong>{partySchedulingRequired ? 'Agendamento da encomenda de festa' : stockSchedulingRequired ? 'Agendamento necessário para este pedido' : flexibleTimingAvailable ? 'Pedido sem horário fixo' : currentBeforeDeliveryStart ? 'Entregas começam mais tarde' : form.fulfillment === 'pickup' ? 'Retirada fora da janela' : 'Loja fechada agora'}</strong><span>{partySchedulingRequired ? `Este produto é preparado sob encomenda. ${partyLeadTimeDays > 0 ? `Escolha a data com pelo menos ${partyLeadTimeDays} dia${partyLeadTimeDays === 1 ? '' : 's'} de antecedência` : 'Escolha um horário futuro'} e confirme os detalhes da arte pelo Instagram.` : stockSchedulingRequired ? 'Um ou mais itens serão produzidos sob encomenda. Escolha uma data disponível.' : flexibleTimingAvailable ? timingConfirmationLabel : currentBeforeDeliveryStart ? `A janela de entrega começa às ${settings.deliveryStartTime}. Se não quiser aguardar, selecione retirada.` : form.fulfillment === 'pickup' ? `A retirada funciona das ${settings.pickupStartTime || '07:00'} às ${settings.pickupEndTime || '22:00'}.` : `${openStatus.detail}. ${settings.allowScheduledOrders ? 'Você pode continuar sem agendar, confirmando a próxima janela, ou escolher um horário.' : 'Novos pedidos ficam bloqueados fora do horário.'}`}</span>{showScheduleField && <label className="scheduled-order-field">Agendar para <span className="scheduled-order-field__optional">{scheduleRequired ? 'obrigatório para este pedido' : 'opcional'}</span><input type="datetime-local" value={form.scheduledFor} min={localDateTimeInputValue(scheduleMinimum)} onChange={(event)=>{ const value=event.target.value; setForm((current)=>({...current,scheduledFor:value,scheduledForExplicit:Boolean(value),flexibleTimingConfirmed:false})); setSubmitError(''); }}/><small>{partySchedulingRequired ? `Disponível a partir de ${localDateTimeInputValue(scheduleMinimum).replace('T', ', ')}` : stockSchedulingRequired ? `Disponível a partir de ${localDateTimeInputValue(scheduleMinimum).replace('T', ', ')}` : form.fulfillment === 'delivery' && settings.deliveryStartTime ? `Escolha ${settings.deliveryStartTime} ou mais tarde para delivery.` : `Escolha um horário entre ${settings.pickupStartTime || '07:00'} e ${settings.pickupEndTime || '22:00'}.`}</small></label>}{flexibleTimingRequired && <label className="schedule-flexible-confirmation"><input type="checkbox" checked={Boolean(form.flexibleTimingConfirmed)} onChange={(event)=>update('flexibleTimingConfirmed',event.target.checked)}/><span><strong>Confirmo que posso aguardar</strong><small>{timingConfirmationLabel}</small></span></label>}</div></div>}
 
         <section className="checkout-card"><div className="checkout-card__title"><UserRound size={20}/><div><strong>Seus dados</strong><span>Somente o essencial para registrar o pedido.</span></div></div><div className="form-grid checkout-essential-fields"><label>Nome<input required autoComplete="name" value={form.customerName} onChange={(event) => update('customerName', event.target.value)} placeholder="Seu nome"/></label><label>WhatsApp / telefone<input required type="tel" inputMode="tel" autoComplete="tel" value={form.customerPhone} onChange={(event) => update('customerPhone', event.target.value)} placeholder="(27) 99999-9999"/></label></div><details className="checkout-extra-fields"><summary>Mais informações <small>opcionais</small></summary><div className="form-grid"><label className="full">E-mail<input type="email" autoComplete="email" value={form.customerEmail} onChange={(event) => update('customerEmail', event.target.value)} placeholder="voce@email.com"/></label><label>Como conheceu a loja?<select value={form.acquisitionSource || ''} onChange={(event) => update('acquisitionSource', (event.target.value || undefined) as CheckoutData['acquisitionSource'])}><option value="">Selecione</option><option value="instagram">Instagram</option><option value="whatsapp">WhatsApp</option><option value="google">Google</option><option value="indicacao">Indicação</option><option value="outro">Outro</option></select></label><label>@ do Instagram<input value={form.customerInstagram || ''} onChange={(event) => update('customerInstagram', event.target.value)} placeholder="@seuusuario"/></label></div></details><label className="switch-row full checkout-remember-row"><span><strong>Salvar meus dados neste navegador</strong><small>Nome, contato e endereço ficam salvos por até 180 dias neste navegador. Desmarque para não guardar. Nenhum dado de pagamento é salvo.</small></span><input type="checkbox" checked={rememberCustomer} onChange={(event) => { const checked = event.target.checked; setRememberCustomer(checked); try { sessionStorage.setItem(rememberKey(settings.id), String(checked)); } catch { /* armazenamento indisponível */ } if (!checked) { clearCustomerCheckoutProfile(settings.id); clearRecentOrder(settings.id); } }}/></label></section>
 

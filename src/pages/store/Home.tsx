@@ -22,6 +22,7 @@ import { FitnessCatalog } from '../../platform/FitnessCatalog';
 import { FitnessExpressStorefront } from '../../fitness/FitnessExpressStorefront';
 import { PickupPointSelector, PointStockNotice } from './PickupPointSelector';
 import { pointStock, usePickupAvailability } from './usePickupAvailability';
+import { isEventProduct, canScheduleStockShortage } from '../../utils/cartAvailability';
 import { storefrontAvailabilityRank } from '../../utils/storefrontAvailability';
 import { getWhatsAppUrl } from '../../utils/whatsapp';
 const BeautyBooking=lazy(()=>import('../../beauty/BeautyBooking'));
@@ -46,22 +47,24 @@ function StorefrontHome(){
   const [fitnessType,setFitnessType]=useState<'all'|'products'|'services'|'consultations'|'content'>('all');
   const [catalogType,setCatalogType]=useState<'all'|'products'|'services'|'consultations'|'content'>('all');
   const pickup = usePickupAvailability(segment.id!=='fitness'&&segment.id!=='beauty');
-  const [searchParams]=useSearchParams();
+  const [searchParams,setSearchParams]=useSearchParams();
+  const eventMode=searchParams.get('eventos')==='1';
   const resolvingPoint=Boolean((searchParams.get('ponto') || pickup.pickupLocationId) && (pickup.pointsLoading || !pickup.selectedPoint && !pickup.invalidQr && !pickup.pointsError));
   const productCard = (product: typeof products[number], category?: typeof categories[number]) => {
     const row = pointStock(pickup.availability, product.id);
     const hasPointContext = Boolean(pickup.selectedPoint);
-    const globallyEmpty = !hasPointContext && product.trackStock && Number(product.stockQuantity || 0) - Number(product.stockReservedQuantity || 0) <= 0 && product.stockStatus !== 'unavailable' && product.availabilityStatus === 'available';
+    const globallyEmpty = !hasPointContext && product.trackStock && Number(product.stockQuantity || 0) - Number(product.stockReservedQuantity || 0) <= 0 && canScheduleStockShortage(product,0);
     const unavailableHere = Boolean(hasPointContext && row && Number(row.available) < 1);
     const pointAvailable = (resolvingPoint || pickup.invalidQr || Boolean(searchParams.get('ponto') && pickup.pointsError)) && product.trackStock ? null : hasPointContext && product.trackStock
       ? pickup.availability === null ? null : Number(row?.available ?? 0)
       : undefined;
-    return <div key={product.id} className={`store-point-product${globallyEmpty ? ' store-point-product--global-empty' : ''}${unavailableHere ? ' store-point-product--unavailable' : ''}`}><ProductCard product={product} category={category} pointAvailable={pointAvailable}/>{hasPointContext ? <PointStockNotice product={product} pointName={pickup.selectedPoint?.name ?? ''} row={row}/> : globallyEmpty ? <p className="store-point-stock store-point-stock--warning">Sob encomenda. Agende para amanhã no checkout.</p> : null}</div>;
+    return <div key={product.id} className={`store-point-product${globallyEmpty ? ' store-point-product--global-empty' : ''}${unavailableHere ? ' store-point-product--unavailable' : ''}`}><ProductCard product={product} category={category} pointAvailable={pointAvailable}/>{hasPointContext ? <PointStockNotice product={product} pointName={pickup.selectedPoint?.name ?? ''} row={row}/> : globallyEmpty ? <p className="store-point-stock store-point-stock--warning">Sob encomenda. Escolha a data ao finalizar.</p> : null}</div>;
   };
 
   useEffect(()=>{if(!loading&&!error&&settings.id)void trackPublicEvent(settings.id,'storefront_view')},[loading,error,settings.id]);
 
-  const activeProducts=useMemo(()=>products.filter((product)=>product.active),[products]);
+  const eventCount=products.filter(product=>product.active&&isEventProduct(product)).length;
+  const activeProducts=useMemo(()=>products.filter(product=>product.active&&(segment.id==='fitness'||isEventProduct(product)===eventMode)),[products,eventMode,segment.id]);
   const availabilityRanks=useMemo(()=>new Map(activeProducts.map(product=>[product.id,
     storefrontAvailabilityRank(product,resolvingPoint||pickup.invalidQr?null:pickup.selectedPoint
       ? pickup.availability===null?null:Number(pointStock(pickup.availability,product.id)?.available||0)
@@ -97,7 +100,8 @@ function StorefrontHome(){
   return <>
     <StoreHeader/>
     <section id="cardapio" className="container storefront-body food-marketplace-body">
-      {traditionalPresentation&&<h2 className="storefront-welcome">Escolha seu favorito</h2>}
+      {(eventCount>0||eventMode)&&<nav className="category-strip" aria-label="Tipo de pedido"><button type="button" className={!eventMode?'active':''} aria-pressed={!eventMode} onClick={()=>{const params=new URLSearchParams(searchParams);params.delete('eventos');setSearchParams(params);setSelectedCategory('all');setQuery('');}}>Catálogo</button><button type="button" className={eventMode?'active':''} aria-pressed={eventMode} onClick={()=>{const params=new URLSearchParams(searchParams);params.set('eventos','1');setSearchParams(params);setSelectedCategory('all');setQuery('');}}>Pedidos para eventos ({eventCount})</button></nav>}
+      {eventMode?<section className="segment-catalog-intro"><div><h2>Planeje seu evento</h2><p>Escolha o produto, personalize a quantidade e informe a data ao finalizar.</p></div></section>:traditionalPresentation&&<h2 className="storefront-welcome">Escolha seu favorito</h2>}
       {!traditionalPresentation&&<div className="fitness-discovery" role="search"><label className="fitness-catalog-search"><Search size={19}/><span className="sr-only">Buscar no catálogo</span><input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Buscar produtos, serviços e conteúdos"/></label><label className="fitness-type-select">Tipo<select value={catalogType} onChange={event=>setCatalogType(event.target.value as typeof catalogType)}><option value="all">Tudo</option><option value="products">Produtos</option><option value="services">Serviços</option><option value="consultations">Consultas</option><option value="content">Conteúdos</option></select></label></div>}
       {enhanced&&(catalogType==='all'||catalogType==='products')&&<section className="catalog-discovery-tools" aria-label="Organizar produtos do catálogo"><label>Ordenar produtos<select aria-label="Ordenar produtos" value={sort} onChange={e=>setSort(e.target.value)}><option value="recommended">Sugestão da loja</option><option value="price-low">Menor preço</option><option value="name">Nome do produto</option></select></label><button type="button" aria-pressed={savedOnly} onClick={()=>{setSavedOnly(!savedOnly);setSelectedCategory('all');}}>Produtos salvos ({activeProducts.filter(p=>saved.includes(p.id)).length})</button><button type="button" onClick={()=>{setSavedOnly(false);setSort('recommended');setSelectedCategory('all');setQuery('');}}>Limpar filtros</button><p>{savedOnly?'Mostrando seus produtos salvos neste navegador.':'Toque no coração para guardar produtos e decidir com calma. A seleção fica separada por loja neste navegador.'}</p>{savedOnly&&visible.length===0&&!query&&<p role="status">Nenhum produto salvo disponível. Salve um produto no coração ou limpe os filtros para explorar o catálogo.</p>}</section>}
       {segment.id==='beauty' ? (catalogType!=='products'&&<Suspense fallback={<p>Carregando agenda…</p>}><BeautyBooking key={settings.id} store={settings.id} name={settings.name} whatsapp={settings.whatsapp}/></Suspense>) : <PublicBusinessOffers query={traditionalPresentation?'':query} type={traditionalPresentation?'all':catalogType}/> }
@@ -109,7 +113,7 @@ function StorefrontHome(){
 
       {(traditionalPresentation||catalogType==='all'||catalogType==='products')&&<div className="food-discovery-bar">
         {traditionalPresentation&&<label className="store-search"><Search size={20}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar item no cardápio" aria-label="Buscar no cardápio"/></label>}
-        <nav className="category-strip" aria-label="Categorias"><button type="button" aria-pressed={selectedCategory==='all'} className={selectedCategory==='all'?'active':''} onClick={()=>setSelectedCategory('all')}>Início</button>{categories.filter(c=>c.active).map(category=><button key={category.id} type="button" aria-pressed={selectedCategory===category.id} className={selectedCategory===category.id?'active':''} onClick={()=>setSelectedCategory(category.id)}>{category.name}</button>)}</nav>
+        <nav className="category-strip" aria-label="Categorias"><button type="button" aria-pressed={selectedCategory==='all'} className={selectedCategory==='all'?'active':''} onClick={()=>setSelectedCategory('all')}>Início</button>{categories.filter(c=>c.active&&activeProducts.some(p=>p.categoryId===c.id)).map(category=><button key={category.id} type="button" aria-pressed={selectedCategory===category.id} className={selectedCategory===category.id?'active':''} onClick={()=>setSelectedCategory(category.id)}>{category.name}</button>)}</nav>
       </div>}
 
       {traditionalPresentation&&<>{(searchParams.has('ponto') || pickup.pickupLocationId) && pointSelection}{orderGuide}</>}
