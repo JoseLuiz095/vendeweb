@@ -79,7 +79,7 @@ export function ProductCard({product,category,pointAvailable,eventMode=false}:Pr
       <button type="button" aria-label={`Adicionar ${product.name}`} disabled={quantity>=limit} onClick={add}><Plus size={18}/></button>
     </div> : <button type="button" className="product-card-add" onClick={add} disabled={limit<1} aria-label={`Adicionar ${product.name}`}><Plus size={18}/><span>Adicionar</span></button>
     : checkingPointStock ? <span role="status" className="product-card-checking">Consultando disponibilidade…</span>
-    : <Link className="product-card-add" to={productUrl}>{eventProduct?'Montar pedido':scheduled?'Encomendar':'Escolher opções'}</Link>}
+    : <Link className="product-card-add" to={productUrl}>{eventProduct?'Montar orçamento':scheduled?'Encomendar':'Escolher opções'}</Link>}
     {!scheduled && !outOfStock && !checkingPointStock && (simple ? <button type="button" className="product-card-buy" onClick={buyNow} disabled={!quantity&&limit<1} aria-label={`Compra relâmpago: ${product.name}`}><Zap size={14} aria-hidden="true"/>Comprar agora</button> : <Link className="product-card-buy" to={`${productPath}?${quickParams.toString()}`} aria-label={`Compra relâmpago: ${product.name}`}><Zap size={14} aria-hidden="true"/>Comprar agora</Link>)}
   </div>}</div>;
 }
