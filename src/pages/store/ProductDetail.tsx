@@ -12,9 +12,10 @@ import { useToast } from '../../contexts/ToastContext';
 import { publicProductUrl, storefrontPath } from '../../utils/storefrontRoute';
 import { trackPublicEvent } from '../../services/analyticsApi';
 import '../../segments/product-detail-mobile.css';
+import '../../segments/event-order-builder.css';
 import { PickupPointSelector, PointStockNotice } from './PickupPointSelector';
 import { pointStock, usePickupAvailability } from './usePickupAvailability';
-import { cartLineLimit } from '../../utils/cartAvailability';
+import { cartLineLimit, availableStock, canScheduleStockShortage } from '../../utils/cartAvailability';
 import { catalogNavigationLabels, getBusinessSegment } from '../../segments/businessSegments';
 import { FitnessProductDetail } from '../../platform/FitnessCatalog';
 
@@ -146,7 +147,10 @@ function CommerceProductDetail() {
   const unavailable = product.stockStatus === 'unavailable' || product.availabilityStatus !== 'available';
   const localStock = pickup.selectedPoint && product.trackStock ? pointStock(pickup.availability, product.id) : undefined;
   const outOfStock = pickup.selectedPoint ? Boolean(localStock && Number(localStock.available) <= 0) : product.trackStock && Number(product.stockQuantity || 0) - Number(product.stockReservedQuantity || 0) <= 0;
-  const insufficientAtPoint = Boolean(localStock && Number(localStock.available) < quantity);
+  const stock = availableStock(product, pickup.selectedPoint ? localStock ? Number(localStock.available) : null : undefined);
+  const scheduled = !unavailable && (Boolean(partyConfig) || canScheduleStockShortage(product, stock) && stock === 0 || product.madeToOrder && !product.trackStock);
+  const insufficientAtPoint = Boolean(localStock && Number(localStock.available) < quantity && !scheduled);
+  const blocked = unavailable || (product.trackStock && stock === null) || (product.trackStock && stock !== null && stock < quantity && !scheduled);
 
   const toggleOption = (group: OptionGroup, itemId: string) => {
     setSelections((current) => {
@@ -209,12 +213,12 @@ function CommerceProductDetail() {
   };
 
   const add = (quick = false) => {
-    if (unavailable || !validateSelections()) return;
+    if (blocked || !validateSelections()) return;
     if (product.trackStock && (pickup.pickupLocationId || searchParams.get('ponto')) && (!pickup.selectedPoint || !localStock)) {
       showToast('Confirme o ponto de retirada e aguarde a consulta de disponibilidade.', 'error');
       return;
     }
-    if (localStock && Number(localStock.available) < quantity + items.filter((item) => item.productId === product.id).reduce((sum, item) => sum + item.quantity, 0)) {
+    if (!scheduled && localStock && Number(localStock.available) < quantity + items.filter((item) => item.productId === product.id).reduce((sum, item) => sum + item.quantity, 0)) {
       showToast(`Quantidade indisponível em ${pickup.selectedPoint?.name}. Ajuste o pedido ou escolha outro ponto.`, 'error');
       return;
     }
@@ -243,7 +247,7 @@ function CommerceProductDetail() {
   };
 
   return <div className="simple-page storefront-product-page">
-    <header className="simple-topbar container"><Link to={storefrontPath(storeBasePath)}><ArrowLeft size={19}/>{catalogLabels.back}</Link><strong className="storefront-page-brand">VendeWeb</strong><button onClick={() => void share()}><Share2 size={18}/>Compartilhar</button></header>
+    <header className="simple-topbar container"><Link to={`${storefrontPath(storeBasePath)}${partyConfig?'?eventos=1':''}`}><ArrowLeft size={19}/>{partyConfig?'Voltar aos eventos':catalogLabels.back}</Link><strong className="storefront-page-brand">VendeWeb</strong><button onClick={() => void share()}><Share2 size={18}/>Compartilhar</button></header>
     <div className="container product-detail-layout">
       <section className="product-gallery">
         <div className="product-main-image">
@@ -268,10 +272,14 @@ function CommerceProductDetail() {
         {settings.pickupEnabled && <PickupPointSelector points={pickup.points} value={pickup.pickupLocationId} onChange={pickup.setPickupLocationId} loading={pickup.pointsLoading} error={pickup.pointsError} invalidQr={pickup.invalidQr} compact/>}
         {pickup.selectedPoint && <PointStockNotice product={product} pointName={pickup.selectedPoint.name} row={localStock} quantity={quantity}/>}
         {pickup.selectedPoint && pickup.availabilityError && <p className="store-point-stock store-point-stock--warning" role="status">{pickup.availabilityError}</p>}
-        {partyConfig && <div className="made-to-order party-order-note"><Package size={19}/><div><strong>Encomenda para festas</strong><span>Produção sob agendamento, com mínimo de {partyConfig.minimumPackages} pacote(s) de {partyConfig.packageWeightGrams} g{partyConfig.leadTimeDays > 0 ? ` e antecedência de ${partyConfig.leadTimeDays} dia${partyConfig.leadTimeDays === 1 ? '' : 's'}` : ''}.</span>{partyConfig.pricePerGram > 0 && <small>Preço de referência: {currency.format(partyConfig.pricePerGram)} por grama · {currency.format(partyConfig.pricePerGram * partyConfig.packageWeightGrams)} por pacote.</small>}{partyConfig.artworkInstructions && <small>{partyConfig.artworkInstructions}</small>}{storeInstagramHref && <a href={storeInstagramHref} target="_blank" rel="noreferrer"><InstagramGlyph/>Fale com a loja pelo Instagram {instagramLabel(settings.instagram)}</a>}</div></div>}
-         {partyConfig && <label className="party-order-weight-field">Gramas por pacote <span>(opcional · padrão {partyConfig.packageWeightGrams} g)</span><input type="number" min="1" max="10000" step="1" value={partyPackageWeightGrams} onChange={(event) => setPartyPackageWeightGrams(Math.max(1, Math.min(10000, Number(event.target.value) || partyConfig.packageWeightGrams)))} /><small>Se você não alterar, usamos o padrão cadastrado pela loja. A quantidade abaixo representa o número de pacotes.</small></label>}
-        {!partyConfig && product.madeToOrder && !product.trackStock && !unavailable && <div className="made-to-order"><Clock3 size={19}/><div><strong>Produção sob encomenda</strong><span>{product.productionDays > 0 ? `Prazo estimado de produção: ${product.productionDays} dia${product.productionDays === 1 ? '' : 's'} útil${product.productionDays === 1 ? '' : 'eis'}.` : 'Produzido sob encomenda após confirmação do pedido.'}</span></div></div>}
-        {outOfStock && !unavailable && !pickup.selectedPoint && <div className="stock-schedule-note"><Clock3 size={18}/><div><strong>Sob encomenda</strong><span>{product.madeToOrder && product.productionDays > 0 ? `Sem unidades prontas agora · produção estimada em ${product.productionDays} dia(s). Inclua no pedido e escolha a data no checkout.` : 'Inclua no pedido e escolha a data disponível no checkout.'}</span></div></div>}
+        {partyConfig && <section className="event-order-builder">
+          <div className="event-order-heading"><Package size={22}/><div><strong>Monte sua encomenda</strong><small>Agende a data na finalização{partyConfig.leadTimeDays>0?` · antecedência de ${partyConfig.leadTimeDays} dia(s)`:''}.</small></div></div>
+          <label>1. Peso de cada pacote (g)<input type="number" inputMode="numeric" min="1" max="10000" step="1" value={partyPackageWeightGrams} onChange={event=>setPartyPackageWeightGrams(Math.max(1, Math.min(10000, Math.trunc(Number(event.target.value)||partyConfig.packageWeightGrams))))}/><small>Padrão: {partyConfig.packageWeightGrams} g{partyConfig.pricePerGram>0?` · ${currency.format(roundMoney(partyConfig.pricePerGram*partyPackageWeightGrams))} por pacote`:''}</small></label>
+          <label>2. Quantos pacotes?<input type="number" inputMode="numeric" min={partyConfig.minimumPackages} max={MAX_CART_ITEM_QUANTITY} step="1" value={quantity} onChange={event=>setQuantity(Math.max(partyConfig.minimumPackages,Math.min(MAX_CART_ITEM_QUANTITY,Math.trunc(Number(event.target.value)||partyConfig.minimumPackages))))}/><small>Mínimo: {partyConfig.minimumPackages} · Total: {quantity*partyPackageWeightGrams} g</small></label>
+          {(partyConfig.artworkInstructions||storeInstagramHref)&&<details><summary>Personalização e detalhes do evento</summary>{partyConfig.artworkInstructions&&<p>{partyConfig.artworkInstructions}</p>}{storeInstagramHref&&<a href={storeInstagramHref} target="_blank" rel="noreferrer"><InstagramGlyph/> Falar com {instagramLabel(settings.instagram)}</a>}</details>}
+        </section>}
+        {!partyConfig && scheduled && <div className="made-to-order"><Clock3 size={19}/><div><strong>Sob encomenda</strong><span>{product.trackStock ? `Prazo mínimo de ${Math.max(1,product.productionDays)} dia(s). Escolha a data ao finalizar.` : product.productionDays>0 ? `Prazo estimado de produção: ${product.productionDays} dia(s).` : 'Produzido após confirmação do pedido.'}</span></div></div>}
+        {!partyConfig && blocked && outOfStock && <p className="store-point-stock store-point-stock--warning">Esgotado. Consulte outro ponto de retirada.</p>}
         {product.preparationTimeMinutes > 0 && <div className="made-to-order"><Clock3 size={19}/><div><strong>Tempo adicional de preparo</strong><span>Este item pode acrescentar cerca de {product.preparationTimeMinutes} minutos ao prazo do pedido.</span></div></div>}
 
         {product.optionGroups.filter((group) => group.active).map((group) => {
@@ -305,10 +313,10 @@ function CommerceProductDetail() {
         })}
 
         <div className="buy-box">
-          <div className="quantity-control"><small>{partyConfig ? 'Pacotes' : 'Quantidade'}</small><button onClick={() => setQuantity((value) => Math.max(partyConfig?.minimumPackages ?? 1, value - 1))} disabled={quantity <= (partyConfig?.minimumPackages ?? 1)} aria-label="Diminuir quantidade"><Minus size={17}/></button><span>{quantity}</span><button onClick={() => setQuantity((value) => Math.min(MAX_CART_ITEM_QUANTITY, value + 1))} disabled={quantity >= MAX_CART_ITEM_QUANTITY} aria-label="Aumentar quantidade"><Plus size={17}/></button></div>
+          {!partyConfig && <div className="quantity-control"><small>Quantidade</small><button onClick={() => setQuantity((value) => Math.max(1, value - 1))} disabled={quantity <= 1} aria-label="Diminuir quantidade"><Minus size={17}/></button><span>{quantity}</span><button onClick={() => setQuantity((value) => Math.min(MAX_CART_ITEM_QUANTITY, value + 1))} disabled={quantity >= MAX_CART_ITEM_QUANTITY} aria-label="Aumentar quantidade"><Plus size={17}/></button></div>}
           <div className="buy-total"><small>Total</small><strong>{currency.format(total)}</strong></div>
-          {rentalLinkError&&<p role="alert">{rentalLinkError}</p>}{rentalLink?<Link className="primary-button" to={`/modulos/eventos/${rentalLink.store_id}?offer=${rentalLink.offer_id}`}>Consultar data e solicitar aluguel</Link>:<button className="primary-button" disabled={!!rentalLinkError || unavailable || (insufficientAtPoint && !settings.deliveryEnabled)} onClick={() => add()}><ShoppingBag size={18}/>{unavailable || (insufficientAtPoint && !settings.deliveryEnabled) ? 'Indisponível neste ponto' : insufficientAtPoint ? 'Adicionar para delivery' : 'Adicionar ao carrinho'}</button>}
-          {!rentalLink && !rentalLinkError && !unavailable && !outOfStock && !insufficientAtPoint && <button type="button" className="secondary-button" onClick={() => add(true)}><Zap size={18}/>Comprar agora</button>}
+          {rentalLinkError&&<p role="alert">{rentalLinkError}</p>}{rentalLink?<Link className="primary-button" to={`/modulos/eventos/${rentalLink.store_id}?offer=${rentalLink.offer_id}`}>Consultar data e solicitar aluguel</Link>:<button className="primary-button" disabled={!!rentalLinkError || blocked} onClick={() => add(Boolean(partyConfig))}><ShoppingBag size={18}/>{blocked?'Indisponível nesta quantidade':partyConfig?'Continuar e escolher data':scheduled?'Adicionar encomenda':'Adicionar ao carrinho'}</button>}
+          {!rentalLink && !rentalLinkError && !blocked && !scheduled && !outOfStock && !insufficientAtPoint && <button type="button" className="secondary-button" onClick={() => add(true)}><Zap size={18}/>Comprar agora</button>}
           {quickMode && <small>Confirme a quantidade e as opções. Você seguirá direto para a finalização deste item.</small>}
         </div>
       </section>
