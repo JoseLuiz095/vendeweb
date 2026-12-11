@@ -214,6 +214,25 @@ export const inventoryApi = {
     return rows.map(mapMovement);
   },
 
+  async listRecipeMovements(storeId: string, orderIds: string[]): Promise<InventoryMovement[]> {
+    if (isDemoMode) return [];
+    const ids = [...new Set(orderIds)];
+    const result: InventoryMovement[] = [];
+    const pageSize = 200;
+    for (let start = 0; start < ids.length; start += 30) {
+      const references = encodeURIComponent(ids.slice(start, start + 30).map(id => JSON.stringify(id)).join(','));
+      const path = `food_inventory_movements?select=${INVENTORY_MOVEMENT_SELECT}&store_id=eq.${encodeURIComponent(storeId)}&source_type=eq.order_recipe&source_reference=in.(${references})&order=id.asc&limit=${pageSize}`;
+      let cursor = '';
+      for (;;) {
+        const page = await restFetch<InventoryMovementRow[]>(cursor ? `${path}&id=gt.${encodeURIComponent(cursor)}` : path);
+        result.push(...page.map(mapMovement));
+        if (page.length < pageSize) break;
+        cursor = page[page.length - 1].id;
+      }
+    }
+    return result;
+  },
+
   async listLowStock(storeId: string): Promise<LowStockInventoryItem[]> {
     if (isDemoMode) return [];
     const rows = await restFetch<LowStockInventoryRow[] | LowStockInventoryRow>(`rpc/food_list_low_stock_inventory`, {
