@@ -2,15 +2,42 @@ import {useState,useEffect} from 'react';
 import {Link} from 'react-router-dom';
 import type {Order,InventoryItem,ProductRecipe,ProductRecipeItem} from '../types';
 import {inventoryApi} from '../services/inventoryApi';
-import {addDays,dayKey,productionQueue,ingredientForecast} from './pilotOperations';
+import {addDays,dayKey,productionQueue,ingredientForecast,recordedRecipeConsumption} from './pilotOperations';
 import './pilot-operations.css';
 const fmt=(n:number)=>n.toLocaleString('pt-BR',{maximumFractionDigits:3});
+
+function RecordedConsumption({store,orderKey,items}:{store:string;orderKey:string;items:InventoryItem[]}){
+  const [result, setResult] = useState<Map<string, number>>();
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let current = true;
+    setError(false);
+    void inventoryApi.listRecipeMovements(store, orderKey ? orderKey.split(',') : []).then(movements => {
+      if (current) setResult(recordedRecipeConsumption(movements));
+    }).catch(() => { if (current) setError(true); });
+    return () => { current = false; };
+  }, [store, orderKey, attempt]);
+  const rows = items.filter(item => result?.has(item.id));
+  return <section aria-label="Baixas de insumos já registradas">
+    <h3>Baixas de insumos já registradas</h3>
+    <p className="pilot-note">Consumo lançado pelas fichas dos pedidos confirmados ou em preparo deste período, descontados os estornos.</p>
+    {error ? <p role="alert">Não foi possível conferir as baixas. <button type="button" className="secondary-button" onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button></p>
+      : !result ? <p role="status">Conferindo movimentações…</p>
+      : rows.length === 0 ? <p>Nenhuma baixa por ficha técnica encontrada para esses pedidos.</p>
+      : <div className="pilot-list">{rows.map(item => <article key={item.id}>
+        <strong>{item.name}{!item.active && ' (arquivado)'}</strong><span>{fmt(result.get(item.id) ?? 0)} {item.unit}</span>
+      </article>)}</div>}
+  </section>;
+}
+
 export default function FoodProductionPlanner({store,orders,timezone}:{store:string;orders:Order[];timezone?:string}){
  const [horizon,setHorizon]=useState(0),[expanded,setExpanded]=useState(false),[refresh,setRefresh]=useState(0);
  const [wholeBatches, setWholeBatches] = useState(false);
  const [snapshot,setSnapshot]=useState<{store:string;items:InventoryItem[];recipes:ProductRecipe[];lines:ProductRecipeItem[]}|null>(null),[error,setError]=useState('');
- useEffect(()=>{if(!expanded)return;let alive=true;setSnapshot(null);setError('');void Promise.all([inventoryApi.listItems(store),inventoryApi.listRecipes(store),inventoryApi.listAllRecipeItems(store)]).then(([items,recipes,lines])=>{if(alive)setSnapshot({store,items,recipes,lines});}).catch(e=>{if(alive)setError(e.message||'Não foi possível consultar as fichas.');});return()=>{alive=false};},[store,expanded,refresh]);
+ useEffect(()=>{if(!expanded)return;let alive=true;setSnapshot(null);setError('');void Promise.all([inventoryApi.listItems(store,true),inventoryApi.listRecipes(store),inventoryApi.listAllRecipeItems(store)]).then(([items,recipes,lines])=>{if(alive)setSnapshot({store,items,recipes,lines});}).catch(e=>{if(alive)setError(e.message||'Não foi possível consultar as fichas.');});return()=>{alive=false};},[store,expanded,refresh]);
  const queue=productionQueue(orders,addDays(dayKey(new Date(),timezone),horizon),timezone);
+ const orderKey = queue.confirmedOrderIds.join(',');
  const forecast=snapshot?.store===store?ingredientForecast(queue.rows,snapshot.recipes,snapshot.lines,snapshot.items,wholeBatches):null;
  return <section className="admin-card pilot-section" aria-label="Planejamento de produção">
   <h2>O que preparar e entregar</h2><p>Pedidos em aberto até a data escolhida, incluindo atrasados. Confira as quantidades antes de produzir: pedidos confirmados podem já ter consumido estoque.</p>
@@ -56,7 +83,8 @@ export default function FoodProductionPlanner({store,orders,timezone}:{store:str
             {row.name}{row.details && ` · ${row.details}`} · {fmt(row.quantity)} un. pedidas
           </li>)}</ul>
         </details>}
-        <Link to="/admin/estoque" className="text-link">Conferir estoque e fichas →</Link>
+        {snapshot && <RecordedConsumption key={store+':'+orderKey} store={store} orderKey={orderKey} items={snapshot.items}/>}
+        <Link to="/admin/estoque?visao=produtos" className="text-link">Conferir estoque e fichas →</Link>
       </>}
   </div>}
   <p className="pilot-note">Visão agregada dos pedidos carregados no painel, sem separar pontos de estoque; os pedidos de eventos e as movimentações de estoque mantêm seus fluxos próprios.</p>
