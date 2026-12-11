@@ -60,3 +60,8 @@
     visibility: hidden;
   }
 }
+
+@media (max-width:768px) {
+  .vw-rapid-admin .admin-mobile-dock :is(a,button) { min-height:48px; white-space:normal; text-align:center; overflow-wrap:anywhere; }
+  .vw-rapid-admin .admin-mobile-dock svg { width:22px; height:22px; flex-shrink:0; }
+}
