@@ -54,7 +54,7 @@ for(const width of [320,390,768,1366]){
   await expect(page.getByRole('heading',{name:'Catálogo',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Editar preço e disponibilidade de Brigadeiro teste',exact:true}).first().click();
   const form=page.getByRole('form',{name:'Ajuste rápido de Brigadeiro teste',exact:true});
-  await expect(form.getByLabel('Preço',{exact:true})).toHaveValue('10');
+  await expect(form.getByLabel('Preço da venda normal',{exact:true})).toHaveValue('10');
   await expect(form.getByRole('combobox')).toHaveAccessibleName(/Disponibilidade/);
   await expect(form.getByRole('combobox')).toHaveValue('available');
   await form.getByRole('button',{name:'Cancelar',exact:true}).click();
@@ -71,6 +71,7 @@ for(const width of [320,390,768,1366]){
   await page.goto('/admin');await page.getByRole('region',{name:'Rotinas e ferramentas'}).getByRole('link',{name:'Agenda Organizar atendimentos',exact:true}).click();
   await expect(page).toHaveURL(/\/admin\/operacao\?tab=appointments$/);
   await expect(page.getByRole('navigation',{name:'Operação por módulo'}).getByRole('button',{name:'Agenda',exact:true})).toHaveAttribute('aria-pressed','true');
+  await page.getByRole('button',{name:'Novo atendimento',exact:true}).click();
   await expect(page.getByLabel('Início',{exact:true})).toBeVisible();await expect(page.getByLabel('Término',{exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Salvar registro',exact:true})).toBeVisible();
   expect(calls.length).toBeGreaterThan(0);expect(calls.every(a=>a.endsWith('.list'))).toBe(true);
