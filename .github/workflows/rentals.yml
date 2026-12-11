@@ -8,6 +8,7 @@ on:
       - 'qa/rentals.config.ts'
       - 'qa/tests/modules/rental-operations.spec.ts'
       - 'supabase/migrations/*food_rental_operations.sql'
+      - 'supabase/migrations/*rental_availability_*.sql'
       - '.github/workflows/rentals.yml'
 permissions:
   contents: read
@@ -27,6 +28,10 @@ jobs:
       - run: npm ci
       - run: npm ci --prefix qa
       - run: npm run typecheck
+      - name: Calendário e quantidades dos combos
+        run: node --test scripts/rental-availability-calendar-test.mjs
+      - name: Janelas logísticas, isolamento e permissões (PGlite)
+        run: node scripts/rental-availability-window-test.mjs
       - run: node scripts/rental-operations-test.mjs
       - run: node scripts/modules-db-test.mjs
       - run: npm install --prefix "$RUNNER_TEMP/food-db-runtime" --no-save --no-audit --no-fund embedded-postgres@17.9.0-beta.17 pg@8.16.3
