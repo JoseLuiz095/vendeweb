@@ -33,26 +33,55 @@ export function productionQueue(orders: Order[], end: string, timezone?: string)
   }
   return {rows:[...rows.values()].sort((a,b)=>b.restock-a.restock||b.quantity-a.quantity||a.name.localeCompare(b.name)), missing, orderCount:relevant.length};
 }
-export function ingredientForecast(rows: ReturnType<typeof productionQueue>['rows'], recipes: ProductRecipe[], lines: ProductRecipeItem[], items: InventoryItem[]) {
+export function ingredientForecast(
+  rows: ReturnType<typeof productionQueue>['rows'],
+  recipes: ProductRecipe[],
+  lines: ProductRecipeItem[],
+  items: InventoryItem[],
+  wholeBatches = false,
+) {
   const totals = new Map<string,{item:InventoryItem; quantity:number}>();
-  let unresolved = 0;
+  const batches: { productId: string; name: string; demand: number; count: number; yieldQuantity: number; surplus: number }[] = [];
+  const unresolvedRows: typeof rows = [];
   for (const row of rows) {
     if (!row.quantity) continue;
     const recipe = recipes.find(r=>r.active && r.productId===row.productId);
     const recipeLines = lines.filter(l=>l.recipeId===recipe?.id);
     // Options, variable weights and non-unit yields need manual conversion.
-    if (!recipe || row.variable || !Number.isFinite(recipe.yieldQuantity) || recipe.yieldUnit!=='un' || recipe.yieldQuantity<=0 || !recipeLines.length) {unresolved++;continue;}
+    if (!recipe || row.variable || !Number.isFinite(recipe.yieldQuantity) || recipe.yieldUnit!=='un' || recipe.yieldQuantity<=0 || !recipeLines.length) {
+      unresolvedRows.push(row);
+      continue;
+    }
+    const batchCount = Math.ceil(row.quantity / recipe.yieldQuantity);
+    const plannedQuantity = wholeBatches ? batchCount * recipe.yieldQuantity : row.quantity;
+    if (wholeBatches && (![row.quantity, recipe.yieldQuantity, plannedQuantity].every(Number.isSafeInteger) || row.quantity <= 0)) {
+      unresolvedRows.push(row);
+      continue;
+    }
     const converted = recipeLines.map(line=>{
       const item=items.find(i=>i.id===line.inventoryItemId && i.active);
       const factors:Record<string,number>={'g:kg':0.001,'kg:g':1000,'ml:l':0.001,'l:ml':1000};
       const factor=item && (line.unit===item.unit?1:factors[line.unit+':'+item.unit]);
-      const quantity=line.quantity*(1+line.wastePercent/100)*row.quantity/recipe.yieldQuantity*Number(factor);
+      const quantity=line.quantity*(1+line.wastePercent/100)*plannedQuantity/recipe.yieldQuantity*Number(factor);
       return {item,quantity};
     });
-    if (converted.some(x=>!x.item || !Number.isFinite(x.quantity)||x.quantity<=0)) {unresolved++;continue;}
+    if (converted.some(x=>!x.item || !Number.isFinite(x.quantity)||x.quantity<=0)) {
+      unresolvedRows.push(row);
+      continue;
+    }
+    if (wholeBatches) {
+      batches.push({
+        productId: recipe.productId,
+        name: row.name,
+        demand: row.quantity,
+        count: batchCount,
+        yieldQuantity: recipe.yieldQuantity,
+        surplus: plannedQuantity - row.quantity,
+      });
+    }
     for(const x of converted){const item=x.item!;const t=totals.get(item.id)||{item,quantity:0};t.quantity+=x.quantity;totals.set(item.id,t);}
   }
-  return {rows:[...totals.values()].sort((a,b)=>a.item.name.localeCompare(b.item.name)),unresolved};
+  return {rows:[...totals.values()].sort((a,b)=>a.item.name.localeCompare(b.item.name)),unresolved:unresolvedRows.length,unresolvedRows,batches};
 }
 export function rentalDayRows(rows: RentalReservation[], day: string, now=Date.now()){
   const start=Date.parse(day+'T00:00:00');
