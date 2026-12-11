@@ -45,10 +45,14 @@ for (const width of [320, 390, 768, 1366]) test(`operação de aluguel em ${widt
   const detail = page.locator('#rental-reservation-detail');
   await expect(detail).toContainText('R$ 150,00');
   await expect(detail).toContainText('Sinal manual');
-  await detail.getByRole('checkbox', { name: 'Equipamento fixado' }).check();
+  const extra=detail.locator('details.rental-secondary-data');
+  await expect(extra).not.toHaveAttribute('open');
+  await extra.locator(':scope > summary').click();
+  await extra.getByRole('checkbox', { name: 'Equipamento fixado' }).check();
   await detail.getByRole('button', { name: 'Salvar dados e checklists' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Alteração salva' })).toBeVisible();
   await expect(cards).toContainText('Saída não registrada');
+  if(await extra.getAttribute('open')!==null)await extra.locator(':scope > summary').click();
   await detail.getByRole('button', { name: 'Registrar retirada ou entrega' }).click();
   await detail.getByRole('button', { name: 'Confirmar saída', exact: true }).click();
   await expect(cards).toContainText('Devolução atrasada');
