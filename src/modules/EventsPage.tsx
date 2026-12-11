@@ -45,13 +45,14 @@ export default function EventsPage({ storeIdProp }: { storeIdProp?: string } = {
   const [selectedDay, setSelectedDay] = useState('');
   const [slotMode, setSlotMode] = useState<'full' | 'morning' | 'afternoon'>('full');
   const [loadingAvail, setLoadingAvail] = useState(false);
+  const [manualPeriod,setManualPeriod]=useState(false);
   const availabilityRequest = useRef(0);
   const calendarRef = useRef<HTMLElement>(null);
   const bookingRef = useRef<HTMLElement>(null);
   const pending = useRef<{ request: string; token: string } | null>(null);
   const capability = new URLSearchParams(window.location.hash.slice(1)).get('key') || '';
   useEffect(() => {
-    let active = true; availabilityRequest.current++; setCalendarDays([]); setCalendarLabel(''); setSelectedDay(''); setLoadingAvail(false); setError(''); setLoading(true); setOrder(undefined); setCatalog(undefined);
+    let active = true; availabilityRequest.current++; setCalendarDays([]); setCalendarLabel(''); setSelectedDay(''); setLoadingAvail(false); setManualPeriod(false); setError(''); setLoading(true); setOrder(undefined); setCatalog(undefined);
     if (sellerId) { pending.current = null; setChoice(''); setQuantity(1); }
     const promise = eventOrderId ? modulesApi.customer('get', { order_id: eventOrderId, token: capability }).then(value => { if (active) setOrder(value); })
       : sellerId ? modulesApi.catalog(sellerId).then(value => { if (active) {setCatalog(value);const requested=new URLSearchParams(window.location.search).get('offer');if(requested&&value.offers.some(o=>o.id===requested))setChoice(`offer:${requested}`);} }) : Promise.reject(new Error('Loja não informada.'));
@@ -124,6 +125,7 @@ export default function EventsPage({ storeIdProp }: { storeIdProp?: string } = {
     if (!sellerId) return;
     const request = ++availabilityRequest.current;
     setCalendarDays([]);
+    setManualPeriod(false);
     setChoice(nextChoice);
     setQuantity(1);
     setCalendarLabel(label);
@@ -208,6 +210,7 @@ export default function EventsPage({ storeIdProp }: { storeIdProp?: string } = {
         const showBookingCard = Boolean(
           effectiveChoice && (
             selectedDay ||
+            manualPeriod ||
             form.starts ||
             (selectedOffer && selectedOffer.kind !== 'rental') ||
             (Boolean(calendarLabel) && !loadingAvail && calendarDays.length === 0)
@@ -240,11 +243,12 @@ export default function EventsPage({ storeIdProp }: { storeIdProp?: string } = {
         </div>
         {calendarLabel && <section ref={calendarRef} className="module-card" aria-label="Calendário de disponibilidade">
           <h3>Disponibilidade nos próximos 14 dias · {calendarLabel}</h3>
+          <p className="module-caption">Estimativa para o dia inteiro, incluindo montagem e retirada quando cadastradas. Se não houver unidade livre durante todo o dia, consulte horários específicos nos campos de agendamento. A confirmação depende da validação final.</p>
           {loadingAvail ? <p role="status">Consultando datas...</p> : calendarDays.length ? <>
             <div className="rental-calendar-grid">
               {calendarDays.map(d => <button key={d.day} type="button" disabled={d.free <= 0} className={`button ${selectedDay === d.day || form.starts.startsWith(d.day) ? 'button-primary' : ''}`} onClick={() => { applySlot(d.day, slotMode); scrollToBooking(); }}>
                 <strong>{new Date(`${d.day}T12:00:00`).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})}</strong><br />
-                <span>{d.free > 0 ? `${d.free} livre(s)` : 'Indisponível'}</span>
+                <span>{d.free > 0 ? `${d.free} livre(s)` : 'Consulte horários'}</span>
               </button>)}
             </div>
             {(selectedDay || form.starts) && <div className="rental-slot-picker" role="group" aria-label="Período do aluguel">
@@ -253,7 +257,8 @@ export default function EventsPage({ storeIdProp }: { storeIdProp?: string } = {
                 <button key={mode} type="button" className={`rental-chip ${slotMode === mode ? 'is-active' : ''}`} onClick={() => applySlot(selectedDay || form.starts.slice(0, 10), mode)}>{label}</button>
               ))}
             </div>}
-          </> : <p>Preencha a data e o horário nos campos abaixo para solicitar o agendamento.</p>}
+            <button type="button" className="button" onClick={()=>{setManualPeriod(true);scrollToBooking();}}>Informar outro período</button>
+          </> : <p>Não foi possível confirmar a disponibilidade de todos os itens pelo calendário. Preencha a data e o horário para solicitar a validação do período.</p>}
         </section>}
         {showBookingCard && <section ref={bookingRef} className="module-card">
           <div className="rental-selection-banner">
