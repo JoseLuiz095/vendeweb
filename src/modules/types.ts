@@ -32,7 +32,7 @@ export type RentalReservation = { id: string; item_id: string; offer_id: string;
   decision_reason?: string | null; decided_at?: string | null;
   order_id?: string; order_code?: number; total_cents?: number; billing_status?: string | null; order_paid_cents?: number | null };
 export type RentalEvent = { id: number; offer_id: string; reservation_id: string | null; actor_id: string | null; occurred_at: string; action: string; details: { notes?: string; before?: Record<string, unknown>; after?: Record<string, unknown> } };
-export type RentalAvailability = { checked_at: string; assets: { offer_id: string; equipment_name: string; maintenance: boolean; in_use: boolean; status: 'maintenance' | 'reserved' | 'available'; reservation_ids: string[] }[] };
+export type RentalAvailability = { checked_at: string; assets: { offer_id: string; equipment_name: string; maintenance: boolean; units?: number; free_units?: number; in_use: boolean; status: 'maintenance' | 'reserved' | 'available'; reservation_ids: string[] }[] };
 export type PublicRentalAvailability = { offer_id: string; name: string; units: number; days: { day: string; free: number }[] };
 export type PrintCosts = { grams: number; cents_per_gram: number; watts: number; energy_cents_kwh: number; hours: number;
   machine_cents_hour: number; labor_cents: number; finishing_cents: number; margin_bps: number;

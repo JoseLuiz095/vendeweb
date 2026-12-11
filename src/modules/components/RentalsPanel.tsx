@@ -132,7 +132,7 @@ export default function RentalsPanel({ assets, offers, orders, reservations, com
   const detailRef = useRef<HTMLDivElement>(null);
   const request = useRef(0);
   useEffect(() => { const timer = window.setInterval(() => setNow(new Date()), 60000); return () => window.clearInterval(timer); }, []);
-  useEffect(() => { request.current++; setAvailability(undefined); }, [assets, reservations]);
+  useEffect(() => { request.current++; setAvailability(undefined); setChecking(false); }, [storeId, assets, reservations]);
   useEffect(()=>{if(active&&selected)requestAnimationFrame(()=>{detailRef.current?.focus();detailRef.current?.scrollIntoView({block:'start',behavior:'instant'});});},[active,selected]);
   const name = (id: string) => assets.find(a => a.offer_id === id)?.equipment_name || offers.find(o => o.id === id)?.name || reservations.find(r => r.offer_id === id)?.equipment_name || 'Equipamento';
   const validPeriod = !!period.starts && !!period.ends && Date.parse(period.ends) > Date.parse(period.starts);
@@ -146,9 +146,9 @@ export default function RentalsPanel({ assets, offers, orders, reservations, com
   const check = async () => {
     const version = ++request.current; setChecking(true); setError(''); setAvailability(undefined);
     try { const result = await modulesApi.rentalAvailability(storeId, new Date(period.starts).toISOString(), new Date(period.ends).toISOString()); if (request.current === version) setAvailability(result); }
-    catch (e) { if (request.current === version) setError((e as Error).message); } finally { setChecking(false); }
+    catch (e) { if (request.current === version) setError((e as Error).message); } finally { if(request.current===version)setChecking(false); }
   };
-  const changePeriod = (value: typeof period) => { request.current++; setPeriod(value); setAvailability(undefined); };
+  const changePeriod = (value: typeof period) => { request.current++; setPeriod(value); setAvailability(undefined); setChecking(false); };
   const upcoming = reservations.filter(r => !r.checked_out_at && r.status === 'reserved' && Date.parse(r.starts_at) >= now.getTime() && Date.parse(r.starts_at) < now.getTime() + 7 * 86400000).length;
   const pendingReservations = reservations.filter(r => r.status === 'requested');
   const stalePending = pendingReservations.filter(r => now.getTime() - Date.parse(r.starts_at) > 24 * 3600000 || (r.order_id && orders.find(o => o.id === r.order_id && now.getTime() - Date.parse(o.scheduled_for) > 24 * 3600000))).length;
@@ -170,7 +170,7 @@ export default function RentalsPanel({ assets, offers, orders, reservations, com
     </form>
     {error && <p className="module-message module-error" role="alert">{error}</p>}
     {availability && <section aria-label="Disponibilidade consultada"><h3>Disponibilidade de {date(period.starts)} até {date(period.ends)}</h3><p>Consulta em {date(availability.checked_at)}. A reserva será validada novamente ao salvar. Confira a agenda logística antes de aceitar a data.</p>
-      {availability.assets.filter(a => (!equipment || a.offer_id === equipment) && (!search || a.equipment_name.toLocaleLowerCase('pt-BR').includes(search.toLocaleLowerCase('pt-BR')))).map(a => <article className="module-row" key={a.offer_id}><div><strong>{a.equipment_name}</strong><p>{a.status === 'maintenance' ? 'Em manutenção' : a.status === 'reserved' ? 'Indisponível no período' : 'Disponível no período'}{a.in_use ? ' · Em uso agora: devolução ainda não registrada' : ''}</p></div><div className="module-actions">{a.reservation_ids.map(id => <button key={id} className="button" type="button" onClick={() => openReservation(id)}>Abrir reserva {id.slice(0, 8)}</button>)}</div></article>)}
+      {availability.assets.filter(a => (!equipment || a.offer_id === equipment) && (!search || a.equipment_name.toLocaleLowerCase('pt-BR').includes(search.toLocaleLowerCase('pt-BR')))).map(a => <article className="module-row" key={a.offer_id}><div><strong>{a.equipment_name}</strong><p>{a.status === 'maintenance' ? 'Em manutenção' : a.status === 'reserved' ? 'Indisponível no período' : 'Disponível no período'}{typeof a.free_units==='number'&&typeof a.units==='number'? ` · ${a.free_units} de ${a.units} unidades livres` : ''}{a.in_use ? ' · Em uso agora: devolução ainda não registrada' : ''}</p></div><div className="module-actions">{a.reservation_ids.map(id => <button key={id} className="button" type="button" onClick={() => openReservation(id)}>Abrir reserva {id.slice(0, 8)}</button>)}</div></article>)}
       {!availability.assets.length && <p>Nenhum equipamento ativo cadastrado.</p>}
     </section>}
     <h3>Reservas e pendências <span className="module-caption">({filtered.length})</span></h3>
