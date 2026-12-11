@@ -14,6 +14,51 @@ test('insumos: rendimento, conversão e perda aplicados uma vez, opções sem es
  const item={id:'i',name:'Milho',unit:'kg',active:true};const recipes=[{id:'r',productId:'p',active:true,yieldUnit:'un',yieldQuantity:10}];const lines=[{recipeId:'r',inventoryItemId:'i',unit:'g',quantity:500,wastePercent:10}];
  const forecast=ingredientForecast([{productId:'p',quantity:20,variable:false},{productId:'p',quantity:1,variable:true}],recipes,lines,[item]);assert.ok(Math.abs(forecast.rows[0].quantity-1.1)<1e-8);assert.equal(forecast.unresolved,1);
 });
+test('lotes inteiros: calcula sobra por produto e agrega o mesmo insumo em uma unidade', () => {
+ const item = {id:'i',name:'Milho',unit:'kg',active:true};
+ const recipes = [
+   {id:'r1',productId:'p1',active:true,yieldUnit:'un',yieldQuantity:10},
+   {id:'r2',productId:'p2',active:true,yieldUnit:'un',yieldQuantity:5},
+ ];
+ const lines = [
+   {recipeId:'r1',inventoryItemId:'i',unit:'g',quantity:500,wastePercent:10},
+   {recipeId:'r2',inventoryItemId:'i',unit:'kg',quantity:0.25,wastePercent:0},
+ ];
+ const rows = [
+   {productId:'p1',name:'Pipoca doce',quantity:11,variable:false},
+   {productId:'p2',name:'Pipoca salgada',quantity:5,variable:false},
+   {productId:'p2',name:'Variante',quantity:4,variable:true},
+   {productId:'p2',name:'Só pendente',quantity:0,pending:5,variable:false},
+ ];
+ const proportional = ingredientForecast(rows, recipes, lines, [item]);
+ assert.ok(Math.abs(proportional.rows[0].quantity - 0.855) < 1e-8);
+ assert.deepEqual(proportional.batches, []);
+ const whole = ingredientForecast(rows, recipes, lines, [item], true);
+ assert.ok(Math.abs(whole.rows[0].quantity - 1.35) < 1e-8);
+ assert.deepEqual(whole.batches.map(batch => [batch.productId, batch.count, batch.yieldQuantity, batch.demand, batch.surplus]), [
+   ['p1', 2, 10, 11, 9],
+   ['p2', 1, 5, 5, 0],
+ ]);
+ assert.equal(whole.unresolved, 1);
+});
+test('lotes inteiros: deixa rendimentos fracionários e unidades incompatíveis para conferência', () => {
+ const item = {id:'i',name:'Milho',unit:'kg',active:true};
+ const recipes = [
+   {id:'r1',productId:'p1',active:true,yieldUnit:'un',yieldQuantity:2.5},
+   {id:'r2',productId:'p2',active:true,yieldUnit:'un',yieldQuantity:5},
+ ];
+ const lines = [
+   {recipeId:'r1',inventoryItemId:'i',unit:'g',quantity:250,wastePercent:0},
+   {recipeId:'r2',inventoryItemId:'i',unit:'ml',quantity:500,wastePercent:0},
+ ];
+ const rows = [
+   {productId:'p1',name:'Rendimento fracionário',quantity:2,variable:false},
+   {productId:'p2',name:'Unidade incompatível',quantity:6,variable:false},
+ ];
+ const proportional = ingredientForecast(rows, recipes, lines, [item]);
+ assert.ok(Math.abs(proportional.rows[0].quantity - 0.2) < 1e-8);
+ assert.deepEqual(ingredientForecast(rows, recipes, lines, [item], true), {rows:[],unresolved:2,unresolvedRows:rows,batches:[]});
+});
 test('calendário: horário local e intervalo semiaberto, cancelado fora da loja conserva registro',()=>{
  const from='2026-12-11T00:00:00',to='2026-12-12T00:00:00';const rows=[{id:'a',starts_at:from,ends_at:to,status:'reserved'},{id:'b',starts_at:from,ends_at:to,status:'cancelled'},{id:'c',starts_at:from,ends_at:to,status:'cancelled',checked_out_at:from}];
  assert.deepEqual(rentalDayRows(rows,'2026-12-11',Date.parse(to)).map(r=>r.id),['a','c']);assert.equal(rentalDayRows(rows,'2026-12-12',Date.parse(to)).length,0);
