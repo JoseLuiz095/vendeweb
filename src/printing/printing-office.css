@@ -76,14 +76,14 @@
 .p3-dialog>header h2{margin:0;font-size:1.2rem}.p3-dialog p{line-height:1.6;color:#647087}.p3-icon-button{min-width:44px;min-height:44px;background:white;border:1px solid #d1d8e4;border-radius:7px;display:grid;place-items:center;cursor:pointer;flex:none}
 .p3-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem 1rem}.p3-check{display:flex!important;align-items:flex-start;gap:.7rem!important;font-weight:400!important;line-height:1.6}
 .p3-order-line{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:.8rem;border-bottom:1px solid #e1e5ed;padding:.5rem 0}.p3-order-line button{grid-column:1/-1}
-.p3-cost-layout{grid-template-columns:minmax(0,1.6fr) minmax(260px,1fr)}.p3-cost-layout aside{align-self:start}.p3-instructions{padding-left:1.2rem;line-height:1.7;color:var(--p3-muted);font-size:.9rem}.p3-instructions li{margin:.8rem 0}
+.p3-cost-layout{display:grid;gap:1.2rem;margin-bottom:1.2rem}.p3-instructions{padding-left:1.2rem;line-height:1.7;color:var(--p3-muted);font-size:.9rem}.p3-instructions li{margin:.8rem 0}
 .p3-office .food-modules .button-primary{background:var(--p3-accent);border-color:var(--p3-accent)}
 .p3-office .custom-workspace.p3-project-list{background:transparent;border:0;padding:0;box-shadow:none}
 .p3-project-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
 .p3-project-list .custom-project{margin:0;min-width:0;background:white;border-radius:11px}.p3-project-list .custom-project>.module-row{display:block}.p3-project-list .custom-project .module-row>.button{margin:.6rem .4rem .2rem 0}.p3-project-brief{font-size:.85rem;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .p3-project-list .custom-help{font-size:.85rem}.p3-project-list .custom-files{background:#f7f8fb}.p3-project-list .custom-list-title{margin-top:2rem}
 .p3-mobile-dock{display:none}
-@media(max-width:1200px){.p3-start{grid-template-columns:1fr}.p3-flow{display:none}.p3-production-board{grid-template-columns:repeat(2,minmax(0,1fr))}.p3-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.p3-two-columns{grid-template-columns:1fr}.p3-cost-layout{grid-template-columns:minmax(0,1fr)}.p3-board{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:1200px){.p3-start{grid-template-columns:1fr}.p3-flow{display:none}.p3-production-board{grid-template-columns:repeat(2,minmax(0,1fr))}.p3-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.p3-two-columns{grid-template-columns:1fr}.p3-board{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:820px){.admin-shell[data-business-segment=printing3d] .admin-page{padding-bottom:100px}.p3-mobile-dock{display:flex;position:fixed;bottom:0;left:0;right:0;z-index:80;justify-content:space-around;background:white;border-top:1px solid #dbe0ea;padding:.4rem .3rem max(.4rem,env(safe-area-inset-bottom));box-shadow:0 -3px 16px #26345909}.p3-mobile-dock a,.p3-mobile-dock button{display:grid;justify-items:center;gap:.3rem;align-content:center;min-width:56px;min-height:53px;text-decoration:none;border:0;background:transparent;color:#6b768d;font-size:.65rem;font-family:inherit}.p3-mobile-dock [aria-current=page]{color:#4e51ad;font-weight:750}}
 @media(max-width:600px){.p3-office{padding-bottom:1rem}.p3-page-heading{gap:.8rem}.p3-page-heading h1{font-size:1.7rem}.p3-page-heading p{font-size:.85rem}.p3-page-heading>.secondary-button{font-size:.8rem;min-height:44px}.p3-start{padding:1.1rem}.p3-start h2{font-size:1.3rem}.p3-start p{font-size:.85rem}.p3-start .p3-row>*{flex:1 1 100%}.p3-metrics{gap:.65rem}.p3-metric{padding:.9rem;gap:.45rem}.p3-metric>span{font-size:.75rem}.p3-metric>strong{font-size:1.4rem}.p3-metric>small{font-size:.7rem}.p3-quick-grid,.p3-board,.p3-production-board,.p3-project-grid{grid-template-columns:1fr}.p3-panel{padding:1rem}.p3-toolbar{gap:.6rem}.p3-toolbar>.p3-search{flex-basis:100%}.p3-toolbar>.primary-button,.p3-toolbar>.secondary-button{flex:1;font-size:.8rem}.p3-filters{gap:.5rem}.p3-form-grid{grid-template-columns:1fr}.p3-dialog{padding:1rem}.p3-dialog>header{top:-1rem}.p3-dialog input,.p3-dialog select,.p3-dialog textarea,.p3-office input,.p3-office select,.p3-office textarea{font-size:16px}.p3-finance-note{grid-template-columns:1fr;gap:1rem}.p3-ledger>article{flex-wrap:wrap}.p3-ledger>article>div:last-child{width:100%;display:flex;align-items:center;justify-content:space-between;padding-left:43px}.p3-section-nav{margin-right:-.4rem}.p3-office .print-workspace>.module-card{padding:.9rem}.p3-office .module-row{gap:.6rem}.p3-office .module-actions .button{min-height:46px}.p3-office .print-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
@@ -392,3 +392,135 @@
 .p3-calc-field-wrap.p3-cost-field-colored,.p3-basic-extras.p3-cost-field-colored{border-inline-start:4px solid;padding-inline-start:.65rem}
 .print-cost-breakdown>.p3-cost-detail-colored{border-inline-start:4px solid;padding-inline-start:.55rem}
 .p3-calc-kpis>article.p3-kpi-profit-border,.p3-office-costs .p3-calc-kpis>article.p3-kpi-profit-border{border-inline-start-width:5px;border-inline-start-style:solid}
+
+.p3-calc-dashboard { container: p3-calculator / inline-size; }
+.p3-calc-dashboard, .p3-office-costs .p3-calc-dashboard { background: #f4f6fa; }
+.p3-dashboard-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .65rem;
+}
+.p3-dashboard-summary > article {
+  display: grid;
+  align-content: start;
+  gap: .3rem;
+  padding: clamp(.65rem, 1.5vw, 1rem);
+  border: 1px solid #dbe2ee;
+  border-radius: 12px;
+  background: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.p3-dashboard-summary span,
+.p3-dashboard-batch h4,
+.p3-dashboard-scale h4,
+.p3-calc-dashboard .p3-price-decision__top h3 {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+}
+.p3-dashboard-summary span { color: #3d4b62; font-size: .82rem; font-weight: 650; }
+.p3-dashboard-summary svg, .p3-cost-component svg { flex: none; }
+.p3-dashboard-summary strong { color: #14233b; font-size: clamp(1.1rem, 2vw, 1.7rem); line-height: 1.15; }
+.p3-dashboard-summary small, .p3-production-quantity small, .p3-sale-price-field small {
+  color: #4b556b;
+  font-size: .76rem;
+}
+.p3-dashboard-summary .is-profit { background: #eefaf4; border-color: #bcdfcc; }
+.p3-dashboard-summary .is-profit strong { color: #12603b; }
+.p3-dashboard-summary .is-loss { background: #fff3f2; border-color: #e9b7b4; }
+.p3-dashboard-summary .is-loss strong { color: #9a2822; }
+.p3-dashboard-revenue strong { color: #4338a5; }
+
+.p3-dashboard-layout, .p3-dashboard-results, .p3-dashboard-actions {
+  display: grid;
+  min-width: 0;
+  gap: .85rem;
+  align-content: start;
+}
+.p3-dashboard-inputs { min-width: 0; }
+.p3-dashboard-actions { margin-top: .85rem; }
+.p3-calc-dashboard .p3-calc-inputs-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr)); }
+.p3-production-quantity {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr));
+  gap: .6rem;
+  margin-bottom: .75rem;
+}
+.p3-sale-price-field { flex: 1 1 220px; min-width: 0; }
+
+.p3-calc-dashboard .p3-cost-composition,
+.p3-dashboard-batch,
+.p3-dashboard-scale {
+  min-width: 0;
+  padding: .9rem;
+  border: 1px solid #dbe2ee;
+  border-radius: 12px;
+  background: #fff;
+}
+.p3-dashboard-results h4 { margin: 0; font-size: .96rem; color: #14233b; }
+.p3-dashboard-results p { font-size: .83rem; }
+.p3-dashboard-scale p { margin: .3rem 0 0; color: #495369; }
+.p3-composition-layout { display: grid; gap: .85rem; align-items: center; }
+.p3-composition-ring {
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: min(100%, 156px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background-color: #e6e9f2;
+}
+.p3-composition-ring > div {
+  display: grid;
+  place-content: center;
+  width: 74%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  padding: .55rem;
+  background: #fff;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.p3-composition-ring small { color: #475569; font-size: .72rem; }
+.p3-composition-ring strong { color: #14233b; font-size: .87rem; }
+.p3-cost-composition .p3-cost-composition-cards { grid-template-columns: minmax(0, 1fr); gap: .35rem; }
+.p3-cost-composition .p3-cost-component {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .4rem;
+  padding: .42rem .5rem;
+  background: #f8fafc;
+  border-radius: 6px;
+}
+.p3-cost-component svg { color: #475569; }
+.p3-cost-composition .p3-cost-component h5, .p3-cost-composition .p3-cost-component strong { font-size: .77rem; }
+.p3-dashboard-scale .p3-batch-table { min-width: 0; }
+.p3-dashboard-scale .p3-batch-table :is(th, td) {
+  padding: .45rem .25rem;
+  font-size: .76rem;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.p3-dashboard-scale tr[aria-current="true"] { background: #eef0ff; }
+.p3-dashboard-scale tbody small { display: block; color: #4338a5; }
+
+@container p3-calculator (min-width: 500px) {
+  .p3-dashboard-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .p3-composition-layout { grid-template-columns: minmax(0, 156px) minmax(0, 1fr); }
+}
+@container p3-calculator (min-width: 780px) {
+  .p3-dashboard-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .p3-composition-ring { animation: p3-composition-enter .24s ease-out both; }
+  .p3-dashboard-summary > article { transition: background-color .18s ease, border-color .18s ease; }
+  .p3-dashboard-summary strong { animation: p3-calc-value-change .22s ease-out; }
+}
+@keyframes p3-composition-enter {
+  from { opacity: 0; transform: scale(.94); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes p3-calc-value-change {
+  from { opacity: .65; transform: translateY(2px); }
+  to { opacity: 1; transform: translateY(0); }
+}

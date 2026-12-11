@@ -565,7 +565,7 @@ export default function PrintingOffice({
                 </a>
               </div>
 
-              <div className="p3-two-columns p3-cost-layout">
+              <div className="p3-cost-layout">
                 <div className="food-modules" data-tour="calc-panel">
                   <PrintCalculator
                     applyLabel="Conferir preço sugerido"
@@ -600,7 +600,7 @@ export default function PrintingOffice({
                       setAppliedCosts(costs);
                       setAppliedPriceCents(price);
                       setNotice(
-                        `Preço sugerido confirmado: ${currency.format(price / 100)}. Agora escolha ao lado se a peça entra em estoque, sob encomenda ou orçamento.`,
+                        `Preço sugerido confirmado: ${currency.format(price / 100)}. Agora escolha se a peça entra em estoque, sob encomenda ou orçamento.`,
                       );
                     }}
                   />
