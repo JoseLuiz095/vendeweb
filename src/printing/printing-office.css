@@ -524,3 +524,91 @@
   from { opacity: .65; transform: translateY(2px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* The office calculator uses figures to lead the eye through inputs and results. */
+.p3-calc-simple .p3-calc-header { margin-bottom: 0; }
+.p3-calc-simple .p3-dashboard-inputs { display: grid; align-content: start; gap: .55rem; }
+.p3-calc-simple .p3-dashboard-layout { align-items: start; }
+.p3-calc-simple .p3-price-decision { margin: 0; background: #fff; }
+.p3-calc-simple .p3-calc-mode-toggle { justify-self: start; }
+.p3-calc-simple .p3-calc-mode-toggle[aria-pressed="true"] { color: #4338a5; border-color: #a5a6da; }
+
+.p3-input-figure, .p3-result-figure {
+  display: grid;
+  place-items: center;
+  color: #45469c;
+  background: #ecedfc;
+  border-radius: 12px;
+}
+.p3-input-figure { width: 1.85rem; height: 1.85rem; flex: none; }
+.p3-input-caption { display: flex; align-items: center; gap: .45rem; }
+.p3-result-figure { width: 3.35rem; height: 3.35rem; flex: none; }
+
+.p3-calc-disclosure {
+  min-width: 0;
+  border: 1px solid #dbe2ee;
+  border-radius: 10px;
+  background: #fff;
+}
+.p3-calc-disclosure > summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .5rem;
+  min-height: 44px;
+  padding: .5rem .7rem;
+  color: #334155;
+  cursor: pointer;
+  font-size: .85rem;
+  font-weight: 650;
+  list-style: none;
+}
+.p3-calc-disclosure > summary::-webkit-details-marker { display: none; }
+.p3-calc-disclosure > summary > svg:first-child { color: #45469c; }
+.p3-calc-disclosure[open] > summary > svg:last-child { transform: rotate(180deg); }
+.p3-calc-disclosure > div { padding: .4rem .7rem .7rem; }
+.p3-calc-simple .p3-calc-field-wrap .p3-calc-disclosure > summary { font-size: .77rem; }
+.p3-calc-simple .p3-calc-field-wrap .p3-calc-disclosure > div { padding: .25rem; }
+.p3-calc-simple .p3-calc-group label { margin: .15rem 0; }
+.p3-calc-simple .p3-calc-field-wrap.p3-cost-field-colored { border-inline-start-width: 2px; padding-inline-start: .4rem; }
+
+@container p3-calculator (min-width: 295px) {
+  .p3-calc-simple .p3-calc-inputs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+}
+
+.p3-simple-result {
+  display: grid;
+  padding: .35rem 1rem;
+  border: 1px solid #dbe2ee;
+  border-radius: 14px;
+  background: #fff;
+}
+.p3-simple-result > div { display: flex; align-items: center; gap: .8rem; padding: .85rem 0; }
+.p3-simple-result > div + div { border-top: 1px solid #e6ebf3; }
+.p3-simple-result dl { margin: 0; min-width: 0; }
+.p3-simple-result dt { color: #475569; font-size: .83rem; }
+.p3-simple-result dd {
+  margin: 0;
+  color: #14233b;
+  font-size: clamp(1.2rem, 2.15vw, 1.75rem);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.p3-simple-result .is-profit :is(.p3-result-figure, dd) { color: #12603b; }
+.p3-simple-result .is-profit .p3-result-figure { background: #e8f6ec; }
+.p3-simple-result .is-loss :is(.p3-result-figure, dd) { color: #9a2822; }
+.p3-simple-result .is-loss .p3-result-figure { background: #fff0ee; }
+
+.p3-simple-result-empty {
+  display: grid;
+  justify-items: center;
+  gap: .65rem;
+  padding: 1.25rem;
+  color: #475569;
+  text-align: center;
+}
+.p3-simple-result-empty > span { width: 4rem; height: 4rem; }
+.p3-simple-result-empty > p { margin: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .p3-simple-result dd { animation: p3-calc-value-change .22s ease-out; }
+}

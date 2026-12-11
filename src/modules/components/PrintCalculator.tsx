@@ -1,8 +1,13 @@
 import '../../discovery/catalog-discovery.css';
 import { InfoHint } from '../../components/ui/InfoHint';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   CheckCircle2,
+  ChevronDown,
+  Disc3,
+  FileBox,
+  Tag,
+  Weight,
   Clock3,
   Coins,
   CreditCard,
@@ -112,6 +117,23 @@ const extraFields = new Set([
   'tax_bps',
 ]);
 
+const inputIcons: Partial<Record<keyof PrintCosts, typeof Weight>> = { grams: Weight, hours: Clock3, cents_per_gram: Disc3, margin_bps: TrendingUp };
+
+function CalculatorDisclosure({ enabled, label, icon, children }: {
+  enabled: boolean;
+  label: string;
+  icon: ReactNode;
+  children: ReactNode;
+}) {
+  if (!enabled) return children;
+  return (
+    <details className="p3-calc-disclosure">
+      <summary>{icon}<span>{label}</span><ChevronDown size={16} aria-hidden="true" /></summary>
+      <div>{children}</div>
+    </details>
+  );
+}
+
 export default function PrintCalculator({
   urgencyBps,
   onApply,
@@ -137,6 +159,7 @@ export default function PrintCalculator({
   initialFinalCents,
   onProjectFile,
   enableBatch,
+  simplifiedView = false,
 }: {
   batchQuantity?: number;
   initialBasis?: PrintCostBasis;
@@ -146,6 +169,7 @@ export default function PrintCalculator({
   initialFinalCents?: number;
   onProjectFile?: (file: File | undefined) => void;
   enableBatch?: boolean;
+  simplifiedView?: boolean;
   applyLabel?: string;
   initialUnknown?: string[];
   items?: InventoryItem[];
@@ -559,6 +583,82 @@ export default function PrintCalculator({
     return stop;
   });
 
+  const priceInputs = (
+      <div className="p3-price-decision">
+        <div className="p3-price-decision__top">
+          <div>
+            <h3><Coins size={16} aria-hidden="true" /> Preço de venda</h3>
+            {simplifiedView ? (
+              result.price && <p>Sugerido <strong>{moduleMoney(result.price.suggestedCents)}</strong></p>
+            ) : result.price ? (
+              <p>
+                Custo médio por peça: <strong>{moduleMoney(visualInsights?.profit.baseCents ?? result.price.baseCents)}</strong> · Sugerido pela margem:{' '}
+                <strong>{moduleMoney(result.price.suggestedCents)}</strong>
+              </p>
+            ) : (
+              <p>Informe peso, tempo e custo do filamento acima para liberar o diagnóstico de lucro.</p>
+            )}
+          </div>
+          {urgencyBps > 0 && (
+            <label className="module-check p3-urgent-toggle">
+              <input
+                type="checkbox"
+                checked={urgent}
+                onChange={(e) => {
+                  setUrgent(e.target.checked);
+                  setReviewed(false);
+                }}
+              />
+              <span>Urgência (+{urgencyBps / 100}%)</span>
+            </label>
+          )}
+        </div>
+
+        <div className="p3-final-price-row">
+          <div className="p3-sale-price-field">
+            <label>
+              <span>
+                <Coins size={14} aria-hidden="true" /> Preço final por unidade (R$)
+              </span>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder={result.price ? (result.price.suggestedCents / 100).toFixed(2) : '0.00'}
+                value={final}
+                aria-describedby={`${hintId}-price`}
+                onChange={(e) => {
+                  setFinal(e.target.value);
+                  setReviewed(false);
+                }}
+              />
+            </label>
+            <small id={`${hintId}-price`}>Deixe em branco para usar o preço sugerido.</small>
+          </div>
+          {final !== '' && result.price && (
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => {
+                setFinal('');
+                setReviewed(false);
+              }}
+            >
+              <RotateCcw size={15} aria-hidden="true" /> Usar sugerido ({moduleMoney(result.price.suggestedCents)})
+            </button>
+          )}
+        </div>
+
+        {!validUnits && <p role="alert" className="p3-error">Informe de 1 a 100.000 peças e de 1 até a quantidade de peças em ciclos.</p>}
+
+        {!validFinal && (
+          <p role="alert" className="p3-error">
+            Informe um preço final entre R$ 0 e R$ 1.000.000.
+          </p>
+        )}
+      </div>
+  );
+
   const calculatorInputs = (
     <>
       {!showBatch && (
@@ -595,23 +695,29 @@ export default function PrintCalculator({
         </div>
       )}
 
-      <div className="p3-calc-mode-bar">
-        <div role="group" aria-label="Modo da calculadora" className="print-calculator-modes p3-segmented-modes">
-          <button type="button" className="button" aria-pressed={!detailed} onClick={() => setDetailed(false)}>
-            Cálculo básico
-          </button>
-          <button type="button" className="button" aria-pressed={detailed} onClick={() => setDetailed(true)}>
-            <SlidersHorizontal size={15} aria-hidden="true" /> Detalhar custos
-          </button>
+      {simplifiedView ? (
+        <button type="button" className="secondary-button p3-calc-mode-toggle" aria-pressed={detailed} onClick={() => setDetailed(!detailed)}>
+          <SlidersHorizontal size={16} aria-hidden="true" /> Editar taxas e acabamento
+        </button>
+      ) : (
+        <div className="p3-calc-mode-bar">
+          <div role="group" aria-label="Modo da calculadora" className="print-calculator-modes p3-segmented-modes">
+            <button type="button" className="button" aria-pressed={!detailed} onClick={() => setDetailed(false)}>
+              Cálculo básico
+            </button>
+            <button type="button" className="button" aria-pressed={detailed} onClick={() => setDetailed(true)}>
+              <SlidersHorizontal size={15} aria-hidden="true" /> Detalhar custos
+            </button>
+          </div>
+          <small className="p3-calc-mode-caption">
+            {detailed
+              ? 'Todos os custos operacionais visíveis (energia, máquina, mão de obra, perdas e taxas).'
+              : 'Preencha peso, tempo, filamento, margem e confira o custo por hora da máquina abaixo.'}
+          </small>
         </div>
-        <small className="p3-calc-mode-caption">
-          {detailed
-            ? 'Todos os custos operacionais visíveis (energia, máquina, mão de obra, perdas e taxas).'
-            : 'Preencha peso, tempo, filamento, margem e confira o custo por hora da máquina abaixo.'}
-        </small>
-      </div>
+      )}
 
-      {(detailed ? groups : [{ title: 'Dados da peça e margem', keys: ['grams', 'cents_per_gram', 'hours', 'margin_bps'] }]).map(
+      {(detailed ? groups : [{ title: simplifiedView ? 'Dados da impressão' : 'Dados da peça e margem', keys: ['grams', 'cents_per_gram', 'hours', 'margin_bps'] }]).map(
         (group) => {
           const visible = fields.filter(
             (f) =>
@@ -629,7 +735,10 @@ export default function PrintCalculator({
                 <div className="p3-production-quantity">
                   <div>
                     <label>
-                      Quantidade de peças do lote
+                      <span className={simplifiedView ? 'p3-input-caption' : undefined}>
+                        {simplifiedView && <span className="p3-input-figure"><Box size={20} aria-hidden="true" /></span>}
+                        Quantidade de peças do lote
+                      </span>
                       <input type="number" min="1" max="100000" step="1" value={units || ''}
                         readOnly={batchQuantity !== undefined}
                         aria-describedby={batchQuantity === undefined ? undefined : `${hintId}-quantity`}
@@ -655,172 +764,156 @@ export default function PrintCalculator({
                 </div>
               )}
               <div className="module-grid p3-calc-inputs-grid">
-                {visible.map(({ key, label, factor = 1 }) => (
-                  <div
-                    className={`p3-calc-field-wrap${showBatch ? ' p3-cost-field-colored' : ''}`}
-                    key={key}
-                    style={showBatch ? { borderInlineStartColor: costFieldCategory[key] === 'profit' && (visualInsights?.profit.profitCents ?? 0) < 0
-                      ? PRINT_COST_COLORS.loss : PRINT_COST_COLORS[costFieldCategory[key]] } : undefined}
-                    data-cost-category={showBatch ? costFieldCategory[key] : undefined}
-                  >
-                    <label>
-                      {showBatch ? label.replace(' por unidade', '') : label}
-                      <input
-                        type="number"
-                        min="0"
-                        step={key === 'cents_per_gram' ? '0.001' : '0.01'}
-                        placeholder={
-                          key === 'grams'
-                            ? 'Ex.: 45'
-                            : key === 'hours'
-                              ? 'Ex.: 1.5'
-                              : key === 'cents_per_gram'
-                                ? 'Ex.: 0.11'
-                                : undefined
-                        }
-                        value={
-                          ['grams', 'hours', 'cents_per_gram'].includes(key) && !known.has(key)
-                            ? ''
-                            : (costs[key] ?? 0) / factor
-                        }
-                        onChange={(e) => {
-                          if (key === 'cents_per_gram') {
-                            setSelectedStockItemId('');
-                            setSelectedFilamentPresetId('');
-                          }
-                          change(key, Number(e.target.value) * factor);
-                          if (e.target.value === '') {
-                            setKnown((k) => {
-                              const n = new Set(k);
-                              n.delete(key);
-                              return n;
-                            });
-                          }
-                        }}
-                      />
-                    </label>
-
-                    {showBatch && printQuantityFields.includes(key as PrintQuantityField) && (
+                {visible.map(({ key, label, factor = 1 }) => {
+                  const Icon = inputIcons[key];
+                  return (
+                    <div
+                      className={`p3-calc-field-wrap${showBatch ? ' p3-cost-field-colored' : ''}`}
+                      key={key}
+                      style={showBatch ? { borderInlineStartColor: costFieldCategory[key] === 'profit' && (visualInsights?.profit.profitCents ?? 0) < 0
+                        ? PRINT_COST_COLORS.loss : PRINT_COST_COLORS[costFieldCategory[key]] } : undefined}
+                      data-cost-category={showBatch ? costFieldCategory[key] : undefined}
+                    >
                       <label>
-                        Base do valor
-                        <select aria-label={`Base de ${label}`} value={basis[key as PrintQuantityField] || 'piece'} onChange={e => {
-                          setBasis(b => ({ ...b, [key]: e.target.value as NonNullable<PrintCostBasis[PrintQuantityField]> }));
-                          if (key === 'grams' || key === 'hours') setImported(undefined);
-                          setReviewed(false);
-                          setFinal('');
-                        }}>
-                          <option value="piece">Por peça</option>
-                          <option value="batch">Lote inteiro</option>
-                          <option value="cycle">Por ciclo de impressão</option>
-                        </select>
+                        {simplifiedView && Icon ? (
+                          <span className="p3-input-caption">
+                            <span className="p3-input-figure"><Icon size={20} aria-hidden="true" /></span>
+                            {label}
+                          </span>
+                        ) : showBatch ? label.replace(' por unidade', '') : label}
+                        <input
+                          type="number"
+                          min="0"
+                          step={key === 'cents_per_gram' ? '0.001' : '0.01'}
+                          placeholder={
+                            key === 'grams'
+                              ? 'Ex.: 45'
+                              : key === 'hours'
+                                ? 'Ex.: 1.5'
+                                : key === 'cents_per_gram'
+                                  ? 'Ex.: 0.11'
+                                  : undefined
+                          }
+                          value={
+                            ['grams', 'hours', 'cents_per_gram'].includes(key) && !known.has(key)
+                              ? ''
+                              : (costs[key] ?? 0) / factor
+                          }
+                          onChange={(e) => {
+                            if (key === 'cents_per_gram') {
+                              setSelectedStockItemId('');
+                              setSelectedFilamentPresetId('');
+                            }
+                            change(key, Number(e.target.value) * factor);
+                            if (e.target.value === '') {
+                              setKnown((k) => {
+                                const n = new Set(k);
+                                n.delete(key);
+                                return n;
+                              });
+                            }
+                          }}
+                        />
                       </label>
-                    )}
 
-                    {key === 'hours' && (
-                      <div className="p3-duration-helper" aria-label="Conversor rápido de horas e minutos">
-                        <span>Ou em h + min:</span>
-                        <div className="p3-duration-inputs">
-                          <label>
-                            <input
-                              type="number"
-                              min="0"
-                              max="999"
-                              step="1"
-                              aria-label="Horas inteiras de impressão"
-                              placeholder="0"
-                              value={known.has('hours') ? durationParts.wholeHours : ''}
-                              onChange={(e) => {
-                                const h = e.target.value === '' ? 0 : Number(e.target.value);
-                                change('hours', combineHoursAndMinutes(h, durationParts.minutes), 'Informado em h + min');
-                              }}
-                            />
-                            <small>h</small>
-                          </label>
-                          <label>
-                            <input
-                              type="number"
-                              min="0"
-                              max="59"
-                              step="1"
-                              aria-label="Minutos adicionais de impressão"
-                              placeholder="0"
-                              value={known.has('hours') ? durationParts.minutes : ''}
-                              onChange={(e) => {
-                                const m = e.target.value === '' ? 0 : Number(e.target.value);
-                                change('hours', combineHoursAndMinutes(durationParts.wholeHours, m), 'Informado em h + min');
-                              }}
-                            />
-                            <small>min</small>
-                          </label>
+                      {showBatch && printQuantityFields.includes(key as PrintQuantityField) && (
+                        <label>
+                          {!simplifiedView && 'Base do valor'}
+                          <select aria-label={`Base de ${label}`} value={basis[key as PrintQuantityField] || 'piece'} onChange={e => {
+                            setBasis(b => ({ ...b, [key]: e.target.value as NonNullable<PrintCostBasis[PrintQuantityField]> }));
+                            if (key === 'grams' || key === 'hours') setImported(undefined);
+                            setReviewed(false);
+                            setFinal('');
+                          }}>
+                            <option value="piece">Por peça</option>
+                            <option value="batch">Lote inteiro</option>
+                            <option value="cycle">Por ciclo de impressão</option>
+                          </select>
+                        </label>
+                      )}
+
+                      {key === 'hours' && (
+                        <CalculatorDisclosure enabled={simplifiedView} label="Horas e minutos" icon={<Clock3 size={15} aria-hidden="true" />}>
+                          <div className="p3-duration-helper" aria-label="Conversor rápido de horas e minutos">
+                            {!simplifiedView && <span>Ou em h + min:</span>}
+                            <div className="p3-duration-inputs">
+                              <label>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  max="999"
+                                  step="1"
+                                  aria-label="Horas inteiras de impressão"
+                                  placeholder="0"
+                                  value={known.has('hours') ? durationParts.wholeHours : ''}
+                                  onChange={(e) => {
+                                    const h = e.target.value === '' ? 0 : Number(e.target.value);
+                                    change('hours', combineHoursAndMinutes(h, durationParts.minutes), 'Informado em h + min');
+                                  }}
+                                />
+                                <small>h</small>
+                              </label>
+                              <label>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  max="59"
+                                  step="1"
+                                  aria-label="Minutos adicionais de impressão"
+                                  placeholder="0"
+                                  value={known.has('hours') ? durationParts.minutes : ''}
+                                  onChange={(e) => {
+                                    const m = e.target.value === '' ? 0 : Number(e.target.value);
+                                    change('hours', combineHoursAndMinutes(durationParts.wholeHours, m), 'Informado em h + min');
+                                  }}
+                                />
+                                <small>min</small>
+                              </label>
+                            </div>
+                          </div>
+                        </CalculatorDisclosure>
+                      )}
+
+                      {!simplifiedView && key === 'cents_per_gram' && kiloPriceEquivalent && (
+                        <small className="p3-field-live-note">Equivale a {kiloPriceEquivalent} por kg</small>
+                      )}
+
+                      {!simplifiedView && key === 'grams' && known.has('grams') && known.has('cents_per_gram') && (
+                        <small className="p3-field-live-note">
+                          {showBatch ? 'Custo de material na base informada:' : 'Custo de material nesta peça:'} {moduleMoney(Math.round(costs.grams * costs.cents_per_gram))}
+                        </small>
+                      )}
+
+                      {(!simplifiedView || detailed) && key === 'margin_bps' && (
+                        <div className="p3-inline-margin-chips" role="group" aria-label="Sugestões rápidas de margem">
+                          {MARGIN_PRESETS.map((preset) => (
+                            <button
+                              key={preset.bps}
+                              type="button"
+                              className="p3-mini-chip"
+                              aria-pressed={costs.margin_bps === preset.bps}
+                              onClick={() => change('margin_bps', preset.bps, `Margem ${preset.bps / 100}%`)}
+                            >
+                              {preset.bps / 100}%
+                            </button>
+                          ))}
                         </div>
-                      </div>
-                    )}
-
-                    {key === 'cents_per_gram' && kiloPriceEquivalent && (
-                      <small className="p3-field-live-note">Equivale a {kiloPriceEquivalent} por kg</small>
-                    )}
-
-                    {key === 'grams' && known.has('grams') && known.has('cents_per_gram') && (
-                      <small className="p3-field-live-note">
-                        {showBatch ? 'Custo de material na base informada:' : 'Custo de material nesta peça:'} {moduleMoney(Math.round(costs.grams * costs.cents_per_gram))}
-                      </small>
-                    )}
-
-                    {key === 'margin_bps' && (
-                      <div className="p3-inline-margin-chips" role="group" aria-label="Sugestões rápidas de margem">
-                        {MARGIN_PRESETS.map((preset) => (
-                          <button
-                            key={preset.bps}
-                            type="button"
-                            className="p3-mini-chip"
-                            aria-pressed={costs.margin_bps === preset.bps}
-                            onClick={() => change('margin_bps', preset.bps, `Margem ${preset.bps / 100}%`)}
-                          >
-                            {preset.bps / 100}%
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                ))}
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </fieldset>
           ) : null;
         },
       )}
 
-      {activePartners.length > 0 && (
-        <fieldset className="print-cost-group p3-calc-group">
-          <legend>
-            <Printer size={16} aria-hidden="true" /> Impressora e sócio responsável
-          </legend>
-          <div className="p3-preset-chips" role="group" aria-label="Sócio e impressora">
-            {activePartners.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                className="p3-preset-chip"
-                aria-pressed={selectedPartnerId === p.id}
-                onClick={() => {
-                  setSelectedPartnerId(p.id);
-                  setReviewed(false);
-                  setFinal('');
-                  if (p.printer_watts > 0 || p.machine_cents_hour > 0) {
-                    setCosts((c) => ({
-                      ...c,
-                      ...(p.printer_watts > 0 ? { watts: p.printer_watts, energy_cents_kwh: combinedRate ? defaultPrintCosts.energy_cents_kwh : c.energy_cents_kwh } : {}),
-                      ...(p.machine_cents_hour > 0 ? { machine_cents_hour: p.machine_cents_hour } : {}),
-                    }));
-                  }
-                }}
-              >
-                {p.name} · {p.printer_label || 'Impressora'}
-              </button>
-            ))}
-          </div>
-        </fieldset>
+      {simplifiedView && missing.length > 0 && (
+        <p role="status" className="p3-calc-hint">Dados insuficientes: {missing.join(', ')}.</p>
       )}
+      {simplifiedView && priceInputs}
 
+      <CalculatorDisclosure enabled={simplifiedView} label="Importar arquivo 3D" icon={<FileBox size={22} aria-hidden="true" />}>
       {showStlEstimator && (
         <StlEstimatorPanel
           key={stlResetKey}
@@ -928,6 +1021,40 @@ export default function PrintCalculator({
           </div>
         </details>
       )}
+      </CalculatorDisclosure>
+
+      <CalculatorDisclosure enabled={simplifiedView} label="Máquina, filamento e configurações" icon={<Printer size={22} aria-hidden="true" />}>
+      {activePartners.length > 0 && (
+        <fieldset className="print-cost-group p3-calc-group">
+          <legend>
+            <Printer size={16} aria-hidden="true" /> Impressora e sócio responsável
+          </legend>
+          <div className="p3-preset-chips" role="group" aria-label="Sócio e impressora">
+            {activePartners.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className="p3-preset-chip"
+                aria-pressed={selectedPartnerId === p.id}
+                onClick={() => {
+                  setSelectedPartnerId(p.id);
+                  setReviewed(false);
+                  setFinal('');
+                  if (p.printer_watts > 0 || p.machine_cents_hour > 0) {
+                    setCosts((c) => ({
+                      ...c,
+                      ...(p.printer_watts > 0 ? { watts: p.printer_watts, energy_cents_kwh: combinedRate ? defaultPrintCosts.energy_cents_kwh : c.energy_cents_kwh } : {}),
+                      ...(p.machine_cents_hour > 0 ? { machine_cents_hour: p.machine_cents_hour } : {}),
+                    }));
+                  }
+                }}
+              >
+                {p.name} · {p.printer_label || 'Impressora'}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
 
       <details className="print-cost-group p3-calc-accordion">
         <summary>
@@ -1010,18 +1137,6 @@ export default function PrintCalculator({
           </p>
         </div>
       </details>
-
-      {inputError && (
-        <p role="alert" className="p3-error">
-          {inputError}
-        </p>
-      )}
-
-      {missing.length > 0 && (
-        <p role="status" className="print-alert p3-calc-missing-banner">
-          Dados insuficientes: {missing.join(', ')}. Abra um modelo .STL acima, importe um arquivo fatiado ou digite nos campos abaixo.
-        </p>
-      )}
 
       <div className="p3-quick-assist-box" aria-label="Atalhos rápidos de preenchimento">
         {stockFilaments.length > 0 && (
@@ -1232,88 +1347,33 @@ export default function PrintCalculator({
         </dl>
       </details>
 
+      </CalculatorDisclosure>
+
+      {inputError && (
+        <p role="alert" className="p3-error">
+          {inputError}
+        </p>
+      )}
+
+      {!simplifiedView && missing.length > 0 && (
+        <p role="status" className="print-alert p3-calc-missing-banner">
+          Dados insuficientes: {missing.join(', ')}. Abra um modelo .STL acima, importe um arquivo fatiado ou digite nos campos abaixo.
+        </p>
+      )}
+
       {result.error && (
         <p role="alert" className="p3-error">
           {result.error}
         </p>
       )}
 
-      <div className="p3-price-decision">
-        <div className="p3-price-decision__top">
-          <div>
-            <h3><Coins size={16} aria-hidden="true" /> Preço de venda</h3>
-            {result.price ? (
-              <p>
-                Custo médio por peça: <strong>{moduleMoney(visualInsights?.profit.baseCents ?? result.price.baseCents)}</strong> · Sugerido pela margem:{' '}
-                <strong>{moduleMoney(result.price.suggestedCents)}</strong>
-              </p>
-            ) : (
-              <p>Informe peso, tempo e custo do filamento acima para liberar o diagnóstico de lucro.</p>
-            )}
-          </div>
-          {urgencyBps > 0 && (
-            <label className="module-check p3-urgent-toggle">
-              <input
-                type="checkbox"
-                checked={urgent}
-                onChange={(e) => {
-                  setUrgent(e.target.checked);
-                  setReviewed(false);
-                }}
-              />
-              <span>Urgência (+{urgencyBps / 100}%)</span>
-            </label>
-          )}
-        </div>
+      {!simplifiedView && priceInputs}
 
-        <div className="p3-final-price-row">
-          <div className="p3-sale-price-field">
-            <label>
-              <span>
-                <Coins size={14} aria-hidden="true" /> Preço final por unidade (R$)
-              </span>
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                placeholder={result.price ? (result.price.suggestedCents / 100).toFixed(2) : '0.00'}
-                value={final}
-                aria-describedby={`${hintId}-price`}
-                onChange={(e) => {
-                  setFinal(e.target.value);
-                  setReviewed(false);
-                }}
-              />
-            </label>
-            <small id={`${hintId}-price`}>Deixe em branco para usar o preço sugerido.</small>
-          </div>
-          {final !== '' && result.price && (
-            <button
-              type="button"
-              className="secondary-button"
-              onClick={() => {
-                setFinal('');
-                setReviewed(false);
-              }}
-            >
-              <RotateCcw size={15} aria-hidden="true" /> Usar sugerido ({moduleMoney(result.price.suggestedCents)})
-            </button>
-          )}
-        </div>
-
-        {!validUnits && <p role="alert" className="p3-error">Informe de 1 a 100.000 peças e de 1 até a quantidade de peças em ciclos.</p>}
-
-        {!validFinal && (
-          <p role="alert" className="p3-error">
-            Informe um preço final entre R$ 0 e R$ 1.000.000.
-          </p>
-        )}
-      </div>
     </>
   );
 
   return (
-    <section className={`module-card p3-calc-surface${showBatch ? " p3-calc-dashboard" : ""}`}>
+    <section className={`module-card p3-calc-surface${showBatch ? ' p3-calc-dashboard' : ''}${simplifiedView ? ' p3-calc-simple' : ''}`}>
       <header className="p3-calc-header">
         <div>
           <div className="p3-calc-title-row">
@@ -1322,18 +1382,18 @@ export default function PrintCalculator({
               Informe a base de cada custo: peça, lote ou ciclo. Margem sobre o preço de venda. A urgência depende de aceite da loja.
             </InfoHint>
           </div>
-          <p>
+          {!simplifiedView && <p>
             Valide o modelo 3D em <code>.STL</code> (ou importe <code>.3mf</code> / digite medidas) e veja custo, margem
             e lucro por peça em tempo real.
-          </p>
+          </p>}
         </div>
-        <button
+        {!simplifiedView && <button
           type="button"
           className="secondary-button p3-calc-reset-btn"
           onClick={handleResetCalculator}
         >
           <RotateCcw size={15} aria-hidden="true" /> Limpar e começar do zero
-        </button>
+        </button>}
       </header>
 
       {resetNotice && (
@@ -1342,7 +1402,7 @@ export default function PrintCalculator({
         </p>
       )}
 
-      {showBatch && (
+      {showBatch && !simplifiedView && (
         <section className="p3-dashboard-summary" aria-label="Resumo visual do preço">
           <article>
             <span><Coins size={16} aria-hidden="true" /> Custo por peça</span>
@@ -1370,7 +1430,30 @@ export default function PrintCalculator({
       <div className="p3-dashboard-layout">
         <div className="p3-dashboard-inputs">{calculatorInputs}</div>
         <div className="p3-dashboard-results">
-          {showBatch && !visualInsights && (
+          {simplifiedView && estimate && (
+            <section className="p3-simple-result" aria-label="Resumo visual do preço">
+              <div>
+                <span className="p3-result-figure"><Coins size={30} aria-hidden="true" /></span>
+                <dl><dt>Custo por peça</dt><dd key={estimate.profit.baseCents}>{moduleMoney(estimate.profit.baseCents)}</dd></dl>
+              </div>
+              <div className={hasLoss ? 'is-loss' : 'is-profit'}>
+                <span className="p3-result-figure"><ProfitIcon size={30} aria-hidden="true" /></span>
+                <dl><dt>{hasLoss ? 'Prejuízo' : 'Lucro líquido'} por peça</dt><dd key={estimate.profit.profitCents}>{moduleMoney(estimate.profit.profitCents)}</dd></dl>
+              </div>
+              <div>
+                <span className="p3-result-figure"><Tag size={30} aria-hidden="true" /></span>
+                <dl><dt>Venda do lote</dt><dd key={estimate.selectedBatch.revenueTotalCents}>{moduleMoney(estimate.selectedBatch.revenueTotalCents)}</dd></dl>
+              </div>
+            </section>
+          )}
+          {simplifiedView && !estimate && (
+            <div className="p3-simple-result-empty">
+              <span className="p3-result-figure"><Printer size={36} aria-hidden="true" /></span>
+              <p>Preço da peça</p>
+            </div>
+          )}
+          {simplifiedView && hasLoss && <p className="print-loss-warning" role="status">Preço abaixo dos custos e taxas.</p>}
+          {showBatch && !simplifiedView && !visualInsights && (
             <section className="p3-cost-composition" aria-label="Composição do preço por peça">
               <header>
                 <h4>Composição do preço por peça</h4>
@@ -1379,7 +1462,7 @@ export default function PrintCalculator({
             </section>
           )}
           {result.price && validFinal && visualInsights && (
-            <>
+            <CalculatorDisclosure enabled={simplifiedView} label="Ver detalhes do cálculo" icon={<Layers3 size={22} aria-hidden="true" />}>
               {!showBatch && (
                 <div className="p3-calc-kpis" aria-label="Resumo visual do preço">
                 <article>
@@ -1448,6 +1531,9 @@ export default function PrintCalculator({
                   </div>
                   <p>Taxas do lote: {moduleMoney(visualInsights.selectedBatch.feesTotalCents)} · Margem do lote: {visualInsights.selectedBatch.revenueTotalCents > 0
                     ? (visualInsights.selectedBatch.profitTotalCents / visualInsights.selectedBatch.revenueTotalCents * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + '%' : '—'}</p>
+                  {simplifiedView && visualInsights.batch.profitPerHourCents !== null && (
+                    <p>Retorno por hora de impressão <strong>{moduleMoney(visualInsights.batch.profitPerHourCents)}/h</strong></p>
+                  )}
                   <small>O lote é calculado uma vez. Os valores por peça são médias do lote, exibidas em centavos; multiplicá-las pode gerar pequena diferença de arredondamento.</small>
                 </section>
               )}
@@ -1478,7 +1564,7 @@ export default function PrintCalculator({
 
               )}
 
-              {visualInsights.profit.profitCents < 0 && (
+              {!simplifiedView && visualInsights.profit.profitCents < 0 && (
                 <p className="print-loss-warning" role="status">
                   Este preço fica abaixo dos custos informados. Ajuste o valor final ou revise os custos antes de vender.
                 </p>
@@ -1604,7 +1690,7 @@ export default function PrintCalculator({
                   </p>
                 </div>
               </details>
-            </>
+            </CalculatorDisclosure>
           )}
 
         </div>
@@ -1645,7 +1731,7 @@ export default function PrintCalculator({
         <div className="p3-confirm-box">
           <label className="module-check">
             <input type="checkbox" checked={reviewed && reviewedUnits === units} onChange={(e) => { setReviewed(e.target.checked); setReviewedUnits(units); }} />
-            <span>Conferi peso, tempo, fontes e todos os custos desta estimativa.</span>
+            <span>{simplifiedView ? 'Conferi os dados e custos da peça' : 'Conferi peso, tempo, fontes e todos os custos desta estimativa.'}</span>
           </label>
           <div className="p3-confirm-actions">
             <button
@@ -1677,7 +1763,7 @@ export default function PrintCalculator({
               {applyLabel}
             </button>
             <button type="button" className="button p3-cancel-calc-btn" onClick={handleResetCalculator}>
-              <Trash2 size={16} aria-hidden="true" /> Cancelar / Limpar cálculo
+              <Trash2 size={16} aria-hidden="true" /> {simplifiedView ? 'Limpar' : 'Cancelar / Limpar cálculo'}
             </button>
           </div>
         </div>

@@ -543,27 +543,14 @@ export default function PrintingOffice({
 
           {section === 'costs' && office.snapshot && (
             <>
-              <div className="p3-cost-jump-bar" aria-label="Atalho para configurar venda da peça">
-                <div>
-                  <span>
-                    {appliedPriceCents !== null
-                      ? 'Preço confirmado:'
-                      : calcSnapshot?.valid && calcSnapshot.finalCents !== null
-                        ? 'Prévia do preço:'
-                        : 'Fluxo em 2 partes:'}
-                  </span>
-                  <strong>
-                    {appliedPriceCents !== null
-                      ? currency.format(appliedPriceCents / 100)
-                      : calcSnapshot?.valid && calcSnapshot.finalCents !== null
-                        ? currency.format(calcSnapshot.finalCents / 100)
-                        : '1. Calcule custos · 2. Defina estoque ou encomenda'}
-                  </strong>
+              {appliedPriceCents !== null && (
+                <div className="p3-cost-jump-bar">
+                  <strong>Preço confirmado {currency.format(appliedPriceCents / 100)}</strong>
+                  <a className="secondary-button" href="#p3-builder-panel">
+                    <ArrowDown size={15} aria-hidden="true" /> Configurar venda da peça
+                  </a>
                 </div>
-                <a className="secondary-button" href="#p3-builder-panel">
-                  <ArrowDown size={15} aria-hidden="true" /> Estoque, encomenda e especificações
-                </a>
-              </div>
+              )}
 
               <div className="p3-cost-layout">
                 <div className="food-modules" data-tour="calc-panel">
@@ -572,6 +559,7 @@ export default function PrintingOffice({
                     key={`${settings.id}:${initialMaterialId}:${calcSessionKey}`}
                     storeId={settings.id}
                     allowImport
+                    simplifiedView
                     items={office.snapshot.items}
                     initialMaterialId={initialMaterialId}
                     extended

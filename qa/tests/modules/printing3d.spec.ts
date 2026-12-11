@@ -216,6 +216,7 @@ test('calculadora 3D atualiza totais do lote sem alterar preço unitário', asyn
   const quantity=page.getByLabel(/Quantidade de peças do lote/);
   const batch=page.getByRole('region',{name:'Total do lote'});
   await quantity.fill('3');
+  await page.getByText('Ver detalhes do cálculo',{exact:true}).click();
   await expect(batch).toContainText(/R\$\s*60,00/);
   await expect(batch).toContainText('60 g');
   await expect(unitPrice).toHaveValue('20');
@@ -226,6 +227,7 @@ test('calculadora 3D atualiza totais do lote sem alterar preço unitário', asyn
   await expect(batch).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Conferir preço sugerido'})).toBeDisabled();
   await quantity.fill('1');
+  await page.getByText('Ver detalhes do cálculo',{exact:true}).click();
   await expect(batch).toContainText(/R\$\s*20,00/);
 });
 
@@ -241,6 +243,7 @@ test('custos por lote e ciclo recalculam a partir dos valores originais', async 
   await quantity.fill('6');
   const cycles=page.getByLabel('Quantidade de ciclos de impressão',{exact:true});
   await cycles.fill('2');
+  await page.getByText('Ver detalhes do cálculo',{exact:true}).click();
   const batch=page.getByRole('region',{name:'Total do lote'});
   await expect(batch).toContainText('100 g · 6h');
   const initial=await batch.innerText();
@@ -296,12 +299,13 @@ test('produto gerado pela calculadora conserva arquivo original e parâmetros ap
   await page.route('**/storage/v1/object/food-print-product-files/**',r=>r.fulfill({json:{Key:'project'}}));
   await page.route('**/rpc/food_print_product_file_v1',r=>{const b=r.request().postDataJSON();records.push(b);return r.fulfill({json:{id:b.p_id}});});
   await page.route('**/rpc/food_print_product_cost_v1',r=>{const b=r.request().postDataJSON();records.push(b);return r.fulfill({json:{id:b.p_id,price_cents:b.p_price}});});
+  await page.getByText('Importar arquivo 3D',{exact:true}).click();
   await page.getByText('1. Preencher pelo arquivo do projeto',{exact:true}).click();
   await page.getByLabel('Peças produzidas na mesa').fill('5');
   await page.getByLabel('Arquivo fatiado',{exact:true}).setInputFiles({name:'mesa-original.gcode',mimeType:'text/plain',buffer:Buffer.from('; model printing time: 3h\n; total filament weight [g] : 100')});
   await page.getByRole('button',{name:'Preencher previsão com esta mesa'}).click();
   await page.getByLabel('Custo do filamento por grama (R$)',{exact:true}).fill('0.12');
-  await page.getByLabel('Conferi peso, tempo, fontes e todos os custos desta estimativa.').check();
+  await page.getByLabel('Conferi os dados e custos da peça').check();
   await page.getByRole('button',{name:'Conferir preço sugerido'}).click();
   await page.getByLabel('Nome do produto na vitrine').fill('Projeto arquivado');
   await page.getByLabel('Publicar imediatamente na vitrine').uncheck();
@@ -312,12 +316,20 @@ test('produto gerado pela calculadora conserva arquivo original e parâmetros ap
   await expect(page.getByRole('link',{name:'Abrir arquivos e histórico do produto'})).toBeVisible();
 });
 
-test('calculadora 3D mostra composição circular no celular e no computador', async ({page}) => {
+test('calculadora 3D mostra resumo simples e abre os detalhes quando solicitados', async ({page}) => {
   await page.setViewportSize({width:390,height:844});
   await setup(page,'printing3d','costs');
   await page.getByLabel('Filamento (g)',{exact:true}).fill('15');
   await page.getByLabel('Tempo de máquina (h)',{exact:true}).fill('0.833');
   await page.getByLabel('Custo do filamento por grama (R$)',{exact:true}).fill('0.06');
+  const summary=page.getByRole('region',{name:'Resumo visual do preço'});
+  await expect(summary).toBeVisible();
+  await expect(summary.getByText('Venda do lote')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  await expect(page.getByRole('region',{name:'Composição do preço por peça'})).toBeHidden();
+  await expect(page.getByRole('region',{name:'Comparar tamanhos de lote'})).toBeHidden();
+  await expect(page.getByRole('group',{name:'Forma de calcular o custo da impressora'})).toBeHidden();
+  await page.getByText('Ver detalhes do cálculo',{exact:true}).click();
   const composition=page.getByRole('region',{name:'Composição do preço por peça'});
   await expect(composition.getByRole('heading',{name:'Máquina, energia e perdas',exact:true})).toBeVisible();
   await expect(composition.getByRole('heading',{name:'Trabalho, acabamento e embalagem',exact:true})).toBeVisible();

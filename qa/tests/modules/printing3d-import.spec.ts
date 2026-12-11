@@ -25,12 +25,13 @@ for(const width of [320,390,768,1366])test(`importação assistida com rascunho 
  expect(writes).toHaveLength(1);expect(writes[0].p_model.permission).toBe('unknown');expect(writes[0].p_model.source_url).toBe('https://makerworld.com/pt/models/12345-meu-modelo');expect(writes[0].p_model.price_reviewed).toBe(false);expect(writes[0].p_draft.price_cents).toBe(0);
 });
 test('calculadora rateia mesa, usa preço do rolo e invalida aceite quando dados mudam',async({page})=>{
- await setup(page);await page.setViewportSize({width:390,height:900});await page.goto('/admin/impressao-3d/custos');
+ await setup(page);await page.setViewportSize({width:390,height:900});await page.goto('/admin/impressao-3d/custos');await page.getByText('Importar arquivo 3D',{exact:true}).click();
  await page.getByText('1. Preencher pelo arquivo do projeto',{exact:true}).click();await page.getByLabel('Peças produzidas na mesa').fill('2');
  await page.getByLabel('Arquivo fatiado',{exact:true}).setInputFiles({name:'teste.gcode',mimeType:'text/plain',buffer:Buffer.from('; model printing time: 2h\n; total filament weight [g] : 40')});
  await page.getByRole('button',{name:'Preencher previsão com esta mesa'}).click();await expect(page.getByLabel('Filamento (g)',{exact:true})).toHaveValue('40');await expect(page.getByLabel('Tempo de máquina (h)',{exact:true})).toHaveValue('2');
- await page.getByText('2. Calcular o custo pelo rolo ou estoque',{exact:true}).click();await page.getByLabel('Preço pago no rolo (R$)').fill('90');await page.getByRole('button',{name:'Usar custo deste rolo'}).click();await expect(page.getByLabel('Custo do filamento por grama (R$)',{exact:true})).toHaveValue('0.09');
- const apply=page.getByRole('button',{name:'Conferir preço sugerido',exact:true});await expect(apply).toBeDisabled();await page.getByLabel('Conferi peso, tempo, fontes e todos os custos desta estimativa.').check();await expect(apply).toBeEnabled();
+ await page.getByText('Máquina, filamento e configurações',{exact:true}).click();await page.getByText('2. Calcular o custo pelo rolo ou estoque',{exact:true}).click();await page.getByLabel('Preço pago no rolo (R$)').fill('90');await page.getByRole('button',{name:'Usar custo deste rolo'}).click();await expect(page.getByLabel('Custo do filamento por grama (R$)',{exact:true})).toHaveValue('0.09');
+ const apply=page.getByRole('button',{name:'Conferir preço sugerido',exact:true});await expect(apply).toBeDisabled();await page.getByLabel('Conferi os dados e custos da peça').check();await expect(apply).toBeEnabled();
+ await page.getByText('Ver detalhes do cálculo',{exact:true}).click();
  const batch=page.getByRole('region',{name:'Total do lote'});
  const initial=await batch.innerText();
  await page.getByLabel('Peças produzidas na mesa').fill('4');
@@ -39,12 +40,12 @@ test('calculadora rateia mesa, usa preço do rolo e invalida aceite quando dados
  await expect(batch).toContainText('40 g · 2h');
  await expect(apply).toBeDisabled();
  await page.getByLabel('Peças produzidas na mesa').fill('2');
- await expect(batch).toHaveText(initial);
+ await expect(batch).toHaveText(initial,{useInnerText:true});
  await page.getByLabel('Preço final por unidade (R$)',{exact:true}).fill('1000000000000000');await expect(page.getByRole('alert')).toContainText('preço final entre');await expect(apply).toBeDisabled();await page.getByLabel('Preço final por unidade (R$)',{exact:true}).fill('');
  await page.getByText('1. Preencher pelo arquivo do projeto',{exact:true}).click();await page.getByText('2. Calcular o custo pelo rolo ou estoque',{exact:true}).click();await page.screenshot({path:'qa/test-results/preview-calculadora-390.png',fullPage:true});
 });
 test('arquivo sem tempo exige completar o dado; divergência de filamentos bloqueia aplicação',async({page})=>{
- await setup(page);await page.goto('/admin/impressao-3d/custos');await page.getByText('1. Preencher pelo arquivo do projeto',{exact:true}).click();
+ await setup(page);await page.goto('/admin/impressao-3d/custos');await page.getByText('Importar arquivo 3D',{exact:true}).click();await page.getByText('1. Preencher pelo arquivo do projeto',{exact:true}).click();
  await page.getByLabel('Arquivo fatiado',{exact:true}).setInputFiles({name:'sem-tempo.gcode',mimeType:'text/plain',buffer:Buffer.from('; total filament weight [g] : 40')});await page.getByRole('button',{name:'Preencher previsão com esta mesa'}).click();
  await expect(page.getByText(/Dados insuficientes: Tempo de impressão/)).toBeVisible();await expect(page.getByRole('button',{name:'Conferir preço sugerido',exact:true})).toBeDisabled();
  await page.getByLabel('Arquivo fatiado',{exact:true}).setInputFiles({name:'cores.gcode',mimeType:'text/plain',buffer:Buffer.from('; model printing time: 1h\n; total filament weight [g] : 40\n; filament used [g] = 10, 10')});
