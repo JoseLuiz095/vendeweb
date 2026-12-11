@@ -1,3 +1,4 @@
+import '../styles/admin-mobile-rapid.css';
 import { Activity, Building2, ExternalLink, HeartPulse, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Rocket, ShieldCheck, SlidersHorizontal, Sparkles, Store, UserPlus, WalletCards, type LucideIcon, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -65,7 +66,7 @@ export default function MasterLayout() {
   };
 
   return (
-    <div className={`admin-shell master-shell platform-business-shell ${sidebarCollapsed ? 'is-sidebar-collapsed' : ''}`}>
+    <div className={`admin-shell vw-rapid-admin master-shell platform-business-shell ${sidebarCollapsed ? 'is-sidebar-collapsed' : ''}`}>
       <a className="master-skip-link" href="#master-main">Ir para o conteúdo</a>
       <button ref={triggerRef} type="button" className="admin-mobile-menu" onClick={() => setOpen(true)} aria-label="Abrir menu" aria-expanded={open} aria-controls="master-sidebar"><Menu size={21} /></button>
       {open && <button type="button" className="admin-backdrop" onClick={() => setOpen(false)} aria-label="Fechar menu" tabIndex={-1} aria-hidden="true" />}

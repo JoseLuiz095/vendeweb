@@ -93,18 +93,6 @@ export default function Dashboard(){
     <div className="admin-page-title"><div><span className="eyebrow">VISÃO GERAL</span><h1>{segmentPresentation?segment.adminTitle:'Painel do estabelecimento'}</h1><p>{serviceFirst?`Acesse primeiro as rotinas de ${segment.id==='personal'?'alunos e atendimentos':segment.id==='nutrition'?'clientes e consultas':'campanhas e conteúdo'} e mantenha o catálogo comercial organizado.`:segmentPresentation?'Seu catálogo, pedidos e recebimentos em um só lugar. Organize a operação e acompanhe cada venda.':'Acompanhe a operação e deixe o cardápio pronto para receber pedidos.'}</p></div><a className="secondary-button" href={publicStorefrontPath(settings.slug)} target="_blank" rel="noreferrer"><Eye size={17}/>Abrir loja <ArrowUpRight size={16}/></a></div>
 
 
-    <AdminRoutineActions key={settings.id} business={business} access={access}/>
-    <SegmentDailyFocus
-      segmentId={segment.id}
-      access={access}
-      pendingOrders={metrics?.processingOrders}
-      lowStockCount={hasPhysicalStock ? lowStockProducts.length : undefined}
-      scheduledToday={metrics?.scheduledToday}
-      metricsUnavailable={Boolean(metricsError)}
-    />
-
-    {['food','confectionery'].includes(segment.id)&&!access.limited&&<FoodProductionPlanner key={settings.id} store={settings.id} orders={orders} timezone={timezone}/>}
-
     {showCommerce&&!access.limited&&<section className="admin-card dashboard-today-card" aria-labelledby="dashboard-today-title">
       <div className="dashboard-today-card__header"><div><span className="eyebrow">CAIXA E OPERAÇÃO</span><h2 id="dashboard-today-title">O que importa hoje</h2><InfoHint>Comece pelo faturamento, recebimentos e pendências antes de entrar no catálogo.</InfoHint></div><div className="dashboard-metrics-actions"><span className="dashboard-today-card__date"><CalendarDays size={15}/>{storeDateLabel(new Date(),timezone)} · horário da loja</span><button type="button" className="secondary-button compact-button" disabled={metricsLoading} onClick={()=>{setMetricRetry((value)=>value+1);void reloadAdmin();}}>Atualizar indicadores</button></div></div>
       {metricsError&&<div role="alert" className="dashboard-metrics-error"><strong>Indicadores de pedidos e recebimentos indisponíveis</strong><p>{metricsError}</p><button type="button" className="secondary-button" onClick={()=>setMetricRetry((value)=>value+1)}>Tentar novamente</button></div>}
@@ -119,11 +107,24 @@ export default function Dashboard(){
       </div>
     </section>}
 
+    <AdminRoutineActions key={settings.id} business={business} access={access}/>
+    <SegmentDailyFocus
+      segmentId={segment.id}
+      access={access}
+      pendingOrders={metrics?.processingOrders}
+      lowStockCount={hasPhysicalStock ? lowStockProducts.length : undefined}
+      scheduledToday={metrics?.scheduledToday}
+      metricsUnavailable={Boolean(metricsError)}
+      showMetrics={!showCommerce}
+    />
+
+    {['food','confectionery'].includes(segment.id)&&!access.limited&&<FoodProductionPlanner key={settings.id} store={settings.id} orders={orders} timezone={timezone}/>}
+
     {showCommerce?<details open={!launchReady} className="admin-card dashboard-readiness-details"><summary>Configuração da loja{!launchReady ? ' · há pendências' : ' · vitrine operacional'}</summary><section className={`store-readiness ${launchReady?'is-ready':''}`}><div className="store-readiness__heading"><div><span className="eyebrow">PRONTO PARA VENDER</span><h2>{launchReady?'Sua vitrine está operacional':'Finalize a configuração comercial'}</h2><p>{launchReady?'Os itens essenciais estão configurados. Faça um pedido de teste antes de divulgar o link.':'Conclua os pontos abaixo para evitar que um cliente chegue a uma vitrine incompleta.'}</p><Link to="/admin/primeiros-passos" className="text-link">Abrir roteiro de implantação →</Link></div><div className="store-readiness__score"><Rocket size={22}/><strong>{readinessPercent}%</strong><span>{readyCount}/{total} itens</span></div></div><div className="progress-track store-readiness__progress"><div style={{width:`${readinessPercent}%`}}/></div><div className="store-readiness-list">{readiness.map((item)=><Link to={item.to} key={item.key} className={item.ready?'is-done':''}>{item.ready?<CheckCircle2 size={19}/>:<Circle size={19}/>}<div><strong>{item.label}</strong><span>{item.ready?'Configurado':item.help}</span></div><ArrowUpRight size={16}/></Link>)}</div></section></details>:null}
 
     {showCommerce&&<details className="admin-card dashboard-indicators"><summary>Mais indicadores do catálogo e estoque</summary><div className="stat-grid">{cards.map(({label,value,icon:Icon})=><article className="stat-card" key={label}><div className="stat-icon"><Icon size={20}/></div><span>{label}</span><strong>{value}</strong></article>)}</div></details>}
 
-    <div className={`dashboard-grid ${showCommerce?'':'dashboard-grid--single'}`}>{showCommerce&&<section className="admin-card"><div className="admin-card__header"><div><span className="eyebrow">PLANO {planUsage.plan.name.toUpperCase()}</span><h2>Uso do catálogo</h2></div><span>{active}/{limit??'∞'} ativos</span></div>{limit!=null&&<div className="progress-track"><div style={{width:`${usage}%`}}/></div>}<p>{limit==null?'Seu plano não possui limite de produtos ativos.':planUsage.canActivateProduct?`Você ainda pode publicar ${Math.max(0,limit-active)} produto(s). Cadastros ocultos não entram no limite.`:'O limite de produtos ativos deste plano foi atingido. Você pode continuar cadastrando itens ocultos ou desativar um produto para publicar outro.'}</p><div className="dashboard-plan-links"><Link to="/admin/produtos" className="text-link">Gerenciar produtos →</Link>{!access.limited&&<Link to="/admin/plano" className="text-link">Ver plano e vantagens →</Link>}</div></section>}<section className="admin-card"><div className="admin-card__header"><div><span className="eyebrow">IDENTIDADE</span><h2>Sua loja</h2></div><ImageWithFallback className="dashboard-store-logo" src={logoUrl} fallbackSrc={segmentPresentation?'/assets/placeholder-catalog.svg':undefined} alt="Logo da loja"/></div><div className="store-data-list"><div><span>Nome</span><strong>{settings.name}</strong></div><div><span>WhatsApp</span><strong>{settings.whatsapp||'Não informado'}</strong></div><div><span>Localização</span><strong>{settings.city} · {settings.state}</strong></div></div><Link to="/admin/configuracoes" className="text-link">Editar configurações →</Link></section></div>
+    <details className="admin-card vw-dashboard-secondary"><summary>Plano e informações da loja</summary><div className={`dashboard-grid ${showCommerce?'':'dashboard-grid--single'}`}>{showCommerce&&<section className="admin-card"><div className="admin-card__header"><div><span className="eyebrow">PLANO {planUsage.plan.name.toUpperCase()}</span><h2>Uso do catálogo</h2></div><span>{active}/{limit??'∞'} ativos</span></div>{limit!=null&&<div className="progress-track"><div style={{width:`${usage}%`}}/></div>}<p>{limit==null?'Seu plano não possui limite de produtos ativos.':planUsage.canActivateProduct?`Você ainda pode publicar ${Math.max(0,limit-active)} produto(s). Cadastros ocultos não entram no limite.`:'O limite de produtos ativos deste plano foi atingido. Você pode continuar cadastrando itens ocultos ou desativar um produto para publicar outro.'}</p><div className="dashboard-plan-links"><Link to="/admin/produtos" className="text-link">Gerenciar produtos →</Link>{!access.limited&&<Link to="/admin/plano" className="text-link">Ver plano e vantagens →</Link>}</div></section>}<section className="admin-card"><div className="admin-card__header"><div><span className="eyebrow">IDENTIDADE</span><h2>Sua loja</h2></div><ImageWithFallback className="dashboard-store-logo" src={logoUrl} fallbackSrc={segmentPresentation?'/assets/placeholder-catalog.svg':undefined} alt="Logo da loja"/></div><div className="store-data-list"><div><span>Nome</span><strong>{settings.name}</strong></div><div><span>WhatsApp</span><strong>{settings.whatsapp||'Não informado'}</strong></div><div><span>Localização</span><strong>{settings.city} · {settings.state}</strong></div></div><Link to="/admin/configuracoes" className="text-link">Editar configurações →</Link></section></div></details>
 
 
   </>;

@@ -1,3 +1,4 @@
+import {operationIcon} from './operationIcons';
 import { ArrowUpRight, CheckSquare, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { getBusinessSegment, type BusinessSegment } from '../../segments/businessSegments';
@@ -11,10 +12,12 @@ export function SegmentDailyFocus({
   lowStockCount,
   scheduledToday,
   metricsUnavailable = false,
+  showMetrics = true,
 }: {
   segmentId: BusinessSegment;
   access: AdminShortcutAccess;
   metricsUnavailable?: boolean;
+  showMetrics?: boolean;
   pendingOrders?: number;
   lowStockCount?: number;
   scheduledToday?: number;
@@ -34,7 +37,7 @@ export function SegmentDailyFocus({
         <Sparkles size={20} aria-hidden="true" />
       </div>
 
-      {!access.limited && <div className="ops-pill-row" aria-label="Resumo de hoje">
+      {showMetrics && !access.limited && <div className="ops-pill-row" aria-label="Resumo de hoje">
         {pendingOrders == null || scheduledToday == null ? <span className="ops-pill is-neutral">{metricsUnavailable ? 'Indicadores indisponíveis · confira Pedidos' : 'Consultando indicadores de pedidos…'}</span> : <>
           <span className={`ops-pill ${pendingOrders > 0 ? 'is-info' : 'is-neutral'}`}>{pendingOrders} pedido(s) em andamento</span>
           <span className={`ops-pill ${scheduledToday > 0 ? 'is-info' : 'is-neutral'}`}>{scheduledToday} pedido(s) agendado(s) hoje</span>
@@ -45,15 +48,16 @@ export function SegmentDailyFocus({
       </div>}
 
       {actions.length > 0 && <div className="ops-quick-grid">
-        {actions.map((action) => (
+        {actions.map((action) => {const Icon=operationIcon(action.to);return (
           <Link key={action.to + action.label} to={action.to} className="ops-quick-card">
+            <Icon className="vw-quick-icon" aria-hidden="true"/>
             <span>
               <strong>{action.label}</strong>
               <small>{action.hint}</small>
             </span>
             <ArrowUpRight size={16} aria-hidden="true" />
           </Link>
-        ))}
+        )})}
       </div>}
 
       {!access.limited && <details className="operational-details ops-disclosure" style={{ marginTop: '12px' }}>

@@ -381,7 +381,7 @@ export default function Finance(){
 
   return <>
     <div className="admin-page-title finance-heading finance-heading-v4">
-      <div><span className="eyebrow">GESTÃO DO NEGÓCIO</span><h1>Financeiro</h1><InfoHint label="Sobre Financeiro">Registre uma compra uma vez: a despesa e a entrada de insumos ficam vinculadas.</InfoHint></div>
+      <div><span className="eyebrow">GESTÃO DO NEGÓCIO</span><h1 className="vw-inline-icon"><WalletCards size={24} aria-hidden="true"/>Financeiro</h1><InfoHint label="Sobre Financeiro">Registre uma compra uma vez: a despesa e a entrada de insumos ficam vinculadas.</InfoHint></div>
     </div>
 
     <section className="finance-summary-band finance-summary-band-v4">

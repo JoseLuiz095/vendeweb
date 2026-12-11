@@ -1,3 +1,4 @@
+import '../styles/admin-mobile-rapid.css';
 import {NavFolder} from '../components/admin/NavFolder';
 import { MessageCircle } from 'lucide-react';
 import { customerSupportEnabled } from '../services/customerSupportApi';
@@ -271,7 +272,7 @@ export default function AdminLayout() {
     || /vital[ií]cio|cortesia|isenta|sem cobrança/i.test(planIdentity);
 
   return (
-    <div data-fitness-office={fitnessOffice||undefined} data-printing-office={isPrintingOffice||undefined} data-business-segment={segment.id} data-visual-preset={settings.visualTheme.preset} style={segmentStyle} className={`admin-shell food-admin-parity-v054 ${segmentPresentation ? 'admin-business-theme' : ''} ${sidebarCollapsed ? "is-sidebar-collapsed" : ""}`}>
+    <div data-fitness-office={fitnessOffice||undefined} data-printing-office={isPrintingOffice||undefined} data-business-segment={segment.id} data-visual-preset={settings.visualTheme.preset} style={segmentStyle} className={`admin-shell vw-rapid-admin food-admin-parity-v054 ${segmentPresentation ? 'admin-business-theme' : ''} ${sidebarCollapsed ? "is-sidebar-collapsed" : ""}`}>
       <a className="admin-operation-skip" href="#admin-main">Ir para o conteúdo</a>
       <button ref={triggerRef} type="button" className="admin-mobile-menu" onClick={() => setOpen(true)} aria-label="Abrir menu" aria-expanded={open} aria-controls="admin-sidebar"><Menu size={21} /></button>
       {open && <button type="button" className="admin-backdrop" onClick={() => setOpen(false)} aria-label="Fechar menu" tabIndex={-1} aria-hidden="true" />}
@@ -356,7 +357,7 @@ export default function AdminLayout() {
             )}
             <div className="admin-topbar__store-actions">
               <AdminStoreShare />
-              <a className="admin-topbar__store-link" href={storefrontHref} target="_blank" rel="noreferrer"><ExternalLink size={15} />Abrir vitrine</a>
+              <a className="admin-topbar__store-link" href={storefrontHref} target="_blank" rel="noreferrer"><ExternalLink size={15} aria-hidden="true" /><span className="vw-header-action-label">Abrir vitrine</span></a>
             </div>
             <UserProfileMenu
               initials={(user?.email || 'AD').slice(0, 2).toUpperCase()}

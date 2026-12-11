@@ -1,13 +1,14 @@
 import {useState} from 'react';
 import {Link} from 'react-router-dom';
-import {Search,Pin,PinOff,CalendarDays,ShoppingBag,Settings2,Wallet,Package,Users,ClipboardList} from 'lucide-react';
+import {Search,Pin,PinOff} from 'lucide-react';
 import {actionCategory,workspaceActions,workspacePreferenceKey,readWorkspacePins,type WorkspaceAction,type WorkspaceCategory} from './workspaceModel';
 import './workbench.css';
+import {operationIcon} from '../components/admin/operationIcons';
 import WorkspaceTour from './WorkspaceTour';
 const titles:Record<string,string>={retail:'Sua loja, em movimento',florist:'Do pedido ao arranjo pronto',rentals:'Organize as próximas locações',services:'Seus atendimentos em ordem',personal:'Sua rotina com os alunos',fitness:'Ferramentas da sua academia',nutrition:'Sua rotina de atendimentos',creator:'Seu trabalho, bem organizado'};
 const categories=[['all','Todas'],['work','Atendimentos e projetos'],['sales','Vendas e catálogo'],['management','Gestão da loja']] as const;
 function ActionIcon({to}:{to:string}){
- const Icon=to.includes('financeiro')?Wallet:to.includes('estoque')?Package:to.includes('clients')?Users:to.includes('appointments')||to.includes('/fitness')?CalendarDays:actionCategory({to,label:'',detail:''})==='work'?ClipboardList:actionCategory({to,label:'',detail:''})==='sales'?ShoppingBag:Settings2;
+ const Icon=operationIcon(to);
  return <Icon size={22} aria-hidden="true"/>;
 }
 export default function RoutineWorkspace({actions,storeId,storeName,segment}:{actions:WorkspaceAction[];storeId:string;storeName:string;segment:string}){
