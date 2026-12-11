@@ -81,5 +81,5 @@ export function ProductCard({product,category,pointAvailable,eventMode=false}:Pr
     : checkingPointStock ? <span role="status" className="product-card-checking">Consultando disponibilidade…</span>
     : <Link className="product-card-add" to={productUrl}>{eventProduct?'Montar orçamento':scheduled?'Encomendar':'Escolher opções'}</Link>}
     {!scheduled && !outOfStock && !checkingPointStock && (simple ? <button type="button" className="product-card-buy" onClick={buyNow} disabled={!quantity&&limit<1} aria-label={`Compra relâmpago: ${product.name}`}><Zap size={14} aria-hidden="true"/>Comprar agora</button> : <Link className="product-card-buy" to={`${productPath}?${quickParams.toString()}`} aria-label={`Compra relâmpago: ${product.name}`}><Zap size={14} aria-hidden="true"/>Comprar agora</Link>)}
-  </div>}</div>;
+  </div>}{blocked && !unavailable && outOfStock && hasPointContext && <div className="product-card-actions"><Link className="product-card-add" to={productUrl}>Ver disponibilidade</Link></div>}</div>;
 }
