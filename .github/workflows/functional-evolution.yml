@@ -21,6 +21,7 @@ jobs:
       - run: node scripts/food-party-capacity-test.mjs
       - run: node scripts/fitness-db-test.mjs
       - run: node scripts/printing3d-workflow-db-test.mjs
+      - run: node scripts/printing-capacity-by-printer-test.mjs
       - run: node scripts/printing3d-external-db-test.mjs
       - run: node --test scripts/offer-marketing-test.mjs
       - run: node scripts/marketing-campaign-visits-db-test.mjs
