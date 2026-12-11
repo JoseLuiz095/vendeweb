@@ -1,3 +1,4 @@
+import {ChefHat,ShoppingBag,Package,AlertTriangle} from 'lucide-react';
 import {useState,useEffect} from 'react';
 import {Link} from 'react-router-dom';
 import type {Order,InventoryItem,ProductRecipe,ProductRecipeItem} from '../types';
@@ -40,9 +41,9 @@ export default function FoodProductionPlanner({store,orders,timezone}:{store:str
  const orderKey = queue.confirmedOrderIds.join(',');
  const forecast=snapshot?.store===store?ingredientForecast(queue.rows,snapshot.recipes,snapshot.lines,snapshot.items,wholeBatches):null;
  return <section className="admin-card pilot-section" aria-label="Planejamento de produção">
-  <h2>O que preparar e entregar</h2><p>Pedidos em aberto até a data escolhida, incluindo atrasados. Confira as quantidades antes de produzir: pedidos confirmados podem já ter consumido estoque.</p>
+  <h2 className="vw-inline-icon"><ChefHat size={22} aria-hidden="true"/>O que preparar e entregar</h2><p>Pedidos em aberto até a data escolhida, incluindo atrasados. Confira as quantidades antes de produzir: pedidos confirmados podem já ter consumido estoque.</p>
   <div className="pilot-controls"><label>Planejar até<select value={horizon} onChange={e=>setHorizon(Number(e.target.value))}><option value={0}>Hoje</option><option value={1}>Amanhã</option><option value={6}>Próximos 7 dias</option></select></label><Link className="secondary-button" to="/admin/pedidos?queue=fulfillment">Abrir pedidos</Link></div>
-  <div className="pilot-kpis"><div className="pilot-kpi"><small>Pedidos abertos</small><strong>{queue.orderCount}</strong></div><div className="pilot-kpi"><small>Unidades confirmadas em preparo / a preparar</small><strong>{fmt(queue.rows.reduce((n,r)=>n+r.quantity,0))}</strong></div><div className="pilot-kpi"><small>Unidades aguardando reposição</small><strong>{fmt(queue.rows.reduce((n,r)=>n+r.restock,0))}</strong></div></div>
+  <div className="pilot-kpis"><div className="pilot-kpi"><small className="vw-inline-icon"><ShoppingBag size={16} aria-hidden="true"/>Pedidos abertos</small><strong>{queue.orderCount}</strong></div><div className="pilot-kpi"><small className="vw-inline-icon"><Package size={16} aria-hidden="true"/>Unidades confirmadas em preparo / a preparar</small><strong>{fmt(queue.rows.reduce((n,r)=>n+r.quantity,0))}</strong></div><div className="pilot-kpi"><small className="vw-inline-icon"><AlertTriangle size={16} aria-hidden="true"/>Unidades aguardando reposição</small><strong>{fmt(queue.rows.reduce((n,r)=>n+r.restock,0))}</strong></div></div>
   {queue.missing>0&&<p className="pilot-alert">{queue.missing} registro(s) sem itens completos. Consulte os pedidos.</p>}
   <div className="pilot-list">{queue.rows.map((r,i)=><article key={i}><div><strong>{r.name}</strong>{r.details&&<p>{r.details}</p>}<p>{fmt(r.quantity)} confirmadas · {fmt(r.pending)} aguardando confirmação</p>{r.restock>0&&<p className="pilot-alert">Reposição pendente: {fmt(r.restock)}</p>}</div></article>)}</div>
   {!queue.rows.length&&<p>Nenhum item em preparo nos pedidos carregados.</p>}
