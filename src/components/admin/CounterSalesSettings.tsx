@@ -26,7 +26,7 @@ export default function CounterSalesSettings({ storeId, demo }: { storeId: strin
     <p><strong>Como funciona:</strong> separe os produtos, conte as sobras e confira o dinheiro e o extrato Pix. O sistema mostra se os valores batem.</p>
     {demo ? <p>Entre na sua loja para ativar e registrar vendas presenciais.</p> : loading ? <p role="status">Consultando preferência…</p> : error ? <div role="alert"><p>Não foi possível consultar a venda presencial. {error}</p><button type="button" className="secondary-button" onClick={() => void reload()}>Tentar novamente</button></div> : <>
       <label className="switch-row"><span><strong>Ativar venda presencial sem pedido</strong><small>Salvo ao alterar. Não exige pedido ou cadastro do cliente. A conferência dos recebimentos é feita por você.</small></span><input type="checkbox" checked={savingTarget ?? enabled} disabled={busy || !storeId} onChange={e => void change(e.target.checked)} /></label>
-      {enabled && <Link className="primary-button" to="/admin/vendas-presenciais">Abrir vendas presenciais</Link>}
+      {enabled && <Link className="primary-button" to="/admin/vendas-presenciais?modo=periodos">Abrir vendas presenciais</Link>}
     </>}
     {feedback && <p role="status">{feedback}</p>}
   </section>;
