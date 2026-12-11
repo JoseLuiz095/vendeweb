@@ -83,3 +83,36 @@ test('consulta falha sem afirmar disponibilidade e invalida resultado após edit
   await page.getByRole('button', { name: 'Consultar no servidor' }).click(); await expect(page.getByRole('alert')).toContainText('Acesso negado');
   await expect(page.getByRole('region', { name: 'Disponibilidade consultada' })).toHaveCount(0);
 });
+
+test('mostra unidades livres e ignora resposta administrativa de período anterior', async ({ page }) => {
+  const state=await rentals(page);
+  let calls=0;
+  let releaseFirst!:()=>void;
+  let signalFirst!:()=>void;
+  const firstStarted=new Promise<void>(resolve=>{signalFirst=resolve;});
+  const firstGate=new Promise<void>(resolve=>{releaseFirst=resolve;});
+  await page.route('**/rpc/food_rental_availability_v1',async route=>{
+    const n=++calls;
+    if(n===1){signalFirst();await firstGate;}
+    await route.fulfill({json:{checked_at:new Date().toISOString(),assets:[{
+      ...state.asset,units:2,free_units:n===1?0:1,in_use:false,status:n===1?'reserved':'available',reservation_ids:[]
+    }]}});
+  });
+  try{
+    await page.goto('/admin/modulos?tab=rentals');
+    await page.getByLabel('Início do período').fill('2026-12-20T10:00');
+    await page.getByLabel('Término do período').fill('2026-12-20T14:00');
+    await page.getByRole('button',{name:'Consultar no servidor'}).click();
+    await firstStarted;
+    await page.getByLabel('Término do período').fill('2026-12-20T18:00');
+    await page.getByRole('button',{name:'Consultar no servidor'}).click();
+    const result=page.getByRole('region',{name:'Disponibilidade consultada'});
+    await expect(result).toContainText('1 de 2 unidades livres');
+    const lateResponse=page.waitForResponse(r=>r.url().endsWith('/rpc/food_rental_availability_v1'));
+    releaseFirst();
+    await lateResponse;
+    await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+    await expect(result).toContainText('1 de 2 unidades livres');
+    await expect(result).not.toContainText('0 de 2 unidades livres');
+  }finally{releaseFirst();}
+});
