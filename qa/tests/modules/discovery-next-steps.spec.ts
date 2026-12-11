@@ -44,21 +44,23 @@ test('lojista encontra os próximos passos da venda sem buscar ferramenta',async
  await expect(next).toContainText('não de todo o histórico');
  await next.screenshot({path:testInfo.outputPath('discovery-sales-next.png')});
 });
-test('calculadora começa básica e mantém custo detalhado ao alternar',async({page},testInfo)=>{
+test('calculadora começa básica e mantém custo detalhado ao alternar',async({page})=>{
  await mockBackend(page,{auth:true,enabled:true});
  await page.route('**/rpc/food_business_status',r=>r.fulfill({json:{profile:{store_id:STORE,primary_segment:'printing3d'},legacy:false,modules:[{code:'custom',effective:true}]}}));
  await page.goto('/admin/impressao-3d/custos');
  await expect(page.getByRole('heading',{name:'Calculadora de impressão 3D',exact:true})).toBeVisible();
  await expect(page.getByLabel('Filamento (g)',{exact:true})).toBeVisible();
- await expect(page.getByLabel('Potência (W)',{exact:true})).toHaveCount(0);
- await page.getByRole('heading',{name:'Calculadora de impressão 3D',exact:true}).locator('..').screenshot({path:testInfo.outputPath('discovery-basic-calculator.png')});
- await page.getByRole('button',{name:'Detalhar custos',exact:true}).click();
- await page.getByLabel('Potência (W)',{exact:true}).fill('350');
- await page.getByRole('button',{name:'Cálculo básico',exact:true}).click();
- await expect(page.getByLabel('Potência (W)',{exact:true})).toHaveCount(0);
- await expect(page.getByRole('note')).toContainText('demais padrões de custo');
- await page.getByRole('button',{name:'Detalhar custos',exact:true}).click();
- await expect(page.getByLabel('Potência (W)',{exact:true})).toHaveValue('350');
+ const labor=page.getByLabel('Mão de obra (R$)',{exact:true});
+ const toggle=page.getByRole('button',{name:'Editar taxas e acabamento',exact:true});
+ await expect(labor).toBeHidden();
+ await toggle.click();
+ await labor.fill('3.50');
+ await toggle.click();
+ await expect(labor).toBeHidden();
+ await toggle.click();
+ await expect(labor).toHaveValue('3.5');
+ await page.getByText('Máquina, filamento e configurações',{exact:true}).click();
+ await expect(page.getByLabel('Potência média (W)',{exact:true})).toBeVisible();
 });
 
 test('ordenação mostra o menor preço antes dos destaques',async({page},testInfo)=>{
