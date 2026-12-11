@@ -192,16 +192,16 @@ test('fila encontra trabalhos e filtra pendências sem alterar estoque',async({p
   const {writes,jobs}=await setup(page);
   jobs.push({id:'outro-trabalho',description:'Suporte personalizado',quantity:4,plan:{hours:2,time_basis:'batch',materials:[]},status:'waiting',revision:0,agreed_total_cents:null,quote_snapshot:null,order_id:null});
   await page.getByRole('button',{name:'Atualizar',exact:true}).click();
-  await expect(page.getByText('Suporte personalizado')).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Suporte personalizado',exact:true})).toBeVisible();
   await page.getByLabel('Buscar trabalho').fill('suporte');
-  await expect(page.getByText('Suporte personalizado')).toBeVisible();
-  await expect(page.getByText('Chaveiros em PLA')).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'Suporte personalizado',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Chaveiros em PLA',exact:true})).toHaveCount(0);
   await page.getByLabel('Buscar trabalho').fill('inexistente');
   await expect(page.getByText('Nenhum trabalho encontrado com esses filtros.')).toBeVisible();
   await page.getByLabel('Buscar trabalho').clear();
   await page.getByLabel('Mostrar trabalhos').selectOption('pending');
-  await expect(page.getByText('Suporte personalizado')).toBeVisible();
-  await expect(page.getByText('Chaveiros em PLA')).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'Suporte personalizado',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Chaveiros em PLA',exact:true})).toHaveCount(0);
   expect(writes).toHaveLength(0);
 });
 
