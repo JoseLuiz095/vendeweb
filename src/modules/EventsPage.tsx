@@ -12,6 +12,7 @@ import { moduleMoney } from './calculator';
 import { offerKindLabels } from './types';
 import type { CustomerOrder, PublicCatalog, PublicRentalAvailability } from './types';
 import './modules.css';
+import {mergeRentalDays,rentalRequirements,type RentalRequirement} from './rentalAvailability';
 
 const makeToken = () => Array.from(crypto.getRandomValues(new Uint8Array(32))).map(x => x.toString(16).padStart(2,'0')).join('');
 const localIsoDay = (offset = 0) => {
@@ -119,7 +120,7 @@ export default function EventsPage({ storeIdProp }: { storeIdProp?: string } = {
       bookingRef.current?.querySelector<HTMLInputElement>('input')?.focus();
     }, 60);
   };
-  const loadDaysForOffers = async (offerIds: string[], label: string, nextChoice: string) => {
+  const loadDaysForOffers = async (requirements: RentalRequirement[], label: string, nextChoice: string) => {
     if (!sellerId) return;
     const request = ++availabilityRequest.current;
     setCalendarDays([]);
@@ -130,28 +131,22 @@ export default function EventsPage({ storeIdProp }: { storeIdProp?: string } = {
     setForm(f => ({ ...f, starts: '', ends: '' }));
     setError('');
     window.setTimeout(() => calendarRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
-    if (!offerIds.length) {
+    if (!requirements.length) {
       setLoadingAvail(false);
       setCalendarDays([]);
       return;
     }
     setLoadingAvail(true);
     try {
-      const data: PublicRentalAvailability[] = await modulesApi.rentalPublicAvailability(sellerId, offerIds, localIsoDay(0), localIsoDay(13));
-      const baseDays = data[0]?.days || [];
-      const merged = baseDays.map(d => ({
-        day: d.day,
-        free: data.length ? Math.min(...data.map(a => a.days.find(x => x.day === d.day)?.free ?? 0)) : 0,
-      }));
-      if(availabilityRequest.current===request)setCalendarDays(merged);
+      const data: PublicRentalAvailability[] = await modulesApi.rentalPublicAvailability(sellerId, requirements.map(r=>r.offerId), localIsoDay(0), localIsoDay(13));
+      if(availabilityRequest.current===request)setCalendarDays(mergeRentalDays(data,requirements));
     } catch (e) { if(availabilityRequest.current===request)setError((e as Error).message); } finally { if(availabilityRequest.current===request)setLoadingAvail(false); }
   };
   const checkAvailability = async (offerId: string, name: string) => {
-    await loadDaysForOffers([offerId], name, `offer:${offerId}`);
+    await loadDaysForOffers([{offerId,quantity:1}], name, `offer:${offerId}`);
   };
   const checkComboAvailability = async (combo: NonNullable<PublicCatalog['combos']>[number]) => {
-    const ids = [...new Set(combo.items.map(i => i.offer_id).filter(Boolean) as string[])];
-    await loadDaysForOffers(ids, combo.name, `combo:${combo.id}`);
+    await loadDaysForOffers(rentalRequirements(combo.items), combo.name, `combo:${combo.id}`);
   };
   const term = search.trim().toLocaleLowerCase('pt-BR');
   const filteredOffers = (catalog?.offers || []).filter(o => {
