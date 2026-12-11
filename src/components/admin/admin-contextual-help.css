@@ -13,3 +13,9 @@
 .admin-context-help__footer{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
 .admin-context-help__footer :is(button,a){min-height:44px;white-space:normal;text-align:center;flex:1 1 180px;justify-content:center}
 @media(max-width:768px){.admin-context-help-trigger{min-height:44px;padding:0 12px;right:12px}.admin-shell:has(.admin-sidebar.is-open) .admin-context-help-trigger{visibility:hidden}}
+
+/* A ajuda contextual não pode interceptar salvar/descartar quando há rascunho. */
+.admin-shell:has(.floating-save-bar) .admin-context-help-trigger{bottom:112px}
+@media(max-width:768px){
+ .admin-shell:has(.floating-save-bar) .admin-context-help-trigger{bottom:calc(220px + env(safe-area-inset-bottom))}
+}
