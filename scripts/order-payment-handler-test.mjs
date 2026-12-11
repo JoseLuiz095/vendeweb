@@ -4,20 +4,21 @@ import { createOrderPaymentHandler } from '../supabase/functions/food-order-paym
 const sid='10000000-0000-4000-8000-000000000001', oid='20000000-0000-4000-8000-000000000001';
 const origin='https://staging.example.invalid';
 function fixture() {
+  let online = false;
   const order={id:oid,store_id:sid,order_number:42,total:12.50,payment_method:'pix',payment_status:'pending',status:'received'};
   const store={id:sid,name:'Loja teste',active:true,access_status:'online',pix_enabled:true,pix_receipt_mode:'key',pix_key:'test@example.invalid',pix_holder_name:'Recebedor Teste',city:'Linhares'};
   const env={ORDER_PAYMENT_LINK_ENABLED:'true',ORDER_PAYMENT_LINK_SECRET:'test-only-secret-at-least-32-characters',ORDER_PAYMENT_ALLOWED_ORIGINS:origin};
   let now=Date.now(), reads=0;
   const handler=createOrderPaymentHandler({env:k=>env[k],now:()=>now,
     authorizedOrder:async(jwt,storeId,orderId)=>jwt==='valid'&&storeId===sid&&orderId===oid?order:null,
-    order:async(storeId,orderId)=>{reads++;assert.equal(storeId,sid);assert.equal(orderId,oid);return order}, store:async()=>store, orderItems:async()=>[] });
+    order:async(storeId,orderId)=>{reads++;assert.equal(storeId,sid);assert.equal(orderId,oid);return order}, store:async()=>store, orderItems:async()=>[], onlinePayment:async()=>online });
   const call=async(body,headers={},method='POST')=>{
     const r=await handler(new Request('https://api.example.invalid',{method,headers:{Origin:origin,'Content-Type':'application/json',...headers},...(method==='POST'?{body:typeof body==='string'?body:JSON.stringify(body)}:{})}));
     return {status:r.status,body:r.status===204?null:await r.json(),headers:r.headers};
   };
   const issue=()=>call({action:'issue',storeId:sid,orderId:oid,total:0.01},{Authorization:'Bearer valid'});
   const resolve=token=>call({action:'resolve',token});
-  return {order,store,env,call,issue,resolve,advance:ms=>{now+=ms},reads:()=>reads};
+  return {order,store,env,call,issue,resolve, enableOnline:()=>{online=true},advance:ms=>{now+=ms},reads:()=>reads};
 }
 test('authorized issue returns opaque encrypted capability; resolve uses authoritative total and no customer data',async()=>{
  const f=fixture(), a=await f.issue(), b=await f.issue(); assert.equal(a.status,200);assert.notEqual(a.body.token,b.body.token);
@@ -27,6 +28,14 @@ test('authorized issue returns opaque encrypted capability; resolve uses authori
  assert.equal(r.body.receiptToken,undefined);
  assert.equal(r.body.fulfillmentStatus,'received');
  assert.match(r.headers.get('cache-control'),/no-store/); assert.equal(r.headers.get('referrer-policy'),'no-referrer');
+});
+test('online payment prevents issuing or resolving a competing manual Pix link',async()=>{
+ const f=fixture(), manual=await f.issue();
+ f.enableOnline();
+ assert.equal((await f.issue()).status,409);
+ const result=await f.resolve(manual.body.token);
+ assert.equal(result.status,409);
+ assert.equal(result.body.pixPayload,undefined);
 });
 test('issue rejects anonymous, wrong tenant and unverified JWT; no public lookup by order ID',async()=>{
  const f=fixture(); const body={action:'issue',storeId:sid,orderId:oid};

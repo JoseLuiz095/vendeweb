@@ -1,3 +1,4 @@
+import { infinitePayEnabled } from '../_shared/infinitePay.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.112.4';
 import { createOrderPaymentHandler } from './handler.ts';
 
@@ -11,6 +12,13 @@ Deno.serve(async (req: Request) => {
   const admin = createClient(url, service, options);
   return createOrderPaymentHandler({
     reportReceipt: async claim=>{const {data,error}=await admin.rpc('food_declare_order_receipt_v1',{p_store_id:claim.storeId,p_order_id:claim.orderId,p_amount:claim.amount,p_version:claim.version});if(error)throw new Error('RECEIPT_REPORT_REJECTED');return data;},
+    onlinePayment: async (storeId, orderId) => {
+      if (!infinitePayEnabled(storeId)) return false;
+      const { data, error } = await admin.from('food_infinitepay_order_modes').select('online')
+        .eq('order_id', orderId).eq('store_id', storeId).maybeSingle();
+      if (error) throw error;
+      return data?.online === true;
+    },
     orderItems: async orderId => {
       const {data,error}=await admin.from('food_order_items').select('product_name,quantity,variant_name').eq('order_id',orderId).order('created_at',{ascending:true}).limit(50);
       if(error)throw new Error('PAYMENT_ITEMS_READ_FAILED');

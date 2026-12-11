@@ -1,3 +1,4 @@
+import { infinitePayEnabled, onlinePaymentToken } from '../_shared/infinitePay.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.112.4';
 import { checkoutReceiptToken } from './receipt.ts';
 import { checkoutMpTestToken } from './mpTestToken.ts';
@@ -40,7 +41,7 @@ const allowedOrigin = (origin: string) => {
   return allowedOrigins().has(origin.replace(/\/$/, ''));
 };
 
-const activeStoreDomainAllowsOrigin = async (adminClient: ReturnType<typeof createClient>, storeId: string, origin: string) => {
+const activeStoreDomainAllowsOrigin = async (adminClient: ReturnType<typeof createClient<any>>, storeId: string, origin: string) => {
   const hostname = parseOriginHostname(origin);
   if (!UUID_PATTERN.test(storeId) || !hostname) return false;
   const { data, error } = await adminClient
@@ -210,6 +211,25 @@ Deno.serve(async (req) => {
         return undefined;
       }
     };
+    const readOnlinePayment = async (orderId: string) => {
+      if (mpTestMode || payloadRecord.payment_method !== 'pix' || !infinitePayEnabled(storeId)) return {};
+      const retryError = 'O pedido pode já estar salvo. Tente novamente sem alterar os dados.';
+      const { data: order, error: readError } = await adminClient.from('food_orders')
+        .select('id,total,payment_method')
+        .eq('id', orderId).eq('store_id', storeId).eq('public_request_id', requestId).maybeSingle();
+      if (readError) throw new Error(retryError);
+      if (!order || order.payment_method !== 'pix' || Number(order.total) < 1) return {};
+      const { data: connection, error } = await adminClient.from('food_infinitepay_connections')
+        .select('enabled').eq('store_id', storeId).maybeSingle();
+      if (error) throw new Error(retryError);
+      const { error: modeError } = await adminClient.from('food_infinitepay_order_modes')
+        .upsert({ order_id: order.id, store_id: storeId, online: connection?.enabled === true }, { onConflict: 'order_id', ignoreDuplicates: true });
+      if (modeError) throw new Error(retryError);
+      const { data: mode, error: modeReadError } = await adminClient.from('food_infinitepay_order_modes')
+        .select('online').eq('order_id', order.id).eq('store_id', storeId).single();
+      if (modeReadError) throw new Error(retryError);
+      return mode?.online ? { onlinePaymentToken: await onlinePaymentToken(order.id, storeId, Number(order.total)) } : {};
+    };
     const readMpTestToken = async (orderId:string) => {
       if(!mpTestMode)return undefined;
       try {
@@ -263,6 +283,7 @@ Deno.serve(async (req) => {
             idempotentReplay: true,
             receiptPickupLocationId: await readReceiptSource(existing.id),
             receiptToken: await readReceiptToken(existing.id),
+            ...await readOnlinePayment(existing.id),
             mpTestCapability: await readMpTestToken(existing.id),
             mpTestMode: mpTestMode && payloadRecord.payment_method==='pix',
           }), { status: 200, headers });
@@ -324,6 +345,7 @@ Deno.serve(async (req) => {
       orderNumber: Number(created.order_number),
       total: Number(created.order_total),
       receiptToken: await readReceiptToken(created.order_id),
+      ...await readOnlinePayment(created.order_id),
       mpTestCapability: await readMpTestToken(created.order_id),
       mpTestMode: mpTestMode && payloadRecord.payment_method==='pix',
     }), { status: 200, headers });

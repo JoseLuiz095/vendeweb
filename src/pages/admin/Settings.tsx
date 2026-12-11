@@ -1,3 +1,4 @@
+import { InfinitePaySettings } from '../../components/payment/InfinitePaySettings';
 import { InfoHint } from '../../components/ui/InfoHint';
 import './orders-settings-navigation.css';
 import StoreNameField from '../../components/admin/StoreNameField';
@@ -85,7 +86,7 @@ export default function SettingsAdmin() {
   };
   const settingsGroups = [
     { label: 'Loja e atendimento', items: [{ id: 'identity', label: 'Dados e visual', icon: Store, terms: 'logo nome endereço funcionamento horário aparência cores' }, { id: 'service', label: 'Pedidos e entregas', icon: Truck, terms: 'retirada agendamento preparo delivery' }, { id: 'stock', label: 'Estoque', icon: Store, terms: 'locais depósitos' }] },
-    { label: 'Recebimento das vendas', items: [{ id: 'counter', label: 'Venda presencial', icon: Store, terms: 'evento ponto conferencia contagem sobras dinheiro pix sem pedido' }, { id: 'confirm', label: 'Confirmação manual', icon: Banknote, terms: 'pagamento' }, { id: 'pix', label: canSeeMercadoPago ? 'Pix e Mercado Pago' : 'Pix', icon: QrCode, terms: 'pagamento chave copia e cola conta' }, { id: 'card', label: 'Cartão', icon: CreditCard, terms: 'pagamento maquininha' }, { id: 'cash', label: 'Dinheiro', icon: Banknote, terms: 'pagamento troco' }, { id: 'order', label: 'Ordem no checkout', icon: CreditCard, terms: 'sequência pagamento' }] },
+    { label: 'Recebimento das vendas', items: [{ id: 'counter', label: 'Venda presencial', icon: Store, terms: 'evento ponto conferencia contagem sobras dinheiro pix sem pedido' }, { id: 'confirm', label: 'Confirmação manual', icon: Banknote, terms: 'pagamento' }, { id: 'pix', label: canSeeMercadoPago ? 'Pix e Mercado Pago' : 'Pix', icon: QrCode, terms: 'pagamento chave copia e cola conta infinitepay cartão online taxas' }, { id: 'card', label: 'Cartão', icon: CreditCard, terms: 'pagamento maquininha' }, { id: 'cash', label: 'Dinheiro', icon: Banknote, terms: 'pagamento troco' }, { id: 'order', label: 'Ordem no checkout', icon: CreditCard, terms: 'sequência pagamento' }] },
     { label: 'Comunicação e conta', items: [{ id: 'contacts', label: 'WhatsApp da loja', icon: MessageCircle, terms: 'telefone contato' }, { id: 'receipts', label: 'Destinos de comprovantes', icon: MessageCircle, terms: 'whatsapp telefone contato ponto retirada' }, { id: 'alerts', label: 'Notificações', icon: Bell, terms: 'alertas push' }, { id: 'messages', label: 'Mensagens', icon: MessageCircle, terms: 'modelos conversa' }, { id: 'growth', label: 'Vendas e relacionamento', icon: Sparkles, terms: 'marketing' }, { id: 'password', label: 'Senha da conta', icon: Store, terms: 'segurança alterar acesso' }] },
   ];
   const searchTerms = normalizeSearch(settingsQuery).split(/\s+/).filter(Boolean);
@@ -509,6 +510,7 @@ export default function SettingsAdmin() {
           <section id="settings-pix" className={`admin-card form-section payment-admin-section settings-collapsible ${collapsedSections.pix ? 'is-collapsed' : ''}`}>
             {sectionToggle('pix', 'PIX')}
             <div className="admin-card__header"><div><span className="eyebrow">PAGAMENTOS</span><h2>PIX</h2></div><QrCode size={21} /></div>
+            {dataMode !== 'demo' && membership?.storeId === settings.id && membership.active && ['owner', 'admin'].includes(membership.role) && <InfinitePaySettings key={settings.id} storeId={settings.id} />}
             {membership?.storeId === productionPilotStore && membership.active && ['owner', 'admin'].includes(membership.role) && <MercadoPagoPixProduction key={'live-'+membership.storeId} callback={mpReturn.live ? mpReturn.callback : null}/>}
             {membership && showMercadoPagoPilot(mercadoPagoUiEnabled, pilotStoreId, membership.storeId) && <MercadoPagoTestConnection key={membership.storeId} storeId={membership.storeId} canManage={Boolean(membership.active && ['owner', 'admin'].includes(membership.role))} callback={mercadoPagoCallback}/>}
             {mercadoPagoUiEnabled && mercadoPagoCallback && !showMercadoPagoPilot(true, pilotStoreId, membership?.storeId || '') && <div className="admin-info-box" role="alert">Não foi possível concluir a conexão nesta loja. Selecione a loja do teste e inicie a conexão novamente.</div>}
