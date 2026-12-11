@@ -96,8 +96,11 @@ test('disponibilidade desconhecida bloqueia adição rápida; saldo de outro pon
  await expect(card.getByText('Consultando disponibilidade…')).toBeVisible();
  await expect(card.getByRole('button',{name:'Adicionar Brigadeiro teste'})).toHaveCount(0);
  release();
- await expect(card.getByRole('link',{name:'Ver disponibilidade'})).toBeVisible();
+ const availability=card.getByRole('link',{name:'Ver disponibilidade',exact:true});
+ await expect(availability).toBeVisible();
+ await expect(availability).toHaveAttribute('href',/ponto=trabalho/);
  await expect(card.getByRole('button',{name:'Adicionar Brigadeiro teste'})).toHaveCount(0);
+ await expect(card.getByRole('button',{name:/Compra relâmpago/})).toHaveCount(0);
 });
 
 test('aumentar no carrinho respeita saldo do ponto',async({page})=>{
