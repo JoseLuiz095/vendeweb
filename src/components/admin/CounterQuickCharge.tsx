@@ -269,6 +269,7 @@ export default function CounterQuickCharge() {
 
         {result.paymentMethod === 'pix' && (
           <div className="ops-pdv-qr-box">
+            {!result.confirmed && <p>Confira o valor e o pagador no extrato do banco antes de confirmar.</p>}
             {qrImage ? (
               <>
                 <strong>Mostre este QR Code para o cliente pagar o valor exato</strong>
@@ -454,7 +455,7 @@ export default function CounterQuickCharge() {
           </button>
 
           <small style={{ display: 'block', marginTop: '8px', color: '#55665c' }}>
-            Cada venda aqui baixa o estoque, alimenta o financeiro e já prepara o fluxo para o QR Code dinâmico do Mercado Pago.
+            Ative os avisos de Pix recebido no app do banco para acompanhar as vendas.
           </small>
         </aside>
       </div>
