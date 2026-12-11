@@ -1,13 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
-import { restFetch } from '../lib/supabaseRest';
-import type { PrintJob } from '../modules/printing3d';
+import { restFetch, SupabaseHttpError } from '../lib/supabaseRest';
+import { hoursTotal, type PrintJob } from '../modules/printing3d';
 
-type Day = { day: string; hours: number | null; used_hours: number; slots: { job_id: string; booked_hours: number }[] };
+type Day = {
+  day: string;
+  hours: number | null;
+  used_hours: number;
+  printers?: { key: string; name: string; hours: number; used_hours: number }[];
+  slots: { job_id: string; booked_hours: number; printer_key?: string | null }[];
+};
 
 export default function PrintingCapacity({ store, jobs }: { store: string; jobs: PrintJob[] }) {
   const [day, setDay] = useState(() => new Date().toLocaleDateString('en-CA'));
   const [hours, setHours] = useState('');
   const [job, setJob] = useState('');
+  const [printer, setPrinter] = useState('');
+  const [printerName, setPrinterName] = useState('');
+  const [printerHours, setPrinterHours] = useState('');
   const [data, setData] = useState<Day>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -15,8 +24,8 @@ export default function PrintingCapacity({ store, jobs }: { store: string; jobs:
   const scope = useRef('');
   scope.current = store + ':' + day;
 
-  const call = (action: string, extra: object = {}) =>
-    restFetch<Day>('rpc/food_print_capacity_v1', {
+  const call = (version: 'v1' | 'v2', action: string, extra: object = {}) =>
+    restFetch<Day>(`rpc/food_print_capacity_${version}`, {
       method: 'POST',
       body: { p_store: store, p_action: action, p_day: day, ...extra },
     });
@@ -27,7 +36,14 @@ export default function PrintingCapacity({ store, jobs }: { store: string; jobs:
     setError('');
     setNotice('');
     setJob('');
-    void call('get')
+    setPrinter('');
+    setPrinterName('');
+    setPrinterHours('');
+    void call('v2', 'get')
+      .catch((error: unknown) => {
+        if (error instanceof SupabaseHttpError && error.status === 404 && error.details === 'PGRST202') return call('v1', 'get');
+        throw error;
+      })
       .then((value) => {
         if (live) {
           setData(value);
@@ -49,15 +65,15 @@ export default function PrintingCapacity({ store, jobs }: { store: string; jobs:
     setError('');
     setNotice('');
     try {
-      const value = await call(action, extra);
+      const value = await call(data?.printers ? 'v2' : 'v1', action, extra);
       if (scope.current === key) {
         setData(value);
-        setNotice('Planejamento salvo. A data do cliente e o consumo continuam em seus fluxos próprios.');
+        setNotice('Planejamento salvo.');
       }
     } catch (e) {
       if (scope.current === key) setError((e as Error).message);
     } finally {
-      if (scope.current === key) setBusy(false);
+      setBusy(false);
     }
   };
 
@@ -107,25 +123,71 @@ export default function PrintingCapacity({ store, jobs }: { store: string; jobs:
               <span className={occupancyPct >= 85 ? 'is-warn' : 'is-ok'} style={{ width: `${occupancyPct}%` }} />
             </div>
           )}
+          {data.printers && data.hours != null && (
+            <section aria-label="Impressoras deste dia">
+              <h3>Impressoras deste dia</h3>
+              <p>Defina as horas disponíveis por impressora. Informe 0 h se ela estiver parada.</p>
+              <form onSubmit={(event) => {
+                event.preventDefault();
+                void act('set_printer', { p_printer: printerName.trim(), p_hours: Number(printerHours) });
+              }}>
+                <label>
+                  Nome da impressora
+                  <input required maxLength={80} value={printerName} onChange={event => setPrinterName(event.target.value)} />
+                </label>
+                <label>
+                  Horas disponíveis na impressora
+                  <input required type="number" min="0" max="24" step=".01" value={printerHours} onChange={event => setPrinterHours(event.target.value)} />
+                </label>
+                <button className="secondary-button" disabled={busy || !printerName.trim()}>Salvar horas da impressora</button>
+              </form>
+              {data.printers.map(machine => (
+                <article className="p3-task" key={machine.key}>
+                  <div>
+                    <strong>{machine.name}</strong>
+                    <p>{machine.used_hours} h reservadas de {machine.hours} h</p>
+                  </div>
+                  <button type="button" className="secondary-button" disabled={busy} onClick={() => {
+                    setPrinterName(machine.name);
+                    setPrinterHours(String(machine.hours));
+                  }}>Editar horas de {machine.name}</button>
+                </article>
+              ))}
+            </section>
+          )}
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              void act('schedule', { p_job: job });
+              void act('schedule', { p_job: job, ...(data.printers && { p_printer: printer || null }) });
             }}
           >
             <label>
               Lote para encaixar
-              <select required value={job} onChange={(e) => setJob(e.target.value)}>
+              <select required value={job} onChange={(event) => {
+                setJob(event.target.value);
+                setPrinter(data.slots.find(slot => slot.job_id === event.target.value)?.printer_key || '');
+              }}>
                 <option value="">Selecione</option>
                 {jobs
                   .filter((j) => ['waiting', 'printing'].includes(j.status))
                   .map((j) => (
                     <option value={j.id} key={j.id}>
-                      {j.description} · {j.plan.hours * (j.plan.time_basis === 'piece' ? j.quantity : 1)} h previstas
+                      {j.description} · {hoursTotal(j.plan, j.quantity)} h previstas
                     </option>
                   ))}
               </select>
             </label>
+            {Boolean(data.printers?.length) && (
+              <label>
+                Impressora para o lote
+                <select value={printer} onChange={event => setPrinter(event.target.value)}>
+                  <option value="">Sem impressora definida</option>
+                  {data.printers?.map(machine => <option key={machine.key} value={machine.key}>
+                    {machine.name} · {Math.round((machine.hours - machine.used_hours) * 100) / 100} h livres
+                  </option>)}
+                </select>
+              </label>
+            )}
             <button className="primary-button" disabled={busy || !job || data.hours == null}>
               Reservar tempo previsto
             </button>
@@ -134,7 +196,7 @@ export default function PrintingCapacity({ store, jobs }: { store: string; jobs:
             <article className="p3-task" key={s.job_id}>
               <div>
                 <strong>{jobs.find((j) => j.id === s.job_id)?.description || 'Lote registrado'}</strong>
-                <p>{s.booked_hours} h previstas</p>
+                <p>{s.booked_hours} h previstas{data.printers && ` · ${data.printers.find(machine => machine.key === s.printer_key)?.name || 'Sem impressora definida'}`}</p>
               </div>
               {jobs.some((j) => j.id === s.job_id && ['waiting', 'printing'].includes(j.status)) && (
                 <button
