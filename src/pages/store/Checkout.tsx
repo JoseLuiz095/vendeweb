@@ -1,4 +1,3 @@
-import { infinitePayApi } from '../../components/payment/infinitePayApi';
 import { receiptContactsEnabled } from '../../services/receiptContactsApi';
 import { AlertCircle, ArrowLeft, Banknote, CheckCircle2, CreditCard, LocateFixed, LockKeyhole, LoaderCircle, MapPin, QrCode, ShieldCheck, ShoppingBag, Store, Truck, UserRound } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
@@ -176,17 +175,6 @@ export default function Checkout({ embedded = false }: { embedded?: boolean } = 
     if (form.fulfillment === 'delivery' && !settings.deliveryEnabled && settings.pickupEnabled) update('fulfillment', 'pickup');
     if (form.fulfillment === 'pickup' && !settings.pickupEnabled && settings.deliveryEnabled) update('fulfillment', 'delivery');
   }, [settings.deliveryEnabled, settings.pickupEnabled]);
-
-  const [onlineOffer, setOnlineOffer] = useState<{ storeId: string; pix: boolean }>();
-  useEffect(() => {
-    if (!settings.id || !settings.pixEnabled || !settings.showPixBeforeConfirmation) return;
-    let active = true;
-    void infinitePayApi<{ available: boolean; pix: boolean }>({ action: 'offer', storeId: settings.id })
-      .then(offer => { if (active) setOnlineOffer(offer.available ? { storeId: settings.id, pix: offer.pix } : undefined); })
-      .catch(() => { /* Existing payment options remain available when the service is offline. */ });
-    return () => { active = false; };
-  }, [settings.id, settings.pixEnabled, settings.showPixBeforeConfirmation]);
-  const onlinePaymentLabel = onlineOffer?.storeId === settings.id ? onlineOffer?.pix ? 'Pix ou cartão online' : 'Cartão online' : '';
 
   const enabledPayments = useMemo(() => {
     const available = new Set<PaymentMethod>();
@@ -465,7 +453,7 @@ export default function Checkout({ embedded = false }: { embedded?: boolean } = 
       let pixGenerationError = '';
       let pixReceiptMode = settings.pixReceiptMode;
       let pixCopyPaste = settings.pixCopyPaste;
-      if (form.paymentMethod === 'pix' && !result.onlinePaymentToken) {
+      if (form.paymentMethod === 'pix') {
         try {
           pixPayload = settings.pixReceiptMode === 'copy_paste'
             ? buildPixCopyPasteWithAmount(settings.pixCopyPaste, result.total)
@@ -499,7 +487,7 @@ export default function Checkout({ embedded = false }: { embedded?: boolean } = 
         }
       }
       const confirmation: OrderConfirmation = {
-        storeId: settings.id, receiptToken:result.receiptToken, mpTestCapability:result.mpTestCapability, mpTestMode:result.mpTestMode, onlinePaymentToken:result.onlinePaymentToken, receiptPickupLocationId: receiptContactsEnabled ? result.receiptPickupLocationId || undefined : undefined,
+        storeId: settings.id, receiptToken:result.receiptToken, receiptPickupLocationId: receiptContactsEnabled ? result.receiptPickupLocationId || undefined : undefined,
         orderId: result.orderId, orderNumber: result.orderNumber, total: result.total, paymentMethod: form.paymentMethod, customerName: form.customerName,
         fulfillment: form.fulfillment, storeName: settings.name, storeWhatsapp: settings.whatsapp, pixEnabled: settings.pixEnabled,
         pickupPointName: form.fulfillment === 'pickup' ? pickup.selectedPoint?.name : undefined,
@@ -576,7 +564,7 @@ export default function Checkout({ embedded = false }: { embedded?: boolean } = 
         </div>
         <div className="checkout-step" hidden={step !== 1}>
         {(!embedded || fulfillmentChosen) && <>
-        <section className="checkout-card"><div className="checkout-card__title"><CreditCard size={20}/><div><strong>Pagamento</strong><span>Escolha como deseja pagar.</span></div></div><div className="payment-options" role="group" aria-label="Forma de pagamento">{enabledPayments.map((method) => <button type="button" key={method} aria-pressed={form.paymentMethod === method} className={form.paymentMethod === method ? 'selected' : ''} onClick={() => update('paymentMethod', method)}>{method === 'pix' ? <QrCode size={20}/> : method === 'cash' ? <Banknote size={20}/> : <CreditCard size={20}/>}<span><strong>{method === 'pix' ? onlinePaymentLabel || 'Pix' : method === 'cash' ? 'Dinheiro' : method === 'card' ? (form.fulfillment === 'delivery' ? 'Cartão na entrega' : 'Cartão na retirada') : 'Confirmar com a loja'}</strong><small>{method === 'pix' ? onlinePaymentLabel ? 'Pague no checkout da InfinitePay' : (expressPickup ? 'Valor exato pronto — sem digitar chave nem valor' : 'Dados para pagar na confirmação') : method === 'cash' ? 'Informe se precisa de troco' : method === 'card' ? 'Pagamento presencial com a loja' : 'Combine o pagamento no atendimento'}</small></span>{form.paymentMethod === method && <CheckCircle2 size={17} className="payment-option-check" aria-hidden="true"/>}</button>)}</div>
+        <section className="checkout-card"><div className="checkout-card__title"><CreditCard size={20}/><div><strong>Pagamento</strong><span>Escolha como deseja pagar.</span></div></div><div className="payment-options" role="group" aria-label="Forma de pagamento">{enabledPayments.map((method) => <button type="button" key={method} aria-pressed={form.paymentMethod === method} className={form.paymentMethod === method ? 'selected' : ''} onClick={() => update('paymentMethod', method)}>{method === 'pix' ? <QrCode size={20}/> : method === 'cash' ? <Banknote size={20}/> : <CreditCard size={20}/>}<span><strong>{method === 'pix' ? 'PIX' : method === 'cash' ? 'Dinheiro' : method === 'card' ? (form.fulfillment === 'delivery' ? 'Cartão na entrega' : 'Cartão na retirada') : 'Confirmar com a loja'}</strong><small>{method === 'pix' ? (expressPickup ? 'Valor exato pronto — sem digitar chave nem valor' : 'Dados para pagar na confirmação') : method === 'cash' ? 'Informe se precisa de troco' : method === 'card' ? 'Pagamento presencial com a loja' : 'Combine o pagamento no atendimento'}</small></span>{form.paymentMethod === method && <CheckCircle2 size={17} className="payment-option-check" aria-hidden="true"/>}</button>)}</div>
           {form.paymentMethod === 'card' && <div className="cash-change-box"><strong>Cartão por aproximação (NFC)</strong><small>A cobrança será feita presencialmente pela loja. O WhatsApp fica disponível para confirmar o atendimento e eventuais orientações.</small></div>}
           {form.paymentMethod === 'cash' && <div className="cash-change-box"><label className="switch-row"><span><strong>Precisa de troco?</strong><small>Informe o valor que será entregue.</small></span><input type="checkbox" checked={form.needsChange} onChange={(event) => { update('needsChange', event.target.checked); if (!event.target.checked) update('changeFor', null); }}/></label>{form.needsChange && <label>Troco para<input type="number" min="0" step="0.01" value={form.changeFor ?? ''} onChange={(event) => update('changeFor', event.target.value ? Number(event.target.value) : null)} placeholder="Ex.: 100,00"/></label>}{form.needsChange && form.changeFor != null && changeAmount > 0 && <div className="change-result"><span>Troco calculado</span><strong>{currency.format(changeAmount)}</strong></div>}</div>}
         </section>
@@ -588,7 +576,7 @@ export default function Checkout({ embedded = false }: { embedded?: boolean } = 
           <p><strong>Cliente:</strong> {form.customerName} · {form.customerPhone}</p>
           <p><strong>{form.fulfillment === 'delivery' ? 'Entrega:' : 'Retirada:'}</strong> {form.fulfillment === 'delivery' ? [form.street, form.addressNumber, form.complement, selectedZone?.name].filter(Boolean).join(', ') : pickup.selectedPoint?.name || 'A combinar com a loja'}</p>
           {form.scheduledFor && <p><strong>Agendamento:</strong> {Number.isNaN(new Date(form.scheduledFor).getTime()) ? form.scheduledFor : new Date(form.scheduledFor).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</p>}
-          <p><strong>Pagamento:</strong> {form.paymentMethod === 'pix' ? onlinePaymentLabel || 'Pix' : form.paymentMethod === 'cash' ? 'Dinheiro' : form.paymentMethod === 'card' ? 'Cartão presencial' : 'Confirmar com a loja'}</p>
+          <p><strong>Pagamento:</strong> {form.paymentMethod === 'pix' ? 'Pix' : form.paymentMethod === 'cash' ? 'Dinheiro' : form.paymentMethod === 'card' ? 'Cartão presencial' : 'Confirmar com a loja'}</p>
           <button type="button" className="secondary-button" onClick={() => changeStep(0)}>Alterar dados ou entrega</button>
         </section>
 

@@ -1,4 +1,3 @@
-import { InfinitePaySettings } from '../../components/payment/InfinitePaySettings';
 import { InfoHint } from '../../components/ui/InfoHint';
 import './orders-settings-navigation.css';
 import StoreNameField from '../../components/admin/StoreNameField';
@@ -7,11 +6,8 @@ import { cleanStoreName, storeNameValidation } from '../../utils/storeName';
 import StoreAppearanceEditor from '../../components/admin/StoreAppearanceEditor';
 import ReceiptContactsSettings from '../../components/admin/ReceiptContactsSettings';
 import CounterSalesSettings from '../../components/admin/CounterSalesSettings';
-import { MercadoPagoPixProduction, productionPilotStore } from '../../components/admin/MercadoPagoPixProduction';
-import { MercadoPagoTestConnection } from '../../components/admin/MercadoPagoTestConnection';
-import { clearMercadoPagoCallback, readMercadoPagoCallback, showMercadoPagoPilot } from '../../services/mercadoPagoTestApi';
 import { ArrowDown, ArrowUp, Banknote, ChevronDown, Clock3, CreditCard, ImagePlus, Info, QrCode, RotateCcw, Store, Truck, Bell, MessageCircle, Sparkles } from 'lucide-react';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useLocation } from 'react-router-dom';
 import { ImageWithFallback } from '../../components/ui/ImageWithFallback';
 import { ErrorState, LoadingState } from '../../components/ui/AsyncState';
@@ -47,16 +43,6 @@ const cloneSettingsForForm = (settings: StoreSettings) => {
 
 export default function SettingsAdmin() {
   const location = useLocation();
-  // The test UI is limited to the authorized DuoForma pilot. The server still
-  // enforces the allowlist, permissions and its independent activation switch.
-  const mercadoPagoUiEnabled = import.meta.env.VITE_MERCADO_PAGO_TEST_UI !== 'false';
-  const pilotStoreId = String(import.meta.env.VITE_MERCADO_PAGO_TEST_STORE_ID || '3659d8c9-0e68-4c86-9e0d-779c36ff28a9').toLowerCase();
-  const [mpReturn] = useState(() => {
-    const live = new URLSearchParams(window.location.search).get('state')?.match(/^P_[A-Za-z0-9_-]{43}$/);
-    return {live, callback: live || mercadoPagoUiEnabled ? readMercadoPagoCallback() : null};
-  });
-  const mercadoPagoCallback = mpReturn.live ? null : mpReturn.callback;
-  useLayoutEffect(() => { if (mpReturn.callback) clearMercadoPagoCallback(); }, [mpReturn]);
   const { settings, saveSettings, resetDemo, uploadStoreAsset, dataMode, loading, error, reloadAdmin, planUsage } = useStore();
   const { user, membership } = useAuth();
   const { showToast } = useToast();
@@ -70,12 +56,11 @@ export default function SettingsAdmin() {
   const [fields, setFields] = useState<SettingsField[]>([]);
   const highlightTimer = useRef<number | undefined>(undefined);
   const [selectedSection, setSelectedSection] = useState<string | null>(null);
-  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({ identity: false, stock: true, contacts: true, receipts: true, password: true, service: true, alerts: true, growth: true, messages: true, confirm: true, pix: !mpReturn.callback, card: true, cash: true, order: true });
+  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({ identity: false, stock: true, contacts: true, receipts: true, password: true, service: true, alerts: true, growth: true, messages: true, confirm: true, pix: true, card: true, cash: true, order: true });
   const [messageCursor, setMessageCursor] = useState<{ key: keyof NonNullable<StoreSettings['messageTemplates']>; start: number; end: number }>({ key: 'received', start: 0, end: 0 });
   const canCustomBanner = planHasFeature(planUsage.plan, 'custom_banner');
   const canUseDoceLua = isDoceLuaStore(form);
   const businessProfile = getBusinessSegment(form.visualTheme);
-  const canSeeMercadoPago = Boolean(membership && showMercadoPagoPilot(mercadoPagoUiEnabled, pilotStoreId, membership.storeId));
   const messageTemplates = normalizeCustomerMessageTemplates(form.messageTemplates);
   const pristineSettings = useMemo(() => cloneSettingsForForm(settings), [settings]);
   const hasUnsavedChanges = Boolean(logoFile || coverFile) || JSON.stringify(form) !== JSON.stringify(pristineSettings);
@@ -86,7 +71,7 @@ export default function SettingsAdmin() {
   };
   const settingsGroups = [
     { label: 'Loja e atendimento', items: [{ id: 'identity', label: 'Dados e visual', icon: Store, terms: 'logo nome endereço funcionamento horário aparência cores' }, { id: 'service', label: 'Pedidos e entregas', icon: Truck, terms: 'retirada agendamento preparo delivery' }, { id: 'stock', label: 'Estoque', icon: Store, terms: 'locais depósitos' }] },
-    { label: 'Recebimento das vendas', items: [{ id: 'counter', label: 'Venda presencial', icon: Store, terms: 'evento ponto conferencia contagem sobras dinheiro pix sem pedido' }, { id: 'confirm', label: 'Confirmação manual', icon: Banknote, terms: 'pagamento' }, { id: 'pix', label: canSeeMercadoPago ? 'Pix e Mercado Pago' : 'Pix', icon: QrCode, terms: 'pagamento chave copia e cola conta infinitepay cartão online taxas' }, { id: 'card', label: 'Cartão', icon: CreditCard, terms: 'pagamento maquininha' }, { id: 'cash', label: 'Dinheiro', icon: Banknote, terms: 'pagamento troco' }, { id: 'order', label: 'Ordem no checkout', icon: CreditCard, terms: 'sequência pagamento' }] },
+    { label: 'Recebimento das vendas', items: [{ id: 'counter', label: 'Venda presencial', icon: Store, terms: 'evento ponto conferencia contagem sobras dinheiro pix sem pedido' }, { id: 'confirm', label: 'Confirmação manual', icon: Banknote, terms: 'pagamento' }, { id: 'pix', label: 'Pix', icon: QrCode, terms: 'pagamento chave copia e cola conta banco notificação extrato recebimento' }, { id: 'card', label: 'Cartão', icon: CreditCard, terms: 'pagamento maquininha' }, { id: 'cash', label: 'Dinheiro', icon: Banknote, terms: 'pagamento troco' }, { id: 'order', label: 'Ordem no checkout', icon: CreditCard, terms: 'sequência pagamento' }] },
     { label: 'Comunicação e conta', items: [{ id: 'contacts', label: 'WhatsApp da loja', icon: MessageCircle, terms: 'telefone contato' }, { id: 'receipts', label: 'Destinos de comprovantes', icon: MessageCircle, terms: 'whatsapp telefone contato ponto retirada' }, { id: 'alerts', label: 'Notificações', icon: Bell, terms: 'alertas push' }, { id: 'messages', label: 'Mensagens', icon: MessageCircle, terms: 'modelos conversa' }, { id: 'growth', label: 'Vendas e relacionamento', icon: Sparkles, terms: 'marketing' }, { id: 'password', label: 'Senha da conta', icon: Store, terms: 'segurança alterar acesso' }] },
   ];
   const searchTerms = normalizeSearch(settingsQuery).split(/\s+/).filter(Boolean);
@@ -404,7 +389,7 @@ export default function SettingsAdmin() {
             <label>Pedido mínimo<input type="number" min="0" step="0.01" value={form.minimumOrder} onChange={(e) => update('minimumOrder', Number(e.target.value))} /></label>
             <label className="full">Endereço<input value={form.address} onChange={(e) => update('address', e.target.value)} /></label>
             <label>Instagram<input value={form.instagram} onChange={(e) => update('instagram', e.target.value)} /></label>
-            <label>CPF/CNPJ de cobrança<input value={form.billingDocument ?? ''} onChange={(e) => update('billingDocument', e.target.value)} placeholder="Necessário para PIX automático" /></label>
+            <label>CPF/CNPJ de cobrança<input value={form.billingDocument ?? ''} onChange={(e) => update('billingDocument', e.target.value)} placeholder="CPF ou CNPJ de cobrança" /></label>
             <label>Telefone de cobrança<input value={form.billingPhone ?? ''} onChange={(e) => update('billingPhone', e.target.value)} placeholder="55 + DDD + número" /></label>
             <div className="full opening-hours-admin">
               <div className="opening-hours-admin__heading"><div><Clock3 size={19}/><span><strong>Horário de atendimento</strong><small>O status Aberto/Fechado da loja será calculado automaticamente.</small></span></div><span className="opening-hours-preview">{formatOpeningSchedule(form.openingSchedule)}</span></div>
@@ -510,10 +495,13 @@ export default function SettingsAdmin() {
           <section id="settings-pix" className={`admin-card form-section payment-admin-section settings-collapsible ${collapsedSections.pix ? 'is-collapsed' : ''}`}>
             {sectionToggle('pix', 'PIX')}
             <div className="admin-card__header"><div><span className="eyebrow">PAGAMENTOS</span><h2>PIX</h2></div><QrCode size={21} /></div>
-            {dataMode !== 'demo' && membership?.storeId === settings.id && membership.active && ['owner', 'admin'].includes(membership.role) && <InfinitePaySettings key={settings.id} storeId={settings.id} />}
-            {membership?.storeId === productionPilotStore && membership.active && ['owner', 'admin'].includes(membership.role) && <MercadoPagoPixProduction key={'live-'+membership.storeId} callback={mpReturn.live ? mpReturn.callback : null}/>}
-            {membership && showMercadoPagoPilot(mercadoPagoUiEnabled, pilotStoreId, membership.storeId) && <MercadoPagoTestConnection key={membership.storeId} storeId={membership.storeId} canManage={Boolean(membership.active && ['owner', 'admin'].includes(membership.role))} callback={mercadoPagoCallback}/>}
-            {mercadoPagoUiEnabled && mercadoPagoCallback && !showMercadoPagoPilot(true, pilotStoreId, membership?.storeId || '') && <div className="admin-info-box" role="alert">Não foi possível concluir a conexão nesta loja. Selecione a loja do teste e inicie a conexão novamente.</div>}
+            <div className="admin-info-box">
+              <div><strong>Como conferir um Pix</strong>
+                <p>Ative os avisos de Pix recebido no app do seu banco e permita as notificações no celular.</p>
+                <p>Ao receber o aviso, abra o app do banco e confira o valor e o pagador no extrato. Só então marque o pedido como pago no VendeWeb.</p>
+                <small>O VendeWeb não lê suas notificações. Um comprovante ou agendamento não confirma o crédito.</small>
+              </div>
+            </div>
             <label className="switch-row"><span><strong>PIX habilitado</strong><small>Mostrar PIX como opção no checkout</small></span><input type="checkbox" checked={form.pixEnabled} onChange={(e) => update('pixEnabled', e.target.checked)} /></label>
 
             {form.pixEnabled && (

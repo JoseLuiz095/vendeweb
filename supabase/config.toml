@@ -53,10 +53,6 @@ verify_jwt = false
 # Both frontend and backend flags are opt-in until release validation.
 verify_jwt = false
 
-# HMAC-authenticated provider callback; disabled by application gates by default.
-[functions.food-mercadopago-webhook-test]
-verify_jwt = false
-
 # Public request creation uses Turnstile; files require an expiring capability.
 # Production release enabled; PRINTING3D_PUBLIC_ENABLED=false disables requests.
 [functions.food-printing3d-public]
@@ -65,8 +61,4 @@ verify_jwt = false
 
 # Public beauty booking uses verified Turnstile, bounded payload and service-role RPC.
 [functions.food-beauty-booking]
-verify_jwt = false
-
-# Public callbacks are revalidated against the provider; other operations verify JWT or order capability.
-[functions.food-infinitepay]
 verify_jwt = false

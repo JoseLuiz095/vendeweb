@@ -1159,7 +1159,7 @@ export default function OrdersAdmin() {
     {paymentConfirmation && <div className="modal-overlay" role="presentation">
       <section ref={paymentConfirmationRef} tabIndex={-1} className="master-modal" role="dialog" aria-modal="true" aria-labelledby="payment-confirmation-title">
         <h2 id="payment-confirmation-title">Confirmar recebimento</h2>
-        <p>Confirme somente após conferir o pagamento.</p>
+        <p>{paymentConfirmation.paymentMethod === 'pix' ? 'Confira no extrato do banco se o Pix entrou. Compare o valor e o pagador com este pedido antes de confirmar.' : 'Confirme somente após conferir o pagamento.'}</p>
         <p>Pedido #{formatOrderNumber(paymentConfirmation.orderNumber)} · {paymentConfirmation.customerName || 'cliente'}<br/>Valor: {currency.format(paymentConfirmation.total)} · Forma: {paymentLabel[paymentConfirmation.paymentMethod]}</p>
         <p>Esta ação confirma somente o recebimento financeiro. O status operacional permanece igual. {paymentConfirmation.status === 'delivered' || paymentConfirmation.status === 'picked_up' ? 'A entrega ou retirada já foi concluída e o estoque já foi baixado.' : 'A baixa de estoque ocorre ao concluir entrega ou retirada, após validar o saldo.'}</p>
         <p>A entrada será lançada automaticamente no Financeiro.</p>
