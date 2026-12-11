@@ -22,9 +22,9 @@ export default function OfferMarketingStudio({source,settings,close}:{source:Mar
  return <WorkbenchDialog title="Divulgar oferta da loja" close={close} className="offer-marketing-dialog">
   <p>Prepare uma imagem, revise a legenda e compartilhe pelo seu aplicativo. Nenhuma conta é conectada e nada é publicado automaticamente.</p>
   <div className="om-source"><strong>{source.name}</strong><small>Origem: {source.kind==='product'?'produto do catálogo':'serviço público'} · valores e condições atuais da loja.</small></div>
-  <div className="om-grid"><section><label>Formato<select value={format} onChange={event=>setFormat(event.target.value as typeof format)}>{Object.entries(marketingFormatSize).map(([id,size])=><option key={id} value={id}>{size.label}</option>)}</select></label>
+  <div className="om-grid"><section><label>Formato<select aria-label="Formato" value={format} onChange={event=>setFormat(event.target.value as typeof format)}>{Object.entries(marketingFormatSize).map(([id,size])=><option key={id} value={id}>{size.label}</option>)}</select></label>
    <label>Identificar campanha (opcional)<select value={campaign} onChange={event=>setCampaign(event.target.value)}><option value="">Sem campanha</option>{campaigns.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</select></label>{campaignError&&<p role="status">{campaignError}</p>}
-   <label>Legenda<textarea value={caption} maxLength={2200} rows={8} onChange={event=>{setCaption(event.target.value);setReviewed(false);}}/></label>
+   <label>Legenda<textarea aria-label="Legenda" value={caption} maxLength={2200} rows={8} onChange={event=>{setCaption(event.target.value);setReviewed(false);}}/></label>
    <label>Link público da oferta<input readOnly value={link}/></label>
    <label className="om-check"><input type="checkbox" checked={rights} onChange={event=>setRights(event.target.checked)}/>Tenho autorização para usar a imagem e o conteúdo comercial desta oferta.</label>
    <label className="om-check"><input type="checkbox" checked={reviewed} onChange={event=>setReviewed(event.target.checked)}/>Conferi imagem, preço, condições, legenda e destino antes de compartilhar.</label>
