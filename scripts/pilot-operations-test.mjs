@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import ts from 'typescript';
+const source=fs.readFileSync(new URL('../src/workbench/pilotOperations.ts',import.meta.url),'utf8');
+const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+const {dayKey,addDays,productionQueue,ingredientForecast,rentalDayRows,logisticsWarnings,printingQueue,summarizeTraining}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
+const order=(id,status,quantity,extra={})=>({id,status,createdAt:'2026-12-11T10:00:00Z',items:[{productId:'p',productName:'Pipoca',quantity,options:[]}],...extra});
+test('produção: inclui atrasados, separa recebidos, exclui prontos/cancelados e futuros',()=>{
+ const q=productionQueue([order('1','confirmed',5,{inventoryStatus:'awaiting_restock'}),order('2','received',2),order('3','ready',10),order('4','cancelled',20),order('5','preparing',3,{scheduledFor:'2026-12-10T10:00Z'}),order('6','confirmed',5,{scheduledFor:'2026-12-20T10:00Z'})],'2026-12-11','America/Sao_Paulo');
+ assert.equal(q.rows[0].quantity,8);assert.equal(q.rows[0].pending,2);assert.equal(q.rows[0].restock,5);assert.equal(q.orderCount,3);
+});
+test('insumos: rendimento, conversão e perda aplicados uma vez, opções sem estimativa fictícia',()=>{
+ const item={id:'i',name:'Milho',unit:'kg',active:true};const recipes=[{id:'r',productId:'p',active:true,yieldUnit:'un',yieldQuantity:10}];const lines=[{recipeId:'r',inventoryItemId:'i',unit:'g',quantity:500,wastePercent:10}];
+ const forecast=ingredientForecast([{productId:'p',quantity:20,variable:false},{productId:'p',quantity:1,variable:true}],recipes,lines,[item]);assert.ok(Math.abs(forecast.rows[0].quantity-1.1)<1e-8);assert.equal(forecast.unresolved,1);
+});
+test('calendário: horário local e intervalo semiaberto, cancelado fora da loja conserva registro',()=>{
+ const from='2026-12-11T00:00:00',to='2026-12-12T00:00:00';const rows=[{id:'a',starts_at:from,ends_at:to,status:'reserved'},{id:'b',starts_at:from,ends_at:to,status:'cancelled'},{id:'c',starts_at:from,ends_at:to,status:'cancelled',checked_out_at:from}];
+ assert.deepEqual(rentalDayRows(rows,'2026-12-11',Date.parse(to)).map(r=>r.id),['a','c']);assert.equal(rentalDayRows(rows,'2026-12-12',Date.parse(to)).length,0);
+ assert.equal(addDays('2026-12-31',1),'2027-01-01');assert.equal(dayKey('2026-12-12T01:00:00Z','America/Sao_Paulo'),'2026-12-11');
+});
+test('logística: alerta sobreposição entre eventos do mesmo tipo e distingue devolução',()=>{
+ const a={id:'a',offer_id:'p',order_id:'o1',starts_at:'2026-12-11T09:00Z',ends_at:'2026-12-11T12:00Z',status:'reserved'};
+ const b={...a,id:'b',order_id:'o2',starts_at:'2026-12-11T13:00Z',ends_at:'2026-12-11T16:00Z'};
+ const l=[{order_id:'o1',collection_at:'2026-12-11T14:00Z'}];
+ assert.equal(logisticsWarnings([a,b],l).length,1);assert.equal(logisticsWarnings([a,{...b,returned_at:b.ends_at}],l).length,0);assert.equal(logisticsWarnings([a,b],[{...l[0],collection_at:b.starts_at}]).length,0);
+});
+test('impressão: total por peça e por lote, sem contar concluídos nem duplicar cálculo',()=>{
+ const jobs=[{status:'waiting',quantity:5,plan:{hours:2,time_basis:'piece'}},{status:'printing',quantity:10,plan:{hours:3,time_basis:'batch'}},{status:'completed',quantity:20,plan:{hours:100,time_basis:'batch'}},{status:'waiting',quantity:1,plan:{hours:0,time_basis:'batch'}}];
+ assert.deepEqual(printingQueue(jobs,8,2),{hours:13,missing:1,count:3,pieces:16,days:1});assert.equal(printingQueue(jobs,0,2).days,null);
+});
+test('fitness: ausência de registro não é ausência de atividade; pedidos de orientação sem revisão',()=>{
+ const s={status:'completed',completed_at:'2026-12-01T10:00Z',results:[{perception:'guidance'}],reviewed_at:null};
+ const r=summarizeTraining([s,{...s,status:'active'}],7,Date.parse('2026-12-11T10:00Z'));assert.equal(r.needsContact,true);assert.equal(r.requests,1);assert.equal(r.needsReview,1);assert.equal(summarizeTraining([{...s,reviewed_at:'2026-12-02'}],30,Date.parse('2026-12-11T10:00Z')).requests,0);
+});

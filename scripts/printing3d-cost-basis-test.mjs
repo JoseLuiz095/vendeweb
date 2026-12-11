@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { allocatePrintCosts, calculatePrintBatch, calculateAllocatedPrintPrice, defaultPrintCosts } from '../src/modules/calculator.ts';
+import { allocatePrintCosts, calculatePrintBatch, calculateAllocatedPrintPrice, defaultPrintCosts, machineHourlyCosts, withCombinedMachineRate, depreciationCentsHour, averagePrintBatch, reusablePrintDefaults } from '../src/modules/calculator.ts';
 
 const defaults = Object.freeze({...defaultPrintCosts});
 const calc = (input, quantity, basis={}, cycles=1) => {
@@ -66,4 +66,54 @@ test('round total once and reject invalid quantity or cycles', () => {
   for (const quantity of [0, -1, 1.5, NaN, 100001]) assert.throws(()=>calc(input,quantity,basis));
   assert.throws(()=>calc(input,2,{hours:'cycle'},3));
   assert.throws(()=>calc(input,2,{hours:'cycle'},0));
+});
+
+test('Kobra X: energia e depreciação separadas ou custo completo produzem o mesmo total', () => {
+  const input = {...defaults, grams: 100, cents_per_gram: 10, hours: 3, watts: 150,
+    energy_cents_kwh: 100, machine_cents_hour: depreciationCentsHour(310000, 5000),
+    labor_cents: 0, finishing_cents: 0, margin_bps: 3000};
+  assert.deepEqual(machineHourlyCosts(input), {energyCents: 15, machineCents: 62, totalCents: 77});
+  const direct = withCombinedMachineRate(input, 77);
+  assert.deepEqual(machineHourlyCosts(direct), {energyCents: 0, machineCents: 77, totalCents: 77});
+  assert.equal(input.watts, 150);
+  assert.throws(() => depreciationCentsHour(310000, 0));
+  for (const [quantity, basis, cycles, expected] of [
+    [1, {}, 1, 1231],
+    [5, {}, 1, 6155],
+    [5, {grams:'batch', hours:'batch'}, 1, 1231],
+    [10, {grams:'cycle', hours:'cycle'}, 2, 2462],
+  ]) {
+    const a = calc(input, quantity, basis, cycles);
+    const b = calc(direct, quantity, basis, cycles);
+    assert.equal(a.costTotalCents, expected);
+    assert.equal(b.costTotalCents, expected);
+    assert.equal(a.price.suggestedCents, b.price.suggestedCents);
+    assert.equal(a.profitTotalCents, b.profitTotalCents);
+    assert.ok(Math.abs(a.price.energyCents + a.price.machineCents - b.price.machineCents) < 1e-9);
+  }
+});
+
+test('averages reconcile exactly with batch totals, including fractional cents and fees', () => {
+  const costs = {...defaults, grams: 1, cents_per_gram: 100, hours: 0,
+    labor_cents: 0, finishing_cents: 0, margin_bps: 3000, payment_fee_bps: 499};
+  const basis = {grams:'batch'};
+  const total = calculatePrintBatch(costs, 3, 51, basis);
+  const average = averagePrintBatch(total);
+  assert.equal(total.costTotalCents, 100);
+  assert.equal(average.baseCents, 100/3);
+  assert.equal(average.feesCents, total.feesTotalCents/3);
+  assert.equal(average.profitCents, total.profitTotalCents/3);
+  assert.ok(Math.abs(average.baseCents + average.feesCents + average.profitCents - 51) < 1e-10);
+  assert.throws(() => calculatePrintBatch({...costs, grams:-1}, 3, 51, basis));
+});
+
+test('store defaults preserve reusable rates without saving current plate quantities', () => {
+  const input = withCombinedMachineRate({...defaults, grams:100, hours:3, labor_cents:5000, packaging_cents:200}, 77);
+  const saved = reusablePrintDefaults(input, defaults, {grams:'batch', hours:'batch', labor_cents:'batch'});
+  assert.equal(saved.grams, defaults.grams);
+  assert.equal(saved.hours, defaults.hours);
+  assert.equal(saved.labor_cents, defaults.labor_cents);
+  assert.equal(saved.packaging_cents, 200);
+  assert.equal(machineHourlyCosts(saved).totalCents, 77);
+  assert.equal(saved.watts, 0);
 });

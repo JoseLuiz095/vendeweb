@@ -36,7 +36,7 @@ import {
   splitHoursAndMinutes,
 } from '../../printing/printPresets';
 import type { InventoryItem } from '../../types';
-import { allocatePrintCosts, calculateAllocatedPrintPrice, calculatePrintBatch, defaultPrintCosts, moduleMoney, printProfit, printQuantityFields, type PrintCostBasis, type PrintQuantityField } from '../calculator';
+import { allocatePrintCosts, calculateAllocatedPrintPrice, calculatePrintBatch, defaultPrintCosts, moduleMoney, averagePrintBatch, machineHourlyCosts, withCombinedMachineRate, depreciationCentsHour, reusablePrintDefaults, printQuantityFields, type PrintCostBasis, type PrintQuantityField } from '../calculator';
 import type { PrintSource } from '../printing3d';
 import type { PrintCosts } from '../types';
 
@@ -64,7 +64,7 @@ const fields: { key: keyof PrintCosts; label: string; factor?: number }[] = [
   { key: 'watts', label: 'Potência (W)' },
   { key: 'energy_cents_kwh', label: 'Energia (R$/kWh)', factor: 100 },
   { key: 'hours', label: 'Tempo de máquina (h)' },
-  { key: 'machine_cents_hour', label: 'Máquina (R$/h)', factor: 100 },
+  { key: 'machine_cents_hour', label: 'Depreciação e manutenção (R$/h)', factor: 100 },
   { key: 'labor_cents', label: 'Mão de obra por unidade (R$)', factor: 100 },
   { key: 'finishing_cents', label: 'Acabamento (R$)', factor: 100 },
   { key: 'loss_bps', label: 'Risco adicional de perdas (%)', factor: 100 },
@@ -77,8 +77,8 @@ const fields: { key: keyof PrintCosts; label: string; factor?: number }[] = [
 ];
 
 const groups = [
-  { title: '1. Material e impressão', keys: ['grams', 'cents_per_gram', 'hours', 'machine_cents_hour'] },
-  { title: '2. Energia e trabalho', keys: ['watts', 'energy_cents_kwh', 'labor_cents', 'finishing_cents'] },
+  { title: '1. Material e impressão', keys: ['grams', 'cents_per_gram', 'hours'] },
+  { title: '2. Mão de obra e acabamento', keys: ['labor_cents', 'finishing_cents'] },
   {
     title: '3. Taxas, perdas e embalagem',
     keys: ['loss_bps', 'packaging_cents', 'other_cents', 'fixed_fee_cents', 'payment_fee_bps', 'tax_bps'],
@@ -229,6 +229,33 @@ export default function PrintCalculator({
   const [urgent, setUrgent] = useState(initialUrgent);
   const [final, setFinal] = useState(initialFinalCents === undefined ? '' : (initialFinalCents/100).toFixed(2));
   const [resetNotice, setResetNotice] = useState('');
+  const combinedRate = costs.watts === 0 && costs.energy_cents_kwh === 0;
+  const hourly = machineHourlyCosts(costs);
+  const previousEnergy = useRef({ watts: defaultPrintCosts.watts, energy_cents_kwh: defaultPrintCosts.energy_cents_kwh });
+  const [printerValue, setPrinterValue] = useState('');
+  const [usefulHours, setUsefulHours] = useState('');
+  const estimatedDepreciation = printerValue !== '' && usefulHours !== '' && Number(printerValue) >= 0 && Number(usefulHours) > 0
+    ? Number(printerValue) * 100 / Number(usefulHours) : null;
+
+  const setMachineRateMode = (combined: boolean) => {
+    if (combined === combinedRate) return;
+    if (combined) {
+      previousEnergy.current = { watts: costs.watts, energy_cents_kwh: costs.energy_cents_kwh };
+      setCosts(c => withCombinedMachineRate(c, machineHourlyCosts(c).totalCents));
+    } else {
+      const watts = previousEnergy.current.watts || defaultPrintCosts.watts;
+      const energy = watts / 1000 * previousEnergy.current.energy_cents_kwh;
+      const tariff = energy <= costs.machine_cents_hour ? previousEnergy.current.energy_cents_kwh : 0;
+      setCosts(c => ({ ...c, watts, energy_cents_kwh: tariff, machine_cents_hour: Math.max(0, c.machine_cents_hour - watts / 1000 * tariff) }));
+    }
+    setSources(s => ({ ...s, watts: combined ? 'Incluída no custo por hora' : 'Revise a potência',
+      energy_cents_kwh: combined ? 'Incluída no custo por hora' : 'Revise a tarifa',
+      machine_cents_hour: combined ? 'Custo completo por hora' : 'Depreciação / manutenção — revise' }));
+    setSelectedPrinterId('');
+    setReviewed(false);
+    setFinal('');
+    setSaved('');
+  };
 
   useEffect(() => {
     if (!storeId) return;
@@ -283,6 +310,9 @@ export default function PrintCalculator({
       ...(initialMaterialCost !== null ? { cents_per_gram: initialMaterialCost } : {}),
     };
     setCosts(cleanCosts);
+    setPrinterValue('');
+    setUsefulHours('');
+    previousEnergy.current = { watts: defaultPrintCosts.watts, energy_cents_kwh: defaultPrintCosts.energy_cents_kwh };
     const nextKnown = new Set<string>();
     if (
       initialMaterialCost !== null ||
@@ -339,7 +369,7 @@ export default function PrintCalculator({
     const preset = PRINTER_PRESETS.find((p) => p.id === presetId);
     if (!preset) return;
     setSelectedPrinterId(preset.id);
-    setCosts((c) => ({ ...c, watts: preset.watts, machine_cents_hour: preset.machineCentsHour }));
+    setCosts((c) => ({ ...c, watts: preset.watts, energy_cents_kwh: combinedRate ? defaultPrintCosts.energy_cents_kwh : c.energy_cents_kwh, machine_cents_hour: preset.machineCentsHour }));
     setSources((s) => ({
       ...s,
       watts: `Impressora ${preset.label}`,
@@ -438,9 +468,9 @@ export default function PrintCalculator({
     if (!result.price || !validFinal) return null;
     const sale = final === '' ? result.price.suggestedCents : finalCents!;
     try {
-      const profit = printProfit(unitCosts, sale);
-      const slices = costCompositionSlices(unitCosts, sale);
       const selectedBatch = calculatePrintBatch(costs, units, sale, basis, cycles);
+      const profit = averagePrintBatch(selectedBatch);
+      const slices = costCompositionSlices(unitCosts, sale, profit);
       const quantities = hasSharedCosts ? [units] : [...new Set([1, 5, 10, 25, units])].sort((a, b) => a - b);
       const batch = {
         rows: quantities.map(q => calculatePrintBatch(costs, q, sale, basis, cycles)),
@@ -456,7 +486,7 @@ export default function PrintCalculator({
   onSnapshotChangeRef.current = onSnapshotChange;
   useEffect(() => {
     const valid = Boolean(
-      result.price &&
+      result.price && visualInsights &&
         validChosen &&
         validFinal &&
         !missing.length &&
@@ -467,7 +497,7 @@ export default function PrintCalculator({
       rawCosts: costs, basis, cycles, urgencyBps: urgent ? urgencyBps : 0,
       finalCents: chosenCents ?? null,
       suggestedCents: result.price?.suggestedCents ?? null,
-      baseCents: result.price?.baseCents ?? null,
+      baseCents: visualInsights?.profit.baseCents ?? null,
       profitCents: visualInsights?.profit.profitCents ?? null,
       reviewed: reviewed && reviewedUnits === units,
       valid,
@@ -480,6 +510,7 @@ export default function PrintCalculator({
     chosenCents,
     result.price,
     visualInsights?.profit.profitCents,
+    visualInsights?.profit.baseCents,
     reviewed,
     reviewedUnits,
     validChosen,
@@ -589,7 +620,7 @@ export default function PrintCalculator({
                   if (p.printer_watts > 0 || p.machine_cents_hour > 0) {
                     setCosts((c) => ({
                       ...c,
-                      ...(p.printer_watts > 0 ? { watts: p.printer_watts } : {}),
+                      ...(p.printer_watts > 0 ? { watts: p.printer_watts, energy_cents_kwh: combinedRate ? defaultPrintCosts.energy_cents_kwh : c.energy_cents_kwh } : {}),
                       ...(p.machine_cents_hour > 0 ? { machine_cents_hour: p.machine_cents_hour } : {}),
                     }));
                   }
@@ -816,7 +847,7 @@ export default function PrintCalculator({
         <small className="p3-calc-mode-caption">
           {detailed
             ? 'Todos os custos operacionais visíveis (energia, máquina, mão de obra, perdas e taxas).'
-            : 'Preencha apenas peso, tempo, filamento e margem; energia e máquina usam os padrões da oficina.'}
+            : 'Preencha peso, tempo, filamento, margem e confira o custo por hora da máquina abaixo.'}
         </small>
       </div>
 
@@ -933,6 +964,63 @@ export default function PrintCalculator({
           </div>
         </details>
       </div>
+
+      <fieldset className="print-cost-group p3-calc-group">
+        <legend><Printer size={16} aria-hidden="true" /> Custo da impressora por hora</legend>
+        <p className="p3-calc-hint">Escolha uma forma de informar o custo. A energia só será cobrada uma vez.</p>
+        <div className="p3-segmented-modes print-calculator-modes" role="group" aria-label="Forma de calcular o custo da impressora">
+          <button type="button" className="button" aria-pressed={combinedRate} onClick={() => setMachineRateMode(true)}>Já sei o custo por hora</button>
+          <button type="button" className="button" aria-pressed={!combinedRate} onClick={() => setMachineRateMode(false)}>Calcular energia e desgaste</button>
+        </div>
+        <div className="module-grid p3-calc-inputs-grid">
+          {combinedRate ? (
+            <div className="p3-calc-field-wrap p3-cost-field-colored" style={{borderInlineStartColor:PRINT_COST_COLORS.machine}}>
+              <label>Custo completo (R$/h)
+                <input type="number" min="0" step="0.01" value={costs.machine_cents_hour / 100}
+                  onChange={e => change('machine_cents_hour', Number(e.target.value) * 100, 'Custo completo por hora')} />
+              </label>
+              <small className="p3-field-live-note">Ex.: R$ 0,77/h já inclui energia e desgaste. Não somaremos energia novamente.</small>
+            </div>
+          ) : (
+            <>
+              <div className="p3-calc-field-wrap p3-cost-field-colored" style={{borderInlineStartColor:PRINT_COST_COLORS.machine}}>
+                <label>Potência média (W)
+                  <input type="number" min="0" step="1" value={costs.watts} onChange={e => change('watts', Number(e.target.value))} />
+                </label>
+              </div>
+              <div className="p3-calc-field-wrap p3-cost-field-colored" style={{borderInlineStartColor:PRINT_COST_COLORS.machine}}>
+                <label>Tarifa de energia (R$/kWh)
+                  <input type="number" min="0" step="0.01" value={costs.energy_cents_kwh / 100} onChange={e => change('energy_cents_kwh', Number(e.target.value) * 100)} />
+                </label>
+              </div>
+              <div className="p3-calc-field-wrap p3-cost-field-colored" style={{borderInlineStartColor:PRINT_COST_COLORS.machine}}>
+                <label>Depreciação e manutenção (R$/h)
+                  <input type="number" min="0" step="0.01" value={costs.machine_cents_hour / 100} onChange={e => change('machine_cents_hour', Number(e.target.value) * 100)} />
+                </label>
+                <small className="p3-field-live-note">Não inclua energia neste valor.</small>
+              </div>
+            </>
+          )}
+        </div>
+        {!combinedRate && <details className="p3-batch-details">
+          <summary>Não sei a depreciação por hora</summary>
+          <div className="module-grid p3-calc-inputs-grid">
+            <label>Valor da impressora (R$)<input type="number" min="0" step="0.01" placeholder="3100" value={printerValue} onChange={e => setPrinterValue(e.target.value)} /></label>
+            <label>Vida útil estimada (horas)<input type="number" min="1" step="1" placeholder="5000" value={usefulHours} onChange={e => setUsefulHours(e.target.value)} /></label>
+          </div>
+          <p className="p3-calc-hint">Valor da máquina ÷ vida útil. Não inclui manutenção adicional.</p>
+          <button type="button" className="button" disabled={estimatedDepreciation === null || !Number.isFinite(estimatedDepreciation)}
+            onClick={() => change('machine_cents_hour', depreciationCentsHour(Number(printerValue) * 100, Number(usefulHours)), 'Valor ÷ vida útil estimada')}>
+            {estimatedDepreciation !== null && Number.isFinite(estimatedDepreciation) ? 'Usar ' + moduleMoney(estimatedDepreciation) + '/h de depreciação' : 'Calcular depreciação'}
+          </button>
+        </details>}
+        <div className="p3-calc-kpis" aria-live="polite">
+          {!combinedRate && <article><span>Energia / hora</span><strong>{moduleMoney(hourly.energyCents)}</strong></article>}
+          {!combinedRate && <article><span>Desgaste / hora</span><strong>{moduleMoney(hourly.machineCents)}</strong></article>}
+          <article><span>Custo completo / hora</span><strong>{moduleMoney(hourly.totalCents)}</strong></article>
+          {known.has('hours') && validUnits && <article><span>Máquina no lote (sem perdas)</span><strong>{moduleMoney(allocatePrintCosts(costs, units, basis, cycles, 'batch').hours * hourly.totalCents)}</strong></article>}
+        </div>
+      </fieldset>
 
       {(detailed ? groups : [{ title: 'Dados da peça e margem', keys: ['grams', 'cents_per_gram', 'hours', 'margin_bps'] }]).map(
         (group) => {
@@ -1111,7 +1199,7 @@ export default function PrintCalculator({
         <dl className="print-cost-breakdown">
           {fields.map((f) => (
             <div key={f.key}>
-              <dt>{f.label}</dt>
+              <dt>{combinedRate && f.key === 'machine_cents_hour' ? 'Custo completo da máquina (R$/h)' : f.label}</dt>
               <dd>{sources[f.key]}</dd>
             </div>
           ))}
@@ -1130,7 +1218,7 @@ export default function PrintCalculator({
             <h3>Diagnóstico e preço da peça</h3>
             {result.price ? (
               <p>
-                Custo operacional por peça: <strong>{moduleMoney(result.price.baseCents)}</strong> · Sugerido pela margem:{' '}
+                Custo médio por peça: <strong>{moduleMoney(visualInsights?.profit.baseCents ?? result.price.baseCents)}</strong> · Sugerido pela margem:{' '}
                 <strong>{moduleMoney(result.price.suggestedCents)}</strong>
               </p>
             ) : (
@@ -1208,8 +1296,8 @@ export default function PrintCalculator({
           <>
             <div className="p3-calc-kpis" aria-label="Resumo visual do preço">
               <article>
-                <span>Custo base / un.</span>
-                <strong>{moduleMoney(result.price.baseCents)}</strong>
+                <span>Custo médio / un.</span>
+                <strong>{moduleMoney(visualInsights.profit.baseCents)}</strong>
               </article>
               <article>
                 <span>Venda / un.</span>
@@ -1270,7 +1358,7 @@ export default function PrintCalculator({
                 </div>
                 <p>Taxas do lote: {moduleMoney(visualInsights.selectedBatch.feesTotalCents)} · Margem do lote: {visualInsights.selectedBatch.revenueTotalCents > 0
                   ? (visualInsights.selectedBatch.profitTotalCents / visualInsights.selectedBatch.revenueTotalCents * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + '%' : '—'}</p>
-                <small>O custo total é arredondado uma vez; os valores unitários são arredondados em centavos. Em custos compartilhados, o preço sugerido é arredondado para cima.</small>
+                <small>O lote é calculado uma vez. Os valores por peça são médias do lote, exibidas em centavos; multiplicá-las pode gerar pequena diferença de arredondamento.</small>
               </section>
             )}
 
@@ -1336,8 +1424,8 @@ export default function PrintCalculator({
               <dl className="print-cost-breakdown">
                 {([
                   ['Filamento', result.price.filamentCents, 'filament'],
-                  ['Energia elétrica', result.price.energyCents, 'machine'],
-                  ['Máquina: depreciação e manutenção', result.price.machineCents, 'machine'],
+                  [combinedRate ? 'Energia (já incluída)' : 'Energia elétrica', result.price.energyCents, 'machine'],
+                  [combinedRate ? 'Máquina: custo completo' : 'Máquina: depreciação e manutenção', result.price.machineCents, 'machine'],
                   ['Margem de perdas / falhas', result.price.lossCents, 'machine'],
                   ['Mão de obra', unitCosts.labor_cents, 'labor'],
                   ['Acabamento', unitCosts.finishing_cents, 'labor'],
@@ -1358,6 +1446,7 @@ export default function PrintCalculator({
                       <th>Qtd.</th>
                       <th>Filamento</th>
                       <th>Tempo</th>
+                      <th>Custo</th>
                       <th>Receita</th>
                       <th>Lucro est.</th>
                     </tr>
@@ -1368,7 +1457,8 @@ export default function PrintCalculator({
                         <td>{row.quantity}×</td>
                         <td>{row.gramsTotal.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} g</td>
                         <td>{formatDurationHuman(row.hoursTotal)}</td>
-                        <td>{moduleMoney(row.revenueTotalCents)}</td>
+                        <td>{moduleMoney(row.costTotalCents)}</td>
+                         <td>{moduleMoney(row.revenueTotalCents)}</td>
                         <td className={row.profitTotalCents < 0 ? 'is-loss-text' : 'is-profit-text'}>
                           {moduleMoney(row.profitTotalCents)}
                         </td>
@@ -1408,7 +1498,7 @@ export default function PrintCalculator({
                 setSaving(true);
                 setSaved('');
                 try {
-                  if (await onSaveDefaults(unitCosts)) {
+                  if (await onSaveDefaults(reusablePrintDefaults(costs, initialCosts, basis))) {
                     setSaved('Padrões salvos nesta loja para os próximos cálculos.');
                   }
                 } catch (e) {
@@ -1420,6 +1510,7 @@ export default function PrintCalculator({
             >
               Salvar padrões de custo da loja
             </button>
+            <small>Salva as tarifas e custos reutilizáveis, sem transformar o peso, tempo ou custos compartilhados deste projeto em padrão por peça.</small>
             {saved && (
               <p role="status" className="p3-success">
                 {saved}

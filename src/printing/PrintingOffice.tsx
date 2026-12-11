@@ -1,3 +1,4 @@
+import PrintingQueuePlanner from './PrintingQueuePlanner';
 import SalesNextSteps from '../workbench/SalesNextSteps';
 import WorkspaceTour from '../workbench/WorkspaceTour';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
@@ -698,6 +699,7 @@ export default function PrintingOffice({
           )}
           {section === 'production' && office.snapshot && (
             <div data-tour="production-capacity">
+              <PrintingQueuePlanner key={settings.id} jobs={office.snapshot.jobs} />
               <PrintingCapacity store={settings.id} jobs={office.snapshot.jobs} />
             </div>
           )}

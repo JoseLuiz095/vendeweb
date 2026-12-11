@@ -7,6 +7,7 @@ import { cleanStoreName, storeNameValidation } from '../../utils/storeName';
 import StoreAppearanceEditor from '../../components/admin/StoreAppearanceEditor';
 import ReceiptContactsSettings from '../../components/admin/ReceiptContactsSettings';
 import CounterSalesSettings from '../../components/admin/CounterSalesSettings';
+import { MercadoPagoPixProduction, productionPilotStore } from '../../components/admin/MercadoPagoPixProduction';
 import { MercadoPagoTestConnection } from '../../components/admin/MercadoPagoTestConnection';
 import { clearMercadoPagoCallback, readMercadoPagoCallback, showMercadoPagoPilot } from '../../services/mercadoPagoTestApi';
 import { ArrowDown, ArrowUp, Banknote, ChevronDown, Clock3, CreditCard, ImagePlus, Info, QrCode, RotateCcw, Store, Truck, Bell, MessageCircle, Sparkles } from 'lucide-react';
@@ -50,8 +51,12 @@ export default function SettingsAdmin() {
   // enforces the allowlist, permissions and its independent activation switch.
   const mercadoPagoUiEnabled = import.meta.env.VITE_MERCADO_PAGO_TEST_UI !== 'false';
   const pilotStoreId = String(import.meta.env.VITE_MERCADO_PAGO_TEST_STORE_ID || '3659d8c9-0e68-4c86-9e0d-779c36ff28a9').toLowerCase();
-  const [mercadoPagoCallback] = useState(() => mercadoPagoUiEnabled ? readMercadoPagoCallback() : null);
-  useLayoutEffect(() => { if (mercadoPagoCallback) clearMercadoPagoCallback(); }, [mercadoPagoCallback]);
+  const [mpReturn] = useState(() => {
+    const live = new URLSearchParams(window.location.search).get('state')?.match(/^P_[A-Za-z0-9_-]{43}$/);
+    return {live, callback: live || mercadoPagoUiEnabled ? readMercadoPagoCallback() : null};
+  });
+  const mercadoPagoCallback = mpReturn.live ? null : mpReturn.callback;
+  useLayoutEffect(() => { if (mpReturn.callback) clearMercadoPagoCallback(); }, [mpReturn]);
   const { settings, saveSettings, resetDemo, uploadStoreAsset, dataMode, loading, error, reloadAdmin, planUsage } = useStore();
   const { user, membership } = useAuth();
   const { showToast } = useToast();
@@ -65,7 +70,7 @@ export default function SettingsAdmin() {
   const [fields, setFields] = useState<SettingsField[]>([]);
   const highlightTimer = useRef<number | undefined>(undefined);
   const [selectedSection, setSelectedSection] = useState<string | null>(null);
-  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({ identity: false, stock: true, contacts: true, receipts: true, password: true, service: true, alerts: true, growth: true, messages: true, confirm: true, pix: !mercadoPagoCallback, card: true, cash: true, order: true });
+  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({ identity: false, stock: true, contacts: true, receipts: true, password: true, service: true, alerts: true, growth: true, messages: true, confirm: true, pix: !mpReturn.callback, card: true, cash: true, order: true });
   const [messageCursor, setMessageCursor] = useState<{ key: keyof NonNullable<StoreSettings['messageTemplates']>; start: number; end: number }>({ key: 'received', start: 0, end: 0 });
   const canCustomBanner = planHasFeature(planUsage.plan, 'custom_banner');
   const canUseDoceLua = isDoceLuaStore(form);
@@ -506,6 +511,7 @@ export default function SettingsAdmin() {
             {sectionToggle('pix', 'PIX')}
             <div className="admin-card__header"><div><span className="eyebrow">PAGAMENTOS</span><h2>PIX</h2></div><QrCode size={21} /></div>
             {dataMode !== 'demo' && membership?.storeId === settings.id && membership.active && ['owner', 'admin'].includes(membership.role) && <InfinitePaySettings key={settings.id} storeId={settings.id} />}
+            {membership?.storeId === productionPilotStore && membership.active && ['owner', 'admin'].includes(membership.role) && <MercadoPagoPixProduction key={'live-'+membership.storeId} callback={mpReturn.live ? mpReturn.callback : null}/>}
             {membership && showMercadoPagoPilot(mercadoPagoUiEnabled, pilotStoreId, membership.storeId) && <MercadoPagoTestConnection key={membership.storeId} storeId={membership.storeId} canManage={Boolean(membership.active && ['owner', 'admin'].includes(membership.role))} callback={mercadoPagoCallback}/>}
             {mercadoPagoUiEnabled && mercadoPagoCallback && !showMercadoPagoPilot(true, pilotStoreId, membership?.storeId || '') && <div className="admin-info-box" role="alert">Não foi possível concluir a conexão nesta loja. Selecione a loja do teste e inicie a conexão novamente.</div>}
             <label className="switch-row"><span><strong>PIX habilitado</strong><small>Mostrar PIX como opção no checkout</small></span><input type="checkbox" checked={form.pixEnabled} onChange={(e) => update('pixEnabled', e.target.checked)} /></label>
