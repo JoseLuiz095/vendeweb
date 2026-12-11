@@ -4,11 +4,22 @@ import fs from 'node:fs';
 import ts from 'typescript';
 const source=fs.readFileSync(new URL('../src/workbench/pilotOperations.ts',import.meta.url),'utf8');
 const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
-const {dayKey,addDays,productionQueue,ingredientForecast,rentalDayRows,logisticsWarnings,printingQueue,summarizeTraining}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
+const {dayKey,addDays,productionQueue,ingredientForecast,recordedRecipeConsumption,rentalDayRows,logisticsWarnings,printingQueue,summarizeTraining}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
 const order=(id,status,quantity,extra={})=>({id,status,createdAt:'2026-12-11T10:00:00Z',items:[{productId:'p',productName:'Pipoca',quantity,options:[]}],...extra});
 test('produção: inclui atrasados, separa recebidos, exclui prontos/cancelados e futuros',()=>{
  const q=productionQueue([order('1','confirmed',5,{inventoryStatus:'awaiting_restock'}),order('2','received',2),order('3','ready',10),order('4','cancelled',20),order('5','preparing',3,{scheduledFor:'2026-12-10T10:00Z'}),order('6','confirmed',5,{scheduledFor:'2026-12-20T10:00Z'})],'2026-12-11','America/Sao_Paulo');
  assert.equal(q.rows[0].quantity,8);assert.equal(q.rows[0].pending,2);assert.equal(q.rows[0].restock,5);assert.equal(q.orderCount,3);
+ assert.deepEqual(q.confirmedOrderIds,['1','5']);
+});
+test('baixas registradas: estorno reduz a baixa e ajustes independentes ficam de fora', () => {
+ const movement = (inventoryItemId, quantityDelta, sourceType = 'order_recipe') => ({ inventoryItemId, quantityDelta, sourceType });
+ const result = recordedRecipeConsumption([
+   movement('milho', -2),
+   movement('milho', 0.5),
+   movement('milho', -10, 'manual'),
+   movement('embalagem', -3),
+ ]);
+ assert.deepEqual([...result], [['milho', 1.5], ['embalagem', 3]]);
 });
 test('insumos: rendimento, conversão e perda aplicados uma vez, opções sem estimativa fictícia',()=>{
  const item={id:'i',name:'Milho',unit:'kg',active:true};const recipes=[{id:'r',productId:'p',active:true,yieldUnit:'un',yieldQuantity:10}];const lines=[{recipeId:'r',inventoryItemId:'i',unit:'g',quantity:500,wastePercent:10}];
