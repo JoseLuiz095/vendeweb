@@ -387,7 +387,7 @@ export default function PrintingOffice({
                     <div className="p3-section-heading">
                       <div>
                         <span className="p3-eyebrow">ATENDIMENTO</span>
-                        <h2>Projetos aguardando sua atenção</h2>
+                        <h2 className="vw-inline-icon"><FileCheck2 size={20} aria-hidden="true"/>Projetos aguardando sua atenção</h2>
                       </div>
                       <Link to={printingSections.quotes.path}>
                         Ver todos <ArrowRight size={15} aria-hidden="true" />
@@ -427,7 +427,7 @@ export default function PrintingOffice({
                     <div className="p3-section-heading">
                       <div>
                         <span className="p3-eyebrow">BANCADA</span>
-                        <h2>Próximas impressões</h2>
+                        <h2 className="vw-inline-icon"><Printer size={20} aria-hidden="true"/>Próximas impressões</h2>
                       </div>
                       <Link to={printingSections.production.path}>
                         Abrir fila <ArrowRight size={15} aria-hidden="true" />
