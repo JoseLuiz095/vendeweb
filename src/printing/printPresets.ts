@@ -1,4 +1,4 @@
-import { calculatePrintPrice, printProfit } from '../modules/calculator';
+import { calculatePrintPrice, printProfit, type averagePrintBatch, calculatePrintBatch } from '../modules/calculator';
 import type { PrintCosts } from '../modules/types';
 
 export type PrinterPreset = {
@@ -27,6 +27,7 @@ export type ChannelFeePreset = {
 };
 
 export const PRINTER_PRESETS: PrinterPreset[] = [
+  { id: 'kobra-x', label: 'Kobra X (estimativa)', watts: 150, machineCentsHour: 62, note: 'Estimativa informada por lojista: 150 W · R$ 3.100 / 5.000 h = R$ 0,62/h. Revise conforme sua máquina.' },
   { id: 'bambu-a1-mini', label: 'Bambu Lab A1 mini', watts: 95, machineCentsHour: 220, note: '95 W · R$ 2,20/h depreciação' },
   { id: 'bambu-a1', label: 'Bambu Lab A1', watts: 130, machineCentsHour: 260, note: '130 W · R$ 2,60/h depreciação' },
   { id: 'bambu-p1s', label: 'Bambu Lab P1S / P1P', watts: 145, machineCentsHour: 350, note: '145 W · R$ 3,50/h depreciação' },
@@ -78,16 +79,19 @@ export const PRINT_COST_COLORS = {
   loss: '#dc2626',
 } as const;
 
-export function costCompositionSlices(costs: PrintCosts, saleCents: number): CostCompositionSlice[] {
+export function costCompositionSlices(costs: PrintCosts, saleCents: number, average?: ReturnType<typeof averagePrintBatch>): CostCompositionSlice[] {
   const breakdown = calculatePrintPrice(costs);
-  const profit = printProfit(costs, saleCents);
-  const machineAndEnergyCents = Math.round(breakdown.energyCents + breakdown.machineCents + breakdown.lossCents);
-  const laborAndPackCents = Math.round(
-    costs.labor_cents + costs.finishing_cents + breakdown.packagingCents + breakdown.otherCents + breakdown.fixedFeeCents,
-  );
-  const filamentCents = Math.round(breakdown.filamentCents);
-  const feesCents = Math.round(profit.feesCents);
-  const profitCents = Math.round(profit.profitCents);
+  const profit = average ?? printProfit(costs, saleCents);
+  const rawMachine = breakdown.energyCents + breakdown.machineCents + breakdown.lossCents;
+  const rawLabor = costs.labor_cents + costs.finishing_cents + breakdown.packagingCents + breakdown.otherCents + breakdown.fixedFeeCents;
+  const rawTotal = breakdown.filamentCents + rawMachine + rawLabor;
+  // Reconcile the composition with the rounded total, without rounding each component independently.
+  const scale = rawTotal > 0 ? (average?.baseCents ?? breakdown.baseCents) / rawTotal : 0;
+  const machineAndEnergyCents = rawMachine * scale;
+  const laborAndPackCents = rawLabor * scale;
+  const filamentCents = breakdown.filamentCents * scale;
+  const feesCents = profit.feesCents;
+  const profitCents = profit.profitCents;
 
   const denominator = saleCents > 0
     ? Math.max(saleCents, filamentCents + machineAndEnergyCents + laborAndPackCents + feesCents)
@@ -124,21 +128,11 @@ export function calculateBatchMetrics(
   saleCents: number,
   quantities = [1, 5, 10, 25],
 ): { rows: BatchMetricRow[]; profitPerHourCents: number | null } {
-  const breakdown = calculatePrintPrice(costs);
-  const profit = printProfit(costs, saleCents);
-  const profitPerHourCents =
-    costs.hours > 0 && Number.isFinite(costs.hours) ? Math.round(profit.profitCents / costs.hours) : null;
-
+  const single = calculatePrintBatch(costs, 1, saleCents);
+  const profitPerHourCents = single.hoursTotal > 0 ? Math.round(single.profitTotalCents / single.hoursTotal) : null;
   const rows = quantities
-    .filter((q) => Number.isInteger(q) && q > 0)
-    .map((quantity) => ({
-      quantity,
-      gramsTotal: Math.round(costs.grams * quantity * 100) / 100,
-      hoursTotal: Math.round(costs.hours * quantity * 100) / 100,
-      costTotalCents: breakdown.baseCents * quantity,
-      revenueTotalCents: saleCents * quantity,
-      profitTotalCents: profit.profitCents * quantity,
-    }));
+    .filter((q) => Number.isInteger(q) && q > 0 && q <= 100000)
+    .map(quantity => calculatePrintBatch(costs, quantity, saleCents));
 
   return { rows, profitPerHourCents };
 }
