@@ -44,17 +44,18 @@ export default function EventsPage({ storeIdProp }: { storeIdProp?: string } = {
   const [selectedDay, setSelectedDay] = useState('');
   const [slotMode, setSlotMode] = useState<'full' | 'morning' | 'afternoon'>('full');
   const [loadingAvail, setLoadingAvail] = useState(false);
+  const availabilityRequest = useRef(0);
   const calendarRef = useRef<HTMLElement>(null);
   const bookingRef = useRef<HTMLElement>(null);
   const pending = useRef<{ request: string; token: string } | null>(null);
   const capability = new URLSearchParams(window.location.hash.slice(1)).get('key') || '';
   useEffect(() => {
-    let active = true; setError(''); setLoading(true); setOrder(undefined); setCatalog(undefined);
+    let active = true; availabilityRequest.current++; setCalendarDays([]); setCalendarLabel(''); setSelectedDay(''); setLoadingAvail(false); setError(''); setLoading(true); setOrder(undefined); setCatalog(undefined);
     if (sellerId) { pending.current = null; setChoice(''); setQuantity(1); }
     const promise = eventOrderId ? modulesApi.customer('get', { order_id: eventOrderId, token: capability }).then(value => { if (active) setOrder(value); })
       : sellerId ? modulesApi.catalog(sellerId).then(value => { if (active) {setCatalog(value);const requested=new URLSearchParams(window.location.search).get('offer');if(requested&&value.offers.some(o=>o.id===requested))setChoice(`offer:${requested}`);} }) : Promise.reject(new Error('Loja não informada.'));
     void promise.catch(e => { if (active) setError((e as Error).message); }).finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+    return () => { active = false; availabilityRequest.current++; };
   }, [sellerId, eventOrderId, capability]);
   const refresh = async () => {
     if (!eventOrderId) return;
@@ -120,6 +121,8 @@ export default function EventsPage({ storeIdProp }: { storeIdProp?: string } = {
   };
   const loadDaysForOffers = async (offerIds: string[], label: string, nextChoice: string) => {
     if (!sellerId) return;
+    const request = ++availabilityRequest.current;
+    setCalendarDays([]);
     setChoice(nextChoice);
     setQuantity(1);
     setCalendarLabel(label);
@@ -128,6 +131,7 @@ export default function EventsPage({ storeIdProp }: { storeIdProp?: string } = {
     setError('');
     window.setTimeout(() => calendarRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
     if (!offerIds.length) {
+      setLoadingAvail(false);
       setCalendarDays([]);
       return;
     }
@@ -139,8 +143,8 @@ export default function EventsPage({ storeIdProp }: { storeIdProp?: string } = {
         day: d.day,
         free: data.length ? Math.min(...data.map(a => a.days.find(x => x.day === d.day)?.free ?? 0)) : 0,
       }));
-      setCalendarDays(merged);
-    } catch (e) { setError((e as Error).message); } finally { setLoadingAvail(false); }
+      if(availabilityRequest.current===request)setCalendarDays(merged);
+    } catch (e) { if(availabilityRequest.current===request)setError((e as Error).message); } finally { if(availabilityRequest.current===request)setLoadingAvail(false); }
   };
   const checkAvailability = async (offerId: string, name: string) => {
     await loadDaysForOffers([offerId], name, `offer:${offerId}`);
