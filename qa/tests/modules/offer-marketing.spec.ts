@@ -11,7 +11,12 @@ for(const width of [320,390,768,1366])test(`divulgação deriva do produto e exi
  const errors:string[]=[],writes:string[]=[];page.on('pageerror',error=>errors.push(error.message));
  page.on('request',request=>{if(request.method()==='POST'&&/instagram|facebook|food_public_checkout|food_modules_command/.test(request.url()))writes.push(request.url());});
  await page.setViewportSize({width,height:900});await catalog(page);
- await page.getByRole('button',{name:'Divulgar Brigadeiro teste',exact:true}).first().click();
+ const card=page.locator('.products-mobile-card').filter({hasText:'Brigadeiro teste'});
+ await expect(card).toBeVisible();
+ const more=card.locator('details.vw-compact-actions');
+ await expect(more).not.toHaveAttribute('open');
+ await more.locator('summary').click();
+ await card.getByRole('button',{name:'Divulgar Brigadeiro teste',exact:true}).click();
  const dialog=page.getByRole('dialog',{name:'Divulgar oferta da loja',exact:true});
  await expect(dialog).toBeVisible();await expect(dialog.getByRole('img',{name:'Prévia Feed de Brigadeiro teste',exact:true})).toBeVisible();
  await expect(dialog.getByLabel('Legenda',{exact:true})).toHaveValue(/Brigadeiro teste/);
@@ -29,5 +34,8 @@ for(const width of [320,390,768,1366])test(`divulgação deriva do produto e exi
  await dialog.getByRole('button',{name:'Fechar painel',exact:true}).click();await expect(dialog).toHaveCount(0);
 });
 test('divulgação opcional não aparece quando o módulo está desabilitado',async({page})=>{
- await catalog(page,false);await expect(page.getByRole('button',{name:'Divulgar Brigadeiro teste',exact:true})).toHaveCount(0);
+ await catalog(page,false);
+ const card=page.locator('.products-mobile-card').filter({hasText:'Brigadeiro teste'});
+ await card.locator('details.vw-compact-actions > summary').click();
+ await expect(card.getByRole('button',{name:'Divulgar Brigadeiro teste',exact:true})).toHaveCount(0);
 });
