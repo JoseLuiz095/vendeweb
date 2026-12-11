@@ -1,0 +1,78 @@
+/* Shared operational UI, scoped to authenticated administration only. */
+.vw-rapid-admin { --vw-touch:44px; --vw-gap:12px; }
+.vw-rapid-admin :is(.admin-page-title,.admin-card__header,.table-toolbar) > * { min-width:0; }
+.vw-rapid-admin :is(.admin-card,.fo-panel,.p3-panel,.module-card,.pilot-section) { box-shadow:none; min-width:0; }
+.vw-rapid-admin :is(.admin-card,.fo-panel,.p3-panel,.module-card) h2 { line-height:1.3; overflow-wrap:anywhere; }
+.vw-rapid-admin :is(button,a,input,select,textarea,summary):focus-visible { outline:2px solid currentColor; outline-offset:3px; }
+.vw-rapid-admin .vw-compact-actions { min-width:0; }
+.vw-rapid-admin .vw-compact-actions > summary { display:flex; align-items:center; gap:6px; justify-content:center; cursor:pointer; list-style:none; min-height:var(--vw-touch); padding:8px 10px; border:1px solid var(--border,#d1d5db); border-radius:10px; font-weight:600; }
+.vw-rapid-admin .vw-compact-actions > summary::-webkit-details-marker { display:none; }
+.vw-rapid-admin .vw-compact-actions[open] { flex-basis:100%; }
+.vw-rapid-admin .vw-compact-actions__list { display:flex; flex-wrap:wrap; gap:8px; padding-top:8px; }
+.vw-rapid-admin .vw-compact-actions__list > .catalog-sale-settings { flex-basis:100%; }
+.vw-rapid-admin .vw-quick-icon { flex:none; width:22px; height:22px; }
+.vw-rapid-admin .admin-routine__links a { display:grid; grid-template-columns:26px minmax(0,1fr); align-items:center; gap:4px 9px; }
+.vw-rapid-admin .admin-routine__links a > svg { grid-row:span 2; }
+.vw-rapid-admin .ops-quick-card { gap:8px; }
+.vw-rapid-admin .ops-quick-card > span { flex:1; min-width:0; }
+.vw-rapid-admin .vw-dashboard-secondary > summary { cursor:pointer; font-weight:650; min-height:44px; align-content:center; }
+.vw-rapid-admin .vw-dashboard-secondary[open] > summary { margin-bottom:12px; }
+.vw-rapid-admin .vw-order-preview { display:flex; gap:10px; align-items:center; padding:8px 0; min-width:0; }
+.vw-rapid-admin .vw-order-preview > :first-child { width:44px; height:44px; object-fit:cover; border-radius:8px; flex:none; }
+.vw-rapid-admin .vw-order-preview > span { display:grid; gap:2px; min-width:0; overflow-wrap:anywhere; }
+.vw-rapid-admin .vw-order-preview > svg { padding:10px; }
+.vw-rapid-admin .vw-product-badges { display:flex; gap:6px; flex-wrap:wrap; }
+.vw-rapid-admin .vw-product-badges > span { padding:4px 8px; border:1px solid currentColor; border-radius:6px; font-size:.75rem; font-weight:650; }
+.vw-rapid-admin .vw-product-badges .is-preorder { color:#b91c1c; background:#fff5f5; }
+.vw-rapid-admin .vw-inline-icon { display:inline-flex; align-items:center; gap:8px; }
+@media(max-width:768px) {
+ .vw-rapid-admin { --vw-gap:10px; }
+ .vw-rapid-admin :is(.admin-page-title,.admin-card__header,.dashboard-today-card__header,.table-toolbar) { flex-wrap:wrap; gap:var(--vw-gap); }
+ .vw-rapid-admin :is(.admin-card,.fo-panel,.p3-panel,.module-card,.pilot-section):not(.no-padding) { padding:12px; }
+ .vw-rapid-admin :is(.admin-page-title h1,.fo-heading h1,.p3-heading h1) { font-size:clamp(1.35rem,5vw,1.75rem); line-height:1.2; }
+ .vw-rapid-admin :is(.admin-card__header p,.admin-page-title p) { font-size:.85rem; line-height:1.4; }
+ .vw-rapid-admin :is(.primary-button,.secondary-button,.icon-button,.status-toggle,.order-inline-action,.compact-button,.row-actions button,.row-actions a,.fo-actions a,.fo-actions button,.p3-heading-actions button,.ops-quick-card,.admin-routine__links a) { min-height:var(--vw-touch); max-width:100%; white-space:normal; }
+ .vw-rapid-admin :is(.icon-button,.row-actions button,.row-actions a) { min-width:var(--vw-touch); }
+ .vw-rapid-admin :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea) { min-height:var(--vw-touch); max-width:100%; font-size:16px; }
+ .vw-rapid-admin :is(.form-grid,.dashboard-grid,.catalog-toolbar,.dashboard-metrics-actions,.catalog-create-actions,.wa-page-title-actions,.fo-actions,.p3-heading-actions,.finance-daily-actions,.inventory-command) { min-width:0; gap:8px; }
+ .vw-rapid-admin :is(.admin-topbar__store-link,.admin-topbar__meta) { min-width:0; }
+ .vw-rapid-admin .admin-topbar__store-link { min-height:44px; min-width:44px; justify-content:center; }
+ .vw-rapid-admin .vw-header-action-label { position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0; }
+ .vw-rapid-admin .dashboard-today-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+ .vw-rapid-admin .dashboard-today-grid > :nth-child(n+3) { grid-column:1/-1; }
+ .vw-rapid-admin .dashboard-today-metric { padding:10px; gap:6px; min-width:0; }
+ .vw-rapid-admin .dashboard-today-metric strong { font-size:clamp(1rem,4vw,1.35rem); overflow-wrap:anywhere; }
+ .vw-rapid-admin .dashboard-today-metric > svg:last-child { flex:none; }
+ .vw-rapid-admin .dashboard-today-metric > span { min-width:0; }
+ .vw-rapid-admin .products-mobile-card__actions { display:flex; align-items:flex-start; gap:8px; flex-wrap:wrap; }
+ .vw-rapid-admin .products-mobile-card__actions > .secondary-button { flex:1; }
+ .vw-rapid-admin .products-mobile-card__actions > .vw-compact-actions { flex:1; }
+ .vw-rapid-admin .products-mobile-card__actions > .vw-compact-actions[open] { flex-basis:100%; }
+ .vw-rapid-admin .products-mobile-card__top > div { min-width:0; overflow-wrap:anywhere; }
+ .vw-rapid-admin .orders-mobile-card__status select { min-height:44px; }
+ .vw-rapid-admin .orders-mobile-card__actions { display:flex; gap:8px; flex-wrap:wrap; }
+ .vw-rapid-admin .orders-mobile-card__actions > button { flex:1; }
+ .vw-rapid-admin :is(.responsive-table,.p3-table-wrap,.fo-table-wrap) { max-width:100%; overflow-x:auto; }
+ .vw-rapid-admin :is(.ops-quick-grid,.admin-routine__links) { gap:8px; }
+ .vw-rapid-admin :is(.fo-panel,.p3-panel,.vw-workbench,.module-card) :is(h2,h3,p) { overflow-wrap:anywhere; }
+}
+@media (max-width:360px) {
+ .vw-rapid-admin .dashboard-today-grid { grid-template-columns:minmax(0,1fr); }
+}
+@media(prefers-reduced-motion:reduce) {
+ .vw-rapid-admin :is(.ops-quick-card,.dashboard-today-metric,.admin-routine__links a) { transition:none; }
+}
+
+@media(max-width:768px) {
+ .vw-rapid-admin :is(.module-actions,.fo-actions,.p3-heading-actions,.finance-daily-actions) :is(button,a) { min-height:44px; }
+ .vw-rapid-admin :is(.p3-page-heading,.fo-panel-heading,.module-row,.p3-section-heading) { min-width:0; gap:8px; flex-wrap:wrap; }
+ .vw-rapid-admin :is(.p3-page-heading,.fo-panel-heading,.module-row,.p3-section-heading) > * { min-width:0; }
+ .vw-rapid-admin .pilot-kpis { gap:8px; }
+ .vw-rapid-admin .pilot-kpi { min-width:0; padding:10px; }
+ .vw-rapid-admin .pilot-kpi small { line-height:1.3; }
+ .vw-rapid-admin .orders-priority-nav button { min-height:44px; }
+ .vw-rapid-admin .orders-priority-nav button > span { min-width:0; }
+ .vw-rapid-admin .inventory-product-stock-actions button { min-width:44px; min-height:44px; }
+ .vw-rapid-admin .vw-inline-icon { max-width:100%; }
+ .vw-rapid-admin .vw-inline-icon svg { flex-shrink:0; }
+}
