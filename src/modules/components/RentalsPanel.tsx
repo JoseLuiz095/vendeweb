@@ -1,3 +1,4 @@
+import RentalCalendar from './RentalCalendar';
 import { InfoHint } from '../../components/ui/InfoHint';
 import { useEffect, useRef, useState } from 'react';
 import { moduleMoney } from '../calculator';
@@ -158,16 +159,17 @@ export default function RentalsPanel({ assets, offers, orders, reservations, com
       <div><strong>{pendingReservations.length}</strong><span>Aguardando decisão</span></div><div><strong>{upcoming}</strong><span>Saídas nos próximos 7 dias</span></div><div><strong>{reservations.filter(r => ['in_use', 'return_due', 'overdue'].includes(rentalSituation(r, now))).length}</strong><span>Equipamentos em uso</span></div>
       <div><strong>{reservations.filter(r => rentalSituation(r, now) === 'overdue').length}</strong><span>Devoluções atrasadas</span></div><div><strong>{assets.filter(a => a.maintenance).length}</strong><span>Em manutenção</span></div>
     </div>
+    {active&&<RentalCalendar key={storeId} store={storeId} assets={assets} reservations={reservations} name={name} open={openReservation} selectPeriod={(starts,ends)=>{changePeriod({starts,ends});document.getElementById('rental-period-search')?.scrollIntoView({block:'start'});}}/>}
     <div className="module-grid"><label>Buscar cliente, equipamento ou reserva<input type="search" value={search} onChange={e => setSearch(e.target.value)} /></label>
       <label>Equipamento<select value={equipment} onChange={e => setEquipment(e.target.value)}><option value="">Todos os equipamentos</option>{assets.map(a => <option key={a.offer_id} value={a.offer_id}>{name(a.offer_id)}</option>)}</select></label>
       <label>Situação operacional<select value={situation} onChange={e => setSituation(e.target.value)}><option value="">Todas as situações</option><option value="maintenance">Equipamento em manutenção</option>{Object.entries(rentalSituationLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
     </div>
-    <form className="rental-period" onSubmit={e => { e.preventDefault(); void check(); }}><h3>Consultar disponibilidade por período</h3><div className="module-grid"><label>Início do período<input type="datetime-local" required value={period.starts} onChange={e => changePeriod({ ...period, starts: e.target.value })} /></label><label>Término do período<input type="datetime-local" required value={period.ends} onChange={e => changePeriod({ ...period, ends: e.target.value })} /></label></div>
+    <form id="rental-period-search" className="rental-period" onSubmit={e => { e.preventDefault(); void check(); }}><h3>Consultar disponibilidade por período</h3><div className="module-grid"><label>Início do período<input type="datetime-local" required value={period.starts} onChange={e => changePeriod({ ...period, starts: e.target.value })} /></label><label>Término do período<input type="datetime-local" required value={period.ends} onChange={e => changePeriod({ ...period, ends: e.target.value })} /></label></div>
       {periodError && <p role="status">Preencha início e término, com o término após o início.</p>}
       <div className="module-actions"><button className="button" disabled={!validPeriod || checking || busy}>{checking ? 'Consultando...' : 'Consultar no servidor'}</button><button className="button" type="button" onClick={() => { changePeriod({ starts: '', ends: '' }); setSituation(''); setEquipment(''); setSearch(''); }}>Limpar filtros</button></div>
     </form>
     {error && <p className="module-message module-error" role="alert">{error}</p>}
-    {availability && <section aria-label="Disponibilidade consultada"><h3>Disponibilidade de {date(period.starts)} até {date(period.ends)}</h3><p>Consulta em {date(availability.checked_at)}. A reserva será validada novamente ao salvar.</p>
+    {availability && <section aria-label="Disponibilidade consultada"><h3>Disponibilidade de {date(period.starts)} até {date(period.ends)}</h3><p>Consulta em {date(availability.checked_at)}. A reserva será validada novamente ao salvar. Confira a agenda logística antes de aceitar a data.</p>
       {availability.assets.filter(a => (!equipment || a.offer_id === equipment) && (!search || a.equipment_name.toLocaleLowerCase('pt-BR').includes(search.toLocaleLowerCase('pt-BR')))).map(a => <article className="module-row" key={a.offer_id}><div><strong>{a.equipment_name}</strong><p>{a.status === 'maintenance' ? 'Em manutenção' : a.status === 'reserved' ? 'Indisponível no período' : 'Disponível no período'}{a.in_use ? ' · Em uso agora: devolução ainda não registrada' : ''}</p></div><div className="module-actions">{a.reservation_ids.map(id => <button key={id} className="button" type="button" onClick={() => openReservation(id)}>Abrir reserva {id.slice(0, 8)}</button>)}</div></article>)}
       {!availability.assets.length && <p>Nenhum equipamento ativo cadastrado.</p>}
     </section>}

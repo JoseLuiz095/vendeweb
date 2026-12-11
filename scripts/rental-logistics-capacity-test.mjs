@@ -1,0 +1,33 @@
+import {PGlite} from '@electric-sql/pglite';
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+const db=new PGlite();
+const migration=readFileSync(new URL('../supabase/migrations/20261211132418_food_rental_logistics_capacity_guard.sql',import.meta.url),'utf8');
+const store='00000000-0000-0000-0000-000000000001',offer='00000000-0000-0000-0000-000000000002';
+const uid=n=>'00000000-0000-0000-0000-'+String(n).padStart(12,'0');
+try{
+ await db.exec(`create role anon;create role authenticated;create schema food_modules_private;
+ create table public.food_module_settings(store_id uuid primary key,rental_hold_until_decision boolean);
+ create table public.food_rental_assets(store_id uuid,offer_id uuid primary key,units integer);
+ create table public.food_module_order_items(id uuid primary key,order_id uuid,store_id uuid);
+ create table public.food_rental_event_logistics(order_id uuid primary key,store_id uuid,delivery_at timestamptz,collection_at timestamptz);
+ create table public.food_rental_reservations(id uuid primary key,offer_id uuid,item_id uuid,store_id uuid,starts_at timestamptz,ends_at timestamptz,status text,checked_out_at timestamptz,returned_at timestamptz);
+ insert into public.food_module_settings values ('${store}',true);insert into public.food_rental_assets values ('${store}','${offer}',1);`);
+ await db.exec(migration);
+ const item=async(n)=>db.query('insert into public.food_module_order_items values ($1,$2,$3)',[uid(n),uid(n+100),store]);
+ const book=async(n,start,end,status='reserved')=>db.query('insert into public.food_rental_reservations values ($1,$2,$3,$4,$5,$6,$7,null,null)',[uid(n+200),offer,uid(n),store,start,end,status]);
+ const logistics=(n,delivery,collection)=>db.query('insert into public.food_rental_event_logistics values ($1,$2,$3,$4) on conflict(order_id) do update set delivery_at=excluded.delivery_at,collection_at=excluded.collection_at',[uid(n+100),store,delivery,collection]);
+ await item(10);await item(11);await item(12);await item(13);
+ await book(10,'2026-12-20T10:00Z','2026-12-20T12:00Z');
+ await logistics(10,'2026-12-20T09:00Z','2026-12-20T13:00Z');
+ await assert.rejects(book(11,'2026-12-20T12:30Z','2026-12-20T14:00Z'),/sem capacidade/);
+ await book(11,'2026-12-20T13:00Z','2026-12-20T14:00Z');
+ await assert.rejects(logistics(11,'2026-12-20T12:30Z','2026-12-20T15:00Z'),/sem capacidade/);
+ await assert.rejects(logistics(11,'2026-12-20T15:00Z','2026-12-20T14:00Z'),/depois da montagem/);
+ await db.query('update public.food_rental_assets set units=2');
+ await book(12,'2026-12-20T12:30Z','2026-12-20T14:00Z');
+ await assert.rejects(book(13,'2026-12-20T12:40Z','2026-12-20T13:20Z','requested'),/sem capacidade/);
+ await db.query('update public.food_rental_reservations set returned_at=ends_at,status=$1 where id=$2',['returned',uid(212)]);
+ await book(13,'2026-12-20T12:40Z','2026-12-20T13:20Z','requested');
+ console.log('7 cenários de guarda logística passaram em PGlite descartável.');
+}finally{await db.close();}
