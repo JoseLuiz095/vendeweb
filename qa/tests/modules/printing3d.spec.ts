@@ -107,7 +107,7 @@ for(const width of [320,390,768,1366]) test(`produção e consumo responsivos em
 test('orçamento e calculadora aproveitam previsão por peça',async({page})=>{
   const {writes}=await setup(page,'printing3d','quotes');
   await page.getByRole('button',{name:'Novo orçamento',exact:true}).click();
-  await page.getByLabel('Quantidade de peças').fill('4');
+  await page.getByRole('spinbutton',{name:/^Quantidade de peças Alterar a quantidade/}).fill('4');
   await page.getByRole('button',{name:'2. Calcular preço',exact:true}).click();
   await page.getByLabel('Filamento (g)',{exact:true}).fill('20');
   await page.getByLabel('Tempo de máquina (h)',{exact:true}).fill('2');
@@ -247,7 +247,7 @@ test('custos por lote e ciclo recalculam a partir dos valores originais', async 
   await quantity.fill('9'); await cycles.fill('3'); await grams.fill('150');
   await expect(batch).toContainText('150 g · 9h');
   await grams.fill('100'); await quantity.fill('6'); await cycles.fill('2');
-  await expect(batch).toHaveText(initial);
+  await expect(batch).toHaveText(initial,{useInnerText:true});
 });
 
 test('catálogo reabre cálculo original e salva revisão do mesmo produto; arquivos ficam associados', async ({page}) => {
@@ -312,7 +312,7 @@ test('produto gerado pela calculadora conserva arquivo original e parâmetros ap
   await expect(page.getByRole('link',{name:'Abrir arquivos e histórico do produto'})).toBeVisible();
 });
 
-test('composição 3D conecta cores da barra, dos cards e dos campos em tela móvel', async ({page}) => {
+test('calculadora 3D mostra composição circular no celular e no computador', async ({page}) => {
   await page.setViewportSize({width:390,height:844});
   await setup(page,'printing3d','costs');
   await page.getByLabel('Filamento (g)',{exact:true}).fill('15');
@@ -324,9 +324,9 @@ test('composição 3D conecta cores da barra, dos cards e dos campos em tela mó
   const filament=composition.locator('article[data-cost-category="filament"]');
   await expect(filament).toContainText(/R\$\s*0,90/);
   const field=page.locator('.p3-calc-field-wrap[data-cost-category="filament"]').first();
-  const bar=composition.locator('.p3-composition-track [data-cost-category="filament"]');
+  const ring=composition.locator('.p3-composition-ring');
   const color=await filament.evaluate(el=>getComputedStyle(el).borderInlineStartColor);
-  expect(await bar.evaluate(el=>getComputedStyle(el).backgroundColor)).toBe(color);
+  expect(await ring.evaluate(el=>getComputedStyle(el).backgroundImage)).toContain(color);
   expect(await field.evaluate(el=>getComputedStyle(el).borderInlineStartColor)).toBe(color);
   await page.getByLabel('Filamento (g)',{exact:true}).fill('30');
   await expect(filament).toContainText(/R\$\s*1,80/);
@@ -334,5 +334,12 @@ test('composição 3D conecta cores da barra, dos cards e dos campos em tela mó
   const loss=composition.locator('article[data-cost-category="profit"]');
   await expect(loss.getByRole('heading',{name:'Prejuízo estimado'})).toBeVisible();
   await expect(loss).toHaveCSS('border-left-color','rgb(220, 38, 38)');
+  await expect(page.getByRole('region',{name:'Resumo visual do preço'}).getByText('Prejuízo por peça')).toBeVisible();
+  await expect(page.getByRole('region',{name:'Comparar tamanhos de lote'})).toBeVisible();
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await expect(ring).toHaveCSS('animation-name','none');
+  await page.setViewportSize({width:320,height:844});
   expect(await composition.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  await page.setViewportSize({width:1440,height:900});
+  await expect(page.locator('.p3-dashboard-layout')).toHaveCSS('grid-template-columns',/^\d+(?:\.\d+)?px \d+(?:\.\d+)?px$/);
 });

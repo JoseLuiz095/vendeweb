@@ -1,10 +1,11 @@
 import '../../discovery/catalog-discovery.css';
 import { InfoHint } from '../../components/ui/InfoHint';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Clock3,
   Coins,
+  CreditCard,
   ExternalLink,
   Layers3,
   Package,
@@ -15,6 +16,7 @@ import {
   SlidersHorizontal,
   Store,
   Trash2,
+  TrendingDown,
   TrendingUp,
   Zap,
 } from 'lucide-react';
@@ -91,13 +93,16 @@ const costFieldCategory: Record<keyof PrintCosts, Exclude<keyof typeof PRINT_COS
   labor_cents: 'labor', finishing_cents: 'labor', packaging_cents: 'labor', other_cents: 'labor', fixed_fee_cents: 'labor',
   payment_fee_bps: 'fees', tax_bps: 'fees', margin_bps: 'profit',
 };
-const costCategoryDescription = {
-  filament: 'Material consumido na impressão.',
-  machine: 'Depreciação, manutenção, energia e risco de falhas.',
-  labor: 'Mão de obra, acabamento, acessórios, embalagem, outros custos e taxa fixa.',
-  fees: 'Taxas de pagamento e impostos sobre a venda.',
-  profit: 'Valor que sobra após os custos e taxas.',
+const costIcons = {
+  filament: Layers3,
+  machine: Printer,
+  labor: Package,
+  fees: CreditCard,
 };
+
+const formatPercent = (percent: number) =>
+  percent.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';
+
 const extraFields = new Set([
   'loss_bps',
   'packaging_cents',
@@ -158,6 +163,7 @@ export default function PrintCalculator({
   onSnapshotChange?: (state: PrintCalculatorSnapshot) => void;
   onReset?: () => void;
 }) {
+  const hintId = useId();
   const showStlEstimator = allowStlEstimate ?? allowImport;
   const showBatch = enableBatch ?? (showStlEstimator || allowImport || batchQuantity !== undefined);
   const initialMaterial = initialMaterialId
@@ -539,67 +545,249 @@ export default function PrintCalculator({
     ? ((costs.cents_per_gram ?? 0) * 10).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
     : null;
 
-  return (
-    <section className="module-card p3-calc-surface">
-      <header className="p3-calc-header">
-        <div>
-          <div className="p3-calc-title-row">
-            <h2>Calculadora de impressão 3D</h2>
-            <InfoHint label="Sobre Calculadora de impressão 3D">
-              Informe a base de cada custo: peça, lote ou ciclo. Margem sobre o preço de venda. A urgência depende de aceite da loja.
-            </InfoHint>
-          </div>
-          <p>
-            Valide o modelo 3D em <code>.STL</code> (ou importe <code>.3mf</code> / digite medidas) e veja custo, margem
-            e lucro por peça em tempo real.
-          </p>
-        </div>
-        <button
-          type="button"
-          className="secondary-button p3-calc-reset-btn"
-          onClick={handleResetCalculator}
-        >
-          <RotateCcw size={15} aria-hidden="true" /> Limpar e começar do zero
-        </button>
-      </header>
+  const estimate = showBatch ? visualInsights : null;
+  const hasLoss = (estimate?.profit.profitCents ?? 0) < 0;
+  const ProfitIcon = hasLoss ? TrendingDown : TrendingUp;
+  const margin = estimate?.profit.marginBps;
+  const chartSlices = estimate?.slices.filter(slice => slice.cents > 0) ?? [];
+  const chartTotal = chartSlices.reduce((total, slice) => total + slice.cents, 0);
+  let start = 0;
+  const stops = chartSlices.map(slice => {
+    const end = start + slice.cents / chartTotal * 100;
+    const stop = `${slice.color} ${start}% ${end}%`;
+    start = end;
+    return stop;
+  });
 
-      {resetNotice && (
-        <p role="status" className="p3-success p3-reset-toast">
-          {resetNotice}
-        </p>
+  const calculatorInputs = (
+    <>
+      {!showBatch && (
+        <div className="p3-calc-pillars" aria-label="Pilares do cálculo por peça">
+          <div className={'p3-calc-pillar ' + (known.has('grams') && costs.grams > 0 ? 'is-ok' : 'is-pending')}>
+            <span className="p3-calc-pillar__label">
+              <Box size={14} aria-hidden="true" /> Peso / {basis.grams === 'batch' ? 'lote' : basis.grams === 'cycle' ? 'ciclo' : 'peça'}
+            </span>
+            <strong>
+              {known.has('grams') ? `${costs.grams.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} g` : 'Falta informar'}
+            </strong>
+            <small>{sources.grams}</small>
+          </div>
+          <div className={'p3-calc-pillar ' + (known.has('hours') && costs.hours > 0 ? 'is-ok' : 'is-pending')}>
+            <span className="p3-calc-pillar__label">
+              <Clock3 size={14} aria-hidden="true" /> Tempo / {basis.hours === 'batch' ? 'lote' : basis.hours === 'cycle' ? 'ciclo' : 'peça'}
+            </span>
+            <strong>{known.has('hours') ? formatDurationHuman(costs.hours) : 'Falta informar'}</strong>
+            <small>{sources.hours}</small>
+          </div>
+          <div className={'p3-calc-pillar ' + (known.has('cents_per_gram') ? 'is-ok' : 'is-pending')}>
+            <span className="p3-calc-pillar__label">
+              <Layers3 size={14} aria-hidden="true" /> Filamento
+            </span>
+            <strong>
+              {known.has('cents_per_gram')
+                ? `R$ ${(costs.cents_per_gram / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 3 })}/g`
+                : 'Falta informar'}
+            </strong>
+            <small>
+              {kiloPriceEquivalent ? `${kiloPriceEquivalent}/kg · ${sources.cents_per_gram}` : sources.cents_per_gram}
+            </small>
+          </div>
+        </div>
       )}
 
-      <div className="p3-calc-pillars" aria-label="Pilares do cálculo por peça">
-        <div className={'p3-calc-pillar ' + (known.has('grams') && costs.grams > 0 ? 'is-ok' : 'is-pending')}>
-          <span className="p3-calc-pillar__label">
-            <Box size={14} aria-hidden="true" /> Peso / {basis.grams === 'batch' ? 'lote' : basis.grams === 'cycle' ? 'ciclo' : 'peça'}
-          </span>
-          <strong>
-            {known.has('grams') ? `${costs.grams.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} g` : 'Falta informar'}
-          </strong>
-          <small>{sources.grams}</small>
+      <div className="p3-calc-mode-bar">
+        <div role="group" aria-label="Modo da calculadora" className="print-calculator-modes p3-segmented-modes">
+          <button type="button" className="button" aria-pressed={!detailed} onClick={() => setDetailed(false)}>
+            Cálculo básico
+          </button>
+          <button type="button" className="button" aria-pressed={detailed} onClick={() => setDetailed(true)}>
+            <SlidersHorizontal size={15} aria-hidden="true" /> Detalhar custos
+          </button>
         </div>
-        <div className={'p3-calc-pillar ' + (known.has('hours') && costs.hours > 0 ? 'is-ok' : 'is-pending')}>
-          <span className="p3-calc-pillar__label">
-            <Clock3 size={14} aria-hidden="true" /> Tempo / {basis.hours === 'batch' ? 'lote' : basis.hours === 'cycle' ? 'ciclo' : 'peça'}
-          </span>
-          <strong>{known.has('hours') ? formatDurationHuman(costs.hours) : 'Falta informar'}</strong>
-          <small>{sources.hours}</small>
-        </div>
-        <div className={'p3-calc-pillar ' + (known.has('cents_per_gram') ? 'is-ok' : 'is-pending')}>
-          <span className="p3-calc-pillar__label">
-            <Layers3 size={14} aria-hidden="true" /> Filamento
-          </span>
-          <strong>
-            {known.has('cents_per_gram')
-              ? `R$ ${(costs.cents_per_gram / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 3 })}/g`
-              : 'Falta informar'}
-          </strong>
-          <small>
-            {kiloPriceEquivalent ? `${kiloPriceEquivalent}/kg · ${sources.cents_per_gram}` : sources.cents_per_gram}
-          </small>
-        </div>
+        <small className="p3-calc-mode-caption">
+          {detailed
+            ? 'Todos os custos operacionais visíveis (energia, máquina, mão de obra, perdas e taxas).'
+            : 'Preencha peso, tempo, filamento, margem e confira o custo por hora da máquina abaixo.'}
+        </small>
       </div>
+
+      {(detailed ? groups : [{ title: 'Dados da peça e margem', keys: ['grams', 'cents_per_gram', 'hours', 'margin_bps'] }]).map(
+        (group) => {
+          const visible = fields.filter(
+            (f) =>
+              group.keys.includes(f.key) &&
+              (extended || !extraFields.has(f.key)) &&
+              (detailed || ['grams', 'cents_per_gram', 'hours', 'margin_bps'].includes(f.key)),
+          );
+          return visible.length ? (
+            <fieldset className="print-cost-group p3-calc-group" key={group.title}>
+              <legend>
+                {showBatch && (group === groups[0] || !detailed ? <Layers3 size={16} aria-hidden="true" /> : <Coins size={16} aria-hidden="true" />)}
+                {group.title}
+              </legend>
+              {showBatch && (!detailed || group === groups[0]) && (
+                <div className="p3-production-quantity">
+                  <div>
+                    <label>
+                      Quantidade de peças do lote
+                      <input type="number" min="1" max="100000" step="1" value={units || ''}
+                        readOnly={batchQuantity !== undefined}
+                        aria-describedby={batchQuantity === undefined ? undefined : `${hintId}-quantity`}
+                        onChange={e => changeUnits(Number(e.target.value))} />
+                    </label>
+                    {batchQuantity !== undefined && <small id={`${hintId}-quantity`}>Quantidade definida no orçamento ou na produção.</small>}
+                  </div>
+                  {hasCycle && (
+                    <div>
+                      <label>
+                        Quantidade de ciclos de impressão
+                        <input type="number" min="1" max={units} step="1" value={cycleCount || ''}
+                          aria-describedby={`${hintId}-cycles`}
+                          onChange={e => {
+                            setCycleCount(Number(e.target.value));
+                            setReviewed(false);
+                            setFinal('');
+                          }} />
+                      </label>
+                      <small id={`${hintId}-cycles`}>Quantas vezes a placa será impressa.</small>
+                    </div>
+                  )}
+                </div>
+              )}
+              <div className="module-grid p3-calc-inputs-grid">
+                {visible.map(({ key, label, factor = 1 }) => (
+                  <div
+                    className={`p3-calc-field-wrap${showBatch ? ' p3-cost-field-colored' : ''}`}
+                    key={key}
+                    style={showBatch ? { borderInlineStartColor: costFieldCategory[key] === 'profit' && (visualInsights?.profit.profitCents ?? 0) < 0
+                      ? PRINT_COST_COLORS.loss : PRINT_COST_COLORS[costFieldCategory[key]] } : undefined}
+                    data-cost-category={showBatch ? costFieldCategory[key] : undefined}
+                  >
+                    <label>
+                      {showBatch ? label.replace(' por unidade', '') : label}
+                      <input
+                        type="number"
+                        min="0"
+                        step={key === 'cents_per_gram' ? '0.001' : '0.01'}
+                        placeholder={
+                          key === 'grams'
+                            ? 'Ex.: 45'
+                            : key === 'hours'
+                              ? 'Ex.: 1.5'
+                              : key === 'cents_per_gram'
+                                ? 'Ex.: 0.11'
+                                : undefined
+                        }
+                        value={
+                          ['grams', 'hours', 'cents_per_gram'].includes(key) && !known.has(key)
+                            ? ''
+                            : (costs[key] ?? 0) / factor
+                        }
+                        onChange={(e) => {
+                          if (key === 'cents_per_gram') {
+                            setSelectedStockItemId('');
+                            setSelectedFilamentPresetId('');
+                          }
+                          change(key, Number(e.target.value) * factor);
+                          if (e.target.value === '') {
+                            setKnown((k) => {
+                              const n = new Set(k);
+                              n.delete(key);
+                              return n;
+                            });
+                          }
+                        }}
+                      />
+                    </label>
+
+                    {showBatch && printQuantityFields.includes(key as PrintQuantityField) && (
+                      <label>
+                        Base do valor
+                        <select aria-label={`Base de ${label}`} value={basis[key as PrintQuantityField] || 'piece'} onChange={e => {
+                          setBasis(b => ({ ...b, [key]: e.target.value as NonNullable<PrintCostBasis[PrintQuantityField]> }));
+                          if (key === 'grams' || key === 'hours') setImported(undefined);
+                          setReviewed(false);
+                          setFinal('');
+                        }}>
+                          <option value="piece">Por peça</option>
+                          <option value="batch">Lote inteiro</option>
+                          <option value="cycle">Por ciclo de impressão</option>
+                        </select>
+                      </label>
+                    )}
+
+                    {key === 'hours' && (
+                      <div className="p3-duration-helper" aria-label="Conversor rápido de horas e minutos">
+                        <span>Ou em h + min:</span>
+                        <div className="p3-duration-inputs">
+                          <label>
+                            <input
+                              type="number"
+                              min="0"
+                              max="999"
+                              step="1"
+                              aria-label="Horas inteiras de impressão"
+                              placeholder="0"
+                              value={known.has('hours') ? durationParts.wholeHours : ''}
+                              onChange={(e) => {
+                                const h = e.target.value === '' ? 0 : Number(e.target.value);
+                                change('hours', combineHoursAndMinutes(h, durationParts.minutes), 'Informado em h + min');
+                              }}
+                            />
+                            <small>h</small>
+                          </label>
+                          <label>
+                            <input
+                              type="number"
+                              min="0"
+                              max="59"
+                              step="1"
+                              aria-label="Minutos adicionais de impressão"
+                              placeholder="0"
+                              value={known.has('hours') ? durationParts.minutes : ''}
+                              onChange={(e) => {
+                                const m = e.target.value === '' ? 0 : Number(e.target.value);
+                                change('hours', combineHoursAndMinutes(durationParts.wholeHours, m), 'Informado em h + min');
+                              }}
+                            />
+                            <small>min</small>
+                          </label>
+                        </div>
+                      </div>
+                    )}
+
+                    {key === 'cents_per_gram' && kiloPriceEquivalent && (
+                      <small className="p3-field-live-note">Equivale a {kiloPriceEquivalent} por kg</small>
+                    )}
+
+                    {key === 'grams' && known.has('grams') && known.has('cents_per_gram') && (
+                      <small className="p3-field-live-note">
+                        {showBatch ? 'Custo de material na base informada:' : 'Custo de material nesta peça:'} {moduleMoney(Math.round(costs.grams * costs.cents_per_gram))}
+                      </small>
+                    )}
+
+                    {key === 'margin_bps' && (
+                      <div className="p3-inline-margin-chips" role="group" aria-label="Sugestões rápidas de margem">
+                        {MARGIN_PRESETS.map((preset) => (
+                          <button
+                            key={preset.bps}
+                            type="button"
+                            className="p3-mini-chip"
+                            aria-pressed={costs.margin_bps === preset.bps}
+                            onClick={() => change('margin_bps', preset.bps, `Margem ${preset.bps / 100}%`)}
+                          >
+                            {preset.bps / 100}%
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </fieldset>
+          ) : null;
+        },
+      )}
 
       {activePartners.length > 0 && (
         <fieldset className="print-cost-group p3-calc-group">
@@ -818,7 +1006,7 @@ export default function PrintCalculator({
             Usar custo deste rolo
           </button>
           <p className="p3-calc-hint">
-            Em peças multicoloridas (AMS), some a purga/torre no peso em gramas da peça.
+            Se o fatiador mostrar a purga ou a torre separadamente, some esse peso ao filamento da mesma base (peça, lote ou ciclo).
           </p>
         </div>
       </details>
@@ -834,22 +1022,6 @@ export default function PrintCalculator({
           Dados insuficientes: {missing.join(', ')}. Abra um modelo .STL acima, importe um arquivo fatiado ou digite nos campos abaixo.
         </p>
       )}
-
-      <div className="p3-calc-mode-bar">
-        <div role="group" aria-label="Modo da calculadora" className="print-calculator-modes p3-segmented-modes">
-          <button type="button" className="button" aria-pressed={!detailed} onClick={() => setDetailed(false)}>
-            Cálculo básico
-          </button>
-          <button type="button" className="button" aria-pressed={detailed} onClick={() => setDetailed(true)}>
-            <SlidersHorizontal size={15} aria-hidden="true" /> Detalhar custos
-          </button>
-        </div>
-        <small className="p3-calc-mode-caption">
-          {detailed
-            ? 'Todos os custos operacionais visíveis (energia, máquina, mão de obra, perdas e taxas).'
-            : 'Preencha peso, tempo, filamento, margem e confira o custo por hora da máquina abaixo.'}
-        </small>
-      </div>
 
       <div className="p3-quick-assist-box" aria-label="Atalhos rápidos de preenchimento">
         {stockFilaments.length > 0 && (
@@ -1022,152 +1194,6 @@ export default function PrintCalculator({
         </div>
       </fieldset>
 
-      {(detailed ? groups : [{ title: 'Dados da peça e margem', keys: ['grams', 'cents_per_gram', 'hours', 'margin_bps'] }]).map(
-        (group) => {
-          const visible = fields.filter(
-            (f) =>
-              group.keys.includes(f.key) &&
-              (extended || !extraFields.has(f.key)) &&
-              (detailed || ['grams', 'cents_per_gram', 'hours', 'margin_bps'].includes(f.key)),
-          );
-          return visible.length ? (
-            <fieldset className="print-cost-group p3-calc-group" key={group.title}>
-              <legend>{group.title}</legend>
-              <div className="module-grid p3-calc-inputs-grid">
-                {visible.map(({ key, label, factor = 1 }) => (
-                  <div
-                    className={`p3-calc-field-wrap${showBatch ? ' p3-cost-field-colored' : ''}`}
-                    key={key}
-                    style={showBatch ? { borderInlineStartColor: costFieldCategory[key] === 'profit' && (visualInsights?.profit.profitCents ?? 0) < 0
-                      ? PRINT_COST_COLORS.loss : PRINT_COST_COLORS[costFieldCategory[key]] } : undefined}
-                    data-cost-category={showBatch ? costFieldCategory[key] : undefined}
-                  >
-                    <label>
-                      {showBatch ? label.replace(' por unidade', '') : label}
-                      <input
-                        type="number"
-                        min="0"
-                        step={key === 'cents_per_gram' ? '0.001' : '0.01'}
-                        placeholder={
-                          key === 'grams'
-                            ? 'Ex.: 45'
-                            : key === 'hours'
-                              ? 'Ex.: 1.5'
-                              : key === 'cents_per_gram'
-                                ? 'Ex.: 0.11'
-                                : undefined
-                        }
-                        value={
-                          ['grams', 'hours', 'cents_per_gram'].includes(key) && !known.has(key)
-                            ? ''
-                            : (costs[key] ?? 0) / factor
-                        }
-                        onChange={(e) => {
-                          if (key === 'cents_per_gram') {
-                            setSelectedStockItemId('');
-                            setSelectedFilamentPresetId('');
-                          }
-                          change(key, Number(e.target.value) * factor);
-                          if (e.target.value === '') {
-                            setKnown((k) => {
-                              const n = new Set(k);
-                              n.delete(key);
-                              return n;
-                            });
-                          }
-                        }}
-                      />
-                    </label>
-
-                    {showBatch && printQuantityFields.includes(key as PrintQuantityField) && (
-                      <label>
-                        Base do valor
-                        <select aria-label={`Base de ${label}`} value={basis[key as PrintQuantityField] || 'piece'} onChange={e => {
-                          setBasis(b => ({ ...b, [key]: e.target.value as NonNullable<PrintCostBasis[PrintQuantityField]> }));
-                          if (key === 'grams' || key === 'hours') setImported(undefined);
-                          setReviewed(false);
-                          setFinal('');
-                        }}>
-                          <option value="piece">Por peça</option>
-                          <option value="batch">Lote inteiro</option>
-                          <option value="cycle">Por ciclo de impressão</option>
-                        </select>
-                      </label>
-                    )}
-
-                    {key === 'hours' && (
-                      <div className="p3-duration-helper" aria-label="Conversor rápido de horas e minutos">
-                        <span>Ou em h + min:</span>
-                        <div className="p3-duration-inputs">
-                          <label>
-                            <input
-                              type="number"
-                              min="0"
-                              max="999"
-                              step="1"
-                              aria-label="Horas inteiras de impressão"
-                              placeholder="0"
-                              value={known.has('hours') ? durationParts.wholeHours : ''}
-                              onChange={(e) => {
-                                const h = e.target.value === '' ? 0 : Number(e.target.value);
-                                change('hours', combineHoursAndMinutes(h, durationParts.minutes), 'Informado em h + min');
-                              }}
-                            />
-                            <small>h</small>
-                          </label>
-                          <label>
-                            <input
-                              type="number"
-                              min="0"
-                              max="59"
-                              step="1"
-                              aria-label="Minutos adicionais de impressão"
-                              placeholder="0"
-                              value={known.has('hours') ? durationParts.minutes : ''}
-                              onChange={(e) => {
-                                const m = e.target.value === '' ? 0 : Number(e.target.value);
-                                change('hours', combineHoursAndMinutes(durationParts.wholeHours, m), 'Informado em h + min');
-                              }}
-                            />
-                            <small>min</small>
-                          </label>
-                        </div>
-                      </div>
-                    )}
-
-                    {key === 'cents_per_gram' && kiloPriceEquivalent && (
-                      <small className="p3-field-live-note">Equivale a {kiloPriceEquivalent} por kg</small>
-                    )}
-
-                    {key === 'grams' && known.has('grams') && known.has('cents_per_gram') && (
-                      <small className="p3-field-live-note">
-                        {showBatch ? 'Custo de material na base informada:' : 'Custo de material nesta peça:'} {moduleMoney(Math.round(costs.grams * costs.cents_per_gram))}
-                      </small>
-                    )}
-
-                    {key === 'margin_bps' && (
-                      <div className="p3-inline-margin-chips" role="group" aria-label="Sugestões rápidas de margem">
-                        {MARGIN_PRESETS.map((preset) => (
-                          <button
-                            key={preset.bps}
-                            type="button"
-                            className="p3-mini-chip"
-                            aria-pressed={costs.margin_bps === preset.bps}
-                            onClick={() => change('margin_bps', preset.bps, `Margem ${preset.bps / 100}%`)}
-                          >
-                            {preset.bps / 100}%
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </fieldset>
-          ) : null;
-        },
-      )}
-
       {!detailed && extended && (
         <div className={`p3-basic-extras${showBatch ? " p3-cost-field-colored" : ""}`} style={showBatch ? {borderInlineStartColor:PRINT_COST_COLORS.labor} : undefined}>
           <label>
@@ -1215,7 +1241,7 @@ export default function PrintCalculator({
       <div className="p3-price-decision">
         <div className="p3-price-decision__top">
           <div>
-            <h3>Diagnóstico e preço da peça</h3>
+            <h3><Coins size={16} aria-hidden="true" /> Preço de venda</h3>
             {result.price ? (
               <p>
                 Custo médio por peça: <strong>{moduleMoney(visualInsights?.profit.baseCents ?? result.price.baseCents)}</strong> · Sugerido pela margem:{' '}
@@ -1241,35 +1267,26 @@ export default function PrintCalculator({
         </div>
 
         <div className="p3-final-price-row">
-          {showBatch && <label>
-            <span>Quantidade de peças do lote</span>
-            <input type="number" min="1" max="100000" step="1" value={units || ''} readOnly={batchQuantity !== undefined}
-              onChange={(e) => changeUnits(Number(e.target.value))} />
-            <small>{batchQuantity !== undefined ? 'Quantidade definida no formulário de orçamento ou produção.' : 'Valores por lote não aumentam com a quantidade; por ciclo usam o número de ciclos informado.'}</small>
-          </label>}
-          {hasCycle && <label>Quantidade de ciclos de impressão
-            <input type="number" min="1" max={units} step="1" value={cycleCount || ''} onChange={e => {
-              setCycleCount(Number(e.target.value)); setReviewed(false); setFinal('');
-            }} />
-            <small>Informe quantas vezes a mesa será impressa, considerando o tempo e consumo de cada ciclo.</small>
-          </label>}
-          <label>
-            <span>
-              <Coins size={14} aria-hidden="true" /> Preço final por unidade (R$)
-            </span>
-            <input
-              type="number"
-              min="0"
-              step="0.01"
-              placeholder={result.price ? (result.price.suggestedCents / 100).toFixed(2) : '0.00'}
-              value={final}
-              onChange={(e) => {
-                setFinal(e.target.value);
-                setReviewed(false);
-              }}
-            />
-            <small>Deixe em branco para usar automaticamente o preço sugerido.</small>
-          </label>
+          <div className="p3-sale-price-field">
+            <label>
+              <span>
+                <Coins size={14} aria-hidden="true" /> Preço final por unidade (R$)
+              </span>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder={result.price ? (result.price.suggestedCents / 100).toFixed(2) : '0.00'}
+                value={final}
+                aria-describedby={`${hintId}-price`}
+                onChange={(e) => {
+                  setFinal(e.target.value);
+                  setReviewed(false);
+                }}
+              />
+            </label>
+            <small id={`${hintId}-price`}>Deixe em branco para usar o preço sugerido.</small>
+          </div>
           {final !== '' && result.price && (
             <button
               type="button"
@@ -1291,203 +1308,309 @@ export default function PrintCalculator({
             Informe um preço final entre R$ 0 e R$ 1.000.000.
           </p>
         )}
+      </div>
+    </>
+  );
 
-        {result.price && validFinal && visualInsights && (
-          <>
-            <div className="p3-calc-kpis" aria-label="Resumo visual do preço">
-              <article>
-                <span>Custo médio / un.</span>
-                <strong>{moduleMoney(visualInsights.profit.baseCents)}</strong>
-              </article>
-              <article>
-                <span>Venda / un.</span>
-                <strong>{moduleMoney(visualInsights.sale)}</strong>
-              </article>
-              <article className={`${visualInsights.profit.profitCents < 0 ? 'is-loss' : 'is-profit'}${showBatch ? ' p3-kpi-profit-border' : ''}`}
-                style={showBatch ? {borderInlineStartColor:visualInsights.profit.profitCents < 0 ? PRINT_COST_COLORS.loss : PRINT_COST_COLORS.profit} : undefined}>
-                <span>{showBatch && visualInsights.profit.profitCents < 0 ? 'Prejuízo / un.' : 'Lucro / un.'}</span>
-                <strong>{moduleMoney(visualInsights.profit.profitCents)}</strong>
-              </article>
-              <article>
-                <span>Retorno / hora</span>
-                <strong>
-                  {visualInsights.batch.profitPerHourCents !== null
-                    ? `${moduleMoney(visualInsights.batch.profitPerHourCents)}/h`
-                    : '—'}
-                </strong>
-              </article>
-            </div>
+  return (
+    <section className={`module-card p3-calc-surface${showBatch ? " p3-calc-dashboard" : ""}`}>
+      <header className="p3-calc-header">
+        <div>
+          <div className="p3-calc-title-row">
+            <h2>Calculadora de impressão 3D</h2>
+            <InfoHint label="Sobre Calculadora de impressão 3D">
+              Informe a base de cada custo: peça, lote ou ciclo. Margem sobre o preço de venda. A urgência depende de aceite da loja.
+            </InfoHint>
+          </div>
+          <p>
+            Valide o modelo 3D em <code>.STL</code> (ou importe <code>.3mf</code> / digite medidas) e veja custo, margem
+            e lucro por peça em tempo real.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="secondary-button p3-calc-reset-btn"
+          onClick={handleResetCalculator}
+        >
+          <RotateCcw size={15} aria-hidden="true" /> Limpar e começar do zero
+        </button>
+      </header>
 
-            {showBatch && (
-              <section className="p3-cost-composition" aria-label="Composição do preço por peça" aria-live="polite">
-                <header>
-                  <h4>Onde entra cada valor · por peça</h4>
-                  <p>As cores dos cards correspondem à barra e aos campos de cálculo acima.</p>
-                </header>
-                <div className="p3-cost-composition-cards">
-                  {visualInsights.slices.map(slice => (
-                    <article className={`p3-cost-component${slice.id === 'profit' && slice.cents < 0 ? ' is-loss' : ''}`}
-                      key={slice.id} data-cost-category={slice.id} style={{borderInlineStartColor:slice.color}}>
-                      <h5>{slice.label}</h5>
+      {resetNotice && (
+        <p role="status" className="p3-success p3-reset-toast">
+          {resetNotice}
+        </p>
+      )}
+
+      {showBatch && (
+        <section className="p3-dashboard-summary" aria-label="Resumo visual do preço">
+          <article>
+            <span><Coins size={16} aria-hidden="true" /> Custo por peça</span>
+            <strong key={estimate?.profit.baseCents}>{estimate ? moduleMoney(estimate.profit.baseCents) : '—'}</strong>
+            <small>Inclui a reserva de perdas</small>
+          </article>
+          <article className={estimate ? (hasLoss ? 'is-loss' : 'is-profit') : undefined}>
+            <span><ProfitIcon size={16} aria-hidden="true" /> {hasLoss ? 'Prejuízo' : 'Lucro líquido'} por peça</span>
+            <strong key={estimate?.profit.profitCents}>{estimate ? moduleMoney(estimate.profit.profitCents) : '—'}</strong>
+            <small>Margem {margin == null ? '—' : formatPercent(margin / 100)}</small>
+          </article>
+          <article className="p3-dashboard-revenue">
+            <span><ShoppingBag size={16} aria-hidden="true" /> Venda total do lote</span>
+            <strong key={estimate?.selectedBatch.revenueTotalCents}>{estimate ? moduleMoney(estimate.selectedBatch.revenueTotalCents) : '—'}</strong>
+            <small>{estimate ? `${units.toLocaleString('pt-BR')} × ${moduleMoney(estimate.sale)}` : 'Quantidade × preço por peça'}</small>
+          </article>
+          <article>
+            <span><Clock3 size={16} aria-hidden="true" /> Retorno por hora</span>
+            <strong key={estimate?.batch.profitPerHourCents}>{estimate?.batch.profitPerHourCents != null ? `${moduleMoney(estimate.batch.profitPerHourCents)}/h` : '—'}</strong>
+            <small>{estimate ? `${formatDurationHuman(estimate.selectedBatch.hoursTotal)} de impressão no lote` : 'Lucro líquido ÷ tempo de impressão'}</small>
+          </article>
+        </section>
+      )}
+
+      <div className="p3-dashboard-layout">
+        <div className="p3-dashboard-inputs">{calculatorInputs}</div>
+        <div className="p3-dashboard-results">
+          {showBatch && !visualInsights && (
+            <section className="p3-cost-composition" aria-label="Composição do preço por peça">
+              <header>
+                <h4>Composição do preço por peça</h4>
+                <p>Quando o cálculo estiver pronto, veja quanto vai para cada custo e quanto sobra de lucro.</p>
+              </header>
+            </section>
+          )}
+          {result.price && validFinal && visualInsights && (
+            <>
+              {!showBatch && (
+                <div className="p3-calc-kpis" aria-label="Resumo visual do preço">
+                <article>
+                  <span>Custo médio / un.</span>
+                  <strong>{moduleMoney(visualInsights.profit.baseCents)}</strong>
+                </article>
+                <article>
+                  <span>Venda / un.</span>
+                  <strong>{moduleMoney(visualInsights.sale)}</strong>
+                </article>
+                <article className={visualInsights.profit.profitCents < 0 ? 'is-loss' : 'is-profit'}>
+                  <span>Lucro / un.</span>
+                  <strong>{moduleMoney(visualInsights.profit.profitCents)}</strong>
+                </article>
+                <article>
+                  <span>Retorno / hora</span>
+                  <strong>
+                    {visualInsights.batch.profitPerHourCents !== null
+                      ? `${moduleMoney(visualInsights.batch.profitPerHourCents)}/h`
+                      : '—'}
+                  </strong>
+                </article>
+              </div>
+              )}
+
+              {estimate && (
+                <section className="p3-cost-composition" aria-label="Composição do preço por peça">
+                  <header>
+                    <h4>Composição do preço por peça</h4>
+                    <p>{hasLoss ? 'O gráfico mostra a distribuição dos custos e taxas.' : 'Veja onde entra cada parte do preço de venda.'}</p>
+                  </header>
+                  <div className="p3-composition-layout">
+                    <div className="p3-composition-ring" aria-hidden="true"
+                      style={{ backgroundImage: chartTotal ? `conic-gradient(${stops.join(', ')})` : undefined }}>
+                      <div>
+                        <small>{hasLoss ? 'Custos + taxas' : 'Venda / peça'}</small>
+                        <strong>{moduleMoney(hasLoss ? estimate.profit.baseCents + estimate.profit.feesCents : estimate.sale)}</strong>
+                      </div>
+                    </div>
+                    <div className="p3-cost-composition-cards">
+                      {estimate.slices.map(slice => {
+                        const Icon = slice.id === 'profit' ? ProfitIcon : costIcons[slice.id];
+                        return (
+                          <article className={`p3-cost-component${slice.id === 'profit' && hasLoss ? ' is-loss' : ''}`}
+                            key={slice.id} data-cost-category={slice.id} style={{ borderInlineStartColor: slice.color }}>
+                            <Icon size={17} aria-hidden="true" />
+                            <h5>{slice.label}</h5>
+                            <strong>{moduleMoney(slice.cents)}</strong>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </section>
+              )}
+
+              {showBatch && validUnits && visualInsights.selectedBatch && (
+                <section className="p3-dashboard-batch" aria-label="Total do lote">
+                  <h4><Box size={16} aria-hidden="true" /> Total do lote · {units.toLocaleString('pt-BR')} peça(s)</h4>
+                  <div className="p3-calc-kpis">
+                    <article><span>Custo total</span><strong>{moduleMoney(visualInsights.selectedBatch.costTotalCents)}</strong></article>
+                    <article><span>Venda total</span><strong>{moduleMoney(visualInsights.selectedBatch.revenueTotalCents)}</strong></article>
+                    <article className={`${visualInsights.selectedBatch.profitTotalCents < 0 ? 'is-loss' : 'is-profit'} p3-kpi-profit-border`}
+                      style={{borderInlineStartColor:visualInsights.selectedBatch.profitTotalCents < 0 ? PRINT_COST_COLORS.loss : PRINT_COST_COLORS.profit}}><span>{visualInsights.selectedBatch.profitTotalCents < 0 ? 'Prejuízo total' : 'Lucro total'}</span><strong>{moduleMoney(visualInsights.selectedBatch.profitTotalCents)}</strong></article>
+                    <article><span>Filamento e tempo totais</span><strong>{visualInsights.selectedBatch.gramsTotal.toLocaleString('pt-BR')} g · {formatDurationHuman(visualInsights.selectedBatch.hoursTotal)}</strong></article>
+                  </div>
+                  <p>Taxas do lote: {moduleMoney(visualInsights.selectedBatch.feesTotalCents)} · Margem do lote: {visualInsights.selectedBatch.revenueTotalCents > 0
+                    ? (visualInsights.selectedBatch.profitTotalCents / visualInsights.selectedBatch.revenueTotalCents * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + '%' : '—'}</p>
+                  <small>O lote é calculado uma vez. Os valores por peça são médias do lote, exibidas em centavos; multiplicá-las pode gerar pequena diferença de arredondamento.</small>
+                </section>
+              )}
+
+              {!showBatch && (
+                <div className="p3-composition-bar" aria-label="Distribuição visual do preço">
+                <div className="p3-composition-track">
+                  {visualInsights.slices
+                    .filter((slice) => slice.percent > 0)
+                    .map((slice) => (
+                      <span
+                        key={slice.id}
+                        style={{ width: `${slice.percent}%`, backgroundColor: slice.color }}
+                        title={`${slice.label}: ${moduleMoney(slice.cents)} (${slice.percent}%)`}
+                      />
+                    ))}
+                </div>
+                <ul className="p3-composition-legend">
+                  {visualInsights.slices.map((slice) => (
+                    <li key={slice.id}>
+                      <span className="p3-color-dot" style={{ backgroundColor: slice.color }} aria-hidden="true" />
+                      <span>{slice.label}</span>
                       <strong>{moduleMoney(slice.cents)}</strong>
-                      <small>{slice.id === 'profit' && slice.cents < 0 ? 'Valor que falta para cobrir custos e taxas.' : costCategoryDescription[slice.id]}</small>
-                    </article>
+                    </li>
                   ))}
-                </div>
-                <div className="p3-composition-bar">
-                  <div className="p3-composition-track" aria-hidden="true">
-                    {visualInsights.slices.filter(slice => slice.percent > 0).map(slice => (
-                      <span key={slice.id} data-cost-category={slice.id} style={{width:`${slice.percent}%`,backgroundColor:slice.color}}
-                        title={`${slice.label}: ${moduleMoney(slice.cents)} (${slice.percent}%)`}/>
-                    ))}
-                  </div>
-                  <small>{visualInsights.profit.profitCents < 0 ? 'A barra mostra apenas custos e taxas quando há prejuízo.' : 'Distribuição visual do preço de venda.'}</small>
-                </div>
-              </section>
-            )}
-
-            {showBatch && validUnits && visualInsights.selectedBatch && (
-              <section aria-label="Total do lote" aria-live="polite">
-                <h4>Total do lote · {units.toLocaleString('pt-BR')} peça(s)</h4>
-                <div className="p3-calc-kpis">
-                  <article><span>Custo total</span><strong>{moduleMoney(visualInsights.selectedBatch.costTotalCents)}</strong></article>
-                  <article><span>Venda total</span><strong>{moduleMoney(visualInsights.selectedBatch.revenueTotalCents)}</strong></article>
-                  <article className={`${visualInsights.selectedBatch.profitTotalCents < 0 ? 'is-loss' : 'is-profit'} p3-kpi-profit-border`}
-                    style={{borderInlineStartColor:visualInsights.selectedBatch.profitTotalCents < 0 ? PRINT_COST_COLORS.loss : PRINT_COST_COLORS.profit}}><span>{visualInsights.selectedBatch.profitTotalCents < 0 ? 'Prejuízo total' : 'Lucro total'}</span><strong>{moduleMoney(visualInsights.selectedBatch.profitTotalCents)}</strong></article>
-                  <article><span>Filamento e tempo totais</span><strong>{visualInsights.selectedBatch.gramsTotal.toLocaleString('pt-BR')} g · {formatDurationHuman(visualInsights.selectedBatch.hoursTotal)}</strong></article>
-                </div>
-                <p>Taxas do lote: {moduleMoney(visualInsights.selectedBatch.feesTotalCents)} · Margem do lote: {visualInsights.selectedBatch.revenueTotalCents > 0
-                  ? (visualInsights.selectedBatch.profitTotalCents / visualInsights.selectedBatch.revenueTotalCents * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + '%' : '—'}</p>
-                <small>O lote é calculado uma vez. Os valores por peça são médias do lote, exibidas em centavos; multiplicá-las pode gerar pequena diferença de arredondamento.</small>
-              </section>
-            )}
-
-            {!showBatch && (
-              <div className="p3-composition-bar" aria-label="Distribuição visual do preço">
-              <div className="p3-composition-track">
-                {visualInsights.slices
-                  .filter((slice) => slice.percent > 0)
-                  .map((slice) => (
-                    <span
-                      key={slice.id}
-                      style={{ width: `${slice.percent}%`, backgroundColor: slice.color }}
-                      title={`${slice.label}: ${moduleMoney(slice.cents)} (${slice.percent}%)`}
-                    />
-                  ))}
+                </ul>
               </div>
-              <ul className="p3-composition-legend">
-                {visualInsights.slices.map((slice) => (
-                  <li key={slice.id}>
-                    <span className="p3-color-dot" style={{ backgroundColor: slice.color }} aria-hidden="true" />
-                    <span>{slice.label}</span>
-                    <strong>{moduleMoney(slice.cents)}</strong>
-                  </li>
-                ))}
-              </ul>
-            </div>
 
-            )}
+              )}
 
-            {visualInsights.profit.profitCents < 0 && (
-              <p className="print-loss-warning" role="status">
-                Este preço fica abaixo dos custos informados. Ajuste o valor final ou revise os custos antes de vender.
-              </p>
-            )}
-
-            <p className="p3-profit-caption" aria-label="Resultado estimado">
-              Taxas e impostos estimados: {moduleMoney(visualInsights.profit.feesCents)} · Sobram por peça:{' '}
-              <strong>{moduleMoney(visualInsights.profit.profitCents)}</strong>
-              {visualInsights.profit.marginBps !== null &&
-                ` (${(visualInsights.profit.marginBps / 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% da venda)`}
-              .
-            </p>
-
-            {activePartners.length > 0 && partnership && (
-              <p className="p3-partner-split" aria-label="Divisão do lucro por peça">
-                Divisão societária:{' '}
-                {(() => {
-                  const split = splitUnitProfit(
-                    visualInsights.profit.profitCents,
-                    activePartners,
-                    partnership.settings.company_reserve_bps,
-                  );
-                  return [
-                    `Reserva empresa ${moduleMoney(split.reserveCents)}`,
-                    ...split.partners.map((p) => `${p.name} ${moduleMoney(p.cents)}`),
-                  ].join(' · ');
-                })()}
-              </p>
-            )}
-
-            <details className="p3-batch-details">
-              <summary>Composição detalhada, {hasSharedCosts ? 'lote informado' : 'simulação de lote'} e ponto de equilíbrio</summary>
-              <dl className="print-cost-breakdown">
-                {([
-                  ['Filamento', result.price.filamentCents, 'filament'],
-                  [combinedRate ? 'Energia (já incluída)' : 'Energia elétrica', result.price.energyCents, 'machine'],
-                  [combinedRate ? 'Máquina: custo completo' : 'Máquina: depreciação e manutenção', result.price.machineCents, 'machine'],
-                  ['Margem de perdas / falhas', result.price.lossCents, 'machine'],
-                  ['Mão de obra', unitCosts.labor_cents, 'labor'],
-                  ['Acabamento', unitCosts.finishing_cents, 'labor'],
-                  ['Embalagem / acessórios', result.price.packagingCents, 'labor'],
-                  ['Outros custos', result.price.otherCents, 'labor'],
-                  ['Taxa fixa alocada', result.price.fixedFeeCents, 'labor'],
-                ] as const).map(([label, value, category]) => (
-                  <div key={label} className={showBatch ? 'p3-cost-detail-colored' : undefined} style={showBatch ? {borderInlineStartColor:PRINT_COST_COLORS[category]} : undefined}>
-                    <dt>{label}</dt>
-                    <dd>{moduleMoney(Number(value))}</dd>
-                  </div>
-                ))}
-              </dl>
-              <div className="p3-batch-table-wrap">
-                <table className="p3-batch-table">
-                  <thead>
-                    <tr>
-                      <th>Qtd.</th>
-                      <th>Filamento</th>
-                      <th>Tempo</th>
-                      <th>Custo</th>
-                      <th>Receita</th>
-                      <th>Lucro est.</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {visualInsights.batch.rows.map((row) => (
-                      <tr key={row.quantity} aria-current={row.quantity === units ? 'true' : undefined}>
-                        <td>{row.quantity}×</td>
-                        <td>{row.gramsTotal.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} g</td>
-                        <td>{formatDurationHuman(row.hoursTotal)}</td>
-                        <td>{moduleMoney(row.costTotalCents)}</td>
-                         <td>{moduleMoney(row.revenueTotalCents)}</td>
-                        <td className={row.profitTotalCents < 0 ? 'is-loss-text' : 'is-profit-text'}>
-                          {moduleMoney(row.profitTotalCents)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="p3-breakeven-box">
-                <label>
-                  Investimento ou custo fixo mensal (R$)
-                  <input
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={breakEvenReais}
-                    onChange={(e) => setBreakEvenReais(e.target.value)}
-                  />
-                </label>
-                <p>
-                  {breakEvenUnits !== null
-                    ? `Com o lucro atual por unidade, ${breakEvenUnits} peça(s) pagam esse valor.`
-                    : 'Defina um lucro unitário positivo para calcular quantas peças cobrem o investimento.'}
+              {visualInsights.profit.profitCents < 0 && (
+                <p className="print-loss-warning" role="status">
+                  Este preço fica abaixo dos custos informados. Ajuste o valor final ou revise os custos antes de vender.
                 </p>
-              </div>
-            </details>
-          </>
-        )}
+              )}
 
+              <p className="p3-profit-caption" aria-label="Resultado estimado">
+                Taxas e impostos estimados: {moduleMoney(visualInsights.profit.feesCents)} · Sobram por peça:{' '}
+                <strong>{moduleMoney(visualInsights.profit.profitCents)}</strong>
+                {visualInsights.profit.marginBps !== null &&
+                  ` (${(visualInsights.profit.marginBps / 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% da venda)`}
+                .
+              </p>
+
+              {activePartners.length > 0 && partnership && (
+                <p className="p3-partner-split" aria-label="Divisão do lucro por peça">
+                  Divisão societária:{' '}
+                  {(() => {
+                    const split = splitUnitProfit(
+                      visualInsights.profit.profitCents,
+                      activePartners,
+                      partnership.settings.company_reserve_bps,
+                    );
+                    return [
+                      `Reserva empresa ${moduleMoney(split.reserveCents)}`,
+                      ...split.partners.map((p) => `${p.name} ${moduleMoney(p.cents)}`),
+                    ].join(' · ');
+                  })()}
+                </p>
+              )}
+
+              {showBatch && !hasSharedCosts && (
+                <section className="p3-dashboard-scale" aria-label="Comparar tamanhos de lote">
+                  <h4><Layers3 size={16} aria-hidden="true" /> Comparar tamanhos de lote</h4>
+                  <p>Compara quantidades mantendo o preço e os custos por peça.</p>
+                  <div className="p3-batch-table-wrap">
+                    <table className="p3-batch-table">
+                      <thead>
+                        <tr>
+                          <th scope="col">Peças</th>
+                          <th scope="col">Custo / peça</th>
+                          <th scope="col">Lucro do lote</th>
+                          <th scope="col">Margem</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {visualInsights.batch.rows.map(row => (
+                          <tr key={row.quantity} aria-current={row.quantity === units ? 'true' : undefined}>
+                            <th scope="row">{row.quantity.toLocaleString('pt-BR')}{row.quantity === units && <small>Lote atual</small>}</th>
+                            <td>{moduleMoney(row.costTotalCents / row.quantity)}</td>
+                            <td className={row.profitTotalCents < 0 ? 'is-loss-text' : 'is-profit-text'}>{moduleMoney(row.profitTotalCents)}</td>
+                            <td>{row.revenueTotalCents > 0 ? formatPercent(row.profitTotalCents / row.revenueTotalCents * 100) : '—'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              )}
+
+              <details className="p3-batch-details">
+                <summary>Composição detalhada, {hasSharedCosts ? 'lote informado' : 'simulação de lote'} e ponto de equilíbrio</summary>
+                <dl className="print-cost-breakdown">
+                  {([
+                    ['Filamento', result.price.filamentCents, 'filament'],
+                    [combinedRate ? 'Energia (já incluída)' : 'Energia elétrica', result.price.energyCents, 'machine'],
+                    [combinedRate ? 'Máquina: custo completo' : 'Máquina: depreciação e manutenção', result.price.machineCents, 'machine'],
+                    ['Margem de perdas / falhas', result.price.lossCents, 'machine'],
+                    ['Mão de obra', unitCosts.labor_cents, 'labor'],
+                    ['Acabamento', unitCosts.finishing_cents, 'labor'],
+                    ['Embalagem / acessórios', result.price.packagingCents, 'labor'],
+                    ['Outros custos', result.price.otherCents, 'labor'],
+                    ['Taxa fixa alocada', result.price.fixedFeeCents, 'labor'],
+                  ] as const).map(([label, value, category]) => (
+                    <div key={label} className={showBatch ? 'p3-cost-detail-colored' : undefined} style={showBatch ? {borderInlineStartColor:PRINT_COST_COLORS[category]} : undefined}>
+                      <dt>{label}</dt>
+                      <dd>{moduleMoney(Number(value))}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <div className="p3-batch-table-wrap">
+                  <table className="p3-batch-table">
+                    <thead>
+                      <tr>
+                        <th>Qtd.</th>
+                        <th>Filamento</th>
+                        <th>Tempo</th>
+                        <th>Custo</th>
+                        <th>Receita</th>
+                        <th>Lucro est.</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visualInsights.batch.rows.map((row) => (
+                        <tr key={row.quantity} aria-current={row.quantity === units ? 'true' : undefined}>
+                          <td>{row.quantity}×</td>
+                          <td>{row.gramsTotal.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} g</td>
+                          <td>{formatDurationHuman(row.hoursTotal)}</td>
+                          <td>{moduleMoney(row.costTotalCents)}</td>
+                           <td>{moduleMoney(row.revenueTotalCents)}</td>
+                          <td className={row.profitTotalCents < 0 ? 'is-loss-text' : 'is-profit-text'}>
+                            {moduleMoney(row.profitTotalCents)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="p3-breakeven-box">
+                  <label>
+                    Investimento ou custo fixo mensal (R$)
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={breakEvenReais}
+                      onChange={(e) => setBreakEvenReais(e.target.value)}
+                    />
+                  </label>
+                  <p>
+                    {breakEvenUnits !== null
+                      ? `Com o lucro atual por unidade, ${breakEvenUnits} peça(s) pagam esse valor.`
+                      : 'Defina um lucro unitário positivo para calcular quantas peças cobrem o investimento.'}
+                  </p>
+                </div>
+              </details>
+            </>
+          )}
+
+        </div>
+      </div>
+
+      <div className="p3-dashboard-actions">
         {onSaveDefaults && detailed && (
           <div className="p3-save-defaults-row">
             <button
