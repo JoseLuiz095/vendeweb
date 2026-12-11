@@ -1,4 +1,4 @@
-import type { Order, InventoryItem, ProductRecipe, ProductRecipeItem } from '../types';
+import type { Order, InventoryItem, InventoryMovement, ProductRecipe, ProductRecipeItem } from '../types';
 import type { RentalReservation } from '../modules/types';
 import type { PrintJob } from '../modules/printing3d';
 import type { TrainingSession } from '../services/fitnessFollowupApi';
@@ -31,7 +31,17 @@ export function productionQueue(orders: Order[], end: string, timezone?: string)
       rows.set(key,row);
     }
   }
-  return {rows:[...rows.values()].sort((a,b)=>b.restock-a.restock||b.quantity-a.quantity||a.name.localeCompare(b.name)), missing, orderCount:relevant.length};
+  const confirmedOrderIds = relevant.filter(order => order.status !== 'received').map(order => order.id).sort();
+  return {rows:[...rows.values()].sort((a,b)=>b.restock-a.restock||b.quantity-a.quantity||a.name.localeCompare(b.name)), missing, orderCount:relevant.length, confirmedOrderIds};
+}
+
+export function recordedRecipeConsumption(movements: InventoryMovement[]) {
+  const byIngredient = new Map<string, number>();
+  for (const movement of movements) {
+    if (movement.sourceType !== 'order_recipe') continue;
+    byIngredient.set(movement.inventoryItemId, (byIngredient.get(movement.inventoryItemId) || 0) - movement.quantityDelta);
+  }
+  return byIngredient;
 }
 export function ingredientForecast(
   rows: ReturnType<typeof productionQueue>['rows'],
