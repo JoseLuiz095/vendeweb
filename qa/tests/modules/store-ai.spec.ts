@@ -34,7 +34,8 @@ test('botão de ajuda abre o assistente e mantém o contato direto',async({page}
   await mockBackend(page,{auth:true});
   await page.route('**/rpc/food_get_admin_support_contact_v1',route=>route.fulfill({json:{support_whatsapp:'27999990000'}}));
   await page.goto('/admin');
-  await page.getByRole('link',{name:'Abrir assistente de ajuda'}).click();
+  await page.getByRole('button',{name:'Como usar esta tela'}).click();
+  await page.getByRole('link',{name:'Perguntar ao assistente'}).click();
   await expect(page).toHaveURL(/\/admin\/ia$/);
   await expect(page.getByRole('link',{name:'Entrar em contato ↗'})).toHaveAttribute('href',/^https:\/\/wa\.me\/5527999990000\?/);
 });
@@ -43,7 +44,8 @@ test('loja em preparação mantém o suporte direto quando a IA não está liber
   await page.route('**/rest/v1/food_stores?**',route=>route.fulfill({json:[{...store,approval_status:'pending',access_status:'suspended'}]}));
   await page.route('**/rpc/food_get_admin_support_contact_v1',route=>route.fulfill({json:{support_whatsapp:'27999990000'}}));
   await page.goto('/admin');
-  await expect(page.getByRole('link',{name:'Abrir suporte da VendeWeb no WhatsApp'})).toHaveAttribute('href',/^https:\/\/wa\.me\/5527999990000\?/);
+  await page.getByRole('button',{name:'Como usar esta tela'}).click();
+  await expect(page.getByRole('link',{name:'Falar com suporte'})).toHaveAttribute('href',/^https:\/\/wa\.me\/5527999990000\?/);
 });
 
 
