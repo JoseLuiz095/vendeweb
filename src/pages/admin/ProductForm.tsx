@@ -324,7 +324,7 @@ export default function ProductForm() {
       return;
     }
     const groupError = validateGroups();
-    if (groupError) { const section = document.querySelector<HTMLDetailsElement>('#product-form .catalog-disclosure'); if (section) section.open = true; showToast(groupError, 'error'); return; }
+    if (groupError) { const section = document.querySelector<HTMLDetailsElement>('#product-option-groups'); if (section) section.open = true; showToast(groupError, 'error'); return; }
 
     setSaving(true);
     try {
@@ -533,7 +533,7 @@ export default function ProductForm() {
           <label>Código interno<input value={product.internalCode || ''} onChange={(event) => update('internalCode', event.target.value)} placeholder={businessProfile.id === 'rentals' ? 'Ex.: PULA01' : 'Ex.: XB001'}/></label>
           <label className="full product-emoji-field-v060"><span>Visual sem foto</span><div className="product-emoji-input-v060"><input value={product.visualEmoji || ''} onChange={(event) => update('visualEmoji', event.target.value.slice(0, 16))} placeholder={foodPresentation ? 'Ex.: 🍔' : businessProfile.id === 'rentals' ? 'Ex.: 🎪' : 'Ex.: 📦'}/><div className="product-emoji-picker-v060" role="group" aria-label="Sugestões de emoji">{emojiChoices.map((emoji) => <button type="button" key={emoji} className={product.visualEmoji === emoji ? 'selected' : ''} onClick={() => update('visualEmoji', emoji)}>{emoji}</button>)}</div></div><small>Se o produto não tiver imagem, a VendeWeb usa este emoji no {businessProfile.catalogLabel.toLowerCase()}.</small></label>
           <label>Preço promocional<input type="number" min="0" step="0.01" value={product.promotionalPrice ?? ''} onChange={(event) => update('promotionalPrice', event.target.value ? Number(event.target.value) : undefined)}/></label>
-          <label className="full">Descrição (opcional)<textarea rows={3} value={product.description} onChange={(event) => update('description', event.target.value)} placeholder="Informações que ajudam o cliente a escolher."/></label>
+          <label className="full">Descrição (opcional)<textarea aria-label="Descrição (opcional)" rows={3} value={product.description} onChange={(event) => update('description', event.target.value)} placeholder="Informações que ajudam o cliente a escolher."/></label>
         </div>
 
           </div>
@@ -557,7 +557,7 @@ export default function ProductForm() {
           </div></div>
         </details>
 
-        <details className="catalog-disclosure" open={businessProfile.id === 'printing3d' || undefined}>
+        <details id="product-option-groups" className="catalog-disclosure" open={businessProfile.id === 'printing3d' || undefined}>
           <summary><strong>{businessProfile.id === 'printing3d' ? 'Especificações e opções da peça' : 'Opções do produto'}</strong><span>{product.optionGroups.length ? `${product.optionGroups.length} grupo(s) de personalização` : businessProfile.id === 'printing3d' ? 'Cor, material, escala e acabamento para o cliente escolher' : 'Tamanhos, escolhas e adicionais, quando necessários'}</span></summary>
           <div className="catalog-disclosure__body">
         <div className="subform-section">
