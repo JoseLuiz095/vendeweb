@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { mockBackend, STORE, settings as moduleSettings } from './fixtures';
+import { mockBackend, STORE, product as catalogProduct, settings as moduleSettings } from './fixtures';
 
 function binaryCube(){
  const points=[[-10,-10,0],[10,-10,0],[10,10,0],[-10,10,0],[-10,-10,20],[10,-10,20],[10,10,20],[-10,10,20]];
@@ -311,6 +311,11 @@ test('catálogo reabre cálculo original e salva revisão do mesmo produto; arqu
 test('produto gerado pela calculadora conserva arquivo original e parâmetros após criar catálogo', async ({page}) => {
   await setup(page,'printing3d','costs');
   const records:any[]=[];
+  const created:any[]=[];
+  await page.route('**/rest/v1/food_products?**', r=>{
+    if(r.request().method()==='POST') created.push(r.request().postDataJSON());
+    return r.fulfill({json:[catalogProduct,...created]});
+  });
   await page.route('**/storage/v1/object/food-print-product-files/**',r=>r.fulfill({json:{Key:'project'}}));
   await page.route('**/rpc/food_print_product_file_v1',r=>{const b=r.request().postDataJSON();records.push(b);return r.fulfill({json:{id:b.p_id}});});
   await page.route('**/rpc/food_print_product_cost_v1',r=>{const b=r.request().postDataJSON();records.push(b);return r.fulfill({json:{id:b.p_id,price_cents:b.p_price}});});
@@ -320,6 +325,9 @@ test('produto gerado pela calculadora conserva arquivo original e parâmetros ap
   await page.getByLabel('Arquivo fatiado',{exact:true}).setInputFiles({name:'mesa-original.gcode',mimeType:'text/plain',buffer:Buffer.from('; model printing time: 3h\n; total filament weight [g] : 100')});
   await page.getByRole('button',{name:'Preencher previsão com esta mesa'}).click();
   await page.getByLabel('Custo do filamento por grama (R$)',{exact:true}).fill('0.12');
+  await page.getByRole('checkbox',{name:/Incluir custos adicionais/}).check();
+  await page.getByRole('checkbox',{name:'Incluir embalagem / acessórios',exact:true}).check();
+  await page.getByLabel('Embalagem (R$)',{exact:true}).fill('0.50');
   await page.getByLabel('Conferi os dados e custos da peça').check();
   await page.getByRole('button',{name:'Conferir preço sugerido'}).click();
   await page.getByLabel('Nome do produto na vitrine').fill('Projeto arquivado');
@@ -327,8 +335,10 @@ test('produto gerado pela calculadora conserva arquivo original e parâmetros ap
   await page.getByRole('button',{name:'Gerar produto no catálogo'}).click();
   await expect.poll(()=>records.length).toBe(2);
   expect(records[0]).toMatchObject({p_filename:'mesa-original.gcode',p_store:STORE});
-  expect(records[1]).toMatchObject({p_product:records[0].p_product,p_store:STORE,p_inputs:{grams:100,hours:3},p_basis:{grams:'batch',hours:'batch'},p_quantity:5,p_apply:false});
-  await expect(page.getByRole('link',{name:'Abrir arquivos e histórico do produto'})).toBeVisible();
+  expect(records[1]).toMatchObject({p_product:records[0].p_product,p_store:STORE,p_inputs:{grams:100,hours:3,packaging_cents:50,labor_cents:0,finishing_cents:0},p_basis:{grams:'batch',hours:'batch',packaging_cents:'batch'},p_quantity:5,p_apply:false});
+  expect(created).toHaveLength(1);
+  await expect(page).toHaveURL(/\/admin\/produtos$/);
+  await expect(page.getByText('Projeto arquivado',{exact:true})).toBeVisible();
 });
 
 test('calculadora 3D mostra resumo simples e abre os detalhes quando solicitados', async ({page}) => {
@@ -369,4 +379,60 @@ test('calculadora 3D mostra resumo simples e abre os detalhes quando solicitados
   expect(await composition.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   await page.setViewportSize({width:1440,height:900});
   await expect(page.locator('.p3-dashboard-layout')).toHaveCSS('grid-template-columns',/^\d+(?:\.\d+)?px \d+(?:\.\d+)?px$/);
+});
+
+
+test('calculadora 3D usa filamento a R$ 60/kg, adicionais escolhidos e rateio da sacola', async ({page}) => {
+  await setup(page,'printing3d','costs');
+  await page.route('**/rest/v1/food_module_settings?**', r=>r.fulfill({json:[{
+    ...moduleSettings,custom_enabled:true,print_cost_defaults:{
+      grams:20,hours:2,cents_per_gram:6,watts:200,energy_cents_kwh:100,
+      machine_cents_hour:200,labor_cents:500,finishing_cents:100,packaging_cents:250,
+      margin_bps:3000,payment_fee_bps:500,
+    },
+  }]}));
+  await page.reload();
+  const grams=page.getByLabel('Filamento (g)',{exact:true});
+  const hours=page.getByLabel('Tempo de máquina (h)',{exact:true});
+  await expect(grams).toHaveValue('');
+  await expect(hours).toHaveValue('');
+  const importPanel=page.getByText('Importar arquivo 3D',{exact:true});
+  expect(await importPanel.evaluate(el=>el.closest('details')!.compareDocumentPosition(document.querySelector('.p3-production-quantity')!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
+  await page.getByRole('combobox',{name:'Impressora do cálculo'}).selectOption('bambu-a1');
+  await grams.fill('7');
+  await hours.fill('0.25');
+  await page.getByLabel('Margem sobre venda (%)',{exact:true}).fill('0');
+  const summary=page.getByRole('region',{name:'Resumo visual do preço'});
+  const cost=summary.locator('dl').filter({hasText:'Custo por peça'});
+  await expect(cost).toContainText(/R\$\s*0,59/);
+  await expect(page.getByText(/R\$\s*0,42 de filamento por peça/)).toBeVisible();
+  const extras=page.getByRole('checkbox',{name:/Incluir custos adicionais/});
+  await extras.check();
+  await expect(cost).toContainText(/R\$\s*0,59/);
+  const quantity=page.getByLabel('Quantidade de peças do lote',{exact:true});
+  await quantity.fill('10');
+  const packaging=page.getByRole('checkbox',{name:'Incluir embalagem / acessórios',exact:true});
+  await packaging.check();
+  await expect(page.getByLabel('Base de Embalagem por unidade (R$)',{exact:true})).toHaveValue('batch');
+  await page.getByLabel('Embalagem (R$)',{exact:true}).fill('0.50');
+  await expect(cost).toContainText(/R\$\s*0,64/);
+  await expect(page.getByText(/R\$\s*0,05 por peça/)).toBeVisible();
+  await expect(page.getByRole('checkbox',{name:'Incluir mão de obra',exact:true})).not.toBeChecked();
+  const reviewed=page.getByLabel('Conferi os dados e custos da peça');
+  await reviewed.check();
+  await extras.uncheck();
+  await expect(reviewed).not.toBeChecked();
+  await expect(cost).toContainText(/R\$\s*0,59/);
+  await extras.check();
+  await expect(page.getByLabel('Embalagem (R$)',{exact:true})).toHaveValue('0.5');
+  await expect(cost).toContainText(/R\$\s*0,64/);
+  await packaging.uncheck();
+  await expect(cost).toContainText(/R\$\s*0,59/);
+  await page.getByRole('combobox',{name:'Impressora do cálculo'}).selectOption('kobra-x');
+  await expect(page.getByText(/Energia \+ reserva da máquina:/)).toContainText(/R\$\s*0,77/);
+  await page.getByText('Máquina, filamento e configurações',{exact:true}).click();
+  await page.getByText('Calcular reposição e manutenção',{exact:true}).click();
+  await page.getByLabel('Manutenção prevista nesse período (R$)',{exact:true}).fill('500');
+  await page.getByRole('button',{name:/Usar R\$.*0,72\/h de reserva da máquina/}).click();
+  await expect(page.getByText(/Energia \+ reserva da máquina:/)).toContainText(/R\$\s*0,87/);
 });
