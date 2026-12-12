@@ -81,7 +81,7 @@ for (const width of [390, 1366]) {
     await page.getByLabel('Descrição (opcional)', { exact: true }).fill('Descrição fictícia preservada');
     await page.getByLabel('Preço promocional', { exact: true }).fill('-1');
     await description.locator('summary').click();
-    await page.locator('summary').filter({ hasText: 'Prazo e regras de encomenda' }).click();
+    await page.locator('summary').filter({ hasText: 'Eventos e personalização' }).click();
     await page.getByLabel('Tempo adicional de preparo (min)', { exact: true }).fill('25');
     await page.locator('summary').filter({ hasText: 'Opções do produto' }).click();
     await expect(page.getByRole('button', { name: 'Adicionar grupo', exact: true })).toBeVisible();
@@ -115,12 +115,13 @@ test('análises deixam visível o escopo antes de abrir histórico', async ({ pa
 
 test('renovação atual fica acessível com comparação recolhida', async ({ page }) => {
   const { writes } = await mockBackend(page, { auth: true });
+  await page.route('**/rest/v1/food_plans?**',r=>r.fulfill({json:[{id:'30000000-0000-4000-8000-000000000003',code:'PROFESSIONAL',name:'Profissional',product_limit:100,monthly_price:29.9,setup_price:0,active:true,sort_order:1}]}));
   await page.goto('/admin/plano');
   await expect(page.getByRole('button', { name: 'Renovar meu plano com PIX', exact: true })).toBeVisible();
-  const comparison = page.locator('.plan-comparison-details');
+  const comparison = page.locator('details.plan-comparison-details').filter({has:page.locator('summary strong',{hasText:'Alterar plano ou comparar recursos'})});
   await expect(comparison).not.toHaveAttribute('open');
   await comparison.locator('summary').click();
-  await expect(page.getByRole('heading', { name: 'Business', exact: true })).toBeVisible();
+  await expect(comparison.locator('.plan-tier').filter({hasText:'Profissional'})).toBeVisible();
   await comparison.locator('summary').click();
   expect(writes.filter(w => /food_create_subscription_charge|food_subscription_charge/.test(w.url))).toEqual([]);
 });

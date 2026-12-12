@@ -55,6 +55,7 @@ async function setup(page:Page,segment='printing3d',section='production') {
   await page.route('**/rpc/food_business_status',r=>r.fulfill({json:{profile:{store_id:STORE,primary_segment:segment},legacy:false,modules:[{code:'custom',effective:true}]}}));
   await page.route('**/rest/v1/food_inventory_items?**',r=>r.fulfill({json:[{id:material,store_id:STORE,name:'PLA azul',item_type:'other',unit:'kg',current_quantity:.5,average_unit_cost:50,reorder_point:.1,active:true},{id:second,store_id:STORE,name:'PLA branco',item_type:'other',unit:'g',current_quantity:30,average_unit_cost:.05,reorder_point:50,active:true}]}));
   await page.route('**/rest/v1/food_print_jobs?**',r=>r.fulfill({json:jobs}));
+  await page.route('**/rpc/food_print_capacity_v2',r=>r.fulfill({json:{day:r.request().postDataJSON().p_day,hours:null,used_hours:0,slots:[],printers:[]}}));
   await page.route('**/rest/v1/food_print_records?**',r=>r.fulfill({json:records}));
   await page.route('**/rest/v1/food_inventory_purchases?**',r=>r.fulfill({json:purchases}));
   await page.route('**/rest/v1/food_inventory_purchase_items?**',r=>r.fulfill({json:[]}));
@@ -156,7 +157,7 @@ test('reutilização copia parâmetros sem contatos, prazo ou observações do c
  const form=page.getByRole('form',{name:'Orçamento personalizado'});
  await expect(form.getByLabel('Cliente ou empresa')).toHaveValue('');
  await expect(form.getByLabel('WhatsApp',{exact:true})).toHaveValue('');
- await expect(form.getByLabel('Quantidade de peças')).toHaveValue('4');
+ await expect(form.getByRole('spinbutton',{name:/^Quantidade de peças Alterar a quantidade/})).toHaveValue('4');
  await expect(form.getByLabel('Material',{exact:true})).toHaveValue('PLA');
  await page.getByRole('button',{name:'4. Conferir e salvar',exact:true}).click();
  await expect(form.getByLabel('Observações (opcional)')).toHaveValue('');
@@ -176,20 +177,31 @@ test('compras planejadas exigem confirmação de recebimento separada',async({pa
  expect(writes[0]).toMatchObject({p_action:'purchase_plan',p_data:{stage:'planned',items:[{inventory_item_id:material,quantity:1,unit:'kg',unit_cost:50}]}});
 });
 
+test('resposta inválida de capacidade não derruba nem altera a fila',async({page})=>{
+ const {writes}=await setup(page);
+ await page.route('**/rpc/food_print_capacity_v2',r=>r.fulfill({json:[]}));
+ await page.reload();
+ await page.getByText('Conferir capacidade e planejar o dia',{exact:true}).click();
+ await expect(page.getByText('Não foi possível consultar a capacidade deste dia. Tente novamente.',{exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Produção 3D',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Registrar resultado e consumo'})).toBeVisible();
+ expect(writes).toHaveLength(0);
+});
+
 test('fila encontra trabalhos e filtra pendências sem alterar estoque',async({page})=>{
   const {writes,jobs}=await setup(page);
   jobs.push({id:'outro-trabalho',description:'Suporte personalizado',quantity:4,plan:{hours:2,time_basis:'batch',materials:[]},status:'waiting',revision:0,agreed_total_cents:null,quote_snapshot:null,order_id:null});
   await page.getByRole('button',{name:'Atualizar',exact:true}).click();
-  await expect(page.getByText('Suporte personalizado')).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Suporte personalizado',exact:true})).toBeVisible();
   await page.getByLabel('Buscar trabalho').fill('suporte');
-  await expect(page.getByText('Suporte personalizado')).toBeVisible();
-  await expect(page.getByText('Chaveiros em PLA')).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'Suporte personalizado',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Chaveiros em PLA',exact:true})).toHaveCount(0);
   await page.getByLabel('Buscar trabalho').fill('inexistente');
   await expect(page.getByText('Nenhum trabalho encontrado com esses filtros.')).toBeVisible();
   await page.getByLabel('Buscar trabalho').clear();
   await page.getByLabel('Mostrar trabalhos').selectOption('pending');
-  await expect(page.getByText('Suporte personalizado')).toBeVisible();
-  await expect(page.getByText('Chaveiros em PLA')).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'Suporte personalizado',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Chaveiros em PLA',exact:true})).toHaveCount(0);
   expect(writes).toHaveLength(0);
 });
 
@@ -197,8 +209,11 @@ test('fila encontra trabalhos e filtra pendências sem alterar estoque',async({p
 test('menu principal e destinos reais apresentam a oficina de impressão 3D',async({page})=>{
  await setup(page);
  const navigation=page.getByRole('navigation',{name:'Navegação do negócio'});
+ const menu=page.getByRole('button',{name:'Abrir menu',exact:true});
+ if(await menu.isVisible())await menu.click();
  await navigation.getByRole('link',{name:'Mesa de trabalho',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Sua oficina, pronta para o dia',exact:true})).toBeVisible();
+ if(await menu.isVisible())await menu.click();
  await navigation.getByRole('button',{name:'Vendas',exact:true}).click();
  await navigation.getByRole('link',{name:'Catálogo de peças',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Uma vitrine organizada para vender',exact:true})).toBeVisible();

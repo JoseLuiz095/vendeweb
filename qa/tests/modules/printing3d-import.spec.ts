@@ -72,7 +72,7 @@ for(const width of [320,390,768,1366])test(`orçamento guiado valida campos, man
  const dialog=page.getByRole('dialog');
  await dialog.getByRole('button',{name:'Continuar',exact:true}).click();await expect(dialog.getByRole('alert')).toContainText('Cliente ou empresa');expect(writes).toHaveLength(0);
  await dialog.getByLabel('Cliente ou empresa').fill('Ana Teste');await dialog.getByLabel('WhatsApp',{exact:true}).fill('11999999999');await dialog.getByLabel('Descrição da peça / projeto (opcional)').fill('Chaveiros personalizados');
- await dialog.getByLabel('Quantidade de peças').fill('3');await dialog.getByLabel('Tamanho / dimensões').fill('5 × 3 cm');await dialog.getByLabel('Material',{exact:true}).fill('PLA');await dialog.getByLabel('Cor',{exact:true}).fill('Azul');
+ await dialog.getByRole('spinbutton',{name:/^Quantidade de peças Alterar a quantidade/}).fill('3');await dialog.getByLabel('Tamanho / dimensões').fill('5 × 3 cm');await dialog.getByLabel('Material',{exact:true}).fill('PLA');await dialog.getByLabel('Cor',{exact:true}).fill('Azul');
  await dialog.getByRole('navigation',{name:'Etapas do orçamento'}).scrollIntoViewIfNeeded();await page.screenshot({path:`qa/test-results/orcamento-cliente-${width}.png`,fullPage:true});
  await dialog.getByRole('button',{name:'Continuar',exact:true}).click();await expect(dialog.getByRole('heading',{name:'Como deseja definir o preço?'})).toBeFocused();
  await dialog.getByLabel('Filamento (g)',{exact:true}).fill('-1'); // A calculadora opcional incompleta não bloqueia um preço manual.

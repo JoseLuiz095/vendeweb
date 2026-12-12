@@ -49,6 +49,8 @@ async function setup(page: Page, enabled = true, segment = 'food') {
   return { writes, sessions, products, lines, failNextClose: () => { failCloseOnce = true; } };
 }
 async function openPeriod(page: Page) {
+  await page.getByRole('tab',{name:'Pontos sem atendente (Períodos)',exact:true}).click();
+  await expect(page).toHaveURL(/modo=periodos/);
   await page.getByRole('button', { name: 'Separar produtos para um novo período' }).click();
   await page.getByLabel('Nome para identificar este período').fill('Ponto Sicoob — teste');
   await page.getByRole('spinbutton', { name: 'Separar Brigadeiro teste', exact: true }).fill('10');
@@ -68,6 +70,8 @@ for (const segment of ['food', 'printing3d', 'fitness']) test(`configuração op
   await expect(setting.getByRole('link', { name: 'Abrir vendas presenciais' })).toBeVisible();
   expect(state.writes.filter(w => w.p_action === 'configure')).toHaveLength(1);
   await setting.getByRole('link', { name: 'Abrir vendas presenciais' }).click();
+  await expect(page).toHaveURL(/modo=periodos/);
+  await expect(page.getByRole('tab',{name:'Pontos sem atendente (Períodos)',exact:true})).toHaveAttribute('aria-selected','true');
   await expect(page.getByRole('heading', { name: 'Vendas presenciais', exact: true })).toBeVisible();
 });
 
@@ -139,10 +143,27 @@ test('material com seleção independente do catálogo e dois modos de Pix', asy
   expect(state.writes.filter(w => !['open'].includes(w.p_action))).toHaveLength(0);
 });
 
+test('PDV é o modo inicial e períodos mantêm acesso direto e navegação', async({page})=>{
+  const state=await setup(page);
+  await page.goto('/admin/vendas-presenciais');
+  const pdv=page.getByRole('tab',{name:'Cobrar no balcão (PDV Express)',exact:true});
+  const periods=page.getByRole('tab',{name:'Pontos sem atendente (Períodos)',exact:true});
+  await expect(pdv).toHaveAttribute('aria-selected','true');
+  await periods.click();
+  await expect(page).toHaveURL(/modo=periodos/);
+  await page.reload();
+  await expect(periods).toHaveAttribute('aria-selected','true');
+  await expect(page.getByRole('button',{name:'Separar produtos para um novo período'})).toBeVisible();
+  await pdv.click();
+  await expect(pdv).toHaveAttribute('aria-selected','true');
+  await expect(page).not.toHaveURL(/modo=periodos/);
+  expect(state.writes).toHaveLength(0);
+});
+
 test('banco indisponível não vira histórico vazio ou recurso ativado', async ({ page }) => {
   await setup(page);
   await page.route('**/rest/v1/rpc/food_counter_sale_mode_v1', r => r.fulfill({ status: 404, json: { message: 'Recurso ainda não instalado neste banco.' } }));
-  await page.goto('/admin/vendas-presenciais');
+  await page.goto('/admin/vendas-presenciais?modo=periodos');
   await expect(page.getByRole('alert')).toContainText('Recurso ainda não instalado');
   await expect(page.getByRole('button', { name: 'Separar produtos para um novo período' })).toHaveCount(0);
 });

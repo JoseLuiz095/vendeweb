@@ -10,6 +10,18 @@ type Day = {
   slots: { job_id: string; booked_hours: number; printer_key?: string | null }[];
 };
 
+// Falha de consulta não pode derrubar a fila nem sugerir capacidade inexistente.
+function validateDay(value: Day): Day {
+  if (!value || typeof value !== 'object' || Array.isArray(value) ||
+      typeof value.day !== 'string' || !Array.isArray(value.slots) ||
+      (value.hours !== null && !Number.isFinite(value.hours)) ||
+      !Number.isFinite(value.used_hours) ||
+      (value.printers !== undefined && !Array.isArray(value.printers))) {
+    throw new Error('Não foi possível consultar a capacidade deste dia. Tente novamente.');
+  }
+  return value;
+}
+
 export default function PrintingCapacity({ store, jobs }: { store: string; jobs: PrintJob[] }) {
   const [day, setDay] = useState(() => new Date().toLocaleDateString('en-CA'));
   const [hours, setHours] = useState('');
@@ -18,6 +30,7 @@ export default function PrintingCapacity({ store, jobs }: { store: string; jobs:
   const [printerName, setPrinterName] = useState('');
   const [printerHours, setPrinterHours] = useState('');
   const [data, setData] = useState<Day>();
+  const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -28,7 +41,7 @@ export default function PrintingCapacity({ store, jobs }: { store: string; jobs:
     restFetch<Day>(`rpc/food_print_capacity_${version}`, {
       method: 'POST',
       body: { p_store: store, p_action: action, p_day: day, ...extra },
-    });
+    }).then(validateDay);
 
   useEffect(() => {
     let live = true;
@@ -56,7 +69,7 @@ export default function PrintingCapacity({ store, jobs }: { store: string; jobs:
     return () => {
       live = false;
     };
-  }, [store, day, jobs]);
+  }, [store, day, jobs, attempt]);
 
   const act = async (action: string, extra: object) => {
     if (busy) return;
@@ -93,7 +106,7 @@ export default function PrintingCapacity({ store, jobs }: { store: string; jobs:
         Dia da produção
         <input type="date" required value={day} disabled={busy} onChange={(e) => setDay(e.target.value)} />
       </label>
-      {error && <p role="alert">{error}</p>}
+      {error && <div role="alert"><p>{error}</p><button type="button" className="secondary-button" disabled={busy} onClick={()=>setAttempt(value=>value+1)}>Tentar consultar novamente</button></div>}
       {notice && <p role="status">{notice}</p>}
       <form
         onSubmit={(e) => {
