@@ -1,11 +1,10 @@
 import FoodProductionPlanner from '../../workbench/FoodProductionPlanner';
 import AdminRoutineActions from '../../components/admin/AdminRoutineActions';
 import FitnessDashboard from '../../components/admin/FitnessDashboard';
-import { ChevronDown, ChefHat, Settings } from 'lucide-react';
 import { SegmentDailyFocus } from '../../components/admin/SegmentDailyFocus';
 import { useAuth } from '../../contexts/AuthContext';
 import {useBusinessStatus} from '../../platform/useBusinessStatus';
-import { ArrowUpRight, Boxes, CalendarDays, CheckCircle2, Circle, CircleDollarSign, Clock3, Eye, Link2, Megaphone, MessageCircle, PackageCheck, PackageOpen, PackageX, Rocket, ShoppingBag, Tags, Users } from 'lucide-react';
+import { ArrowUpRight, Boxes, CalendarDays, CheckCircle2, ChefHat, ChevronDown, Circle, CircleDollarSign, Eye, MessageCircle, PackageCheck, PackageOpen, PackageX, Rocket, Settings, ShoppingBag, Tags } from 'lucide-react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { type AdminShortcutAccess } from '../../segments/adminShortcutPolicy';
 import {planHasFeature} from '../../utils/plan';

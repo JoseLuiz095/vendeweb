@@ -8,11 +8,14 @@ async function services(page:Page){
 }
 test('ferramentas permitem fixar, filtrar e recuperar atalhos após recarregar',async({page})=>{
  await page.setViewportSize({width:390,height:850});const hub=await services(page);
+ await expect(hub.getByLabel('Buscar ferramenta')).toBeHidden();
+ await hub.locator('.vw-routine-filters > summary').click();
  await hub.getByLabel('Buscar ferramenta').fill('preco');await expect(hub.getByRole('link')).toHaveCount(1);
  await hub.getByRole('button',{name:'Fixar Preços e disponibilidade',exact:true}).click();
  await hub.getByLabel('Buscar ferramenta').clear();await hub.getByRole('button',{name:'Fixados (1)',exact:true}).click();
  await expect(hub.getByRole('link')).toHaveCount(1);await expect(hub.getByRole('link')).toHaveAttribute('href','/admin/produtos');
  await page.reload();const restored=page.getByRole('region',{name:'Rotinas e ferramentas'});
+ await restored.locator('.vw-routine-filters > summary').click();
  await restored.getByRole('button',{name:'Fixados (1)',exact:true}).click();
  await expect(restored.getByRole('button',{name:'Desafixar Preços e disponibilidade',exact:true})).toHaveAttribute('aria-pressed','true');
  await restored.getByRole('button',{name:'Desafixar Preços e disponibilidade',exact:true}).click();
@@ -21,6 +24,7 @@ test('ferramentas permitem fixar, filtrar e recuperar atalhos após recarregar',
 });
 test('categoria combina com busca e limpar retorna às ferramentas permitidas',async({page})=>{
  const hub=await services(page);
+ await hub.locator('.vw-routine-filters > summary').click();
  await hub.getByRole('button',{name:'Gestão da loja',exact:true}).click();
  await expect(hub.getByRole('link',{name:/Agenda/})).toHaveCount(0);
  await hub.getByLabel('Buscar ferramenta').fill('agenda');
@@ -99,3 +103,28 @@ for(const [role,enabled] of [['owner',false],['attendant',true]] as const)test(`
  else {await expect(page.getByRole('heading',{name:'Acesso indisponível',exact:true})).toBeVisible();await expect(hub).toHaveCount(0);await expect(page.getByRole('link',{name:/Reservas e equipamentos/})).toHaveCount(0);}
 });
 
+
+for (const width of [320, 1366]) {
+ test(`painel de alimentação prioriza atalhos e abre produção sob demanda em ${width}px`, async ({page}) => {
+  await page.setViewportSize({width,height:900});
+  await mockBackend(page,{auth:true});
+  await page.route('**/rpc/food_business_status',r=>r.fulfill({json:{profile:{store_id:STORE,primary_segment:'food'},legacy:false,modules:[]}}));
+  await page.goto('/admin');
+  const routine=page.getByRole('region',{name:'Rotinas e ferramentas'});
+  await expect(routine.getByRole('link').first()).toBeVisible();
+  const metrics=page.getByRole('region',{name:'O que importa hoje'});
+  await expect(metrics).toBeVisible();
+  const [routineBox,metricsBox]=await Promise.all([routine.boundingBox(),metrics.boundingBox()]);
+  expect(routineBox).not.toBeNull();
+  expect(metricsBox).not.toBeNull();
+  if (width===1366) expect(metricsBox!.x).toBeGreaterThan(routineBox!.x);
+  else expect(metricsBox!.y).toBeGreaterThan(routineBox!.y);
+  await expect(routine.getByLabel('Buscar ferramenta')).toBeHidden();
+  const production=page.locator('.dashboard-home__disclosure').filter({has:page.locator('summary').getByText('Produção e entregas',{exact:true})});
+  await expect(production).not.toHaveAttribute('open');
+  await production.locator('summary').first().click();
+  await expect(production).toHaveAttribute('open','');
+  await expect(production.getByText('O que preparar e entregar',{exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ });
+}

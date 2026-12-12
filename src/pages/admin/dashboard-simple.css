@@ -5,6 +5,7 @@
 @media(max-width:600px){.dashboard-today-grid{grid-template-columns:1fr}.quick-actions .quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.quick-actions .quick-grid>a{min-width:0;align-items:flex-start;padding:12px}.quick-actions .quick-grid strong,.quick-actions .quick-grid span{overflow-wrap:anywhere}}
 
 .dashboard-home {
+  container-type: inline-size;
   display: grid;
   gap: 12px;
   min-width: 0;
@@ -40,6 +41,7 @@
   gap: 6px;
 }
 .dashboard-home .dashboard-today-grid > .dashboard-today-metric {
+  display: grid;
   grid-column: auto;
   padding: 8px;
   gap: 6px;
@@ -90,7 +92,7 @@
   box-shadow: none;
   border: 0;
 }
-@media (min-width: 1120px) {
+@container (min-width: 840px) {
   .dashboard-home__today.has-metrics { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
   .dashboard-home__details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard-home__disclosure[open] { grid-column: 1 / -1; }
@@ -161,4 +163,33 @@
     column-gap: 8px;
   }
   .dashboard-home .vw-sales-next__grid > a > :not(svg) { grid-column: 2; }
+}
+
+.dashboard-home .vw-routine-filters {
+  margin-bottom: 6px;
+}
+.dashboard-home .vw-routine-filters > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 8px;
+  border: 1px solid var(--vw-line, #dce2eb);
+  border-radius: 8px;
+  font-size: .875rem;
+  font-weight: 650;
+  list-style: none;
+  cursor: pointer;
+}
+.dashboard-home .vw-routine-filters > summary::-webkit-details-marker { display: none; }
+.dashboard-home .vw-routine-filters > summary > span { flex: 1; }
+.dashboard-home .vw-routine-filters > summary > svg { flex: none; }
+.dashboard-home .vw-routine-filters[open] > summary { margin-bottom: 8px; }
+.dashboard-home .vw-routine-filters[open] > summary > svg:last-child { transform: rotate(180deg); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .dashboard-home__disclosure > summary > svg:last-child,
+  .vw-routine-filters > summary > svg:last-child {
+    transition: transform 140ms ease;
+  }
 }
