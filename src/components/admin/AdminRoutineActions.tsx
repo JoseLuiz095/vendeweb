@@ -1,4 +1,5 @@
 import {operationIcon} from './operationIcons';
+import {getSegmentPlaybook} from '../../segments/segmentPlaybooks';
 import SalesNextSteps from '../../workbench/SalesNextSteps';
 import {useState} from 'react';
 import {getBusinessSegment} from '../../segments/businessSegments';
@@ -43,12 +44,12 @@ export default function AdminRoutineActions({business,access:providedAccess}:{bu
  ],access);
  const normalize=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
  const words=normalize(query).trim().split(/\s+/);
- const serviceFirst=['personal','fitness','nutrition','creator','services'].includes(business?.profile?.primary_segment||'');
- const ordered=serviceFirst?[...actions.filter(a=>a.to.startsWith('/admin/operacao')||a.to.startsWith('/admin/fitness')),...actions.filter(a=>!a.to.startsWith('/admin/operacao')&&!a.to.startsWith('/admin/fitness'))]:actions;
- const priorities=serviceFirst?['/admin/operacao?tab=appointments','/admin/operacao?tab=clients','/admin/operacao?tab=campaigns']:['/admin/modulos?tab=rentals','/admin/pedidos','/admin/vendas-presenciais','/admin/pedidos?queue=payment','/admin/pedidos?queue=fulfillment','/admin/pedidos?queue=scheduled'];
- ordered.sort((a,b)=>(priorities.includes(a.to)?priorities.indexOf(a.to):99)-(priorities.includes(b.to)?priorities.indexOf(b.to):99));
+ const playbookActions=visibleAdminShortcuts(getSegmentPlaybook(access.segment).quickActions,access);
+ const byRoute=new Map(actions.map(action=>[action.to,action]));
+ const segmentActions=playbookActions.map(({to,label,hint})=>byRoute.get(to) ?? {to,label,detail:hint});
+ const ordered=[...new Map([...segmentActions,...actions].map(action=>[action.to,action])).values()];
  const visible=ordered.filter(a=>words.every(w=>normalize(a.label+' '+a.detail).includes(w)));
  const shown=query.trim()||expanded?visible:visible.slice(0,4);
- if(business?.profile&& !['food','confectionery','printing3d'].includes(business.profile.primary_segment))return <>{!membership?.limitedAccess&&['owner','admin','manager'].includes(membership?.role||'')&&<SalesNextSteps business={business}/>}<RoutineWorkspace key={settings.id+':'+business.profile.primary_segment} actions={ordered} storeId={settings.id} storeName={settings.name} segment={business.profile.primary_segment}/></>;
+ if(business?.profile&& !['food','confectionery','printing3d'].includes(business.profile.primary_segment))return <><RoutineWorkspace key={settings.id+':'+business.profile.primary_segment} actions={ordered} storeId={settings.id} storeName={settings.name} segment={business.profile.primary_segment}/>{!membership?.limitedAccess&&['owner','admin','manager'].includes(membership?.role||'')&&<SalesNextSteps business={business}/>}</>;
  return <section className="admin-card admin-routine" aria-label="Rotinas e ferramentas"><h2>O que você precisa fazer?</h2><label>Buscar ferramenta<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Ex.: pagamento, agenda, preço"/></label><div className="admin-routine__links">{shown.map(a=>{const Icon=operationIcon(a.to);return <Link key={a.to} to={a.to}><Icon className="vw-quick-icon" aria-hidden="true"/><strong>{a.label}</strong><span>{a.detail}</span></Link>})}</div>{!query.trim()&&visible.length>4&&<button type="button" className="text-button" aria-expanded={expanded} onClick={()=>setExpanded(value=>!value)}>{expanded?'Mostrar menos':`Ver todas as ferramentas (${visible.length})`}</button>}{!visible.length&&<p role="status">Nenhuma ferramenta habilitada corresponde à busca. <button type="button" className="text-button" onClick={()=>setQuery('')}>Limpar busca</button></p>}<small>Ferramentas da loja {settings.name}. Módulos seguem as permissões e o plano contratado.</small></section>;
 }

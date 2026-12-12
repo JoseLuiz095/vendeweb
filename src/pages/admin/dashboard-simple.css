@@ -99,3 +99,66 @@
   .dashboard-home .dashboard-today-metric__icon { display: none; }
   .dashboard-home .dashboard-today-grid > .dashboard-today-metric { grid-template-columns: minmax(0, 1fr); }
 }
+
+.dashboard-home .admin-routine,
+.dashboard-home .vw-workbench,
+.dashboard-home .vw-sales-next {
+  padding: 12px;
+}
+.dashboard-home .vw-workbench__heading {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.dashboard-home .vw-workbench__heading h2,
+.dashboard-home .vw-sales-next h2 {
+  font-size: 1.12rem;
+  margin: 0 0 6px;
+}
+.dashboard-home .vw-workbench__store { display: none; }
+.dashboard-home .vw-workbench__toolbar,
+.dashboard-home .vw-filter-list { gap: 6px; }
+.dashboard-home .vw-filter-list { margin: 6px 0; }
+.dashboard-home .vw-workbench .vw-control {
+  padding: 4px 8px;
+}
+.dashboard-home .vw-tool-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+  gap: 6px;
+}
+.dashboard-home .vw-tool-card > a {
+  min-height: 61px;
+  padding: 7px 44px 7px 8px;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 2px 6px;
+  align-content: center;
+}
+.dashboard-home .vw-tool-card strong { font-size: .875rem; }
+.dashboard-home .vw-tool-card > a > span:last-child { font-size: .75rem; line-height: 1.3; }
+.dashboard-home .vw-pin-button { top: 50%; right: 0; transform: translateY(-50%); }
+.dashboard-home .vw-show-all { margin-top: 6px; }
+.dashboard-home .vw-sales-next__grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 6px 0;
+}
+.dashboard-home .vw-sales-next__grid > a {
+  padding: 8px;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+.dashboard-home .vw-sales-next__grid strong { font-size: .875rem; }
+.dashboard-home .vw-sales-next__grid :is(span, b) { font-size: .75rem; }
+.dashboard-home .vw-sales-next__grid > a > svg { width: 18px; height: 18px; }
+.dashboard-home .vw-sales-next__shortcuts { margin: 0; }
+.dashboard-home .vw-sales-next > small { font-size: .75rem; }
+@media (max-width: 500px) {
+  .dashboard-home .vw-sales-next__grid { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-home .vw-sales-next__grid > a {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr);
+    column-gap: 8px;
+  }
+  .dashboard-home .vw-sales-next__grid > a > :not(svg) { grid-column: 2; }
+}
