@@ -34,3 +34,20 @@
 .fo-share-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .fo-share-actions :is(a,button){display:inline-flex;align-items:center;gap:6px}
 @media(max-width:640px){.fo-quick-trigger kbd{display:none}.fo-breadcrumb-actions{width:100%;justify-content:space-between}.fo-checklist__list li>a{width:100%}.fo-share-actions :is(a,button){width:100%;justify-content:center}}
+
+.fo-today {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.fo-today > * { min-width: 0; }
+.fo-today .fo-actions { gap: 6px; }
+.fo-today .fo-attention { gap: 6px; margin: 0; }
+.fo-today .fo-attention > a { padding: 8px 10px; min-height: 48px; }
+.fo-today .fo-columns { gap: 8px; }
+.fo-today .fo-columns .fo-panel { padding: 12px; }
+.fo-today .fo-columns .fo-row { gap: 8px; }
+.fo-today .fo-columns .fo-panel-heading h2 { font-size: 1rem; }
+@media (min-width: 880px) {
+  .fo-today .fo-columns { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+}

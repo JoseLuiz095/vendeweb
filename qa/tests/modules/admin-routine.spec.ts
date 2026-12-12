@@ -19,6 +19,7 @@ for(const segment of ['food','confectionery','florist','retail','services','rent
   return;
  }
  if(segment==='fitness'){await expect(page.getByTestId('fitness-office')).toBeVisible();await expect(page.getByRole('link',{name:'Ver agenda',exact:true})).toHaveAttribute('href','/admin/fitness/agenda');await page.getByRole('button',{name:'Abrir menu',exact:true}).click();const nav=page.getByRole('navigation',{name:'Navegação do negócio'});await expect(nav.getByRole('link',{name:'Alunos e pacientes',exact:true})).toHaveAttribute('href','/admin/fitness/pessoas');await expect(nav).not.toContainText('Academia');return;}const hub=page.getByRole('region',{name:'Rotinas e ferramentas'});
+ await expect(hub).toBeVisible();
  if(codes.includes('appointments'))await expect(hub.getByRole('link',{name:'Agenda Organizar atendimentos'})).toBeVisible();
  if(codes.includes('creator'))await expect(hub.getByRole('link',{name:/Campanhas/})).toBeVisible();
  const expand=hub.getByRole('button',{name:/Ver todas as ferramentas/});if(await expand.count())await expand.click();
@@ -26,6 +27,7 @@ for(const segment of ['food','confectionery','florist','retail','services','rent
  if(codes.includes('appointments'))await expect(hub.getByRole('link',{name:'Agenda Organizar atendimentos'})).toHaveAttribute('href',segment==='fitness'?'/admin/fitness':'/admin/operacao?tab=appointments');
  else await expect(hub.getByRole('link',{name:'Agenda Organizar atendimentos'})).toHaveCount(0);
  if(segment==='fitness')await expect(hub.getByRole('link',{name:/Alunos Cadastro/})).toBeVisible();
+ await hub.locator('.vw-routine-filters > summary').click();
  await hub.getByLabel('Buscar ferramenta').fill('preco');await expect(hub.getByRole('link')).toHaveCount(1);await expect(hub.getByRole('link')).toContainText('Preços');
  await hub.getByLabel('Buscar ferramenta').fill('inexistente');await expect(hub.getByRole('status')).toContainText('Nenhuma ferramenta');await hub.getByRole('button',{name:'Limpar busca'}).click();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);

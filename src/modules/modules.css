@@ -525,3 +525,14 @@
   }
 }
 
+
+.rental-workspace .rental-summary { gap: 6px; margin: 8px 0; }
+.rental-workspace .rental-summary > div { padding: 8px; }
+.rental-workspace__controls { display: grid; gap: 8px; align-items: start; }
+.rental-workspace__controls > * { min-width: 0; }
+.rental-workspace__controls .rental-period { margin: 0; }
+@media (min-width: 1120px) {
+  .rental-workspace__controls { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
+  .rental-workspace__controls > .module-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rental-workspace__controls > .module-grid > :first-child { grid-column: 1 / -1; }
+}
