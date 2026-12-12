@@ -80,19 +80,7 @@ CLOUDFLARE_AI_TOKEN=...
 
 Atenção: `npx wrangler deploy` publica somente o frontend.
 
-Execute:
-
-```bat
-DEPLOY_SUPABASE_FUNCTIONS.bat
-```
-
-ou manualmente:
-
-```bash
-npx supabase@2.116.0 functions deploy food-platform-create-store --project-ref SEU_PROJECT_REF
-npx supabase@2.116.0 functions deploy food-public-checkout --project-ref SEU_PROJECT_REF --no-verify-jwt
-npx supabase@2.116.0 functions deploy food-finance-document-extract --project-ref SEU_PROJECT_REF
-```
+Use o workflow manual [Deploy Supabase Edge Functions](.github/workflows/deploy-supabase-functions.yml) no GitHub Actions, após conferir o projeto de destino e os secrets de publicação. Para a publicação manual pelo CLI, consulte os comandos vigentes no próprio workflow.
 
 ## 6. Admin Master
 

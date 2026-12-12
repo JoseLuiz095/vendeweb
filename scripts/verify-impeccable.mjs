@@ -34,7 +34,7 @@ if (fs.existsSync(hooksPath)) {
 
 if (failed) {
   console.error('\nImpeccable nao esta pronto para o Codex neste projeto.');
-  console.error('Execute INSTALAR_IMPECCABLE_CODEX.bat ou npm run design:setup.');
+  console.error('Execute npm run design:setup.');
   process.exit(1);
 }
 
