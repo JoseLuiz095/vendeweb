@@ -6,6 +6,8 @@ export type PrinterPreset = {
   label: string;
   watts: number;
   machineCentsHour: number;
+  purchaseReais?: number;
+  usefulHours?: number;
   note: string;
 };
 
@@ -27,9 +29,9 @@ export type ChannelFeePreset = {
 };
 
 export const PRINTER_PRESETS: PrinterPreset[] = [
-  { id: 'kobra-x', label: 'Kobra X (estimativa)', watts: 150, machineCentsHour: 62, note: 'Estimativa informada por lojista: 150 W · R$ 3.100 / 5.000 h = R$ 0,62/h. Revise conforme sua máquina.' },
+  { id: 'kobra-x', label: 'Anycubic Kobra X (estimativa)', watts: 150, machineCentsHour: 62, purchaseReais: 3100, usefulHours: 5000, note: 'Referência informada por lojista: 150 W · R$ 3.100 ÷ 5.000 h. Consumo e vida útil estimados; revise na sua máquina.' },
   { id: 'bambu-a1-mini', label: 'Bambu Lab A1 mini', watts: 95, machineCentsHour: 220, note: '95 W · R$ 2,20/h depreciação' },
-  { id: 'bambu-a1', label: 'Bambu Lab A1', watts: 130, machineCentsHour: 260, note: '130 W · R$ 2,60/h depreciação' },
+  { id: 'bambu-a1', label: 'Bambu Lab A1 (estimativa)', watts: 95, machineCentsHour: 60, purchaseReais: 3000, usefulHours: 5000, note: 'Referência PLA: 95 W. Exemplo de reposição: R$ 3.000 ÷ 5.000 h. Ajuste valor pago, horas, manutenção e consumo médio.' },
   { id: 'bambu-p1s', label: 'Bambu Lab P1S / P1P', watts: 145, machineCentsHour: 350, note: '145 W · R$ 3,50/h depreciação' },
   { id: 'bambu-x1c', label: 'Bambu Lab X1C / H2D', watts: 170, machineCentsHour: 520, note: '170 W · R$ 5,20/h depreciação' },
   { id: 'creality-k1', label: 'Creality K1 / K1C', watts: 180, machineCentsHour: 320, note: '180 W · R$ 3,20/h depreciação' },

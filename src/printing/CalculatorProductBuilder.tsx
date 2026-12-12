@@ -17,6 +17,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useStore } from '../contexts/StoreContext';
+import { useToast } from '../contexts/ToastContext';
 import type { PrintCalculatorSnapshot } from '../modules/components/PrintCalculator';
 import { moduleMoney } from '../modules/calculator';
 import type { PrintSource } from '../modules/printing3d';
@@ -75,6 +76,7 @@ export default function CalculatorProductBuilder({
 }: Props) {
   const { products, categories, settings, planUsage, saveProduct, uploadProductImages, reloadAdmin } = useStore();
   const navigate = useNavigate();
+  const { showToast } = useToast();
 
   const activeCategories = useMemo(() => categories.filter((c) => c.active), [categories]);
   const [destination, setDestination] = useState<'catalog' | 'quote'>('catalog');
@@ -454,6 +456,10 @@ export default function CalculatorProductBuilder({
       }
       await reloadAdmin({ silent: true, force: true });
       setError(warnings.join(' '));
+      if (warnings.length === 0) {
+        showToast(`${newProduct.name} salvo no catálogo.`, 'success');
+        navigate('/admin/produtos');
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não foi possível criar o produto no catálogo.');
     } finally {
