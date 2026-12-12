@@ -13,11 +13,13 @@ export function SegmentDailyFocus({
   scheduledToday,
   metricsUnavailable = false,
   showMetrics = true,
+  expandChecklist = false,
 }: {
   segmentId: BusinessSegment;
   access: AdminShortcutAccess;
   metricsUnavailable?: boolean;
   showMetrics?: boolean;
+  expandChecklist?: boolean;
   pendingOrders?: number;
   lowStockCount?: number;
   scheduledToday?: number;
@@ -60,7 +62,7 @@ export function SegmentDailyFocus({
         )})}
       </div>}
 
-      {!access.limited && <details className="operational-details ops-disclosure" style={{ marginTop: '12px' }}>
+      {!access.limited && <details open={expandChecklist || undefined} className="operational-details ops-disclosure" style={{ marginTop: '12px' }}>
         <summary>
           <span><CheckSquare size={15} aria-hidden="true" /> Checklist diário sugerido para {segment.label}</span>
         </summary>
