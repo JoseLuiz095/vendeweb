@@ -10,8 +10,8 @@ export const printingTourSteps: Record<PrintingSection, WorkspaceTourStep[]> = {
     },
     {
       target: '[data-tour="overview-flow"]',
-      title: 'Fluxo do dia em 4 etapas',
-      description: 'Clique em qualquer etapa para calcular um produto novo, responder um orçamento, acompanhar a impressora ou entregar um pedido.',
+      title: 'Ações diárias da oficina',
+      description: 'Use os atalhos para calcular uma peça, revisar um projeto ou abrir a fila de impressão.',
     },
     {
       target: '[data-tour="overview-metrics"]',

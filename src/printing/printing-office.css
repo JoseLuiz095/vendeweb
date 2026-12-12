@@ -635,3 +635,25 @@
 .p3-machine-reference { display: flex; align-items: center; gap: .35rem; }
 .p3-calc-simple .p3-dashboard-results .p3-confirm-box { margin-top: .25rem; padding-top: .7rem; }
 .p3-simple-result dl > small { font-size: .75rem; color: #475569; }
+
+.p3-office .p3-today-start {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 12px;
+  margin-bottom: 10px;
+}
+.p3-office .p3-today-start h2 {
+  margin: 0 0 8px;
+  font-size: 1.2rem;
+}
+.p3-office .p3-today-start .p3-row { gap: 6px; }
+.p3-office .p3-today-guide {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 6px 0 12px;
+}
+.p3-office .p3-today-guide a { min-height: 44px; }
+.p3-office .p3-today-guide > svg { display: none; }
+.p3-office:has(.p3-today-start) .p3-metrics { gap: 6px; margin: 8px 0 12px; }
+.p3-office:has(.p3-today-start) .p3-metric { padding: 9px; min-width: 0; overflow-wrap: anywhere; }
+.p3-office:has(.p3-today-start) .vw-sales-next { margin: 12px 0; }

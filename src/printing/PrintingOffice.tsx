@@ -289,12 +289,9 @@ export default function PrintingOffice({
         <>
           {section === 'overview' && (
             <>
-              <SalesNextSteps business={business} />
-              <section className="p3-start">
+              <section className="p3-start p3-today-start" data-tour="overview-flow">
                 <div>
-                  <span className="p3-eyebrow">COMECE POR AQUI</span>
                   <h2>Qual é o próximo passo da sua oficina?</h2>
-                  <p>Calcule uma peça nova e já gere o produto, traga modelos do MakerWorld com proteção jurídica ou acompanhe a fila de impressão.</p>
                   <div className="p3-row">
                     <Link className="primary-button" to={printingSections.costs.path}>
                       <Calculator size={18} aria-hidden="true" />
@@ -313,27 +310,6 @@ export default function PrintingOffice({
                       Abrir fila de impressão
                     </Link>
                   </div>
-                </div>
-                <div className="p3-flow" aria-label="Fluxo de trabalho interativo" data-tour="overview-flow">
-                  <Link to={printingSections.costs.path}>
-                    <Calculator aria-hidden="true" />
-                    <span>1. Calcular e criar</span>
-                  </Link>
-                  <ArrowRight aria-hidden="true" />
-                  <Link to={printingSections.quotes.path}>
-                    <ClipboardList aria-hidden="true" />
-                    <span>2. Orçar projeto</span>
-                  </Link>
-                  <ArrowRight aria-hidden="true" />
-                  <Link to={printingSections.production.path}>
-                    <Printer aria-hidden="true" />
-                    <span>3. Fila 3D</span>
-                  </Link>
-                  <ArrowRight aria-hidden="true" />
-                  <Link to={printingSections.orders.path}>
-                    <Boxes aria-hidden="true" />
-                    <span>4. Entregar</span>
-                  </Link>
                 </div>
               </section>
 
@@ -510,8 +486,30 @@ export default function PrintingOffice({
                 ))}
               </section>
 
+              <SalesNextSteps business={business} />
               <details className="p3-overview-details">
                 <summary>Entenda cada área da oficina em 10 segundos</summary>
+                <div className="p3-flow p3-today-guide" aria-label="Fluxo de trabalho da oficina">
+                  <Link to={printingSections.costs.path}>
+                    <Calculator aria-hidden="true" />
+                    <span>1. Calcular e criar</span>
+                  </Link>
+                  <ArrowRight aria-hidden="true" />
+                  <Link to={printingSections.quotes.path}>
+                    <ClipboardList aria-hidden="true" />
+                    <span>2. Orçar projeto</span>
+                  </Link>
+                  <ArrowRight aria-hidden="true" />
+                  <Link to={printingSections.production.path}>
+                    <Printer aria-hidden="true" />
+                    <span>3. Fila 3D</span>
+                  </Link>
+                  <ArrowRight aria-hidden="true" />
+                  <Link to={printingSections.orders.path}>
+                    <Boxes aria-hidden="true" />
+                    <span>4. Entregar</span>
+                  </Link>
+                </div>
                 <div className="p3-panel p3-guide-grid">
                   <div>
                     <strong>1. Precificação → Catálogo</strong>
