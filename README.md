@@ -158,23 +158,9 @@ Nunca coloque `service_role`, segredo do Turnstile ou token de IA em `VITE_*`.
 
 `npx wrangler deploy` NÃO publica as Edge Functions do Supabase.
 
-Depois de atualizar o código, execute:
+Para publicar as funções previstas no fluxo manual, use [Deploy Supabase Edge Functions](.github/workflows/deploy-supabase-functions.yml) em GitHub Actions, após revisar o código e confirmar o projeto de destino.
 
-```bat
-DEPLOY_SUPABASE_FUNCTIONS.bat
-```
-
-Ele publica somente:
-
-```text
-food-platform-create-store
-food-platform-manage-store-user
-food-public-checkout
-food-public-contact
-food-public-self-signup
-food-send-push
-food-modules-public
-```
+O workflow contém a lista vigente de funções e as opções de autenticação.
 
 ### Secrets obrigatórios para checkout em produção
 
@@ -232,6 +218,8 @@ npx wrangler deploy
 
 ## Validação local
 
+Com Node.js 22.18 ou superior, use `npm ci` para instalar as dependências, `npm run dev` para iniciar o ambiente e `npm run build` para gerar os arquivos de publicação. Consulte `npm run qa:setup` para preparar os testes no navegador.
+
 ```bash
 npm install
 npm run validate
@@ -256,7 +244,7 @@ Na montagem deste pacote também foram executadas verificações estruturais esp
 4. Configurar PIX/WhatsApp no Admin Master.
 5. Confirmar hostname no Turnstile.
 6. Configurar secrets da Edge Function.
-7. Executar `DEPLOY_SUPABASE_FUNCTIONS.bat`.
+7. Executar o workflow manual `Deploy Supabase Edge Functions`.
 8. `npm install`.
 9. `npm run validate`.
 10. `npx wrangler deploy`.

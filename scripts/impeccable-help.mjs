@@ -10,10 +10,10 @@ const commands = [
   ['onboard', 'primeiro acesso, vazios e ativacao'],
 ];
 console.log('Food Service SaaS + Impeccable + Codex');
-console.log('1. Rode: INSTALAR_IMPECCABLE_CODEX.bat');
+console.log('1. Rode: npm run design:setup e npm run design:verify.');
 console.log('2. No Codex, aprove /hooks.');
 console.log('3. O comando de skill no Codex usa $impeccable.');
-console.log('4. Para fazer tudo de uma vez, rode RODAR_IMPECCABLE_VISUAL_COMPLETO.bat e cole o prompt gerado no Codex.');
+console.log('4. Para uma revisão completa, rode npm run design:context e use PROMPT_CODEX_IMPECCABLE_COMPLETO.txt no Codex.');
 console.log('\nComandos disponiveis:');
 for (const [name, description] of commands) console.log(`   - ${name}: ${description}`);
 console.log('\nRequisito: Node >= 22.18.0.');

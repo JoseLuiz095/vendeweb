@@ -4,10 +4,11 @@ Esta pasta e independente do `node_modules` principal. O objetivo e reduzir retr
 
 ## Fluxo padrao
 
-Use o painel unico da raiz do projeto.
+Na raiz do projeto, instale as dependências de teste e os navegadores.
 
-```bat
-FOODWEB.bat
+```bash
+npm ci
+npm run qa:setup
 ```
 
 O comando principal e:
@@ -41,7 +42,7 @@ set QA_BASE_URL=
 
 ## Baseline visual controlada
 
-A primeira execucao nao falha por falta de baseline. Depois de revisar o visual atual, aprove a referencia pelo painel ou rode:
+A primeira execucao nao falha por falta de baseline. Depois de revisar o visual atual, aprove a referência executando:
 
 ```bat
 npm run qa:update

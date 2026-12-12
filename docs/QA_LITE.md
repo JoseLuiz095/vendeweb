@@ -14,7 +14,7 @@ Diminuir o trabalho de teste e correcao nas novas versoes sem criar dependencia 
 
 ## Publicacao limpa para Preview
 
-Depois dos testes locais, execute `PUBLICAR_QA_RELEASE.bat` ou `npm run qa:publish`.
+Depois dos testes locais, abra um PR e valide o Preview. O comando de release local disponível é `npm run qa:publish`.
 O fluxo monta uma copia temporaria a partir do codigo atual, executa `npm ci` e `npm run validate`, remove backups, ZIPs, `payload`, `dist`, `node_modules`, credenciais e relatorios de QA, e entao oferece o push de uma branch/tag nova. Ele nunca apaga branch ou tag existente. Se falhar, a pasta temporaria e informada para diagnostico.
 
 ## Checklist manual curto
