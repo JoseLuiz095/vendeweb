@@ -19,10 +19,12 @@ jobs:
       - run: npm run typecheck
       - run: node --test scripts/ux-navigation-preference-test.mjs scripts/ux-vertical-navigation-test.mjs scripts/admin-shortcuts-guide-test.mjs
       - run: npm --prefix qa ci
-      - run: npm exec --prefix qa -- playwright install --with-deps chromium
-      - run: npm exec --prefix qa -- playwright test --config qa/modules.config.ts ux-shared-clarity.spec.ts ux-contextual-help.spec.ts
+      - run: npm exec --prefix qa -- playwright install chromium --only-shell
+      - run: npm exec --prefix qa -- playwright test --config qa/modules.config.ts ux-shared-clarity.spec.ts ux-contextual-help.spec.ts ux-density.spec.ts
         env:
-          PLAYWRIGHT_CHANNEL: chromium
+          PLAYWRIGHT_CHANNEL: ''
+          VITE_SUPABASE_URL: https://localqa.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_local_only_synthetic_qa
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

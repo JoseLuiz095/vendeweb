@@ -219,3 +219,42 @@ test('novo produto simples não exige descrição nem opções avançadas', asyn
   await expect(page).toHaveURL(/\/admin\/produtos$/);
   expect(backend.rows.food_products.find(row => row.name === 'Produto simples')).toMatchObject({ description: '', price: 12, stock_quantity: 5, store_id: STORE });
 });
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`prévia de fotos carrega sob demanda e respeita movimento ${reducedMotion}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    const backend = await catalogBackend(page);
+    const secondPhoto = '/assets/qa-product-second.svg';
+    backend.rows.food_product_images[1].url = secondPhoto;
+    let requests = 0;
+    await page.route(`**${secondPhoto}`, async route => {
+      requests++;
+      await route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="100"><rect width="160" height="100" fill="#225943"/></svg>' });
+    });
+
+    await page.goto('/admin/produtos');
+    const trigger = page.getByRole('button', { name: 'Ver fotos de Brigadeiro teste', exact: true });
+    await expect(trigger).toBeVisible();
+    const card = trigger.locator('xpath=ancestor::article');
+    await expect(card.locator('img')).toHaveAttribute('loading', 'lazy');
+    await trigger.click();
+    const preview = page.getByRole('dialog', { name: 'Brigadeiro teste', exact: true });
+    await expect(preview.getByRole('status')).toHaveText('1 de 2');
+    await expect(preview).toHaveCSS('animation-name', reducedMotion === 'reduce' ? 'none' : 'vw-photo-in');
+    expect(requests).toBe(0);
+
+    await page.keyboard.press('ArrowRight');
+    await expect(preview.getByRole('status')).toHaveText('2 de 2');
+    await expect(preview.getByRole('img')).toHaveAttribute('src', secondPhoto);
+    await expect.poll(() => requests).toBe(1);
+    expect(await preview.evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth + 1)).toBe(true);
+
+    await page.keyboard.press('Escape');
+    await expect(preview).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    expect(backend.writes).toEqual([]);
+  });
+}

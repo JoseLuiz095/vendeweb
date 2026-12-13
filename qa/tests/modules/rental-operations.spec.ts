@@ -63,6 +63,7 @@ for (const width of [320, 390, 768, 1366]) test(`operação de aluguel em ${widt
   await expect(cards).toContainText('Devolvida');
   expect(state.reservation.deposit_cents).toBe(5000);
   await expect(detail.getByRole('button', { name: 'Registrar recolhimento / devolução', exact: true })).toHaveCount(0);
+  await page.locator('.rental-availability-details > summary').click();
   await page.getByLabel('Início do período').fill('2026-12-10T10:00');
   await page.getByLabel('Término do período').fill('2026-12-10T18:00');
   await page.getByRole('button', { name: 'Consultar no servidor' }).click();
@@ -80,6 +81,7 @@ for (const width of [320, 390, 768, 1366]) test(`operação de aluguel em ${widt
 
 test('consulta falha sem afirmar disponibilidade e invalida resultado após editar período', async ({ page }) => {
   await rentals(page); await page.goto('/admin/modulos?tab=rentals');
+  await page.locator('.rental-availability-details > summary').click();
   await page.getByLabel('Início do período').fill('2026-12-10T10:00'); await page.getByLabel('Término do período').fill('2026-12-10T18:00');
   await page.getByRole('button', { name: 'Consultar no servidor' }).click(); await expect(page.getByRole('region', { name: 'Disponibilidade consultada' })).toBeVisible();
   await page.getByLabel('Término do período').fill('2026-12-11T18:00'); await expect(page.getByRole('region', { name: 'Disponibilidade consultada' })).toHaveCount(0);
@@ -104,6 +106,7 @@ test('mostra unidades livres e ignora resposta administrativa de período anteri
   });
   try{
     await page.goto('/admin/modulos?tab=rentals');
+    await page.locator('.rental-availability-details > summary').click();
     await page.getByLabel('Início do período').fill('2026-12-20T10:00');
     await page.getByLabel('Término do período').fill('2026-12-20T14:00');
     await page.getByRole('button',{name:'Consultar no servidor'}).click();

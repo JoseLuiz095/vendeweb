@@ -57,9 +57,23 @@ export default function FitnessOffice({business,area}:{business:BusinessStatus;a
  });
  const pageContent=(part:OfficeArea)=>{
   if(!allowed(part))return <section className="fo-panel"><OfficeEmpty title="Área indisponível para este acesso">Confira o módulo, o plano contratado e as permissões da sua conta. Os registros existentes foram preservados.</OfficeEmpty></section>;
-  if(part==='today')return <div className="fo-today"><OfficeHeading title="Tudo pronto para o próximo atendimento?" description="Agenda, entregas e pagamentos que precisam da sua atenção."><div className="fo-actions">{clientsEnabled&&<><Link className="primary-button" to={`${officePaths.people}?action=new`}><UserPlus size={18} aria-hidden="true"/>Cadastrar aluno</Link><Link className="secondary-button" to={`${officePaths.people}?action=search`}><Search size={18} aria-hidden="true"/>Buscar aluno</Link></>}{training&&<Link className="secondary-button" to={`${officePaths.training}?action=new`}>Criar treino</Link>}{commercial&&<button type="button" className="secondary-button" onClick={()=>setQuickSaleOpen(true)}><MessageCircle size={18} aria-hidden="true"/>Venda rápida (WhatsApp)</button>}{commercial&&<Link className={clientsEnabled?'secondary-button':'primary-button'} to={`${officePaths.contracts}?sale=new`}>Registrar venda</Link>}{commercial&&<OfficeLink area="partners">Parceria e combos</OfficeLink>}{appointments&&<OfficeLink area="agenda">Ver agenda</OfficeLink>}<WorkspaceTour scope={`fitness-today:${store}`} active={area==='today'} steps={[
+  if(part==='today')return <div className="fo-today">
+   <OfficeHeading title="Tudo pronto para o próximo atendimento?" description="Agenda, entregas e pagamentos que precisam da sua atenção.">
+    <div className="fo-actions">
+     {clientsEnabled&&<Link className="primary-button" to={`${officePaths.people}?action=new`}><UserPlus size={18} aria-hidden="true"/>Cadastrar aluno</Link>}
+     {appointments&&<OfficeLink area="agenda">Ver agenda</OfficeLink>}
+     {commercial&&<Link className={clientsEnabled?'secondary-button':'primary-button'} to={`${officePaths.contracts}?sale=new`}>Registrar venda</Link>}
+     {(clientsEnabled||training||commercial)&&<details className="vw-density-details fo-more-actions">
+      <summary>Mais ações</summary>
+      <div className="vw-density-details__body fo-actions">
+       {clientsEnabled&&<Link className="secondary-button" to={`${officePaths.people}?action=search`}><Search size={18} aria-hidden="true"/>Buscar aluno</Link>}
+       {training&&<Link className="secondary-button" to={`${officePaths.training}?action=new`}>Criar treino</Link>}
+       {commercial&&<><button type="button" className="secondary-button" onClick={()=>setQuickSaleOpen(true)}><MessageCircle size={18} aria-hidden="true"/>Venda rápida (WhatsApp)</button><OfficeLink area="partners">Parceria e combos</OfficeLink></>}
+      </div>
+     </details>}
+     <WorkspaceTour scope={`fitness-today:${store}`} active={area==='today'} steps={[
    {target:'.fo-quick-trigger',title:'Busca rápida de aluno ou treino',description:'Toque aqui (ou aperte Ctrl+K no notebook) para achar um aluno, abrir uma ficha ou copiar o link do portal.'},
-   {target:'.fo-actions',title:'Atalhos de 1 toque',description:'Cadastre o aluno, monte um treino ou registre uma venda direto desta barra.'},
+   {target:'.fo-actions',title:'Atalhos de 1 toque',description:'Cadastre um aluno, abra a agenda ou registre uma venda. Expanda Mais ações para ver os outros atalhos.'},
    {target:'.fo-attention',title:'Pendências do dia',description:'Confira pagamentos recebidos, entregas de fichas e a lista de alunos vinculados.'},
    {target:'.fo-columns',title:'Agenda e fichas em andamento',description:'Acompanhe os próximos horários e retome rascunhos sem procurar em menus.'},
   ]}/></div></OfficeHeading>

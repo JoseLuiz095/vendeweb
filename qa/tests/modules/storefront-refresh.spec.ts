@@ -15,9 +15,9 @@ for (const width of [390, 1366]) {
     await page.screenshot({ path: info.outputPath(`produto-${width}.png`), fullPage: true });
     await page.getByRole('button', { name: 'Adicionar ao carrinho', exact: true }).click();
     await page.goto('/doce-lua/finalizar');
-    await expect(page.getByRole('heading', { name: 'Finalização', exact: true })).toBeVisible();
-    await expect(page.getByLabel('Etapas do pedido')).toBeVisible();
-    await expect(page.getByText('Compre sem criar conta.', { exact: false })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Finalizar pedido', exact: true })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Etapas da finalização' })).toBeVisible();
+    await expect(page.getByText('É rápido e sem cadastro.', { exact: false })).toBeVisible();
     await page.screenshot({ path: info.outputPath(`finalizacao-${width}.png`), fullPage: true });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     expect(errors).toEqual([]);

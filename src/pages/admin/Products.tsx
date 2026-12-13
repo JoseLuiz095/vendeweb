@@ -3,10 +3,11 @@ import { InfoHint } from '../../components/ui/InfoHint';
 import './products-mobile.css';
 import './catalog-quick.css';
 import './catalog-sale-settings.css';
-import { Copy, Edit3, Eye, EyeOff, Plus, Search, Trash2 } from 'lucide-react';
+import { ChevronDown, Copy, Edit3, Eye, EyeOff, Plus, Search, Trash2, ZoomIn } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ProductMedia } from '../../components/ProductMedia';
+import { CatalogPhotoPreview } from '../../components/admin/CatalogPhotoPreview';
+import { hasProductImage, ProductMedia } from '../../components/ProductMedia';
 import { ErrorState, LoadingState } from '../../components/ui/AsyncState';
 import { useStore } from '../../contexts/StoreContext';
 import { useToast } from '../../contexts/ToastContext';
@@ -29,6 +30,7 @@ export default function ProductsAdmin() {
   const segmentPresentation = segment.id !== 'food' && settings.visualTheme.preset !== 'doce_lua';
   const { showToast } = useToast();
   const [marketingId,setMarketingId]=useState('');
+  const [photoProductId, setPhotoProductId] = useState('');
   const [query, setQuery] = useState('');
   const [visualCatalog, setVisualCatalog] = useState(true);
   const [status, setStatus] = useState('all');
@@ -39,7 +41,7 @@ export default function ProductsAdmin() {
   const [saveError, setSaveError] = useState('');
   const activeStoreRef = useRef(settings.id);
   activeStoreRef.current = settings.id;
-  useEffect(() => { setMarketingId(''); setDraft(null); setSaveError(''); setQuery(''); setStatus('all'); }, [settings.id]);
+  useEffect(() => { setMarketingId(''); setPhotoProductId(''); setDraft(null); setSaveError(''); setQuery(''); setStatus('all'); }, [settings.id]);
   useEffect(() => { if (draft) editorRef.current?.querySelector<HTMLInputElement>('input')?.focus(); }, [draft?.id]);
   const filtered = useMemo(() => products.filter(product => product.name.toLocaleLowerCase('pt-BR').includes(query.trim().toLocaleLowerCase('pt-BR'))
     && (status === 'all' || (status === 'active' ? product.active : status === 'hidden' ? !product.active : product.availabilityStatus !== 'available' || product.stockStatus === 'unavailable'))), [products, query, status]);
@@ -94,6 +96,7 @@ export default function ProductsAdmin() {
   const editedProduct = draft && products.find(product => product.id === draft.id && product.storeId === settings.id);
   const marketingProduct=products.find(product=>product.id===marketingId&&product.storeId===settings.id);
   const saleSettings = (product: Product) => (segment.id!=='fitness'&&segment.id!=='rentals')||product.partyOrderConfig?.enabled ? <div className="catalog-sale-settings"><span><strong>Venda normal</strong><small>{product.trackStock ? product.madeToOrder ? `Sob encomenda ao zerar · ${Math.max(1,product.productionDays)} dia(s)` : 'Somente com estoque' : 'Sem controle de estoque'}</small></span><span><strong>Eventos</strong><small>{product.partyOrderConfig?.enabled ? `Ativo · ${product.partyOrderConfig.leadTimeDays} dia(s) de antecedência` : 'Desativado'}</small></span></div>:null;
+  const photoProduct = products.find(product => product.id === photoProductId && product.storeId === settings.id);
   const quickEdit = (product: Product) => <button className="secondary-button" disabled={Boolean(busyId)} onClick={() => openEditor(product)} aria-label={`Editar preço e disponibilidade de ${product.name}`}><Edit3 size={16} aria-hidden="true"/>Ajuste rápido</button>;
   const actions = (product: Product, includeQuick=true) => <>
     <button disabled={Boolean(busyId) || (segment.id === 'fitness' && !product.active)} className={`status-toggle ${product.active ? 'on' : 'off'}`} onClick={() => void toggle(product)} title={segment.id === 'fitness' && !product.active ? 'Publicação Fitness depende da revisão comercial.' : undefined}>{product.active ? <Eye size={14}/> : <EyeOff size={14}/>} {product.active ? 'Ocultar' : 'Publicar'}</button>
@@ -102,11 +105,22 @@ export default function ProductsAdmin() {
   </>;
   return <>
     <div className="admin-page-title"><div><span className="eyebrow">OFERTAS DA LOJA</span><h1>Catálogo</h1><InfoHint>Crie cada tipo no módulo correspondente. Estoque, agenda, acesso e pagamento seguem regras próprias.</InfoHint></div><div className="catalog-create-actions"><Link className="primary-button" to="/admin/produtos/novo"><Plus size={18}/>Novo produto</Link>{canCreateServices&&<Link className="secondary-button" to="/admin/operacao?tab=services">Novo serviço ou consulta</Link>}{canCreateContent&&<Link className="secondary-button" to="/admin/operacao?tab=links">Novo conteúdo ou link</Link>}</div></div>
-    <div className="catalog-limit-banner"><div><strong>{activeCount}/{limit ?? '∞'} produtos ativos</strong><span>{limit == null ? 'Sem limite de publicação neste plano.' : planUsage.canActivateProduct ? `Você ainda pode publicar ${Math.max(0, limit - activeCount)} produto(s).` : 'Limite de publicação atingido. Cadastre novos produtos como ocultos ou desative um item ativo.'}</span></div>{limit != null && <div className="catalog-limit-track"><span style={{ width: `${Math.min(100, (activeCount / Math.max(1, limit)) * 100)}%` }}/></div>}</div>
     <section className={`admin-card no-padding catalog-products-card${visualCatalog ? ' catalog-products-card--visual' : ''}`}>
-      <div className="catalog-view-controls" role="group" aria-label="Visualização do catálogo"><button type="button" className="secondary-button" aria-pressed={visualCatalog} onClick={() => setVisualCatalog(true)}>Ver imagens</button><button type="button" className="secondary-button" aria-pressed={!visualCatalog} onClick={() => setVisualCatalog(false)}>Ver tabela</button></div>
+      <div className="vw-catalog-controls">
       <div className="table-toolbar catalog-toolbar"><div className="admin-search"><Search size={18}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder={segmentPresentation ? segment.searchPlaceholder : 'Buscar produto...'} aria-label={segmentPresentation ? segment.searchPlaceholder : 'Buscar produto...'}/></div><label className="catalog-status-filter"><span>Mostrar</span><select aria-label="Filtrar produtos por status" value={status} onChange={event => setStatus(event.target.value)}><option value="all">Todos</option><option value="active">Publicados</option><option value="hidden">Ocultos</option><option value="unavailable">Indisponíveis</option></select></label><span aria-live="polite">{filtered.length} itens</span></div>
-      {draft && editedProduct && <form ref={editorRef} className="catalog-quick-editor" onSubmit={saveQuick} aria-label={`Ajuste rápido de ${editedProduct.name}`}>
+      <div className="catalog-view-controls" role="group" aria-label="Visualização do catálogo"><button type="button" className="secondary-button" aria-pressed={visualCatalog} onClick={() => setVisualCatalog(true)}>Ver imagens</button><button type="button" className="secondary-button" aria-pressed={!visualCatalog} onClick={() => setVisualCatalog(false)}>Ver tabela</button></div>
+        <details className="vw-catalog-plan">
+          <summary>
+            {activeCount}/{limit ?? '∞'} produtos ativos
+            {limit != null && !planUsage.canActivateProduct && <strong> · Limite atingido</strong>}
+            <ChevronDown size={16} aria-hidden="true"/>
+          </summary>
+          <p className="vw-reveal">{limit == null ? 'Sem limite de publicação neste plano.' : planUsage.canActivateProduct
+            ? `Você ainda pode publicar ${Math.max(0, limit - activeCount)} produto(s).`
+            : 'Cadastre como oculto ou desative um produto para liberar espaço.'}</p>
+        </details>
+      </div>
+      {draft && editedProduct && <form ref={editorRef} className="catalog-quick-editor vw-action-reveal" onSubmit={saveQuick} aria-label={`Ajuste rápido de ${editedProduct.name}`}>
         <div><h2>Ajuste rápido</h2><p>{editedProduct.name}</p></div>{saleSettings(editedProduct)}
         <div className="form-grid"><label>Preço da venda normal<input required type="number" inputMode="decimal" min="0" step="0.01" value={draft.price} onChange={event => setDraft({ ...draft, price: event.target.value })}/></label><label>Preço promocional (opcional)<input type="number" inputMode="decimal" min="0" step="0.01" value={draft.promotion} onChange={event => setDraft({ ...draft, promotion: event.target.value })}/></label></div>{editedProduct.partyOrderConfig?.enabled && <p className="muted">O preço de eventos é independente. <Link to={`/admin/produtos/${editedProduct.id}`}>Configurar venda para eventos</Link></p>}
         <label>Disponibilidade<select value={draft.availability} onChange={event => setDraft({ ...draft, availability: event.target.value as Product['availabilityStatus'] })}><option value="available">Disponível</option><option value="unavailable">Indisponível temporariamente</option><option value="sold_out">Esgotado</option></select></label>
@@ -118,9 +132,22 @@ export default function ProductsAdmin() {
       <div className="responsive-table products-desktop-table"><table><thead><tr><th>Produto</th><th>Categoria</th><th>Preço</th><th>Ações rápidas</th><th><span className="sr-only">Mais ações</span></th></tr></thead><tbody>{filtered.map(product => <tr key={product.id}><td><div className="product-cell"><ProductMedia src={product.imageUrl} emoji={product.visualEmoji} imageCount={product.images.length} loading="lazy" decoding="async" alt={product.name} emojiClassName="admin-product-emoji-v060"/><div><strong>{product.name}</strong><span>{product.availabilityStatus !== 'available' || product.stockStatus === 'unavailable' ? 'Indisponível' : product.optionGroups.length ? `${product.optionGroups.length} grupo(s) de opções` : 'Disponível'}</span><small>{product.active ? 'Publicado' : 'Oculto'}</small>{saleSettings(product)}</div></div></td><td>{categories.find(category => category.id === product.categoryId)?.name ?? '—'}</td><td><strong>{currency.format(product.promotionalPrice ?? product.price)}</strong>{product.promotionalPrice != null && <small><del>{currency.format(product.price)}</del></small>}</td><td><div className="catalog-row-quick">{actions(product)}</div></td><td><div className="row-actions"><Link to={`/admin/produtos/${product.id}`} aria-label={`Editar ${product.name}`}><Edit3 size={17}/></Link><Link to={`/admin/produtos/novo?duplicar=${encodeURIComponent(product.id)}`} aria-label={`Duplicar ${product.name}`} title="Duplicar produto"><Copy size={17}/></Link><button disabled={Boolean(busyId)} onClick={() => void remove(product)} aria-label={`Excluir ${product.name}`}><Trash2 size={17}/></button></div></td></tr>)}</tbody></table></div>
       <div className="products-mobile-list" aria-label="Produtos cadastrados">{filtered.map(product => {
         const unavailable = product.availabilityStatus !== 'available' || product.stockStatus === 'unavailable';
-        return <article className="products-mobile-card" key={product.id}><div className="products-mobile-card__top"><ProductMedia src={product.imageUrl} emoji={product.visualEmoji} imageCount={product.images.length} alt={product.name} emojiClassName="admin-product-emoji-v060"/><div><strong>{product.name}</strong><small>{categories.find(category => category.id === product.categoryId)?.name ?? 'Sem categoria'}</small></div><span className={`products-mobile-card__state ${product.active ? 'is-active' : 'is-hidden'}`}>{product.active ? 'Publicado' : 'Oculto'}</span></div><div className="products-mobile-card__meta"><span><small>Preço</small><strong>{currency.format(product.promotionalPrice ?? product.price)}</strong></span><span><small>Disponibilidade</small><strong>{unavailable ? 'Indisponível' : product.trackStock ? `${Number(product.stockQuantity || 0) - Number(product.stockReservedQuantity || 0)} disponíveis` : 'Disponível'}</strong>{product.trackStock && <small>{Number(product.stockQuantity || 0)} físico · {-Number(product.stockReservedQuantity || 0)} reservado(s)</small>}</span></div><div className="vw-product-badges">{product.trackStock&&product.madeToOrder&&<span className="is-preorder">Encomenda ao zerar</span>}{product.partyOrderConfig?.enabled&&<span>Eventos</span>}</div><div className="products-mobile-card__actions">{quickEdit(product)}<CompactActions label={`Mais opções de ${product.name}`}>{actions(product,false)}<Link className="secondary-button" to={`/admin/produtos/${product.id}`}><Edit3 size={15}/>Configurar</Link><Link className="secondary-button" to={`/admin/produtos/novo?duplicar=${encodeURIComponent(product.id)}`} aria-label={`Duplicar ${product.name}`} title="Duplicar produto"><Copy size={16}/>Duplicar</Link><button className="secondary-button" disabled={Boolean(busyId)} onClick={() => void remove(product)} aria-label={`Excluir ${product.name}`}><Trash2 size={16}/>Excluir</button>{saleSettings(product)}</CompactActions></div></article>;
+        const thumbnail = <ProductMedia
+          src={product.imageUrl} emoji={product.visualEmoji} imageCount={product.images.length}
+          loading="lazy" decoding="async" width={64} height={64} alt={product.name}
+          className="vw-catalog-thumbnail" emojiClassName="vw-catalog-thumbnail admin-product-emoji-v060"
+        />;
+        return <article className="products-mobile-card" key={product.id}><div className="products-mobile-card__top">
+          {hasProductImage(product.imageUrl, product.images.length) ? (
+            <button type="button" className="vw-catalog-photo" aria-label={`Ver fotos de ${product.name}`}
+              aria-haspopup="dialog" onClick={() => setPhotoProductId(product.id)}>
+              {thumbnail}<ZoomIn size={14} aria-hidden="true"/>
+            </button>
+          ) : thumbnail}
+<div><strong>{product.name}</strong><small>{categories.find(category => category.id === product.categoryId)?.name ?? 'Sem categoria'}</small></div><span className={`products-mobile-card__state ${product.active ? 'is-active' : 'is-hidden'}`}>{product.active ? 'Publicado' : 'Oculto'}</span></div><div className="products-mobile-card__meta"><span><small>Preço</small><strong>{currency.format(product.promotionalPrice ?? product.price)}</strong></span><span><small>Disponibilidade</small><strong>{unavailable ? 'Indisponível' : product.trackStock ? `${Number(product.stockQuantity || 0) - Number(product.stockReservedQuantity || 0)} disponíveis` : 'Disponível'}</strong>{product.trackStock && <small>{Number(product.stockQuantity || 0)} físico · {-Number(product.stockReservedQuantity || 0)} reservado(s)</small>}</span></div><div className="vw-product-badges">{product.trackStock&&product.madeToOrder&&<span className="is-preorder">Encomenda ao zerar</span>}{product.partyOrderConfig?.enabled&&<span>Eventos</span>}</div><div className="products-mobile-card__actions">{quickEdit(product)}<CompactActions label={`Mais opções de ${product.name}`}>{actions(product,false)}<Link className="secondary-button" to={`/admin/produtos/${product.id}`}><Edit3 size={15}/>Configurar</Link><Link className="secondary-button" to={`/admin/produtos/novo?duplicar=${encodeURIComponent(product.id)}`} aria-label={`Duplicar ${product.name}`} title="Duplicar produto"><Copy size={16}/>Duplicar</Link><button className="secondary-button" disabled={Boolean(busyId)} onClick={() => void remove(product)} aria-label={`Excluir ${product.name}`}><Trash2 size={16}/>Excluir</button>{saleSettings(product)}</CompactActions></div></article>;
       })}</div>
     </section>
+    {photoProduct && <CatalogPhotoPreview key={photoProduct.id} product={photoProduct} onClose={() => setPhotoProductId('')}/>}
     {canCreateContent&&marketingProduct&&marketingProduct.active&&marketingProduct.availabilityStatus==='available'&&marketingProduct.stockStatus!=='unavailable'&&<Suspense fallback={<p role="status">Abrindo divulgação…</p>}><OfferMarketingStudio key={settings.id+':'+marketingProduct.id} source={productMarketingSource(marketingProduct,settings)} settings={settings} close={()=>setMarketingId('')}/></Suspense>}
   </>;
 }

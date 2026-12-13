@@ -131,6 +131,7 @@ export default function RentalsPanel({ assets, offers, orders, reservations, com
   const [checking, setChecking] = useState(false); const [error, setError] = useState(''); const [selected, setSelected] = useState('');
   const [now, setNow] = useState(() => new Date());
   const detailRef = useRef<HTMLDivElement>(null);
+  const availabilityRef = useRef<HTMLDetailsElement>(null);
   const request = useRef(0);
   useEffect(() => { const timer = window.setInterval(() => setNow(new Date()), 60000); return () => window.clearInterval(timer); }, []);
   useEffect(() => { request.current++; setAvailability(undefined); setChecking(false); }, [storeId, assets, reservations]);
@@ -164,10 +165,13 @@ export default function RentalsPanel({ assets, offers, orders, reservations, com
       <label>Equipamento<select value={equipment} onChange={e => setEquipment(e.target.value)}><option value="">Todos os equipamentos</option>{assets.map(a => <option key={a.offer_id} value={a.offer_id}>{name(a.offer_id)}</option>)}</select></label>
       <label>Situação operacional<select value={situation} onChange={e => setSituation(e.target.value)}><option value="">Todas as situações</option><option value="maintenance">Equipamento em manutenção</option>{Object.entries(rentalSituationLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
     </div>
-    <form id="rental-period-search" className="rental-period" onSubmit={e => { e.preventDefault(); void check(); }}><h3>Consultar disponibilidade por período</h3><div className="module-grid"><label>Início do período<input type="datetime-local" required value={period.starts} onChange={e => changePeriod({ ...period, starts: e.target.value })} /></label><label>Término do período<input type="datetime-local" required value={period.ends} onChange={e => changePeriod({ ...period, ends: e.target.value })} /></label></div>
+    <details ref={availabilityRef} className="vw-density-details rental-availability-details">
+      <summary><CalendarDays size={16} aria-hidden="true"/>Consultar disponibilidade por período</summary>
+      <form className="rental-period vw-density-details__body" onSubmit={e => { e.preventDefault(); void check(); }}><div className="module-grid"><label>Início do período<input type="datetime-local" required value={period.starts} onChange={e => changePeriod({ ...period, starts: e.target.value })} /></label><label>Término do período<input type="datetime-local" required value={period.ends} onChange={e => changePeriod({ ...period, ends: e.target.value })} /></label></div>
       {periodError && <p role="status">Preencha início e término, com o término após o início.</p>}
       <div className="module-actions"><button className="button" disabled={!validPeriod || checking || busy}>{checking ? 'Consultando...' : 'Consultar no servidor'}</button><button className="button" type="button" onClick={() => { changePeriod({ starts: '', ends: '' }); setSituation(''); setEquipment(''); setSearch(''); }}>Limpar filtros</button></div>
-    </form></div>
+      </form>
+    </details></div>
     {error && <p className="module-message module-error" role="alert">{error}</p>}
     {availability && <section aria-label="Disponibilidade consultada"><h3>Disponibilidade de {date(period.starts)} até {date(period.ends)}</h3><p>Consulta em {date(availability.checked_at)}. A reserva será validada novamente ao salvar. Confira a agenda logística antes de aceitar a data.</p>
       {availability.assets.filter(a => (!equipment || a.offer_id === equipment) && (!search || a.equipment_name.toLocaleLowerCase('pt-BR').includes(search.toLocaleLowerCase('pt-BR')))).map(a => <article className="module-row" key={a.offer_id}><div><strong className="vw-inline-icon">{a.status==="maintenance"?<Wrench size={18} aria-hidden="true"/>:<Package size={18} aria-hidden="true"/>}{a.equipment_name}</strong><p>{a.status === 'maintenance' ? 'Em manutenção' : a.status === 'reserved' ? 'Indisponível no período' : 'Disponível no período'}{typeof a.free_units==='number'&&typeof a.units==='number'? ` · ${a.free_units} de ${a.units} unidades livres` : ''}{a.in_use ? ' · Em uso agora: devolução ainda não registrada' : ''}</p></div><div className="module-actions">{a.reservation_ids.map(id => <button key={id} className="button" type="button" onClick={() => openReservation(id)}>Abrir reserva {id.slice(0, 8)}</button>)}</div></article>)}
@@ -183,7 +187,12 @@ export default function RentalsPanel({ assets, offers, orders, reservations, com
       {current.order_id&&<RentalEventLogistics store={storeId} order={current.order_id} equipment={reservations.filter(r=>r.order_id===current.order_id).map(r=>name(r.offer_id))} command={command} busy={busy}/>}
       <ReservationForm key={JSON.stringify(current)} reservation={current} command={command} busy={busy} storeId={storeId} onOrder={onOrder} refresh={refresh} />
     </div>}
-    {active&&<RentalCalendar key={storeId} store={storeId} assets={assets} reservations={reservations} name={name} open={openReservation} selectPeriod={(starts,ends)=>{changePeriod({starts,ends});document.getElementById('rental-period-search')?.scrollIntoView({block:'start'});}}/>}
+    {active&&<RentalCalendar key={storeId} store={storeId} assets={assets} reservations={reservations} name={name} open={openReservation} selectPeriod={(starts,ends)=>{changePeriod({starts,ends});
+      const disclosure = availabilityRef.current;
+      if (!disclosure) return;
+      disclosure.open = true;
+      disclosure.querySelector('summary')?.focus({ preventScroll: true });
+      disclosure.scrollIntoView({block:'start'});}}/>}
     <details className="rental-maintenance"><summary>Equipamentos, unidades e manutenção ({assets.length})</summary><p>Defina a quantidade de unidades iguais de cada brinquedo ou equipamento e gerencie bloqueios por manutenção.</p>{assets.map(a => <AssetForm key={`${a.offer_id}:${a.units ?? 1}:${a.maintenance}:${a.maintenance_notes}`} asset={a} name={name(a.offer_id)} storeId={storeId} command={command} busy={busy} />)}{!assets.length && <p>Cadastre uma oferta de aluguel na aba Catálogo para começar.</p>}</details>
   </section>;
 }

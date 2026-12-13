@@ -89,6 +89,8 @@ for(const width of [320,390,768,1366]){
   await hub.getByRole('link',{name:'Reservas e equipamentos Datas, disponibilidade e devoluções',exact:true}).click();
   await expect(page).toHaveURL(/\/admin\/modulos\?tab=rentals$/);
   await expect(page.getByRole('heading',{name:'Operação de aluguel',exact:true})).toBeVisible();
+  await expect(page.getByLabel('Início do período',{exact:true})).toBeHidden();
+  await page.locator('.rental-availability-details > summary').click();
   await expect(page.getByLabel('Início do período',{exact:true})).toBeVisible();await expect(page.getByLabel('Término do período',{exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Consultar no servidor',exact:true})).toBeDisabled();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);expect(errors).toEqual([]);

@@ -13,6 +13,9 @@ import './segments/doce-lua-accessibility.css';
 import './layouts/mobile-workspace.css';
 import './storefront-refresh.css';
 import './storefront-reference.css';
+import './styles/material-density.css';
+import './styles/material-density-workspaces.css';
+import './styles/material-density-public.css';
 
 const OrderPayment = lazy(() => import('./pages/store/OrderPayment'));
 const isPaymentPage = /^\/pagamento\/pix\/?$/.test(window.location.pathname);
@@ -29,6 +32,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Elemento #root não encontrado.');
+root.classList.add('vw-material-density');
 
 function OpeningReady({ children }: { children: ReactNode }) {
   useEffect(() => {

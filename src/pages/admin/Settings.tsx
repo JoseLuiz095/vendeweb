@@ -353,8 +353,7 @@ export default function SettingsAdmin() {
       <div className="settings-finder">
         <label htmlFor="settings-search">Buscar nas configurações</label>
         <input id="settings-search" type="search" value={settingsQuery} onChange={event => setSettingsQuery(event.target.value)} placeholder="Ex.: Pix, horários ou notificações" />
-        <small>Pesquise uma opção ou escolha uma seção para encontrá-la.</small>
-        {searchTerms.length ? <div className="settings-results" aria-label="Resultados da busca" aria-live="polite">
+        {searchTerms.length ? <div className="settings-results vw-action-reveal" aria-label="Resultados da busca" aria-live="polite">
           {fieldResults.length > 0 && <ul>{fieldResults.map((field, index) => <li key={`${field.sectionId}-${index}`}><button type="button" onClick={() => goToSection(field.sectionId, field.target)}><strong>{field.label}</strong><small>{field.section}</small></button></li>)}</ul>}
           {matchingGroups.length > 0 && <nav className="settings-index settings-results__sections" aria-label="Seções encontradas">{matchingGroups.map(group => <div className="settings-index__group" key={group.label}><strong>{group.label}</strong><div>{group.items.map(({ id, label, icon: Icon }) => <button key={id} type="button" onClick={() => goToSection(id)}><Icon size={16}/>{label}</button>)}</div></div>)}</nav>}
           {!fieldResults.length && !matchingGroups.length && <p role="status">Nenhuma configuração encontrada. Tente outras palavras.</p>}

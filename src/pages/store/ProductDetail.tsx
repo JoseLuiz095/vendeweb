@@ -246,11 +246,11 @@ function CommerceProductDetail() {
   };
 
   return <div className="simple-page storefront-product-page">
-    <header className="simple-topbar container"><Link to={{pathname:storefrontPath(storeBasePath),search:returnParams.toString()}}><ArrowLeft size={19}/>{partyConfig?'Voltar aos eventos':catalogLabels.back}</Link><strong className="storefront-page-brand">VendeWeb</strong><button onClick={() => void share()}><Share2 size={18}/>Compartilhar</button></header>
+    <header className="simple-topbar container"><Link to={{pathname:storefrontPath(storeBasePath),search:returnParams.toString()}}><ArrowLeft size={19}/>{partyConfig?'Voltar aos eventos':catalogLabels.back}</Link><strong className="storefront-page-brand">VendeWeb</strong><button onClick={() => void share()}><Share2 size={18} aria-hidden="true"/><span className="vw-product-share-label">Compartilhar</span></button></header>
     <div className="container product-detail-layout">
       <section className="product-gallery">
         <div className="product-main-image">
-          <ProductMedia src={gallery[imageIndex] || product.imageUrl} emoji={product.visualEmoji} imageCount={product.images.length} alt={product.name} emojiClassName="product-detail-emoji-v060"/>
+          <ProductMedia key={gallery[imageIndex] || product.imageUrl} className="vw-gallery-photo" src={gallery[imageIndex] || product.imageUrl} loading="eager" fetchPriority="high" emoji={product.visualEmoji} imageCount={product.images.length} alt={product.name} emojiClassName="product-detail-emoji-v060"/>
           {gallery.length > 1 && <>
             <button type="button" className="gallery-arrow gallery-arrow--prev" onClick={() => moveImage(-1)} aria-label="Imagem anterior"><ChevronLeft size={20}/></button>
             <button type="button" className="gallery-arrow gallery-arrow--next" onClick={() => moveImage(1)} aria-label="Próxima imagem"><ChevronRight size={20}/></button>

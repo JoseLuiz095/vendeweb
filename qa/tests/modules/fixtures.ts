@@ -16,19 +16,19 @@ export const product={ id:PRODUCT,store_id:STORE,category_id:'10000000-0000-4000
 export const snapshot={ found:true,status:'online',store,categories:[{id:product.category_id,store_id:STORE,name:'Doces',slug:'doces',active:true,sort_order:1}],products:[product],product_images:[],option_groups:[],option_items:[],product_option_groups:[],product_variants:[],addons:[],product_addons:[],delivery_zones:[{id:'50000000-0000-4000-8000-000000000001',store_id:STORE,name:'Centro',city:'Linhares',state:'ES',fee:5,active:true,sort_order:1}] };
 export const settings={ store_id:STORE,organization_id:ORG,events_enabled:false,combos_enabled:false,custom_enabled:false,rentals_enabled:false,max_quantity:100,lead_hours:24,urgency_bps:2000 };
 
-export async function mockBackend(page: Page, { auth=false, enabled=false, master=false }: {auth?:boolean;enabled?:boolean;master?:boolean}={}) {
+export async function mockBackend(page: Page, { auth=false, enabled=false, master=false, masterMfa=master }: {auth?:boolean;enabled?:boolean;master?:boolean;masterMfa?:boolean}={}) {
   let businessSegment: string | null = null;
   const writes: {url:string;body:any}[]=[];
   const state={...settings,...(enabled?{events_enabled:true,combos_enabled:true,custom_enabled:true,rentals_enabled:true}:{})};
   await page.addInitScript(() => {
     (window as any).turnstile = { render: (_container: unknown, options: any) => { queueMicrotask(() => options.callback?.('local-test-captcha')); return 'test-widget'; }, remove() {}, reset() {} };
   });
-  if (auth) await page.addInitScript(({USER,master})=>{
+  if (auth) await page.addInitScript(({USER,masterMfa})=>{
     const now=Math.floor(Date.now()/1000);
     const encode=(value:unknown)=>btoa(JSON.stringify(value)).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
-    const access_token=`${encode({alg:'HS256',typ:'JWT'})}.${encode({sub:USER,role:'authenticated',aal:master?'aal2':'aal1',iat:now,exp:now+3600})}.c2lnbmF0dXJl`;
+    const access_token=`${encode({alg:'HS256',typ:'JWT'})}.${encode({sub:USER,role:'authenticated',aal:masterMfa?'aal2':'aal1',iat:now,exp:now+3600})}.c2lnbmF0dXJl`;
     localStorage.setItem('foodservice.auth.v1',JSON.stringify({access_token,refresh_token:'test-refresh',expires_at:now+3600,expires_in:3600,token_type:'bearer',user:{id:USER,email:'owner@example.invalid',aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{}}}));
-  },{USER,master});
+  },{USER,masterMfa});
   await page.route('**/*.supabase.co/**',async route=>{
     const req=route.request(),url=new URL(req.url()),path=url.pathname;
     const body=req.postDataJSON?.();
