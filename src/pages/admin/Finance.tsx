@@ -166,13 +166,13 @@ export default function Finance(){
     setReadProgress(null);
     setExcludedItemIndexes([]);
     setEditingEntryId(null);
-    requestAnimationFrame(()=>document.getElementById('finance-entry-form')?.scrollIntoView({behavior:'smooth',block:'start'}));
+    requestAnimationFrame(()=>document.getElementById('finance-entry-form')?.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'}));
   };
 
   const openQuickExpense=()=>{
     setQuickExpense({...emptyForm(settings.id,'expense'),description:'Despesa operacional'});
     setQuickExpenseOpen(true);
-    requestAnimationFrame(()=>document.getElementById('finance-quick-expense')?.scrollIntoView({behavior:'smooth',block:'nearest'}));
+    requestAnimationFrame(()=>document.getElementById('finance-quick-expense')?.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'nearest'}));
   };
   const openPurchase=async()=>{
     setPurchaseOpen(true);setPurchaseLoading(true);
@@ -333,7 +333,7 @@ export default function Finance(){
     setEditingEntryId(entry.id);
     setForm({storeId:entry.storeId,direction:entry.direction,categoryId:entry.categoryId||'',description:entry.description,amount:entry.amount,occurredOn:entry.occurredOn,dueOn:entry.dueOn||'',status:entry.status,paymentMethod:entry.paymentMethod||'',counterparty:entry.counterparty||'',documentType:entry.documentType,documentNumber:entry.documentNumber||'',notes:entry.notes||''});
     setExtractionInfo(null);setReadResult(null);setDocumentItems([]);setExcludedItemIndexes([]);
-    requestAnimationFrame(()=>document.getElementById('finance-entry-form')?.scrollIntoView({behavior:'smooth',block:'start'}));
+    requestAnimationFrame(()=>document.getElementById('finance-entry-form')?.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'}));
   };
 
   const submit=async(event:FormEvent)=>{
@@ -385,16 +385,9 @@ export default function Finance(){
     </div>
 
     <section className="finance-daily-actions" aria-label="O que você precisa registrar?">
-      <button type="button" className="primary-button" onClick={()=>void openPurchase()}><ShoppingCart size={17}/><span>Compra de material<small>Atualiza estoque e registra a despesa juntos</small></span></button>
-      <button type="button" className="secondary-button" onClick={openQuickExpense}><WalletCards size={17}/><span>Outro gasto<small>Registra só a despesa, sem entrada no estoque</small></span></button>
+      <button type="button" className="primary-button" aria-expanded={purchaseOpen} onClick={()=>void openPurchase()}><ShoppingCart size={17}/><span>Compra de material<small>Atualiza estoque e registra a despesa juntos</small></span></button>
+      <button type="button" className="secondary-button" aria-expanded={quickExpenseOpen} onClick={openQuickExpense}><WalletCards size={17}/><span>Outro gasto<small>Registra só a despesa, sem entrada no estoque</small></span></button>
       <button type="button" className="secondary-button" onClick={()=>startEntry('income')}><ArrowUpRight size={17}/><span>Outra entrada<small>Recebimento manual fora dos pedidos</small></span></button>
-    </section>
-
-    <section className="finance-summary-band finance-summary-band-v4">
-      <div className="income"><span>Entradas realizadas <InfoHint label="Sobre entradas realizadas">Vendas e outras receitas com recebimento confirmado.</InfoHint></span><strong>{currency.format(summary.income)}</strong></div>
-      <div className="expense"><span>Saídas realizadas <InfoHint label="Sobre saídas realizadas">Custos e despesas com pagamento realizado.</InfoHint></span><strong>{currency.format(summary.expense)}</strong></div>
-      <div className={`result ${summary.result>=0?'positive':'negative'}`}><span>Resultado gerencial <InfoHint label="Sobre o resultado gerencial">Entradas realizadas menos saídas realizadas.</InfoHint></span><strong>{currency.format(summary.result)}</strong></div>
-      <div className="pending"><span>Próximos compromissos</span><strong>{currency.format(summary.pendingExpense)}</strong><small>A receber: {currency.format(summary.pendingIncome)}</small></div>
     </section>
 
     {purchaseOpen&&<section className="admin-card finance-purchase-panel vw-action-reveal" aria-labelledby="finance-purchase-title">
@@ -409,6 +402,23 @@ export default function Finance(){
         <button type="submit" className="primary-button" disabled={purchaseSaving}>{purchaseSaving?'Salvando…':'Registrar compra e atualizar estoque'}</button>
       </form>}
     </section>}
+    {quickExpenseOpen&&<section className="finance-quick-expense vw-action-reveal" id="finance-quick-expense" aria-labelledby="finance-quick-expense-title">
+      <div className="finance-quick-expense__heading"><div><span className="eyebrow">LANÇAMENTO OPERACIONAL</span><h2 id="finance-quick-expense-title">Registrar outro gasto</h2><p className="finance-intent-note">Este registro não movimenta estoque. Para material recebido, use Compra de material e registre uma única vez.</p></div><button type="button" className="icon-button" aria-label="Fechar despesa rápida" onClick={()=>setQuickExpenseOpen(false)}><X size={18}/></button></div>
+      <form className="finance-quick-expense__form" onSubmit={submitQuickExpense}>
+        <label>Descrição<input value={quickExpense.description} onChange={(event)=>setQuickExpense((current)=>({...current,description:event.target.value}))} placeholder="Ex.: Leite em pó" required/></label>
+        <label>Valor (R$)<input type="number" min="0.01" step="0.01" value={quickExpense.amount||''} onChange={(event)=>setQuickExpense((current)=>({...current,amount:Number(event.target.value)}))} placeholder="0,00" required/></label>
+        <details className="finance-quick-more"><summary>Categoria, data e pagamento <small>opcionais</small></summary><div><label>Categoria<select value={quickExpense.categoryId} onChange={(event)=>setQuickExpense((current)=>({...current,categoryId:event.target.value}))}><option value="">Sem categoria</option>{categories.filter((category)=>category.direction==='expense'||category.direction==='both').map((category)=><option key={category.id} value={category.id}>{category.name}</option>)}</select></label><label>Data<input type="date" value={quickExpense.occurredOn} onChange={(event)=>setQuickExpense((current)=>({...current,occurredOn:event.target.value}))}/></label><label>Forma de pagamento<select value={quickExpense.paymentMethod} onChange={(event)=>setQuickExpense((current)=>({...current,paymentMethod:event.target.value}))}><option value="">Não informado</option><option value="pix">PIX</option><option value="credit_card">Cartão de crédito</option><option value="debit_card">Cartão de débito</option><option value="cash">Dinheiro</option><option value="transfer">Transferência</option><option value="other">Outro</option></select></label></div></details>
+        <div className="finance-quick-expense__actions"><button type="button" className="secondary-button" onClick={()=>setQuickExpenseOpen(false)}>Cancelar</button><button type="submit" className="primary-button" disabled={quickExpenseSaving}><Save size={15}/>{quickExpenseSaving?'Salvando...':'Salvar despesa'}</button></div>
+      </form>
+    </section>}
+
+    <section className="finance-summary-band finance-summary-band-v4">
+      <div className="income"><span>Entradas realizadas <InfoHint label="Sobre entradas realizadas">Vendas e outras receitas com recebimento confirmado.</InfoHint></span><strong>{currency.format(summary.income)}</strong></div>
+      <div className="expense"><span>Saídas realizadas <InfoHint label="Sobre saídas realizadas">Custos e despesas com pagamento realizado.</InfoHint></span><strong>{currency.format(summary.expense)}</strong></div>
+      <div className={`result ${summary.result>=0?'positive':'negative'}`}><span>Resultado gerencial <InfoHint label="Sobre o resultado gerencial">Entradas realizadas menos saídas realizadas.</InfoHint></span><strong>{currency.format(summary.result)}</strong></div>
+      <div className="pending"><span>Próximos compromissos</span><strong>{currency.format(summary.pendingExpense)}</strong><small>A receber: {currency.format(summary.pendingIncome)}</small></div>
+    </section>
+
     <details className="finance-insights-disclosure"><summary><TrendingUp size={18}/>Análises e gráficos <small>abrir quando precisar</small></summary>
     <section className="finance-insights-grid vw-reveal">
       <article className="admin-card finance-evolution-card">
@@ -438,16 +448,6 @@ export default function Finance(){
       <button type="button" onClick={exportFinancialEntries}><span className="document"><Download/></span><strong>Exportar CSV</strong><small>Baixar o histórico filtrado</small></button>
       <input aria-label="Fotografar documento financeiro" ref={cameraRef} className="sr-only" type="file" accept="image/*" capture="environment" onChange={(event)=>void upload(event.target.files?.[0])}/>
     </section></details>
-
-    {quickExpenseOpen&&<section className="finance-quick-expense" id="finance-quick-expense" aria-labelledby="finance-quick-expense-title">
-      <div className="finance-quick-expense__heading"><div><span className="eyebrow">LANÇAMENTO OPERACIONAL</span><h2 id="finance-quick-expense-title">Registrar outro gasto</h2><p className="finance-intent-note">Este registro não movimenta estoque. Para material recebido, use Compra de material e registre uma única vez.</p></div><button type="button" className="icon-button" aria-label="Fechar despesa rápida" onClick={()=>setQuickExpenseOpen(false)}><X size={18}/></button></div>
-      <form className="finance-quick-expense__form" onSubmit={submitQuickExpense}>
-        <label>Descrição<input value={quickExpense.description} onChange={(event)=>setQuickExpense((current)=>({...current,description:event.target.value}))} placeholder="Ex.: Leite em pó" required/></label>
-        <label>Valor (R$)<input type="number" min="0.01" step="0.01" value={quickExpense.amount||''} onChange={(event)=>setQuickExpense((current)=>({...current,amount:Number(event.target.value)}))} placeholder="0,00" required/></label>
-        <details className="finance-quick-more"><summary>Categoria, data e pagamento <small>opcionais</small></summary><div><label>Categoria<select value={quickExpense.categoryId} onChange={(event)=>setQuickExpense((current)=>({...current,categoryId:event.target.value}))}><option value="">Sem categoria</option>{categories.filter((category)=>category.direction==='expense'||category.direction==='both').map((category)=><option key={category.id} value={category.id}>{category.name}</option>)}</select></label><label>Data<input type="date" value={quickExpense.occurredOn} onChange={(event)=>setQuickExpense((current)=>({...current,occurredOn:event.target.value}))}/></label><label>Forma de pagamento<select value={quickExpense.paymentMethod} onChange={(event)=>setQuickExpense((current)=>({...current,paymentMethod:event.target.value}))}><option value="">Não informado</option><option value="pix">PIX</option><option value="credit_card">Cartão de crédito</option><option value="debit_card">Cartão de débito</option><option value="cash">Dinheiro</option><option value="transfer">Transferência</option><option value="other">Outro</option></select></label></div></details>
-        <div className="finance-quick-expense__actions"><button type="button" className="secondary-button" onClick={()=>setQuickExpenseOpen(false)}>Cancelar</button><button type="submit" className="primary-button" disabled={quickExpenseSaving}><Save size={15}/>{quickExpenseSaving?'Salvando...':'Salvar despesa'}</button></div>
-      </form>
-    </section>}
 
     <section className="finance-workspace finance-workspace-v4" id="finance-entry-form">
       <details className="finance-entry-disclosure" open={entryFormOpen} onToggle={event=>setEntryFormOpen(event.currentTarget.open)}><summary>Lançamento detalhado <small>para contas, ajustes e documentos</small></summary>

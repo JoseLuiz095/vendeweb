@@ -76,6 +76,7 @@
   border-radius: 9px;
 }
 .vw-catalog-thumbnail { display: block; object-fit: cover; background: #f3f4f6; }
+.vw-catalog-thumbnail.product-emoji-visual { display: grid; place-items: center; }
 .vw-catalog-photo {
   position: relative;
   display: inline-grid;
