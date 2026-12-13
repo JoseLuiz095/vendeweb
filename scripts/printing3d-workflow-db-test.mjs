@@ -7,6 +7,7 @@ await runPrinting3dTests(new PGlite(),async({db,q,one,check,rejects,cmd,user,sto
   await db.exec('reset role');
   await db.exec(readFileSync('supabase/migrations/20261127184058_food_printing3d_workflow.sql','utf8'));
   await db.exec(readFileSync('supabase/migrations/20261213140000_food_print_calculator_favorites.sql','utf8'));
+  await db.exec(readFileSync('supabase/migrations/20261213180000_food_print_favorite_power_material.sql','utf8'));
   await q("update food_business_profiles set primary_segment='printing3d' where store_id=$1",[store]);
   const product=randomUUID(),outside=randomUUID(),outsideProduct=randomUUID();
   await q("insert into food_stores(id,name) values($1,'Outside')",[outside]);
@@ -55,6 +56,13 @@ await runPrinting3dTests(new PGlite(),async({db,q,one,check,rejects,cmd,user,sto
   check(savedFavorite.favorites.filament==='petg' && savedFavorite.costs.cents_per_gram===6 && savedFavorite.costs.payment_fee_bps===500,'favorite preserves unrelated defaults');
   const savedPrinter=(await star('printer','bambu-a1',{watts:95,machine_cents_hour:58})).result;
   check(savedPrinter.favorites.filament==='petg' && savedPrinter.favorites.printer==='bambu-a1','independent favorites persisted');
+  const manual=(await star('printer','bambu-a1',{watts:165,machine_cents_hour:58,power_material:'petg',power_mode:'manual'})).result;
+  check(manual.favorites.printer_power.material==='petg'&&manual.favorites.printer_power.mode==='manual'&&manual.favorites.printer_power.watts===165&&!Object.hasOwn(manual.costs,'power_material'),'manual power provenance saved separately from numeric costs');
+  await rejects(()=>star('printer','bambu-a1',{watts:165,machine_cents_hour:58,power_material:'invalid',power_mode:'manual'}),'unknown power material rejected');
+  await rejects(()=>star('printer','bambu-a1',{watts:165,machine_cents_hour:58,power_mode:'manual'}),'incomplete power metadata rejected');
+  await rejects(()=>star('filament','petg',{cents_per_gram:6,power_material:'petg',power_mode:'manual'}),'power metadata only allowed for printer');
+  check((await star('printer','bambu-a1',{watts:140,machine_cents_hour:58,power_material:'petg',power_mode:'auto'})).result.favorites.printer_power.mode==='auto','automatic reference can replace manual');
+  check(!(await star('printer',null,{})).result.favorites.printer_power,'clearing printer also clears power metadata');
   await rejects(()=>star('filament','petg',{grams:7,cents_per_gram:6}),'favorite cannot persist project weights');
   await rejects(()=>star('filament','petg',{cents_per_gram:6},outside),'favorite cannot target another store');
   await rejects(()=>star('margin','manual',{margin_bps:10000}),'invalid margin rejected');

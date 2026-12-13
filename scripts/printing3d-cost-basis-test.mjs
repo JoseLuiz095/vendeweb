@@ -117,3 +117,35 @@ test('store defaults preserve reusable rates without saving current plate quanti
   assert.equal(machineHourlyCosts(saved).totalCents, 77);
   assert.equal(saved.watts, 0);
 });
+
+import { PRINTER_POWER, powerMaterialFor, printerPowerReference, resolvePrinterPower } from '../src/printing/printerPower.ts';
+test('matrix includes all 15 printer categories and explicit reference provenance', () => {
+  assert.equal(Object.keys(PRINTER_POWER).length,15);
+  for(const [id, matrix] of Object.entries(PRINTER_POWER)){
+    for(const material of ['pla','petg','abs-asa','tpu','resin']){
+      const ref=printerPowerReference(id,material);
+      assert.ok(ref.note);
+      assert.ok(ref.watts===null||Number.isFinite(ref.watts)&&ref.watts>0);
+      assert.equal(ref.watts===null,ref.kind==='unavailable');
+    }
+  }
+  assert.equal(printerPowerReference('bambu-a1','pla').watts,95);
+  assert.equal(printerPowerReference('bambu-a1','petg').watts,140);
+  assert.equal(printerPowerReference('bambu-a1','petg').kind,'estimate');
+  assert.equal(printerPowerReference('bambu-a1-mini','petg').watts,75);
+  assert.equal(printerPowerReference('bambu-h2d','petg').watts,150);
+  assert.equal(printerPowerReference('msla-resin','petg').watts,null);
+  assert.equal(powerMaterialFor('PETG / PLA'),'unknown');
+  assert.equal(powerMaterialFor('pla-silk'),'pla');
+  assert.equal(powerMaterialFor('PETG preto 1kg'),'petg');
+});
+test('power follows material, legacy reference migrates safely, measured power only applies to its combination',()=>{
+  const base={printerId:'bambu-a1',baseline:95,material:'petg',legacyMaterial:'petg',legacyWatts:95};
+  assert.equal(resolvePrinterPower(base).watts,140);
+  assert.equal(resolvePrinterPower({...base,legacyWatts:165}).watts,165);
+  const saved={material:'petg',mode:'manual',watts:165};
+  assert.equal(resolvePrinterPower({...base,saved}).watts,165);
+  assert.equal(resolvePrinterPower({...base,saved,material:'pla'}).watts,95);
+  assert.equal(resolvePrinterPower({...base,saved,sessionWatts:null}).watts,140);
+  assert.equal(resolvePrinterPower({...base,saved:{...saved,mode:'auto'},material:'pla'}).watts,95);
+});

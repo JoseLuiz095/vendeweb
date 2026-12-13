@@ -41,9 +41,9 @@ const bambuEnergy = 'https://wiki.bambulab.com/en/general/power-consumption';
 const bambuPrices = 'https://www.filamentonews.com.br/artigos/preco-impressora-3d-brasil-tabela/';
 const crealityPrices = 'https://biotronica3d.com.br/';
 export const PRINTER_PRESETS: PrinterPreset[] = [
-  printer('kobra-x', 'Anycubic Kobra X', 121, 3629, '121 W médios em teste independente (varia com material e ambiente)', 'https://www.chip.de/test-kaufberatung/drucker-multifunktionsgeraete/anycubic-kobra-x-im-test_18ee22a3-893d-4c3b-8212-2d5287c37c07.html', 'https://www.anycubicofficial.com.br/products/kobra-x-3d-printer'),
+  printer('kobra-x', 'Anycubic Kobra X', 121, 3629, '121 W observados em teste independente sem material identificado; base de estimativa, não média por filamento', 'https://www.chip.de/test-kaufberatung/drucker-multifunktionsgeraete/anycubic-kobra-x-im-test_18ee22a3-893d-4c3b-8212-2d5287c37c07.html', 'https://www.anycubicofficial.com.br/products/kobra-x-3d-printer'),
   printer('bambu-a1-mini', 'Bambu Lab A1 mini', 80, 2087.10, '80 W PLA; 75 W PETG na referência Bambu', bambuEnergy, bambuPrices),
-  printer('bambu-a1', 'Bambu Lab A1', 95, 2915.10, '95 W PLA; 200 W ABS na referência Bambu. Para PETG, meça ou ajuste o consumo; 90–190 W é um cenário, não medição confirmada', bambuEnergy, bambuPrices),
+  printer('bambu-a1', 'Bambu Lab A1', 95, 2915.10, '95 W PLA; 200 W ABS na referência Bambu. PETG: estimativa térmica de 140 W, sem média oficial específica; ajuste pela medição', bambuEnergy, bambuPrices),
   printer('bambu-p1s', 'Bambu Lab P1S', 105, 4228.65, '105 W em PLA na referência Bambu', bambuEnergy, bambuPrices),
   printer('bambu-p1p', 'Bambu Lab P1P', 110, 6999, '110 W em PLA na referência Bambu; preço de anúncio, disponibilidade variável', bambuEnergy, 'https://sintetize3d.lojaintegrada.com.br/bambu-lab-22668300'),
   printer('bambu-x1c', 'Bambu Lab X1 Carbon', 105, 6928.65, '105 W em PLA na referência Bambu', bambuEnergy, bambuPrices),
