@@ -1,0 +1,110 @@
+/* Catalog, purchase and public flows share spacing with the workspace. */
+.vw-material-density .store-layout :is(.storefront-body, .food-marketplace-body) {
+  padding-block-start: var(--density-section);
+}
+
+.vw-material-density .store-layout :is(.food-category-section, .food-featured-section, .catalog-discovery-tools, .segment-catalog-intro, .segment-custom-quote, .food-order-guide) {
+  margin-block-end: var(--density-section);
+}
+
+.vw-material-density .store-layout :is(.food-section-title, .storefront-filter-stack, .product-grid, .food-featured-rail, .product-detail-info, .product-card__content, .cart-items, .checkout-main, .checkout-form-grid) {
+  gap: var(--density-gap);
+}
+
+.vw-material-density .store-layout :is(.food-section-title, .checkout-flow-title, .cart-layout .page-title) {
+  margin-block-end: var(--density-gap);
+}
+
+.vw-material-density .store-layout :is(.cart-layout, .checkout-layout, .product-detail-layout) {
+  gap: clamp(12px, 2vw, 24px);
+  padding-block-start: var(--density-section);
+}
+
+.vw-material-density .store-layout :is(.cart-layout, .checkout-flow-title, .product-detail-info) h1 {
+  font-size: clamp(1.4rem, 1.1rem + 1.5vw, 2rem);
+  line-height: 1.15;
+}
+
+.vw-material-density .store-layout :is(.cart-item, .checkout-card, .checkout-summary, .order-summary, .segment-catalog-intro, .segment-custom-quote, .cart-upsell-v061) {
+  padding: var(--density-panel);
+  min-inline-size: 0;
+}
+
+.vw-material-density .store-layout :is(.checkout-card__title, .cart-item__main, .event-budget-section-heading, .segment-catalog-intro, .segment-custom-quote) {
+  gap: var(--density-gap);
+}
+
+.vw-material-density .store-layout :is(.food-category-chip, .simple-topbar > a, .food-section-title button, .store-bottom-navigation a, .store-bottom-navigation button, .checkout-step-actions button, .checkout-order-notes > summary, .segment-catalog-intro__link, .segment-custom-quote a, .event-budget-entry__button),
+.vw-material-density :is(.auth-recovery-card, .login-form-panel, .mfa-card, .first-access-card, .order-payment-card, .order-success-card, .signup-complete-card, .self-signup-page, .not-found, .module-public) :is(.primary-button, .secondary-button, details > summary) {
+  min-block-size: var(--density-target);
+}
+
+.vw-material-density .store-layout .product-card__image {
+  object-fit: cover;
+}
+
+.vw-material-density :is(.login-page, .self-signup-page, .auth-recovery-page, .fitness-portal-page, .mfa-page, .first-access-page, .order-payment-page, .order-success-page, .signup-complete-page, .not-found) :is(.login-form-title, .self-signup-heading, .fitness-journey-heading) {
+  margin-block-end: var(--density-section);
+}
+
+.vw-material-density :is(.auth-recovery-card, .first-access-card, .mfa-card, .order-payment-card, .order-success-card, .signup-complete-card, .self-signup-page .self-signup-card) {
+  padding: clamp(14px, 3vw, 24px);
+  gap: var(--density-gap);
+}
+
+.vw-material-density :is(.order-payment-card, .order-success-card, .auth-recovery-card, .mfa-card, .first-access-card, .signup-complete-card) h1 {
+  font-size: clamp(1.35rem, 1rem + 1.6vw, 1.9rem);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.vw-material-density :is(.self-signup-grid, .self-signup-shell, .fitness-student-workspace, .order-payment-steps, .order-success-steps, .module-public .module-grid, .event-budget-steps) {
+  gap: var(--density-gap);
+}
+
+.vw-material-density :is(.order-success-card .order-success-payment, .order-success-card .order-success-receipt-step, .order-payment-card .order-payment-total, .event-budget-page .event-budget-products) {
+  padding: var(--density-panel);
+  margin-block: var(--density-gap);
+}
+
+.vw-material-density .marketing-root-layout :is(.sales-stores, .sales-plans) {
+  padding-block: clamp(24px, 5vw, 56px);
+}
+
+.vw-material-density .marketing-root-layout :is(.sales-section-heading, .sales-plan-grid) {
+  margin-block-end: var(--density-section);
+  gap: var(--density-gap);
+}
+
+@media (max-width: 760px) {
+  .vw-material-density .store-layout :is(.food-section-title, .event-budget-section-heading, .segment-catalog-intro, .segment-custom-quote) {
+    flex-wrap: wrap;
+  }
+
+  .vw-material-density :is(.checkout-form-grid, .self-signup-grid, .login-form-panel, .auth-recovery-card) :is(input:not([type=checkbox], [type=radio]), select) {
+    min-block-size: var(--density-target);
+    max-inline-size: 100%;
+    font-size: 16px;
+  }
+
+  .vw-material-density .store-layout .product-main-image {
+    max-block-size: min(66vw, 340px);
+  }
+
+  .vw-material-density .store-layout .product-main-image img {
+    max-block-size: min(66vw, 340px);
+    object-fit: contain;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vw-material-density :is(.checkout-order-notes, .order-success-qr, .food-order-guide)[open] > :not(summary) {
+    animation: density-disclosure-in var(--density-motion) ease-out;
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .vw-material-density .store-layout :is(.segment-catalog-intro__link, .segment-custom-quote a, .event-budget-entry__button) {
+    transition: background-color var(--density-motion), color var(--density-motion);
+  }
+}
