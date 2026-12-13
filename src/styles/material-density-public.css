@@ -162,3 +162,32 @@
     to { opacity: 1; }
   }
 }
+
+@media (max-width: 460px) {
+  .vw-material-density .store-layout .storefront-product-page .simple-topbar {
+    gap: var(--density-gap);
+  }
+
+  .vw-material-density .store-layout .storefront-product-page .simple-topbar > a {
+    min-inline-size: 0;
+    white-space: normal;
+  }
+
+  .vw-material-density .store-layout .storefront-product-page .simple-topbar > button {
+    position: relative;
+    flex: 0 0 var(--density-target);
+    min-block-size: var(--density-target);
+    padding-inline: 0;
+    justify-content: center;
+  }
+
+  .vw-material-density .store-layout .vw-product-share-label {
+    position: absolute;
+    inset-inline-start: 0;
+    inline-size: 1px;
+    block-size: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+    white-space: nowrap;
+  }
+}
