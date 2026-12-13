@@ -384,6 +384,12 @@ export default function Finance(){
       <div><span className="eyebrow">GESTÃO DO NEGÓCIO</span><h1 className="vw-inline-icon"><WalletCards size={24} aria-hidden="true"/>Financeiro</h1><InfoHint label="Sobre Financeiro">Registre uma compra uma vez: a despesa e a entrada de insumos ficam vinculadas.</InfoHint></div>
     </div>
 
+    <section className="finance-daily-actions" aria-label="O que você precisa registrar?">
+      <button type="button" className="primary-button" onClick={()=>void openPurchase()}><ShoppingCart size={17}/><span>Compra de material<small>Atualiza estoque e registra a despesa juntos</small></span></button>
+      <button type="button" className="secondary-button" onClick={openQuickExpense}><WalletCards size={17}/><span>Outro gasto<small>Registra só a despesa, sem entrada no estoque</small></span></button>
+      <button type="button" className="secondary-button" onClick={()=>startEntry('income')}><ArrowUpRight size={17}/><span>Outra entrada<small>Recebimento manual fora dos pedidos</small></span></button>
+    </section>
+
     <section className="finance-summary-band finance-summary-band-v4">
       <div className="income"><span>Entradas realizadas <InfoHint label="Sobre entradas realizadas">Vendas e outras receitas com recebimento confirmado.</InfoHint></span><strong>{currency.format(summary.income)}</strong></div>
       <div className="expense"><span>Saídas realizadas <InfoHint label="Sobre saídas realizadas">Custos e despesas com pagamento realizado.</InfoHint></span><strong>{currency.format(summary.expense)}</strong></div>
@@ -391,12 +397,7 @@ export default function Finance(){
       <div className="pending"><span>Próximos compromissos</span><strong>{currency.format(summary.pendingExpense)}</strong><small>A receber: {currency.format(summary.pendingIncome)}</small></div>
     </section>
 
-    <section className="finance-daily-actions" aria-label="O que você precisa registrar?">
-      <button type="button" className="primary-button" onClick={()=>void openPurchase()}><ShoppingCart size={17}/><span>Compra de material<small>Atualiza estoque e registra a despesa juntos</small></span></button>
-      <button type="button" className="secondary-button" onClick={openQuickExpense}><WalletCards size={17}/><span>Outro gasto<small>Registra só a despesa, sem entrada no estoque</small></span></button>
-      <button type="button" className="secondary-button" onClick={()=>startEntry('income')}><ArrowUpRight size={17}/><span>Outra entrada<small>Recebimento manual fora dos pedidos</small></span></button>
-    </section>
-    {purchaseOpen&&<section className="admin-card finance-purchase-panel" aria-labelledby="finance-purchase-title">
+    {purchaseOpen&&<section className="admin-card finance-purchase-panel vw-action-reveal" aria-labelledby="finance-purchase-title">
       <div className="finance-quick-expense__heading"><div><span className="eyebrow">UMA AÇÃO, DOIS REGISTROS</span><h2 id="finance-purchase-title">Compra recebida</h2><InfoHint>Confirme o item e o custo real. O saldo de insumos e a despesa são salvos juntos.</InfoHint></div><button type="button" className="icon-button" aria-label="Fechar compra" onClick={()=>setPurchaseOpen(false)}><X size={18}/></button></div>
       {purchaseLoading?<p role="status">Carregando insumos…</p>:purchaseItems.length===0?<p>Nenhum insumo ativo. <a href="/admin/estoque">Cadastre o primeiro em Estoque.</a></p>:<form className="finance-purchase-form" onSubmit={submitPurchase}>
         <label>Insumo<select value={purchaseDraft.itemId} onChange={event=>setPurchaseDraft(current=>({...current,itemId:event.target.value}))} required><option value="">Selecione</option>{purchaseItems.map(item=><option key={item.id} value={item.id}>{item.name} · {inventoryUnitLabels[item.unit]}</option>)}</select></label>
@@ -409,7 +410,7 @@ export default function Finance(){
       </form>}
     </section>}
     <details className="finance-insights-disclosure"><summary><TrendingUp size={18}/>Análises e gráficos <small>abrir quando precisar</small></summary>
-    <section className="finance-insights-grid">
+    <section className="finance-insights-grid vw-reveal">
       <article className="admin-card finance-evolution-card">
         <div className="section-heading"><div><span className="eyebrow">ÚLTIMOS 6 MESES</span><h2>Entradas × saídas</h2><InfoHint label="Sobre Entradas × saídas">Uma leitura simples da evolução do caixa gerencial.</InfoHint></div><TrendingUp size={21}/></div>
         <Suspense fallback={<p role="status">Preparando gráfico…</p>}><WorkspaceChart title="Entradas e saídas realizadas nos últimos 6 meses" kind="bar" data={monthly.map(row=>({...row,label:row.key.split('-').reverse().join('/')}))} series={[{key:'income',label:'Entradas',color:'#287155'},{key:'expense',label:'Saídas',color:'#a43a43'}]} format={value=>currency.format(value)} onSelect={setSelectedMonthKey} selected={selectedMonth?.key}/></Suspense>
