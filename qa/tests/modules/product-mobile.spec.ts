@@ -7,6 +7,10 @@ test('produto mantém navegação e compra acessíveis em 320px', async ({ page 
   await page.goto('/doce-lua/produto/brigadeiro-teste');
   await expect(page.getByRole('button', { name: 'Adicionar ao carrinho', exact: true })).toBeVisible();
   await expect(page.locator('#foodweb-splash-screen')).toHaveCount(0);
+  const gallery = page.locator('.product-gallery');
+  const galleryWidth = (await gallery.boundingBox())!.width;
+  const imageWidth = (await gallery.locator('.product-main-image').boundingBox())!.width;
+  expect(imageWidth).toBeCloseTo(galleryWidth, 0);
   const metrics = await page.evaluate(() => ({
     width: innerWidth,
     body: document.body.scrollWidth,
