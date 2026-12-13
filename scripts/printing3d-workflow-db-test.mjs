@@ -6,6 +6,7 @@ import { runPrinting3dTests } from './printing3d-db-test.mjs';
 await runPrinting3dTests(new PGlite(),async({db,q,one,check,rejects,cmd,user,store,filament,plan})=>{
   await db.exec('reset role');
   await db.exec(readFileSync('supabase/migrations/20261127184058_food_printing3d_workflow.sql','utf8'));
+  await db.exec(readFileSync('supabase/migrations/20261213140000_food_print_calculator_favorites.sql','utf8'));
   await q("update food_business_profiles set primary_segment='printing3d' where store_id=$1",[store]);
   const product=randomUUID(),outside=randomUUID(),outsideProduct=randomUUID();
   await q("insert into food_stores(id,name) values($1,'Outside')",[outside]);
@@ -49,6 +50,16 @@ await runPrinting3dTests(new PGlite(),async({db,q,one,check,rejects,cmd,user,sto
   await cmd('cost_defaults',{costs});
   check((await one('select print_cost_defaults from food_module_settings where store_id=$1',[store])).print_cost_defaults.payment_fee_bps===500,'cost preferences scoped and persisted');
   await rejects(()=>cmd('cost_defaults',{costs:{...costs,margin_bps:9000}}),'infeasible combined fees and margin rejected');
+  const star=(kind,id,patch,tenant=store)=>one("select public.food_set_print_calculator_favorite_v1($1,$2,$3,$4) as result",[tenant,kind,id,JSON.stringify(patch)]);
+  const savedFavorite=(await star('filament','petg',{cents_per_gram:6})).result;
+  check(savedFavorite.favorites.filament==='petg' && savedFavorite.costs.cents_per_gram===6 && savedFavorite.costs.payment_fee_bps===500,'favorite preserves unrelated defaults');
+  const savedPrinter=(await star('printer','bambu-a1',{watts:95,machine_cents_hour:58})).result;
+  check(savedPrinter.favorites.filament==='petg' && savedPrinter.favorites.printer==='bambu-a1','independent favorites persisted');
+  await rejects(()=>star('filament','petg',{grams:7,cents_per_gram:6}),'favorite cannot persist project weights');
+  await rejects(()=>star('filament','petg',{cents_per_gram:6},outside),'favorite cannot target another store');
+  await rejects(()=>star('margin','manual',{margin_bps:10000}),'invalid margin rejected');
+  check(!(await star('filament',null,{})).result.favorites.filament,'clear favorite metadata');
+
   const quote={id:randomUUID(),customer_name:'Fictício',customer_phone:'11999999999',quantity:2,size:'5cm',material:'PLA',color:'Azul',due_at:'2099-01-01T12:00:00Z',status:'approved',final_cents:5000,quote:costs,print_plan:plan};
   await cmd('quote_save',quote);
   const snapshot=(await one('select quote_snapshot from food_print_jobs where request_id=$1',[quote.id])).quote_snapshot;

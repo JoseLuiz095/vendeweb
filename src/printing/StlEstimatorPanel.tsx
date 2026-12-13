@@ -37,12 +37,14 @@ export type StlCalculatedPayload = {
 
 export default function StlEstimatorPanel({
   units = 1,
+  preferredMaterial,
   onUnitsChange,
   onApplyEstimate,
   onClearEstimate,
   onProjectFile,
 }: {
   units?: number;
+  preferredMaterial?: string;
   onUnitsChange?: (units: number) => void;
   onApplyEstimate: (payload: StlCalculatedPayload) => void;
   onClearEstimate?: () => void;
@@ -53,7 +55,9 @@ export default function StlEstimatorPanel({
   const [converted, setConverted] = useState(false);
   const [metrics, setMetrics] = useState<StlMeshMetrics>();
   const [unit, setUnit] = useState<'mm' | 'cm'>('mm');
-  const [densityId, setDensityId] = useState<string>('pla');
+  const materialDensity = preferredMaterial === 'abs-asa' ? 'abs' : preferredMaterial?.startsWith('pla') ? 'pla' : preferredMaterial === 'resin-std' ? 'resin' : preferredMaterial;
+  const [densityId, setDensityId] = useState<string>(()=>DENSITY_PRESETS.some(d=>d.id===materialDensity)?materialDensity!:'pla');
+  useEffect(()=>{if(materialDensity && DENSITY_PRESETS.some(d=>d.id===materialDensity))setDensityId(materialDensity);},[materialDensity]);
   const [infill, setInfill] = useState<number>(15);
   const [layerMm, setLayerMm] = useState<number>(0.2);
   const [speedProfile, setSpeedProfile] = useState<'fast' | 'standard'>('fast');

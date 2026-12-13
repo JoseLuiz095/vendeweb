@@ -562,6 +562,10 @@ export default function PrintingOffice({
                     initialMaterialId={initialMaterialId}
                     extended
                     initialCosts={office.snapshot.costDefaults}
+                    initialFavorites={office.snapshot.favorites}
+                    onFavoriteSaved={() => { void office.reload(); }}
+                    locationCity={settings.city}
+                    locationState={settings.state}
                     urgencyBps={office.projects?.settings.urgency_bps || 0}
                     onSaveDefaults={
                       office.snapshot.workflowAvailable ? (costs) => command('cost_defaults', { costs }, true) : undefined
@@ -665,6 +669,7 @@ export default function PrintingOffice({
                   orders: office.snapshot.orders,
                   extendedCosts: office.snapshot.workflowAvailable,
                   costDefaults: office.snapshot.costDefaults,
+                  favorites: office.snapshot.favorites,
                   saveDefaults: office.snapshot.workflowAvailable
                     ? (costs) => command('cost_defaults', { costs }, true)
                     : undefined,

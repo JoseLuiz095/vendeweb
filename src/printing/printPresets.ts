@@ -9,6 +9,8 @@ export type PrinterPreset = {
   purchaseReais?: number;
   usefulHours?: number;
   note: string;
+  sourceUrl?: string;
+  priceUrl?: string;
 };
 
 export type FilamentPreset = {
@@ -28,16 +30,32 @@ export type ChannelFeePreset = {
   note: string;
 };
 
+// Market price examples (Brazil, Dec/2026); useful life and maintenance are scenarios, not OEM ratings.
+const printer = (id: string, label: string, watts: number, purchaseReais: number, energyNote: string, sourceUrl: string, priceUrl: string): PrinterPreset => ({
+  id, label, watts, purchaseReais, usefulHours: 5000,
+  machineCentsHour: Math.round(purchaseReais * 100 / 5000),
+  note: `${energyNote} · Reposição de referência: R$ ${purchaseReais.toLocaleString('pt-BR')} ÷ 5.000 h (sem manutenção); cenário cauteloso: 3.000 h + 10% de manutenção, R$ ${(purchaseReais * 1.1 / 3000).toFixed(2)}/h. Vida útil e manutenção são hipóteses editáveis.`,
+  sourceUrl, priceUrl,
+});
+const bambuEnergy = 'https://wiki.bambulab.com/en/general/power-consumption';
+const bambuPrices = 'https://www.filamentonews.com.br/artigos/preco-impressora-3d-brasil-tabela/';
+const crealityPrices = 'https://biotronica3d.com.br/';
 export const PRINTER_PRESETS: PrinterPreset[] = [
-  { id: 'kobra-x', label: 'Anycubic Kobra X (estimativa)', watts: 150, machineCentsHour: 62, purchaseReais: 3100, usefulHours: 5000, note: 'Referência informada por lojista: 150 W · R$ 3.100 ÷ 5.000 h. Consumo e vida útil estimados; revise na sua máquina.' },
-  { id: 'bambu-a1-mini', label: 'Bambu Lab A1 mini', watts: 95, machineCentsHour: 220, note: '95 W · R$ 2,20/h depreciação' },
-  { id: 'bambu-a1', label: 'Bambu Lab A1 (estimativa)', watts: 95, machineCentsHour: 60, purchaseReais: 3000, usefulHours: 5000, note: 'Referência PLA: 95 W. Exemplo de reposição: R$ 3.000 ÷ 5.000 h. Ajuste valor pago, horas, manutenção e consumo médio.' },
-  { id: 'bambu-p1s', label: 'Bambu Lab P1S / P1P', watts: 145, machineCentsHour: 350, note: '145 W · R$ 3,50/h depreciação' },
-  { id: 'bambu-x1c', label: 'Bambu Lab X1C / H2D', watts: 170, machineCentsHour: 520, note: '170 W · R$ 5,20/h depreciação' },
-  { id: 'creality-k1', label: 'Creality K1 / K1C', watts: 180, machineCentsHour: 320, note: '180 W · R$ 3,20/h depreciação' },
-  { id: 'creality-ender3', label: 'Creality Ender 3 / V3', watts: 140, machineCentsHour: 180, note: '140 W · R$ 1,80/h depreciação' },
-  { id: 'prusa-mk4s', label: 'Prusa MK4S / Core One', watts: 120, machineCentsHour: 380, note: '120 W · R$ 3,80/h depreciação' },
-  { id: 'msla-resin', label: 'Resina MSLA (8K/12K)', watts: 75, machineCentsHour: 300, note: '75 W · R$ 3,00/h filme FEP/tela' },
+  printer('kobra-x', 'Anycubic Kobra X', 121, 3629, '121 W médios em teste independente (varia com material e ambiente)', 'https://www.chip.de/test-kaufberatung/drucker-multifunktionsgeraete/anycubic-kobra-x-im-test_18ee22a3-893d-4c3b-8212-2d5287c37c07.html', 'https://www.anycubicofficial.com.br/products/kobra-x-3d-printer'),
+  printer('bambu-a1-mini', 'Bambu Lab A1 mini', 80, 2087.10, '80 W PLA; 75 W PETG na referência Bambu', bambuEnergy, bambuPrices),
+  printer('bambu-a1', 'Bambu Lab A1', 95, 2915.10, '95 W PLA; 200 W ABS na referência Bambu. Para PETG, meça ou ajuste o consumo; 90–190 W é um cenário, não medição confirmada', bambuEnergy, bambuPrices),
+  printer('bambu-p1s', 'Bambu Lab P1S', 105, 4228.65, '105 W em PLA na referência Bambu', bambuEnergy, bambuPrices),
+  printer('bambu-p1p', 'Bambu Lab P1P', 110, 6999, '110 W em PLA na referência Bambu; preço de anúncio, disponibilidade variável', bambuEnergy, 'https://sintetize3d.lojaintegrada.com.br/bambu-lab-22668300'),
+  printer('bambu-x1c', 'Bambu Lab X1 Carbon', 105, 6928.65, '105 W em PLA na referência Bambu', bambuEnergy, bambuPrices),
+  printer('bambu-h2d', 'Bambu Lab H2D', 197, 19529.90, '197 W PLA; 150 W PETG na referência Bambu; preço exemplo combo AMS', bambuEnergy, 'https://www.kabum.com.br/'),
+  printer('creality-k1', 'Creality K1', 110, 3987, '110 W médios em relato de medição PLA/PETG', 'https://www.help3d.it/creality-k1-e-k1c-la-recensione-completa/', crealityPrices),
+  printer('creality-k1c', 'Creality K1C', 200, 4790, '200 W cenário dentro da faixa 150–250 W de testes; ajuste pela medição', 'https://www.thephonograph.net/creality-k1c-review/', crealityPrices),
+  printer('creality-ender3', 'Creality Ender-3 V3 SE', 120, 1399, '120 W estimados em impressão; ajuste pela medição', 'https://www.crealityus.com/blog/creality-power-consumption-and-engraving-projects-ender-3-v3-se-k2-plus-335.html', bambuPrices),
+  printer('creality-ender3-v3', 'Creality Ender-3 V3', 135, 2709, '135 W hipótese baseada em modelos próximos, sem média confirmada', 'https://www.creality.com/products/ender-3-v3-3d-printer', crealityPrices),
+  printer('creality-ender3-ke', 'Creality Ender-3 V3 KE', 120, 2199, '120 W estimados em impressão; ajuste pela medição', 'https://extruda3d.com.br/calculadora-impressao-3d/creality', bambuPrices),
+  printer('prusa-mk4s', 'Prusa MK4S', 80, 6489.90, '80 W PLA / 120 W ABS, especificação Prusa', 'https://www.prusa3d.com/product/original-prusa-mk4s-3d-printer/', 'https://www.lojavivitavariedades.com/impressora-3d-prusa-mk4s'),
+  printer('prusa-core-one', 'Prusa CORE One', 90, 8990, '90 W cenário PLA baseado na especificação CORE One+; confirme modelo e consumo', 'https://www.prusa3d.com/product/prusa-core-one/', 'https://ayamaker.com/impressoras/origem/importada'),
+  { id: 'msla-resin', label: 'Resina MSLA (8K/12K) — manual', watts: 75, machineCentsHour: 0, usefulHours: 5000, note: 'Categoria, não modelo. 75 W é hipótese inicial; informe modelo, consumo médio, preço, tela e filme FEP. Sem reserva automática por falta de modelo confirmado.' },
 ];
 
 export const FILAMENT_PRESETS: FilamentPreset[] = [

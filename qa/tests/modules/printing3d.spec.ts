@@ -429,10 +429,49 @@ test('calculadora 3D usa filamento a R$ 60/kg, adicionais escolhidos e rateio da
   await packaging.uncheck();
   await expect(cost).toContainText(/R\$\s*0,59/);
   await page.getByRole('combobox',{name:'Impressora do cálculo'}).selectOption('kobra-x');
-  await expect(page.getByText(/Energia \+ reserva da máquina:/)).toContainText(/R\$\s*0,77/);
+  await expect(page.getByText(/Energia \+ reserva da máquina:/)).toContainText(/R\$\s*0,85/);
   await page.getByText('Máquina, filamento e configurações',{exact:true}).click();
   await page.getByText('Calcular reposição e manutenção',{exact:true}).click();
   await page.getByLabel('Manutenção prevista nesse período (R$)',{exact:true}).fill('500');
-  await page.getByRole('button',{name:/Usar R\$.*0,72\/h de reserva da máquina/}).click();
-  await expect(page.getByText(/Energia \+ reserva da máquina:/)).toContainText(/R\$\s*0,87/);
+  await page.getByRole('button',{name:/Usar R\$.*0,83\/h de reserva da máquina/}).click();
+  await expect(page.getByText(/Energia \+ reserva da máquina:/)).toContainText(/R\$\s*0,95/);
+});
+
+test('favoritos de impressão guardam o PETG, tarifa e impressora sem guardar medidas', async ({page}) => {
+  await setup(page,'printing3d','costs');
+  let favorites: Record<string,string> = {};
+  let defaults: Record<string,number> = {cents_per_gram:6, watts:95, energy_cents_kwh:100, machine_cents_hour:58, margin_bps:3000};
+  await page.route('**/rest/v1/food_module_settings?**', r=>r.fulfill({json:[{...moduleSettings,custom_enabled:true,print_cost_defaults:defaults,print_calculator_favorites:favorites}]}));
+  await page.route('**/rest/v1/rpc/food_set_print_calculator_favorite_v1', r=>{
+    const body=r.request().postDataJSON();
+    expect(body.p_store).toBe(STORE);
+    expect(body.p_costs).not.toHaveProperty('grams');
+    expect(body.p_costs).not.toHaveProperty('hours');
+    if(body.p_id){favorites={...favorites,[body.p_kind]:body.p_id};defaults={...defaults,...body.p_costs};}
+    else {delete favorites[body.p_kind];}
+    return r.fulfill({json:{favorites,costs:defaults}});
+  });
+  await page.reload();
+  await page.getByRole('combobox',{name:'Impressora do cálculo'}).selectOption('bambu-a1');
+  await page.getByRole('button',{name:'Definir como padrão: impressora'}).click();
+  await expect(page.getByRole('button',{name:'Remover favorito: impressora'})).toBeVisible();
+  await page.getByRole('combobox',{name:'Material do cálculo'}).selectOption('petg');
+  await page.getByLabel('Custo do filamento por grama (R$)',{exact:true}).fill('0.06');
+  await page.getByRole('button',{name:'Definir como padrão: filamento'}).click();
+  await expect(page.getByRole('button',{name:'Remover favorito: filamento'})).toBeVisible();
+  await page.getByText('Máquina, filamento e configurações',{exact:true}).click();
+  await page.getByText('Consultar tarifa por cidade',{exact:true}).click();
+  await page.getByLabel('Município / UF',{exact:true}).fill('Linhares');
+  await page.getByRole('combobox',{name:'Município da tarifa'}).selectOption({label:'Linhares - ES'});
+  await page.getByRole('button',{name:'Usar tarifa de referência'}).click();
+  await expect(page.getByLabel('Tarifa de energia (R$/kWh)',{exact:true})).toHaveValue('0.84371');
+  await page.getByRole('button',{name:'Definir como padrão: tarifa de energia'}).click();
+  await expect(page.getByRole('button',{name:'Remover favorito: tarifa de energia'})).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('combobox',{name:'Impressora do cálculo'})).toHaveValue('bambu-a1');
+  await expect(page.getByRole('combobox',{name:'Material do cálculo'})).toHaveValue('petg');
+  await expect(page.getByLabel('Custo do filamento por grama (R$)',{exact:true})).toHaveValue('0.06');
+  await expect(page.getByLabel('Filamento (g)',{exact:true})).toHaveValue('');
+  await expect(page.getByLabel('Tempo de máquina (h)',{exact:true})).toHaveValue('');
+  await expect(page.getByRole('checkbox',{name:/Incluir custos adicionais/})).not.toBeChecked();
 });
