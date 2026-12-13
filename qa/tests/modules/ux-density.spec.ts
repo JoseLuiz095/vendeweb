@@ -45,7 +45,6 @@ for (const width of [390, 1366]) {
       for (const section of ['', ...masterSections]) {
         await openSurface(page, ['/admin-master', section].filter(Boolean).join('/'), '#master-main > div:last-child > :not(.page-center)');
       }
-      await openSurface(page, '/admin-master/mfa', '.mfa-card');
     });
 
     test('vitrine, compra preenchida e acessos públicos', async ({ page }) => {
@@ -149,4 +148,14 @@ test('login aproxima os campos e mantém o controle de senha com 48 px', async (
   });
   expect(result.compact).toBeLessThan(result.previous);
   await expect(page.getByRole('button', { name: 'Mostrar ou ocultar senha' })).toHaveCSS('min-height', '48px');
+});
+
+test('segundo fator do Master em celular e desktop antes da validação', async ({ page }) => {
+  await mockBackend(page, { auth: true, master: true, masterMfa: false });
+  await page.route('**/auth/v1/user', route => route.fulfill({ json: { factors: [] } }));
+  for (const width of [390, 1366]) {
+    await page.setViewportSize({ width, height: 850 });
+    await openSurface(page, '/admin-master/mfa', '.mfa-card');
+    await expect(page.getByRole('button', { name: 'Gerar QR Code' })).toBeVisible();
+  }
 });
