@@ -107,3 +107,19 @@
 .vw-material-density .rental-availability-details .rental-period {
   margin: 0 0 var(--density-gap);
 }
+
+.vw-material-density .fitness-office .fo-more-actions {
+  min-inline-size: 0;
+}
+
+.vw-material-density .fitness-office .fo-more-actions[open] {
+  flex-basis: 100%;
+}
+
+.vw-material-density .fitness-office .fo-more-actions > summary {
+  align-content: center;
+  padding-inline: var(--density-panel);
+  border: 1px solid var(--fo-line);
+  border-radius: 10px;
+  background: #fff;
+}

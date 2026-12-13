@@ -219,7 +219,7 @@ export default function EventsPage({ storeIdProp }: { storeIdProp?: string } = {
         return <form onSubmit={e => { e.preventDefault(); void create(); }}>
         <div className="rental-grid">
           {filteredOffers.map(o => <article className={`rental-product-card ${effectiveChoice === `offer:${o.id}` ? 'is-selected' : ''}`} key={o.id}>
-            {o.image_url && <div className="rental-card-media"><ImageWithFallback src={o.image_url} alt={o.name} loading="lazy" decoding="async" /></div>}
+            {o.image_url && <div className="rental-card-media"><ImageWithFallback src={o.image_url} alt={o.name} /></div>}
             <div className="rental-card-badge">{o.category_name || offerKindLabels[o.kind]}</div>
             <h3>{o.name}</h3>
             <p className="rental-card-price">{moduleMoney(o.price_cents)}</p>

@@ -146,3 +146,19 @@
     aspect-ratio: 16 / 10;
   }
 }
+
+.vw-material-density .store-layout .gallery-arrow {
+  min-inline-size: var(--density-target);
+  min-block-size: var(--density-target);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vw-material-density .store-layout .vw-gallery-photo {
+    animation: density-photo-in var(--density-motion) ease-out;
+  }
+
+  @keyframes density-photo-in {
+    from { opacity: .72; }
+    to { opacity: 1; }
+  }
+}

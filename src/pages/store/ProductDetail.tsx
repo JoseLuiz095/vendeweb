@@ -250,7 +250,7 @@ function CommerceProductDetail() {
     <div className="container product-detail-layout">
       <section className="product-gallery">
         <div className="product-main-image">
-          <ProductMedia src={gallery[imageIndex] || product.imageUrl} emoji={product.visualEmoji} imageCount={product.images.length} alt={product.name} emojiClassName="product-detail-emoji-v060"/>
+          <ProductMedia key={gallery[imageIndex] || product.imageUrl} className="vw-gallery-photo" src={gallery[imageIndex] || product.imageUrl} loading="eager" fetchPriority="high" emoji={product.visualEmoji} imageCount={product.images.length} alt={product.name} emojiClassName="product-detail-emoji-v060"/>
           {gallery.length > 1 && <>
             <button type="button" className="gallery-arrow gallery-arrow--prev" onClick={() => moveImage(-1)} aria-label="Imagem anterior"><ChevronLeft size={20}/></button>
             <button type="button" className="gallery-arrow gallery-arrow--next" onClick={() => moveImage(1)} aria-label="Próxima imagem"><ChevronRight size={20}/></button>
