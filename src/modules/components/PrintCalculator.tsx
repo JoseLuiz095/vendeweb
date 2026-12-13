@@ -65,6 +65,7 @@ export type PrintCalculatorSnapshot = {
   valid: boolean;
   urgent: boolean;
   units?: number;
+  materialLabel?: string;
 };
 
 const fields: { key: keyof PrintCosts; label: string; factor?: number }[] = [
@@ -651,6 +652,7 @@ export default function PrintCalculator({
       valid,
       urgent,
       units,
+      materialLabel: FILAMENT_PRESETS.find(p=>p.id===selectedFilamentPresetId)?.label,
     });
   }, [
     unitCosts,
@@ -668,6 +670,7 @@ export default function PrintCalculator({
     units,
     urgencyBps,
     urgent,
+    selectedFilamentPresetId,
   ]);
 
   const breakEvenCents =
