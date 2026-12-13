@@ -88,12 +88,19 @@
   }
 
   .vw-material-density .store-layout .product-main-image {
-    max-block-size: min(66vw, 340px);
+    block-size: min(66vw, 340px);
   }
 
   .vw-material-density .store-layout .product-main-image img {
-    max-block-size: min(66vw, 340px);
+    inline-size: 100%;
+    block-size: 100%;
     object-fit: contain;
+    object-position: center;
+  }
+
+  .vw-material-density .store-layout .product-main-image .product-detail-emoji-v060 {
+    min-block-size: 0;
+    block-size: 100%;
   }
 }
 
@@ -190,4 +197,14 @@
     overflow: hidden;
     white-space: nowrap;
   }
+}
+
+.vw-material-density .login-page .login-security-card {
+  margin-block-start: var(--density-gap);
+  padding: var(--density-gap);
+  gap: var(--density-gap);
+}
+
+.vw-material-density .login-page .login-form-title h2 {
+  font-size: clamp(1.55rem, 1.25rem + 1vw, 1.85rem);
 }
