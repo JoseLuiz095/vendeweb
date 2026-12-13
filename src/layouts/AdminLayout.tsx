@@ -1,4 +1,5 @@
 import '../styles/admin-mobile-rapid.css';
+import '../styles/admin-routine-motion.css';
 import {NavFolder} from '../components/admin/NavFolder';
 import { MessageCircle } from 'lucide-react';
 import { customerSupportEnabled } from '../services/customerSupportApi';
