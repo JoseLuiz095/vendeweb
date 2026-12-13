@@ -77,3 +77,33 @@
     min-block-size: var(--density-target);
   }
 }
+
+.vw-material-density .rental-workspace .rental-summary {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 108px), 1fr));
+  gap: var(--density-gap);
+}
+
+.vw-material-density .rental-workspace .rental-summary > div {
+  padding: var(--density-gap);
+  overflow-wrap: anywhere;
+}
+
+.vw-material-density .rental-workspace .rental-availability-details {
+  border: 1px solid var(--food-admin-line, #ddd);
+  border-radius: 10px;
+  padding-inline: var(--density-panel);
+  scroll-margin-block-start: 80px;
+}
+
+.vw-material-density .rental-availability-details > summary {
+  font-weight: 650;
+}
+
+.vw-material-density .rental-availability-details > summary svg {
+  vertical-align: text-bottom;
+  margin-inline-end: 6px;
+}
+
+.vw-material-density .rental-availability-details .rental-period {
+  margin: 0 0 var(--density-gap);
+}
