@@ -25,7 +25,12 @@ export const convertPrintQuantity = (q: number, from: InventoryUnit, to: Invento
   const factor: Record<string, number> = { 'g:kg': .001, 'kg:g': 1000, 'ml:l': .001, 'l:ml': 1000 };
   return factor[`${from}:${to}`] ? q * factor[`${from}:${to}`] : null;
 };
+export type PrintFavoriteKind = 'printer' | 'filament' | 'energy' | 'margin';
+export type PrintFavorites = Partial<Record<PrintFavoriteKind, string>>;
 export const printingApi = {
+  saveFavorite: (store: string, kind: PrintFavoriteKind, id: string | null, costs: Partial<import('./types').PrintCosts>) =>
+    restFetch<{favorites: PrintFavorites; costs: Partial<import('./types').PrintCosts>}>('rpc/food_set_print_calculator_favorite_v1', { method: 'POST', body: {p_store: store,p_kind: kind,p_id: id,p_costs: costs} }),
+
   command: (store: string, action: string, data: unknown, key: string) => restFetch<{ id: string; duplicate?: boolean }>('rpc/food_printing3d_command_v1',
     { method: 'POST', body: { p_store: store, p_action: action, p_data: data, p_key: key } }),
   async load(store: string) {
@@ -43,12 +48,12 @@ export const printingApi = {
       all<PrintPurchase>('food_inventory_purchases','print_procurement_stage=not.is.null&order=created_at.desc,id.asc'),
       restFetch<PrintOrder[]>(`food_orders?select=id,order_number,status&${filter}&status=neq.cancelled&order=created_at.desc&limit=200`),
       all<{id:string;name:string;track_stock?:boolean}>('food_products','order=name.asc,id.asc'),
-      restFetch<{print_cost_defaults?:import('./types').PrintCosts|null}[]>(`food_module_settings?select=*&${filter}&limit=1`),
+      restFetch<{print_cost_defaults?:import('./types').PrintCosts|null; print_calculator_favorites?:PrintFavorites}[]>(`food_module_settings?select=*&${filter}&limit=1`),
     ]);
     const purchaseItems: PrintPurchaseItem[] = [];
     const pending = purchases.filter(p=>p.status==='draft').map(p=>p.id);
     for (let n=0; n<pending.length; n+=30) purchaseItems.push(...await all<PrintPurchaseItem>('food_inventory_purchase_items',`purchase_id=in.(${pending.slice(n,n+30).join(',')})&order=id.asc`));
-    return { items, jobs, purchases, orders, purchaseItems, products, costDefaults: settings[0]?.print_cost_defaults || undefined, workflowAvailable: Boolean(settings[0] && Object.hasOwn(settings[0],'print_cost_defaults')) };
+    return { items, jobs, purchases, orders, purchaseItems, products, costDefaults: settings[0]?.print_cost_defaults || undefined, favorites: settings[0]?.print_calculator_favorites, workflowAvailable: Boolean(settings[0] && Object.hasOwn(settings[0],'print_cost_defaults')) };
   },
   records: (store: string, job: string) => restFetch<PrintRecord[]>(`food_print_records?select=*&store_id=eq.${encodeURIComponent(store)}&job_id=eq.${encodeURIComponent(job)}&order=revision.desc`),
 };
