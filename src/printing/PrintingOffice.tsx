@@ -9,6 +9,7 @@ import {
   Boxes,
   Calculator,
   ChevronRight,
+  ChevronDown,
   ClipboardList,
   ExternalLink,
   FileCheck2,
@@ -100,6 +101,7 @@ export default function PrintingOffice({
 
   // Calculator -> Product builder state
   const [calcSessionKey, setCalcSessionKey] = useState(0);
+  const [builderOpen,setBuilderOpen]=useState(false);
   const [calcDestination, setCalcDestination] = useState<'catalog' | 'quote'>('catalog');
   const [calcSnapshot, setCalcSnapshot] = useState<PrintCalculatorSnapshot>();
   const [appliedPriceCents, setAppliedPriceCents] = useState<number | null>(null);
@@ -113,6 +115,7 @@ export default function PrintingOffice({
     setCalcSessionKey((k) => k + 1);
     setCalcSnapshot(undefined);
     setCalcDestination('catalog');
+    setBuilderOpen(false);
     setAppliedPriceCents(null);
     setAppliedCosts(undefined);
     setImportedInfo(undefined);
@@ -542,16 +545,6 @@ export default function PrintingOffice({
 
           {section === 'costs' && office.snapshot && (
             <>
-              {appliedPriceCents !== null && (
-                <div className="p3-cost-jump-bar">
-                  <strong>Preço confirmado {currency.format(appliedPriceCents / 100)}</strong>
-                  <div className="p3-result-actions">
-                    <a className="primary-button" href="#p3-builder-panel" onClick={()=>setCalcDestination('catalog')}><Box size={16} aria-hidden="true"/> Adicionar ao catálogo</a>
-                    <a className="secondary-button" href="#p3-builder-panel" onClick={()=>setCalcDestination('quote')}><ClipboardList size={16} aria-hidden="true"/> Gerar orçamento</a>
-                  </div>
-                </div>
-              )}
-
               <div className="p3-cost-layout">
                 <div className="food-modules" data-tour="calc-panel">
                   <PrintCalculator
@@ -585,6 +578,7 @@ export default function PrintingOffice({
                     onReset={() => {
                       setAppliedPriceCents(null);
                       setAppliedCosts(undefined);
+                      setBuilderOpen(false);
                       setImportedInfo(undefined);
                       setStlInfo(undefined);
                     }}
@@ -597,7 +591,18 @@ export default function PrintingOffice({
                     }}
                   />
                 </div>
+              {appliedPriceCents !== null && (
+                <div className="p3-cost-jump-bar">
+                  <strong>Preço confirmado {currency.format(appliedPriceCents / 100)}</strong>
+                  <div className="p3-result-actions">
+                    <a className="primary-button" href="#p3-builder-panel" onClick={()=>{setCalcDestination('catalog');setBuilderOpen(true);requestAnimationFrame(()=>document.getElementById('p3-builder-panel')?.scrollIntoView({block:'start'}));}}><Box size={16} aria-hidden="true"/> Adicionar ao catálogo</a>
+                    <a className="secondary-button" href="#p3-builder-panel" onClick={()=>{setCalcDestination('quote');setBuilderOpen(true);requestAnimationFrame(()=>document.getElementById('p3-builder-panel')?.scrollIntoView({block:'start'}));}}><ClipboardList size={16} aria-hidden="true"/> Gerar orçamento</a>
+                  </div>
+                </div>
+              )}
+
                 <div className="p3-cost-sidebar">
+                  <details className="p3-builder-disclosure" open={builderOpen} onToggle={e=>setBuilderOpen(e.currentTarget.open)}><summary>Produto ou orçamento <ChevronDown size={16} aria-hidden="true"/></summary>
                   <CalculatorProductBuilder
                     key={`${settings.id}:${calcSessionKey}`}
                     snapshot={calcSnapshot}
@@ -612,6 +617,7 @@ export default function PrintingOffice({
                     onOpenMakerWorld={(prefill) => setMakerPrefill(prefill)}
                     onResetAll={() => resetCalculatorSession(true)}
                   />
+                  </details>
                   <details className="p3-panel p3-cost-tips">
                     <summary>
                       <strong>Guia rápido: STL, Estoque vs. Sob encomenda</strong>

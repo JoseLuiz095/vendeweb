@@ -221,10 +221,16 @@ test('menu principal e destinos reais apresentam a oficina de impressão 3D',asy
 
 
 
+async function openCalcSetting(page:Page, label:string){
+  const row=page.locator('.p3-setting-row').filter({has:page.getByText(label,{exact:true})});
+  if(await row.getAttribute('aria-expanded')!=='true')await row.click();
+}
+
 test('calculadora 3D atualiza totais do lote sem alterar preço unitário', async ({page}) => {
   await setup(page,'printing3d','costs');
   await page.getByLabel('Filamento (g)',{exact:true}).fill('20');
   await page.getByLabel('Tempo de máquina (h)',{exact:true}).fill('2');
+  await openCalcSetting(page,'Filamento');
   await page.getByLabel('Custo do filamento por grama (R$)',{exact:true}).fill('0.12');
   const unitPrice=page.getByLabel(/Preço final por unidade/);
   await unitPrice.fill('20');
@@ -251,6 +257,7 @@ test('custos por lote e ciclo recalculam a partir dos valores originais', async 
   const grams=page.getByLabel('Filamento (g)',{exact:true});
   const hours=page.getByLabel('Tempo de máquina (h)',{exact:true});
   await grams.fill('100'); await hours.fill('3');
+  await openCalcSetting(page,'Filamento');
   await page.getByLabel('Custo do filamento por grama (R$)',{exact:true}).fill('0.12');
   await page.getByLabel('Base de Filamento (g)',{exact:true}).selectOption('batch');
   await page.getByLabel('Base de Tempo de máquina (h)',{exact:true}).selectOption('cycle');
@@ -324,12 +331,15 @@ test('produto gerado pela calculadora conserva arquivo original e parâmetros ap
   await page.getByLabel('Peças produzidas na mesa').fill('5');
   await page.getByLabel('Arquivo fatiado',{exact:true}).setInputFiles({name:'mesa-original.gcode',mimeType:'text/plain',buffer:Buffer.from('; model printing time: 3h\n; total filament weight [g] : 100')});
   await page.getByRole('button',{name:'Preencher previsão com esta mesa'}).click();
+  await openCalcSetting(page,'Filamento');
   await page.getByLabel('Custo do filamento por grama (R$)',{exact:true}).fill('0.12');
+  await openCalcSetting(page,'Adicionais');
   await page.getByRole('checkbox',{name:/Incluir custos adicionais/}).check();
   await page.getByRole('checkbox',{name:'Incluir embalagem / acessórios',exact:true}).check();
   await page.getByLabel('Embalagem (R$)',{exact:true}).fill('0.50');
   await page.getByLabel('Conferi os dados e custos da peça').check();
   await page.getByRole('button',{name:'Conferir preço sugerido'}).click();
+  await page.getByRole('link',{name:'Adicionar ao catálogo',exact:true}).click();
   await page.getByLabel('Nome do produto na vitrine').fill('Projeto arquivado');
   await page.getByLabel('Publicar imediatamente na vitrine').uncheck();
   await page.getByRole('button',{name:'Gerar produto no catálogo'}).click();
@@ -346,10 +356,11 @@ test('calculadora 3D mostra resumo simples e abre os detalhes quando solicitados
   await setup(page,'printing3d','costs');
   await page.getByLabel('Filamento (g)',{exact:true}).fill('15');
   await page.getByLabel('Tempo de máquina (h)',{exact:true}).fill('0.833');
+  await openCalcSetting(page,'Filamento');
   await page.getByLabel('Custo do filamento por grama (R$)',{exact:true}).fill('0.06');
   const summary=page.getByRole('region',{name:'Resumo visual do preço'});
   await expect(summary).toBeVisible();
-  await expect(summary.getByText('Venda do lote')).toBeVisible();
+  await expect(summary.getByText(/Venda do lote/)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   await expect(page.getByRole('region',{name:'Composição do preço por peça'})).toBeHidden();
   await expect(page.getByRole('region',{name:'Comparar tamanhos de lote'})).toBeHidden();
@@ -371,7 +382,7 @@ test('calculadora 3D mostra resumo simples e abre os detalhes quando solicitados
   const loss=composition.locator('article[data-cost-category="profit"]');
   await expect(loss.getByRole('heading',{name:'Prejuízo estimado'})).toBeVisible();
   await expect(loss).toHaveCSS('border-left-color','rgb(220, 38, 38)');
-  await expect(page.getByRole('region',{name:'Resumo visual do preço'}).getByText('Prejuízo por peça')).toBeVisible();
+  await expect(page.getByRole('region',{name:'Resumo visual do preço'}).getByText('Prejuízo',{exact:true})).toBeVisible();
   await expect(page.getByRole('region',{name:'Comparar tamanhos de lote'})).toBeVisible();
   await page.emulateMedia({reducedMotion:'reduce'});
   await expect(ring).toHaveCSS('animation-name','none');
@@ -398,14 +409,17 @@ test('calculadora 3D usa filamento a R$ 60/kg, adicionais escolhidos e rateio da
   await expect(hours).toHaveValue('');
   const importPanel=page.getByText('Importar arquivo 3D',{exact:true});
   expect(await importPanel.evaluate(el=>el.closest('details')!.compareDocumentPosition(document.querySelector('.p3-production-quantity')!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
-  await page.getByRole('combobox',{name:'Impressora do cálculo'}).selectOption('bambu-a1');
+  await openCalcSetting(page,'Impressora');
+  await page.getByRole('group',{name:'Impressoras disponíveis'}).getByRole('button',{name:'Bambu Lab A1',exact:true}).click();
   await grams.fill('7');
   await hours.fill('0.25');
+  await openCalcSetting(page,'Margem');
   await page.getByLabel('Margem sobre venda (%)',{exact:true}).fill('0');
   const summary=page.getByRole('region',{name:'Resumo visual do preço'});
   const cost=summary.locator('dl').filter({hasText:'Custo por peça'});
   await expect(cost).toContainText(/R\$\s*0,59/);
   await expect(page.getByText(/R\$\s*0,42 de filamento por peça/)).toBeVisible();
+  await openCalcSetting(page,'Adicionais');
   const extras=page.getByRole('checkbox',{name:/Incluir custos adicionais/});
   await extras.check();
   await expect(cost).toContainText(/R\$\s*0,59/);
@@ -424,17 +438,17 @@ test('calculadora 3D usa filamento a R$ 60/kg, adicionais escolhidos e rateio da
   await expect(reviewed).not.toBeChecked();
   await expect(cost).toContainText(/R\$\s*0,59/);
   await extras.check();
-  await expect(page.getByLabel('Embalagem (R$)',{exact:true})).toHaveValue('0.5');
+  await expect(page.getByLabel('Embalagem (R$)',{exact:true})).toHaveValue(/^0\.50?$/);
   await expect(cost).toContainText(/R\$\s*0,64/);
   await packaging.uncheck();
   await expect(cost).toContainText(/R\$\s*0,59/);
-  await page.getByRole('combobox',{name:'Impressora do cálculo'}).selectOption('kobra-x');
-  await expect(page.getByText(/Energia \+ reserva da máquina:/)).toContainText(/R\$\s*0,85/);
-  await page.getByText('Máquina, filamento e configurações',{exact:true}).click();
+  await openCalcSetting(page,'Impressora');
+  await page.getByRole('group',{name:'Impressoras disponíveis'}).getByRole('button',{name:'Anycubic Kobra X',exact:true}).click();
+  await expect(page.getByRole('region',{name:'Editar impressora'})).toContainText(/R\$\s*0,85/);
   await page.getByText('Calcular reposição e manutenção',{exact:true}).click();
   await page.getByLabel('Manutenção prevista nesse período (R$)',{exact:true}).fill('500');
   await page.getByRole('button',{name:/Usar R\$.*0,83\/h de reserva da máquina/}).click();
-  await expect(page.getByText(/Energia \+ reserva da máquina:/)).toContainText(/R\$\s*0,95/);
+  await expect(page.getByRole('region',{name:'Editar impressora'})).toContainText(/R\$\s*0,95/);
 });
 
 test('favoritos de impressão guardam o PETG, tarifa e impressora sem guardar medidas', async ({page}) => {
@@ -452,14 +466,18 @@ test('favoritos de impressão guardam o PETG, tarifa e impressora sem guardar me
     return r.fulfill({json:{favorites,costs:defaults}});
   });
   await page.reload();
-  await page.getByRole('combobox',{name:'Impressora do cálculo'}).selectOption('bambu-a1');
-  await page.getByRole('button',{name:'Definir como padrão: impressora'}).click();
-  await expect(page.getByRole('button',{name:'Remover favorito: impressora'})).toBeVisible();
-  await page.getByRole('combobox',{name:'Material do cálculo'}).selectOption('petg');
+  await openCalcSetting(page,'Impressora');
+  await page.getByRole('group',{name:'Impressoras disponíveis'}).getByRole('button',{name:'Bambu Lab A1',exact:true}).click();
+  await page.getByLabel('Depreciação e manutenção (R$/h)',{exact:true}).fill('1.06');
+  await page.getByRole('button',{name:'Definir como padrão: Bambu Lab A1'}).click();
+  await expect(page.getByRole('button',{name:'Remover favorito: Bambu Lab A1'})).toBeVisible();
+  await openCalcSetting(page,'Filamento');
+  await page.getByRole('group',{name:'Materiais disponíveis'}).getByRole('button',{name:'PETG',exact:true}).click();
+  await openCalcSetting(page,'Filamento');
   await page.getByLabel('Custo do filamento por grama (R$)',{exact:true}).fill('0.06');
-  await page.getByRole('button',{name:'Definir como padrão: filamento'}).click();
-  await expect(page.getByRole('button',{name:'Remover favorito: filamento'})).toBeVisible();
-  await page.getByText('Máquina, filamento e configurações',{exact:true}).click();
+  await page.getByRole('button',{name:'Definir como padrão: PETG'}).click();
+  await expect(page.getByRole('button',{name:'Remover favorito: PETG'})).toBeVisible();
+  await openCalcSetting(page,'Energia');
   await page.getByText('Consultar tarifa por cidade',{exact:true}).click();
   await page.getByLabel('Município / UF',{exact:true}).fill('Linhares');
   await page.getByRole('combobox',{name:'Município da tarifa'}).selectOption({label:'Linhares - ES'});
@@ -468,20 +486,26 @@ test('favoritos de impressão guardam o PETG, tarifa e impressora sem guardar me
   await page.getByRole('button',{name:'Definir como padrão: tarifa de energia'}).click();
   await expect(page.getByRole('button',{name:'Remover favorito: tarifa de energia'})).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('combobox',{name:'Impressora do cálculo'})).toHaveValue('bambu-a1');
-  await expect(page.getByRole('combobox',{name:'Material do cálculo'})).toHaveValue('petg');
+  await expect(page.locator('.p3-setting-row').filter({hasText:'Impressora'})).toContainText('Bambu Lab A1');
+  await expect(page.locator('.p3-setting-row').filter({hasText:'Filamento'})).toContainText('PETG');
+  await expect(page.getByRole('button',{name:/Remover favorito:/})).toHaveCount(0);
+  await openCalcSetting(page,'Impressora');
+  await expect(page.getByLabel('Depreciação e manutenção (R$/h)',{exact:true})).toHaveValue('1.06');
+  await openCalcSetting(page,'Filamento');
   await expect(page.getByLabel('Custo do filamento por grama (R$)',{exact:true})).toHaveValue('0.06');
   await expect(page.getByLabel('Filamento (g)',{exact:true})).toHaveValue('');
   await expect(page.getByLabel('Tempo de máquina (h)',{exact:true})).toHaveValue('');
+  await openCalcSetting(page,'Adicionais');
   await expect(page.getByRole('checkbox',{name:/Incluir custos adicionais/})).not.toBeChecked();
 });
 
 test('mesmo cálculo abre catálogo ou card de orçamento compartilhável sem expor custos', async ({page}) => {
   await page.setViewportSize({width:390,height:844});
   const {writes}=await setup(page,'printing3d','costs');
-  await page.getByRole('tab',{name:'Orçamento para cliente'}).click();
   await expect(page.getByRole('region',{name:'Prévia do orçamento para cliente'})).toHaveCount(0);
-  await page.getByRole('combobox',{name:'Material do cálculo'}).selectOption('petg');
+  await openCalcSetting(page,'Filamento');
+  await page.getByRole('group',{name:'Materiais disponíveis'}).getByRole('button',{name:'PETG',exact:true}).click();
+  await openCalcSetting(page,'Filamento');
   await page.getByLabel('Custo do filamento por grama (R$)',{exact:true}).fill('0.06');
   await page.getByLabel('Filamento (g)',{exact:true}).fill('7');
   await page.getByLabel('Tempo de máquina (h)',{exact:true}).fill('0.25');
@@ -511,4 +535,42 @@ test('mesmo cálculo abre catálogo ou card de orçamento compartilhável sem ex
   await page.getByLabel('Filamento (g)',{exact:true}).fill('8');
   await expect(card).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
+
+test('painel compacto mantém resumo fixo durante edição e somente um card aberto', async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await setup(page,'printing3d','costs');
+  const summary=page.getByRole('region',{name:'Resumo visual do preço'});
+  await page.getByLabel('Filamento (g)',{exact:true}).fill('7');
+  await page.getByLabel('Tempo de máquina (h)',{exact:true}).fill('0.25');
+  await openCalcSetting(page,'Filamento');
+  await page.getByRole('group',{name:'Materiais disponíveis'}).getByRole('button',{name:'PETG',exact:true}).click();
+  await page.getByLabel('Custo do filamento por grama (R$)',{exact:true}).fill('0.06');
+  await openCalcSetting(page,'Impressora');
+  await expect(page.getByRole('region',{name:'Editar filamento'})).toHaveCount(0);
+  await page.getByRole('group',{name:'Impressoras disponíveis'}).getByRole('button',{name:'Bambu Lab A1',exact:true}).click();
+  await page.getByText('Calcular reposição e manutenção',{exact:true}).click();
+  await page.getByLabel('Manutenção prevista nesse período (R$)',{exact:true}).scrollIntoViewIfNeeded();
+  await expect(summary).toBeInViewport({ratio:0.95});
+  const before=await summary.innerText();
+  await page.getByLabel('Depreciação e manutenção (R$/h)',{exact:true}).fill('1.06');
+  await expect(summary).not.toHaveText(before);
+  await expect(summary).toBeInViewport({ratio:0.95});
+  await openCalcSetting(page,'Adicionais');
+  await page.getByRole('checkbox',{name:'Incluir embalagem / acessórios',exact:true}).check();
+  await expect(page.getByLabel('Embalagem (R$)',{exact:true})).toBeVisible();
+  await expect(page.getByLabel('Mão de obra (R$)',{exact:true})).toHaveCount(0);
+  await page.getByRole('checkbox',{name:'Incluir acabamento',exact:true}).check();
+  await expect(page.getByLabel('Embalagem (R$)',{exact:true})).toHaveCount(0);
+  await expect(page.getByLabel('Acabamento (R$)',{exact:true})).toBeVisible();
+  await expect(summary).toBeInViewport({ratio:0.95});
+  for(const width of [320,390,1366]){
+    await page.setViewportSize({width,height:844});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  }
+  await openCalcSetting(page,'Impressora');
+  await page.getByRole('group',{name:'Impressoras disponíveis'}).getByRole('button',{name:'Anycubic Kobra X',exact:true}).click();
+  await page.getByRole('group',{name:'Impressoras disponíveis'}).getByRole('button',{name:'Bambu Lab A1',exact:true}).click();
+  await expect(page.getByLabel('Depreciação e manutenção (R$/h)',{exact:true})).toHaveValue('1.06');
+  await expect(summary).toBeInViewport({ratio:0.95});
 });
