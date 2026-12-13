@@ -50,6 +50,12 @@
 .vw-rapid-admin .inventory-workspace__navigation { margin-bottom: 8px; }
 .vw-rapid-admin .inventory-workspace__context { margin-bottom: 4px; }
 .vw-rapid-admin .inventory-workspace__navigation a { padding-block: 5px; }
+.vw-rapid-admin .inventory-command { padding: 12px; }
+.vw-rapid-admin .inventory-command__header,
+.vw-rapid-admin .inventory-command__toolbar { gap: 8px; margin-bottom: 8px; }
+.vw-rapid-admin .inventory-command__filters { gap: 5px; }
+.vw-rapid-admin .inventory-command__filters button { min-height: 44px; padding-block: 5px; }
+.vw-rapid-admin .inventory-command-row { padding-block: 8px; }
 .vw-catalog-controls { display: grid; min-width: 0; gap: 4px; }
 .vw-rapid-admin .vw-catalog-controls .catalog-toolbar { padding-block: 7px; }
 .vw-rapid-admin .vw-catalog-controls .catalog-view-controls { padding-block: 6px; }
@@ -158,6 +164,11 @@
   .vw-rapid-admin .inventory-workspace__pane:not([hidden]) > :first-child > .admin-page-title {
     animation: vw-reveal-in 160ms ease-out both;
   }
+  @keyframes vw-backdrop-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  .vw-photo-dialog[open]::backdrop { animation: vw-backdrop-in 150ms ease-out both; }
   .vw-photo-dialog[open],
   .vw-photo-dialog[open] .vw-photo-stage img { animation: vw-photo-in 190ms ease-out both; }
   .vw-rapid-admin .orders-priority-nav > button,
@@ -171,7 +182,7 @@
   @media (hover: hover) and (pointer: fine) {
     .vw-rapid-admin .vw-catalog-photo:hover .vw-catalog-thumbnail { transform: scale(1.07); }
   }
-  .vw-rapid-admin :is(.orders-priority-nav > button, .inventory-workspace__navigation > a, .vw-catalog-photo):active {
+  .vw-rapid-admin :is(.orders-priority-nav > button, .inventory-workspace__navigation > a, .vw-catalog-photo, .settings-index button):active {
     transform: scale(.98);
   }
 }
