@@ -20,7 +20,7 @@
   --vw-touch: var(--density-target);
 }
 
-.vw-material-density .admin-shell .admin-page {
+.vw-material-density .admin-shell .admin-content > .admin-page {
   padding-inline: var(--density-gutter);
   padding-block-start: var(--density-section);
 }
@@ -144,18 +144,18 @@
   }
 }
 
+.vw-material-density .admin-shell .support-admin {
+  padding: 0;
+}
+
 /* Keep the list and its creation action together on both layouts. */
 .vw-material-density .admin-shell .delivery-admin-layout {
   gap: var(--density-gap);
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .vw-material-density .admin-shell .delivery-new-zone-card {
   position: static;
-  grid-column: 1 / -1;
-}
-
-.vw-material-density .admin-shell .delivery-admin-layout {
-  grid-template-columns: minmax(0, 1fr);
 }
 
 .vw-material-density .admin-shell .delivery-new-zone-card form {

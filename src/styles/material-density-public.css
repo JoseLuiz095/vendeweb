@@ -108,3 +108,41 @@
     transition: background-color var(--density-motion), color var(--density-motion);
   }
 }
+
+.vw-material-density .login-page .login-form-panel {
+  padding: clamp(16px, 3vw, 32px);
+}
+
+.vw-material-density .login-page :is(.login-form-panel label, .login-form-panel .primary-button, .login-back) {
+  margin-block-start: var(--density-section);
+}
+
+.vw-material-density .login-page .login-form-title p {
+  margin-block-end: var(--density-section);
+}
+
+.vw-material-density .login-page .input-with-icon button {
+  min-inline-size: var(--density-target);
+  min-block-size: var(--density-target);
+  align-items: center;
+  justify-content: center;
+}
+
+.vw-material-density .module-public.theme-rentals .rental-grid {
+  gap: var(--density-gap);
+}
+
+.vw-material-density .module-public.theme-rentals .rental-product-card {
+  padding: var(--density-panel);
+  min-inline-size: 0;
+}
+
+.vw-material-density .module-public.theme-rentals .rental-card-cta {
+  min-block-size: var(--density-target);
+}
+
+@media (max-width: 760px) {
+  .vw-material-density .module-public.theme-rentals .rental-card-media {
+    aspect-ratio: 16 / 10;
+  }
+}
