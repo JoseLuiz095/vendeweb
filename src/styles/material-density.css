@@ -143,3 +143,61 @@
     min-block-size: var(--density-target);
   }
 }
+
+/* Keep the list and its creation action together on both layouts. */
+.vw-material-density .admin-shell .delivery-admin-layout {
+  gap: var(--density-gap);
+}
+
+.vw-material-density .admin-shell .delivery-new-zone-card {
+  position: static;
+  grid-column: 1 / -1;
+}
+
+.vw-material-density .admin-shell .delivery-admin-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.vw-material-density .admin-shell .delivery-new-zone-card form {
+  max-inline-size: 640px;
+  gap: var(--density-gap);
+}
+
+.vw-material-density .admin-shell .delivery-stat-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 106px), 1fr));
+  gap: var(--density-gap);
+  margin-block-end: var(--density-section);
+}
+
+.vw-material-density .admin-shell .delivery-stat-grid article {
+  padding: var(--density-gap);
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.vw-material-density .admin-shell :is(.category-list-card, .category-editor-card, .onboarding-checklist, .delivery-zone-toolbar, .ops-toolbar) {
+  gap: var(--density-gap);
+}
+
+.vw-material-density .master-shell :is(.master-dashboard-actions, .master-pending-grid-r69, .master-tool-links, .master-commercial-grid, .master-client-filters, .master-plan-grid-food-unified) {
+  gap: var(--density-gap);
+}
+
+.vw-material-density .master-shell :is(.master-pending-center-r69, .master-tool-finder, .master-report-details, .master-followup-details) {
+  margin-block-end: var(--density-section);
+}
+
+.vw-material-density .master-shell :is(.master-pending-grid-r69 a, .master-tool-links a, .master-action-list a) {
+  padding: var(--density-gap);
+  gap: var(--density-gap);
+  min-block-size: var(--density-target);
+  overflow-wrap: anywhere;
+}
+
+.vw-material-density .master-shell .master-client-filters {
+  padding: 0 var(--density-panel) var(--density-gap);
+}
+
+.vw-material-density .master-shell .master-client-filters button {
+  min-block-size: var(--density-target);
+}

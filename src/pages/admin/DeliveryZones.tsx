@@ -113,6 +113,21 @@ export default function DeliveryZonesAdmin() {
       </div>
 
       <div className="delivery-admin-layout">
+        <details className="admin-card delivery-new-zone-card vw-density-details">
+          <summary>Adicionar bairro ou cidade</summary>
+          <form className="vw-density-details__body" onSubmit={addZone}>
+            <label>Nome da área<input required value={newZone.name} onChange={(e) => setNewZone((current) => ({ ...current, name: e.target.value }))} placeholder="Ex.: Bairro Novo" /></label>
+            <div className="form-grid">
+              <label>Cidade<input required value={newZone.city} onChange={(e) => setNewZone((current) => ({ ...current, city: e.target.value }))} /></label>
+              <label>UF<input required maxLength={2} value={newZone.state} onChange={(e) => setNewZone((current) => ({ ...current, state: e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2) }))} /></label>
+              <label>Taxa (R$)<input type="number" min="0" step="0.01" value={newZone.fee} onChange={(e) => setNewZone((current) => ({ ...current, fee: Number(e.target.value) }))} /></label>
+              <label>Ordem<input type="number" min="0" step="10" value={newZone.sortOrder} onChange={(e) => setNewZone((current) => ({ ...current, sortOrder: Number(e.target.value) }))} /></label>
+            </div>
+            <label>Apelidos para reconhecer pelo CEP<input value={newZone.aliases.join(', ')} onChange={(e) => setNewZone((current) => ({ ...current, aliases: e.target.value.split(',').map((item) => item.trim()).filter(Boolean) }))} placeholder="Ex.: Vila Betânea, Betania" /></label>
+            <label className="switch-row"><span><strong>Área ativa</strong><small>Exibir imediatamente no checkout</small></span><input type="checkbox" checked={newZone.active} onChange={(e) => setNewZone((current) => ({ ...current, active: e.target.checked }))} /></label>
+            <button className="primary-button full-button" type="submit"><Plus size={17} />Adicionar área</button>
+          </form>
+        </details>
         <section className="admin-card no-padding delivery-zone-list-card">
           <div className="delivery-zone-toolbar">
             <div className="admin-search"><Search size={16} /><input value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Buscar área de entrega" placeholder="Buscar bairro, cidade ou UF" /></div>
@@ -140,23 +155,6 @@ export default function DeliveryZonesAdmin() {
           </div>
         </section>
 
-        <aside className="admin-card delivery-new-zone-card">
-          <span className="eyebrow">NOVA ÁREA</span>
-          <h2>Adicionar bairro ou cidade</h2>
-          <InfoHint label="Sobre Adicionar bairro ou cidade">Cadastre bairros, municípios ou regiões atendidas pela sua loja.</InfoHint>
-          <form onSubmit={addZone}>
-            <label>Nome da área<input required value={newZone.name} onChange={(e) => setNewZone((current) => ({ ...current, name: e.target.value }))} placeholder="Ex.: Bairro Novo" /></label>
-            <div className="form-grid">
-              <label>Cidade<input required value={newZone.city} onChange={(e) => setNewZone((current) => ({ ...current, city: e.target.value }))} /></label>
-              <label>UF<input required maxLength={2} value={newZone.state} onChange={(e) => setNewZone((current) => ({ ...current, state: e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2) }))} /></label>
-              <label>Taxa (R$)<input type="number" min="0" step="0.01" value={newZone.fee} onChange={(e) => setNewZone((current) => ({ ...current, fee: Number(e.target.value) }))} /></label>
-              <label>Ordem<input type="number" min="0" step="10" value={newZone.sortOrder} onChange={(e) => setNewZone((current) => ({ ...current, sortOrder: Number(e.target.value) }))} /></label>
-            </div>
-            <label>Apelidos para reconhecer pelo CEP<input value={newZone.aliases.join(', ')} onChange={(e) => setNewZone((current) => ({ ...current, aliases: e.target.value.split(',').map((item) => item.trim()).filter(Boolean) }))} placeholder="Ex.: Vila Betânea, Betania" /></label>
-            <label className="switch-row"><span><strong>Área ativa</strong><small>Exibir imediatamente no checkout</small></span><input type="checkbox" checked={newZone.active} onChange={(e) => setNewZone((current) => ({ ...current, active: e.target.checked }))} /></label>
-            <button className="primary-button full-button" type="submit"><Plus size={17} />Adicionar área</button>
-          </form>
-        </aside>
       </div>
     </>
   );
