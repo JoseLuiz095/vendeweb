@@ -1,0 +1,79 @@
+/* Specialized workspaces retain their palettes and operational hierarchy. */
+.vw-material-density :is(.fitness-office, .beauty-shell, .business-workspace, .food-modules, .food-modules .module-grid, .support-workspace) {
+  gap: var(--density-section);
+}
+
+.vw-material-density :is(.fo-area, .fo-stack, .fo-row, .fo-panel-heading, .p3-page-heading, .p3-section-heading, .p3-toolbar, .p3-metrics, .p3-project-list, .p3-form-grid, .p3-calc-inputs-grid, .beauty-grid, .beauty-row, .beauty-stack, .beauty-agenda-date, .business-heading, .business-card-heading, .business-operation-grid, .business-form-grid, .business-record-list, .module-row, .rental-workspace__controls, .rental-grid, .rental-reservations) {
+  gap: var(--density-gap);
+  min-inline-size: 0;
+}
+
+.vw-material-density :is(.fitness-office .fo-panel, .p3-office .p3-panel, .p3-office .p3-metric, .p3-office .p3-start, .p3-office-costs .module-card, .p3-quote .p3-quote-section, .beauty-shell .beauty-card, .beauty-shell .beauty-kpi, .business-workspace .business-card, .food-modules .module-card, .module-public .module-card, .rental-workspace .rental-reservation) {
+  padding: var(--density-panel);
+  min-inline-size: 0;
+}
+
+.vw-material-density :is(.p3-office .p3-page-heading, .business-workspace .business-heading, .food-modules .print-operation-heading) {
+  margin-block-end: var(--density-section);
+}
+
+.vw-material-density :is(.p3-office .p3-page-heading, .fitness-office .fo-heading, .beauty-shell, .business-workspace .business-heading, .food-modules .print-operation-heading) h1 {
+  font-size: clamp(1.35rem, 1.1rem + 1.3vw, 1.8rem);
+  line-height: 1.18;
+  margin-block: 0 4px;
+  overflow-wrap: anywhere;
+}
+
+.vw-material-density :is(.p3-office .p3-row, .fitness-office .fo-row, .beauty-shell .beauty-record, .business-workspace .business-record) {
+  padding-block: var(--density-gap);
+}
+
+.vw-material-density :is(.module-tabs, .business-tabs, .beauty-tabs, .fitness-area-nav, .print-operation-nav) {
+  gap: 6px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.vw-material-density :is(.module-tabs, .business-tabs, .beauty-tabs, .fitness-area-nav, .print-operation-nav, .p3-mobile-dock, .fitness-student-dock) :is(button, a),
+.vw-material-density :is(.fitness-office, .beauty-shell, .business-workspace, .food-modules, .module-public) details > summary {
+  min-block-size: var(--density-target);
+}
+
+.vw-material-density :is(.fitness-office, .beauty-shell, .business-workspace, .food-modules, .module-public) details > summary {
+  align-content: center;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.vw-material-density :is(.module-tabs, .beauty-tabs, .business-tabs) :is(a, button)[aria-current="page"] {
+  text-underline-offset: .24em;
+  text-decoration: underline;
+}
+
+.vw-material-density .beauty-shell .beauty-agenda-summary {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+}
+
+.vw-material-density .p3-office :is(.p3-table-wrap, .p3-batch-table-wrap),
+.vw-material-density .fitness-office .fo-table-wrap {
+  max-inline-size: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+
+@media (max-width: 760px) {
+  .vw-material-density :is(.business-heading, .business-card-heading, .fo-panel-heading, .beauty-row) {
+    flex-wrap: wrap;
+  }
+
+  .vw-material-density :is(.fitness-office, .beauty-shell, .business-workspace, .food-modules, .module-public, .p3-office) :is(.primary-button, .secondary-button, .button, select) {
+    min-block-size: var(--density-target);
+    max-inline-size: 100%;
+  }
+
+  .vw-material-density :is(.rental-workspace, .beauty-agenda-controls) :is(input[type="date"], select) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    min-block-size: var(--density-target);
+  }
+}
