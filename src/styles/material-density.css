@@ -1,0 +1,145 @@
+/* The layout grid and touch targets have independent sizes. */
+.vw-material-density {
+  --density-gap: 8px;
+  --density-panel: 12px;
+  --density-section: 12px;
+  --density-gutter: clamp(12px, 2vw, 24px);
+  --density-target: 36px;
+  --density-motion: 160ms;
+}
+
+@media (max-width: 760px), (pointer: coarse) {
+  .vw-material-density {
+    --density-target: 48px;
+    --density-gutter: 12px;
+  }
+}
+
+.vw-material-density .vw-rapid-admin {
+  --vw-gap: var(--density-gap);
+  --vw-touch: var(--density-target);
+}
+
+.vw-material-density .admin-shell .admin-page {
+  padding-inline: var(--density-gutter);
+  padding-block-start: var(--density-section);
+}
+
+.vw-material-density .admin-shell :is(.admin-page-title, .admin-card__header, .section-heading) {
+  gap: var(--density-gap);
+}
+
+.vw-material-density .admin-shell .admin-page-title {
+  align-items: center;
+  flex-wrap: wrap;
+  margin-block-end: var(--density-section);
+}
+
+.vw-material-density .admin-shell .admin-page-title h1 {
+  margin-block: 2px;
+  font-size: clamp(1.35rem, 1.1rem + 1.3vw, 1.8rem);
+  line-height: 1.16;
+  overflow-wrap: anywhere;
+}
+
+.vw-material-density .admin-shell .admin-page-title p {
+  line-height: 1.45;
+}
+
+.vw-material-density .admin-shell :is(.admin-card:not(.no-padding), .stat-card, .analytics-stat) {
+  padding: var(--density-panel);
+}
+
+.vw-material-density .admin-shell :is(.stat-grid, .quick-grid, .dashboard-grid, .analytics-stat-grid, .analytics-grid, .analytics-product-grid, .form-grid, .admin-form-layout, .settings-section-stack, .table-toolbar) {
+  gap: var(--density-gap);
+}
+
+.vw-material-density .admin-shell :is(.dashboard-grid, .quick-actions, .quick-grid) {
+  margin-block-start: var(--density-section);
+}
+
+.vw-material-density .admin-shell :is(.table-toolbar, .quick-grid a, .stat-card) {
+  padding: 8px var(--density-panel);
+}
+
+.vw-material-density .admin-shell .stat-icon {
+  margin-block-end: 6px;
+}
+
+.vw-material-density .admin-shell .responsive-table {
+  max-inline-size: 100%;
+  overscroll-behavior-inline: contain;
+}
+
+.vw-material-density .admin-shell .responsive-table :is(th, td) {
+  padding-block: 7px;
+  padding-inline: var(--density-panel);
+}
+
+.vw-material-density .admin-shell :is(.row-actions, .table-toolbar, .form-grid, .admin-page-title) > * {
+  min-inline-size: 0;
+}
+
+.vw-material-density .admin-shell :is(.admin-sidebar nav a, .admin-mobile-menu, .admin-share-store-button, .admin-topbar__store-link, .primary-button, .secondary-button, .compact-button, .row-actions a, .row-actions button, .orders-priority-nav button, details > summary) {
+  min-block-size: var(--density-target);
+}
+
+.vw-material-density .admin-shell :is(.admin-mobile-menu, .icon-button, .row-actions button) {
+  min-inline-size: var(--density-target);
+}
+
+.vw-material-density .admin-shell :is(.admin-secondary-details, .ops-disclosure, .finance-extra-actions, .plan-comparison-details, .analytics-operational-details, .conversion-actions, .vw-density-details) > summary {
+  align-content: center;
+  cursor: pointer;
+}
+
+.vw-material-density .admin-shell .vw-density-details > summary {
+  font-weight: 650;
+}
+
+.vw-material-density .admin-shell .vw-density-details[open] > summary {
+  margin-block-end: var(--density-gap);
+}
+
+.vw-material-density :is(.admin-shell, .store-layout, .auth-recovery-page, .login-page, .self-signup-page, .order-payment-page, .order-success-page, .module-public, .business-public)
+  :is(a, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .vw-material-density :is(.vw-density-details > summary, .admin-secondary-details > summary, .module-tabs button, .beauty-tabs button, .master-client-filters button) {
+    transition: background-color var(--density-motion), border-color var(--density-motion);
+  }
+
+  .vw-material-density :is(.vw-density-details > summary, .admin-secondary-details > summary):hover {
+    background-color: var(--food-admin-accent-soft, #f8f5f2);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vw-material-density .vw-density-details[open] > .vw-density-details__body {
+    animation: density-disclosure-in var(--density-motion) ease-out;
+  }
+
+  @keyframes density-disclosure-in {
+    from { opacity: .65; transform: translateY(3px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+
+@media (max-width: 760px) {
+  .vw-material-density .admin-shell :is(.table-toolbar, .admin-card__header) {
+    flex-wrap: wrap;
+  }
+
+  .vw-material-density .admin-shell :is(.form-grid, .stack-form) :is(input:not([type=checkbox], [type=radio], [type=color], [type=range]), select) {
+    min-block-size: var(--density-target);
+    max-inline-size: 100%;
+    font-size: 16px;
+  }
+
+  .vw-material-density .admin-shell .responsive-table :is(a, button, select):not(.info-hint__trigger) {
+    min-block-size: var(--density-target);
+  }
+}
