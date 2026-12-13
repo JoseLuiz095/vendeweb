@@ -26,9 +26,10 @@ export const convertPrintQuantity = (q: number, from: InventoryUnit, to: Invento
   return factor[`${from}:${to}`] ? q * factor[`${from}:${to}`] : null;
 };
 export type PrintFavoriteKind = 'printer' | 'filament' | 'energy' | 'margin';
-export type PrintFavorites = Partial<Record<PrintFavoriteKind, string>>;
+export type PrintFavorites = Partial<Record<PrintFavoriteKind, string>> & { printer_power?: { material: import('../printing/printerPower').PowerMaterial; mode: import('../printing/printerPower').PowerMode; watts: number } };
+export type PrintFavoritePatch = Partial<import('./types').PrintCosts> & { power_material?: import('../printing/printerPower').PowerMaterial; power_mode?: import('../printing/printerPower').PowerMode };
 export const printingApi = {
-  saveFavorite: (store: string, kind: PrintFavoriteKind, id: string | null, costs: Partial<import('./types').PrintCosts>) =>
+  saveFavorite: (store: string, kind: PrintFavoriteKind, id: string | null, costs: PrintFavoritePatch) =>
     restFetch<{favorites: PrintFavorites; costs: Partial<import('./types').PrintCosts>}>('rpc/food_set_print_calculator_favorite_v1', { method: 'POST', body: {p_store: store,p_kind: kind,p_id: id,p_costs: costs} }),
 
   command: (store: string, action: string, data: unknown, key: string) => restFetch<{ id: string; duplicate?: boolean }>('rpc/food_printing3d_command_v1',

@@ -47,9 +47,11 @@ import {
 } from '../../printing/printPresets';
 import type { InventoryItem } from '../../types';
 import { allocatePrintCosts, calculateAllocatedPrintPrice, calculatePrintBatch, defaultPrintCosts, moduleMoney, averagePrintBatch, machineHourlyCosts, withCombinedMachineRate, depreciationCentsHour, reusablePrintDefaults, printQuantityFields, type PrintCostBasis, type PrintQuantityField } from '../calculator';
-import { printingApi, type PrintSource, type PrintFavoriteKind, type PrintFavorites } from '../printing3d';
+import { printingApi, type PrintSource, type PrintFavoriteKind, type PrintFavorites, type PrintFavoritePatch } from '../printing3d';
+import { powerMaterialFor, powerMaterialLabel, printerPowerReference, resolvePrinterPower, type PowerMaterial, type PowerMode } from '../../printing/printerPower';
 import EnergyTariffPicker from '../../printing/EnergyTariffPicker';
 import PrintLiveSummary from '../../printing/PrintLiveSummary';
+import PrintSettingsDock from '../../printing/PrintSettingsDock';
 import type { PrintCosts } from '../types';
 
 export type PrintCalculatorPlan = { grams: number; hours: number; materialBasis: 'piece' | 'batch'; timeBasis: 'piece' | 'batch' };
@@ -231,10 +233,25 @@ export default function PrintCalculator({
   const [activeInspector, setActiveInspector] = useState<'printer'|'filament'|'energy'|'margin'|'extras'|'advanced'|null>(null);
   const [activeExtra, setActiveExtra] = useState<keyof PrintCosts>();
   const inspectorRef=useRef<HTMLElement>(null);
-  useEffect(()=>{if(activeInspector&&activeInspector!=='advanced'&&window.matchMedia('(max-width:600px)').matches)inspectorRef.current?.scrollIntoView({block:'nearest'});},[activeInspector]);
-  const printerDrafts = useRef<Record<string,{watts:number;machine_cents_hour:number;value:string;hours:string;maintenance:string}>>({});
+  useEffect(()=>{
+    if(!activeInspector)return;
+    const editor=inspectorRef.current;
+    const dock=document.querySelector('.p3-setting-list-docked');
+    if(dock&&editor){
+      const top=dock.getBoundingClientRect().bottom+8;
+      const rect=editor.getBoundingClientRect();
+      if(rect.top<top||rect.top>window.innerHeight-100){editor.style.scrollMarginTop=`${top}px`;editor.scrollIntoView({block:'start'});editor.style.scrollMarginTop='';}
+    }else if(window.matchMedia('(max-width:600px)').matches)editor?.scrollIntoView({block:'nearest'});
+  },[activeInspector]);
+  const printerDrafts = useRef<Record<string,{machine_cents_hour:number;value:string;hours:string;maintenance:string}>>({});
   const filamentDrafts = useRef<Record<string,number>>({});
 
+  const manualPowerByPair=useRef<Record<string,number|null>>({});
+  const initialPowerMaterial=powerMaterialFor(initialMaterial?.name || initialFavorites?.filament);
+  const initialPrinterPreset=PRINTER_PRESETS.find(p=>p.id===initialFavorites?.printer);
+  const initialPower=initialPrinterPreset?resolvePrinterPower({printerId:initialPrinterPreset.id,material:initialPowerMaterial,baseline:initialPrinterPreset.watts,saved:initialFavorites?.printer_power,legacyWatts:initialCosts?.watts,legacyMaterial:powerMaterialFor(initialFavorites?.filament)}):undefined;
+  const [powerMaterial,setPowerMaterial]=useState<PowerMaterial>(initialPowerMaterial);
+  const [powerMode,setPowerMode]=useState<PowerMode>(initialPower?.mode||'auto');
   const tariffTouched = useRef(false);
   const automaticTariff = useRef<number | undefined>(undefined);
 
@@ -242,6 +259,7 @@ export default function PrintCalculator({
     ...defaultPrintCosts,
     ...(simplifiedView ? { labor_cents: 0, finishing_cents: 0, machine_cents_hour: 0 } : {}),
     ...initialCosts,
+    ...(initialPower && !(initialCosts?.watts===0&&initialCosts?.energy_cents_kwh===0) ? {watts:initialPower.watts}:{}),
     ...(simplifiedView ? { grams: 0, hours: 0 } : {}),
     ...(initialMaterialCost !== null ? { cents_per_gram: initialMaterialCost } : {}),
   }));
@@ -380,6 +398,7 @@ export default function PrintCalculator({
 
   const change = (key: keyof PrintCosts, value: number, source = 'Informado por você') => {
     if (key === 'energy_cents_kwh') tariffTouched.current = true;
+    if(key==='watts'&&selectedPrinterId){manualPowerByPair.current[`${selectedPrinterId}:${powerMaterial}`]=value;setPowerMode('manual');}
     if (key === 'grams' || key === 'hours') setImported(undefined);
     setCosts((c) => ({ ...c, [key]: value }));
     setKnown((k) => new Set(k).add(key));
@@ -390,6 +409,33 @@ export default function PrintCalculator({
     setResetNotice('');
   };
 
+  const currentPowerReference=printerPowerReference(selectedPrinterId,powerMaterial);
+  const resolvePower=(printerId:string,material:PowerMaterial,defaults= favoriteDefaults,stored=favorites)=>{
+    const preset=PRINTER_PRESETS.find(p=>p.id===printerId);
+    if(!preset)return undefined;
+    return resolvePrinterPower({printerId,material,baseline:preset.watts,
+      saved:stored.printer===printerId?stored.printer_power:undefined,
+      legacyWatts:stored.printer===printerId?(defaults.watts??initialCosts?.watts):undefined,
+      legacyMaterial:powerMaterialFor(stored.filament),
+      sessionWatts:manualPowerByPair.current[`${printerId}:${material}`]});
+  };
+  const applyPowerMaterial=(material:PowerMaterial)=>{
+    setPowerMaterial(material);
+    if(combinedRate||!selectedPrinterId)return;
+    const next=resolvePower(selectedPrinterId,material);
+    if(!next)return;
+    setPowerMode(next.mode);
+    setCosts(c=>({...c,watts:next.watts}));
+    setSources(s=>({...s,watts:next.mode==='manual'?'Medição personalizada desta combinação':next.reference.watts===null?'Sem referência específica':`Referência ${powerMaterialLabel[material]}`}));
+    setReviewed(false);setFinal('');setSaved('');
+  };
+  const restoreReferencePower=()=>{
+    if(!selectedPrinterId || currentPowerReference.watts===null)return;
+    manualPowerByPair.current[`${selectedPrinterId}:${powerMaterial}`]=null;
+    setPowerMode('auto');setCosts(c=>({...c,watts:currentPowerReference.watts!}));
+    setSources(s=>({...s,watts:`Referência ${powerMaterialLabel[powerMaterial]}`}));
+    setReviewed(false);setFinal('');setSaved('');
+  };
   // Persist only reusable rates, not project measurements, quantity or opt-in extras.
   useEffect(()=>{
     if (!simplifiedView || !locationCity || !locationState || initialCosts?.energy_cents_kwh !== undefined) return;
@@ -412,17 +458,19 @@ export default function PrintCalculator({
   },[simplifiedView,locationCity,locationState,initialCosts?.energy_cents_kwh]);
   const favorite = (kind: PrintFavoriteKind, id: string, patch: Partial<PrintCosts>, label: string) => {
     const same = favorites[kind] === id;
-    const valuesMatch = Object.entries(patch).every(([k,v]) => (favoriteDefaults[k as keyof PrintCosts] ?? initialCosts?.[k as keyof PrintCosts]) === v);
-    const active = same && valuesMatch;
+    const valuesMatch = Object.entries(patch).every(([k,v]) => (kind==='printer'&&k==='watts'&&favorites.printer_power?.mode==='auto'&&powerMode==='auto') || (favoriteDefaults[k as keyof PrintCosts] ?? initialCosts?.[k as keyof PrintCosts]) === v);
+    const powerMatch=kind!=='printer'||(favorites.printer_power?.mode===powerMode&&(powerMode==='auto'||(favorites.printer_power?.material===powerMaterial&&favorites.printer_power.watts===costs.watts)));
+    const active = same && valuesMatch && powerMatch;
     return <button type="button" className="p3-favorite-star" aria-label={active ? `Remover favorito: ${label}` : `Definir como padrão: ${label}`}
       title={active ? 'Remover estrela (mantém os valores salvos)' : same ? 'Atualizar valores deste favorito' : 'Salvar seleção e valor atual para novos cálculos'}
-      aria-pressed={same} disabled={!storeId || initialFavorites===undefined || favoriteBusy || !id || (kind==='filament' && !known.has('cents_per_gram'))}
+      aria-pressed={same} disabled={!storeId || initialFavorites===undefined || favoriteBusy || !id || (kind==='filament' && !known.has('cents_per_gram')) || (kind==='printer'&&powerMaterial!=='unknown'&&currentPowerReference.watts===null&&powerMode!=='manual')}
       onClick={async ()=>{
         if (!storeId || favoriteBusy) return;
         setFavoriteBusy(true);
         setFavoriteMessage('');
         try {
-          const response = await printingApi.saveFavorite(storeId,kind,active?null:id,active?{}:patch);
+          const payload:PrintFavoritePatch=kind==='printer'?{...patch,power_material:powerMaterial,power_mode:powerMode}:patch;
+          const response = await printingApi.saveFavorite(storeId,kind,active?null:id,active?{}:payload);
           setFavorites(response.favorites);
           setFavoriteDefaults(response.costs);
           onFavoriteSaved?.();
@@ -457,6 +505,11 @@ export default function PrintCalculator({
       hours: 0,
       ...(initialMaterialCost !== null ? { cents_per_gram: initialMaterialCost } : {}),
     };
+    manualPowerByPair.current={};
+    const nextMaterial=powerMaterialFor(initialMaterial?.name||favorites.filament);
+    const nextPower=resolvePower(favorites.printer||'',nextMaterial);
+    if(nextPower&&!(cleanCosts.watts===0&&cleanCosts.energy_cents_kwh===0))cleanCosts.watts=nextPower.watts;
+    setPowerMaterial(nextMaterial);setPowerMode(nextPower?.mode||'auto');
     setCosts(cleanCosts);
     setActiveInspector(null); setActiveExtra(undefined); printerDrafts.current={}; filamentDrafts.current={};
     setPrinterValue(PRINTER_PRESETS.find(p=>p.id===favorites.printer)?.purchaseReais?.toString() || '');
@@ -513,24 +566,27 @@ export default function PrintCalculator({
     if (value === null) return;
     setSelectedStockItemId(item.id);
     setSelectedFilamentPresetId('');
+    applyPowerMaterial(powerMaterialFor(item.name));
     change('cents_per_gram', value, `Estoque: ${item.name}`);
   };
 
   const applyPrinterPreset = (presetId: string) => {
     const preset = PRINTER_PRESETS.find((p) => p.id === presetId);
     if (!preset || (simplifiedView && presetId===selectedPrinterId)) return;
-    if (simplifiedView && selectedPrinterId) printerDrafts.current[selectedPrinterId]={watts:costs.watts,machine_cents_hour:costs.machine_cents_hour,value:printerValue,hours:usefulHours,maintenance:maintenanceValue};
+    if (simplifiedView && selectedPrinterId) printerDrafts.current[selectedPrinterId]={machine_cents_hour:costs.machine_cents_hour,value:printerValue,hours:usefulHours,maintenance:maintenanceValue};
     const draft=simplifiedView?printerDrafts.current[presetId]:undefined;
+    const nextPower=resolvePower(presetId,powerMaterial);
+    setPowerMode(nextPower?.mode||'auto');
     setSelectedPrinterId(preset.id);
     if (simplifiedView) {
       setPrinterValue(draft?.value ?? preset.purchaseReais?.toString() ?? '');
       setUsefulHours(draft?.hours ?? preset.usefulHours?.toString() ?? '');
       setMaintenanceValue(draft?.maintenance ?? '');
     }
-    setCosts((c) => ({ ...c, watts: draft?.watts ?? (favorites.printer===presetId ? (favoriteDefaults.watts ?? initialCosts?.watts ?? preset.watts) : preset.watts), energy_cents_kwh: combinedRate ? (automaticTariff.current ?? defaultPrintCosts.energy_cents_kwh) : c.energy_cents_kwh, machine_cents_hour: draft?.machine_cents_hour ?? (favorites.printer===presetId ? (favoriteDefaults.machine_cents_hour ?? initialCosts?.machine_cents_hour ?? preset.machineCentsHour) : preset.machineCentsHour) }));
+    setCosts((c) => ({ ...c, watts: nextPower?.watts ?? preset.watts, energy_cents_kwh: combinedRate ? (automaticTariff.current ?? defaultPrintCosts.energy_cents_kwh) : c.energy_cents_kwh, machine_cents_hour: draft?.machine_cents_hour ?? (favorites.printer===presetId ? (favoriteDefaults.machine_cents_hour ?? initialCosts?.machine_cents_hour ?? preset.machineCentsHour) : preset.machineCentsHour) }));
     setSources((s) => ({
       ...s,
-      watts: `Impressora ${preset.label}`,
+      watts: nextPower?.mode==='manual'?'Medição personalizada desta combinação':`Referência ${preset.label} · ${powerMaterialLabel[powerMaterial]}`,
       machine_cents_hour: `Impressora ${preset.label}`,
     }));
     setReviewed(false);
@@ -545,6 +601,7 @@ export default function PrintCalculator({
     if(simplifiedView && selectedFilamentPresetId && known.has('cents_per_gram'))filamentDrafts.current[selectedFilamentPresetId]=costs.cents_per_gram;
     setSelectedStockItemId('');
     setSelectedFilamentPresetId(preset.id);
+    applyPowerMaterial(powerMaterialFor(preset.id));
     change('cents_per_gram', (simplifiedView?filamentDrafts.current[presetId]:undefined) ?? (favorites.filament===presetId ? (favoriteDefaults.cents_per_gram ?? initialCosts?.cents_per_gram ?? preset.centsPerGram) : preset.centsPerGram), favorites.filament===presetId ? `Padrão da loja: ${preset.label}` : `Referência ${preset.label} (${preset.note})`);
   };
 
@@ -569,10 +626,11 @@ export default function PrintCalculator({
     appliedMaterialRef.current = found.id;
     setSelectedStockItemId(found.id);
     setSelectedFilamentPresetId('');
+    applyPowerMaterial(powerMaterialFor(found.name));
     change('cents_per_gram', value, `Estoque: ${found.name}`);
   }, [initialMaterialId, items]);
 
-  const missing = missingQuoteInputs(costs, known);
+  const missing = [...missingQuoteInputs(costs, known),...(selectedPrinterId&&powerMaterial!=='unknown'&&!combinedRate&&currentPowerReference.watts===null&&powerMode!=='manual'?['potência medida para essa combinação']:[])];
   const applyImport = (grams: number | null, hours: number | null, label: string) => {
     setCosts((c) => ({ ...c, grams: grams ?? 0, hours: hours ?? 0 }));
     setBasis(b => ({ ...b, grams: 'batch', hours: 'batch' }));
@@ -666,7 +724,7 @@ export default function PrintCalculator({
       valid,
       urgent,
       units,
-      materialLabel: FILAMENT_PRESETS.find(p=>p.id===selectedFilamentPresetId)?.label,
+      materialLabel: powerMaterial!=='unknown'&&powerMaterialFor(selectedFilamentPresetId)!==powerMaterial?powerMaterialLabel[powerMaterial]:FILAMENT_PRESETS.find(p=>p.id===selectedFilamentPresetId)?.label,
     });
   }, [
     unitCosts,
@@ -684,7 +742,7 @@ export default function PrintCalculator({
     units,
     urgencyBps,
     urgent,
-    selectedFilamentPresetId,
+    selectedFilamentPresetId, powerMaterial,
   ]);
 
   const breakEvenCents =
@@ -874,7 +932,7 @@ export default function PrintCalculator({
   const printerPreset=PRINTER_PRESETS.find(p=>p.id===selectedPrinterId);
   const filamentPreset=FILAMENT_PRESETS.find(p=>p.id===selectedFilamentPresetId);
   const inspectorRows=[
-    {id:'printer',label:'Impressora',value:printerPreset?.label||'Valores atuais',detail:`${moduleMoney(hourly.totalCents)}/h`,icon:Printer},
+    {id:'printer',label:'Impressora',value:printerPreset?.label||'Valores atuais',detail:`${costs.watts} W · ${moduleMoney(hourly.totalCents)}/h`,icon:Printer},
     {id:'filament',label:'Filamento',value:filamentPreset?.label||stockFilaments.find(p=>p.id===selectedStockItemId)?.name||(known.has('cents_per_gram')?'Preço manual':'Selecionar material'),detail:kiloPriceEquivalent?`${kiloPriceEquivalent}/kg`:'Sem preço',icon:Disc3},
     {id:'energy',label:'Energia',value:combinedRate?'Incluída na máquina':`R$ ${(costs.energy_cents_kwh/100).toLocaleString('pt-BR',{maximumFractionDigits:5})}/kWh`,detail:combinedRate?'':'Tarifa',icon:Zap},
     {id:'margin',label:'Margem',value:formatPercent(costs.margin_bps/100),detail:'',icon:TrendingUp},
@@ -883,11 +941,11 @@ export default function PrintCalculator({
   ] as const;
   const compactSettings=(
     <section className="p3-compact-settings" aria-label="Configurações rápidas do cálculo">
-      <div className="p3-setting-list">
+      <PrintSettingsDock>
         {inspectorRows.map(({id,label,value,detail,icon:Icon})=><button type="button" className="p3-setting-row" key={id} aria-expanded={activeInspector===id} aria-controls={`${hintId}-inspector`} onClick={()=>{setActiveInspector(current=>current===id?null:id);setFavoriteMessage('');}}>
           <Icon size={17} aria-hidden="true"/><span><strong>{label}</strong><small>{value}</small></span>{detail&&<small className="p3-setting-detail">{detail}</small>}<ChevronRight size={15} aria-hidden="true"/>
         </button>)}
-      </div>
+      </PrintSettingsDock>
       {activeInspector && activeInspector!=='advanced' && <section ref={inspectorRef} id={`${hintId}-inspector`} className="p3-inspector-card" aria-label={`Editar ${inspectorRows.find(r=>r.id===activeInspector)?.label.toLocaleLowerCase('pt-BR')}`}>
         <header><strong>{inspectorRows.find(r=>r.id===activeInspector)?.label}</strong><button type="button" className="p3-inspector-close" aria-label="Fechar edição" onClick={()=>setActiveInspector(null)}><X size={18}/></button></header>
         {activeInspector==='printer' && <>
@@ -902,6 +960,12 @@ export default function PrintCalculator({
                 <label>Depreciação e manutenção (R$/h)<input type="number" min="0" step=".01" value={costs.machine_cents_hour/100} onChange={e=>change('machine_cents_hour',Number(e.target.value)*100)}/></label>
               </>}
             </div>
+            {printerPreset&&!combinedRate&&<div className="p3-power-reference">
+              <small><strong>{powerMaterialLabel[powerMaterial]}</strong> · {powerMode==='manual'?'Medição personalizada':currentPowerReference.kind==='manufacturer'?'Referência do fabricante':currentPowerReference.kind==='measurement'?'Teste independente':currentPowerReference.kind==='estimate'?'Estimativa térmica':'Sem referência específica'} {currentPowerReference.watts!==null&&`· ${currentPowerReference.watts} W`}</small>
+              {powerMaterial!=='unknown'&&currentPowerReference.watts===null&&<small role="status">{currentPowerReference.note} Informe potência medida.</small>}
+              {powerMode==='manual'&&currentPowerReference.watts!==null&&<button type="button" className="button" onClick={restoreReferencePower}>Usar referência ({currentPowerReference.watts} W)</button>}
+              {currentPowerReference.watts!==null&&<details className="p3-inspector-detail"><summary>Base da potência</summary><small>{currentPowerReference.note} {currentPowerReference.source&&<a href={currentPowerReference.source} target="_blank" rel="noreferrer">Fonte</a>}. Temperatura e ambiente alteram o consumo.</small></details>}
+            </div>}
             <small>Energia {moduleMoney(hourly.energyCents)}/h · Reserva {moduleMoney(hourly.machineCents)}/h · Total <strong>{moduleMoney(hourly.totalCents)}/h</strong></small>
             <details className="p3-inspector-detail"><summary>Calcular reposição e manutenção</summary>
               <div className="p3-inspector-grid">
@@ -926,6 +990,7 @@ export default function PrintCalculator({
             <div className="p3-selected-config-head"><strong>{filamentPreset?.label||'Material informado'}</strong>{filamentPreset&&favorite('filament',selectedFilamentPresetId,{cents_per_gram:costs.cents_per_gram},filamentPreset.label)}</div>
             <label>Custo do filamento por grama (R$)<input type="number" min="0" step=".001" value={known.has('cents_per_gram')?costs.cents_per_gram/100:''} onChange={e=>{setSelectedStockItemId('');change('cents_per_gram',Number(e.target.value)*100);if(e.target.value==='')setKnown(k=>{const n=new Set(k);n.delete('cents_per_gram');return n;});}}/></label>
             {kiloPriceEquivalent&&<small>{kiloPriceEquivalent}/kg</small>}
+            {powerMaterial!=='unknown'&&selectedFilamentPresetId&&powerMaterialFor(selectedFilamentPresetId)!==powerMaterial&&<small role="status">Material do projeto: {powerMaterialLabel[powerMaterial]}. Confira o preço do filamento.</small>}
             <details className="p3-inspector-detail"><summary>Calcular pelo rolo / estoque</summary>
               {stockFilaments.length>0&&<label>Usar material do estoque<select value={selectedStockItemId} onChange={e=>{const item=stockFilaments.find(i=>i.id===e.target.value);if(item)selectStockFilament(item);}}><option value="">Selecione o material</option>{stockFilaments.map(i=><option key={i.id} value={i.id}>{i.name}</option>)}</select></label>}
               <div className="p3-inspector-grid"><label>Preço pago no rolo (R$)<input type="number" min="0" step=".01" value={rollPrice} onChange={e=>setRollPrice(e.target.value)}/></label><label>Peso líquido (g)<input type="number" min=".001" step="any" value={rollGrams} onChange={e=>setRollGrams(e.target.value)}/></label></div>
@@ -1354,6 +1419,7 @@ export default function PrintCalculator({
                 ? `${payload.filename} · STL fatiado no navegador`
                 : `${payload.filename} · geometria 3D STL (${payload.dimensionsLabel})`;
             setImported(undefined);
+            if(powerMaterialFor(payload.materialLabel)!=='unknown')applyPowerMaterial(powerMaterialFor(payload.materialLabel));
             setBasis(b => ({ ...b, grams: 'piece', hours: 'piece' }));
             setCosts((c) => ({ ...c, grams: payload.grams, hours: payload.hours }));
             setKnown((k) => {
@@ -1440,6 +1506,8 @@ export default function PrintCalculator({
                   label: `${source.filename} · mesa ${source.plate}`,
                 };
                 setImported(next);
+                const materialFamilies=[...new Set(source.filaments.map(f=>powerMaterialFor(f.type)))];
+                if(materialFamilies.length===1&&materialFamilies[0]!=='unknown')applyPowerMaterial(materialFamilies[0]);
                 applyImport(next.grams, next.hours, next.label);
                 setInputError('');
                 onImportedSource?.({ filename: source.filename, plateName, source });
@@ -1772,7 +1840,7 @@ export default function PrintCalculator({
         <div className="p3-dashboard-inputs">{calculatorInputs}</div>
         <div className="p3-dashboard-results">
           {simplifiedView && compactSettings}
-          {simplifiedView && activeInspector==='advanced' && <details open className="p3-inspector-card"><summary>Ferramentas avançadas</summary>{advancedSettings}</details>}
+          {simplifiedView && activeInspector==='advanced' && <section ref={inspectorRef} className="p3-inspector-card" aria-label="Ferramentas avançadas"><details open><summary>Ferramentas avançadas</summary>{advancedSettings}</details></section>}
           {simplifiedView && hasLoss && <p className="print-loss-warning" role="status">Preço abaixo dos custos e taxas.</p>}
           {showBatch && !simplifiedView && !visualInsights && (
             <section className="p3-cost-composition" aria-label="Composição do preço por peça">

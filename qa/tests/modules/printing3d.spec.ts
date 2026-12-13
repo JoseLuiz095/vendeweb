@@ -453,7 +453,7 @@ test('calculadora 3D usa filamento a R$ 60/kg, adicionais escolhidos e rateio da
 
 test('favoritos de impressão guardam o PETG, tarifa e impressora sem guardar medidas', async ({page}) => {
   await setup(page,'printing3d','costs');
-  let favorites: Record<string,string> = {};
+  let favorites: Record<string,any> = {};
   let defaults: Record<string,number> = {cents_per_gram:6, watts:95, energy_cents_kwh:100, machine_cents_hour:58, margin_bps:3000};
   await page.route('**/rest/v1/food_module_settings?**', r=>r.fulfill({json:[{...moduleSettings,custom_enabled:true,print_cost_defaults:defaults,print_calculator_favorites:favorites}]}));
   await page.route('**/rest/v1/rpc/food_set_print_calculator_favorite_v1', r=>{
@@ -461,8 +461,11 @@ test('favoritos de impressão guardam o PETG, tarifa e impressora sem guardar me
     expect(body.p_store).toBe(STORE);
     expect(body.p_costs).not.toHaveProperty('grams');
     expect(body.p_costs).not.toHaveProperty('hours');
-    if(body.p_id){favorites={...favorites,[body.p_kind]:body.p_id};defaults={...defaults,...body.p_costs};}
-    else {delete favorites[body.p_kind];}
+    if(body.p_id){
+      const {power_material,power_mode,...costs}=body.p_costs;
+      favorites={...favorites,[body.p_kind]:body.p_id};defaults={...defaults,...costs};
+      if(body.p_kind==='printer'&&power_material)favorites.printer_power={material:power_material,mode:power_mode,watts:costs.watts};
+    } else {delete favorites[body.p_kind];if(body.p_kind==='printer')delete favorites.printer_power;}
     return r.fulfill({json:{favorites,costs:defaults}});
   });
   await page.reload();
@@ -491,6 +494,13 @@ test('favoritos de impressão guardam o PETG, tarifa e impressora sem guardar me
   await expect(page.getByRole('button',{name:/Remover favorito:/})).toHaveCount(0);
   await openCalcSetting(page,'Impressora');
   await expect(page.getByLabel('Depreciação e manutenção (R$/h)',{exact:true})).toHaveValue('1.06');
+  await expect(page.getByLabel('Potência média (W)',{exact:true})).toHaveValue('140');
+  await page.getByLabel('Potência média (W)',{exact:true}).fill('165');
+  await page.getByRole('button',{name:'Definir como padrão: Bambu Lab A1'}).click();
+  await expect(page.getByRole('button',{name:'Remover favorito: Bambu Lab A1'})).toBeVisible();
+  await page.reload();
+  await openCalcSetting(page,'Impressora');
+  await expect(page.getByLabel('Potência média (W)',{exact:true})).toHaveValue('165');
   await openCalcSetting(page,'Filamento');
   await expect(page.getByLabel('Custo do filamento por grama (R$)',{exact:true})).toHaveValue('0.06');
   await expect(page.getByLabel('Filamento (g)',{exact:true})).toHaveValue('');
@@ -573,4 +583,51 @@ test('painel compacto mantém resumo fixo durante edição e somente um card abe
   await page.getByRole('group',{name:'Impressoras disponíveis'}).getByRole('button',{name:'Bambu Lab A1',exact:true}).click();
   await expect(page.getByLabel('Depreciação e manutenção (R$/h)',{exact:true})).toHaveValue('1.06');
   await expect(summary).toBeInViewport({ratio:0.95});
+});
+
+test('potência acompanha modelo e material, preserva medição do par e atalhos seguem scroll',async({page})=>{
+  await page.setViewportSize({width:1366,height:844});
+  await setup(page,'printing3d','costs');
+  await openCalcSetting(page,'Impressora');
+  await page.getByRole('group',{name:'Impressoras disponíveis'}).getByRole('button',{name:'Bambu Lab A1',exact:true}).click();
+  await openCalcSetting(page,'Filamento');
+  await page.getByRole('group',{name:'Materiais disponíveis'}).getByRole('button',{name:'PETG',exact:true}).click();
+  await openCalcSetting(page,'Impressora');
+  const watt=page.getByLabel('Potência média (W)',{exact:true});
+  await expect(watt).toHaveValue('140');
+  await expect(page.getByRole('region',{name:'Editar impressora'})).toContainText('Estimativa térmica');
+  await watt.fill('165');
+  await openCalcSetting(page,'Filamento');
+  await page.getByRole('group',{name:'Materiais disponíveis'}).getByRole('button',{name:'PLA Padrão',exact:true}).click();
+  await openCalcSetting(page,'Impressora');
+  await expect(watt).toHaveValue('95');
+  await openCalcSetting(page,'Filamento');
+  await page.getByRole('group',{name:'Materiais disponíveis'}).getByRole('button',{name:'PETG',exact:true}).click();
+  await openCalcSetting(page,'Impressora');
+  await expect(watt).toHaveValue('165');
+  await page.getByRole('button',{name:'Usar referência (140 W)'}).click();
+  await expect(watt).toHaveValue('140');
+  await page.getByRole('group',{name:'Impressoras disponíveis'}).getByRole('button',{name:'Bambu Lab A1 mini',exact:true}).click();
+  await expect(watt).toHaveValue('75');
+  await expect(page.getByRole('region',{name:'Editar impressora'})).toContainText('Referência do fabricante');
+  await page.getByRole('group',{name:'Impressoras disponíveis'}).getByRole('button',{name:'Anycubic Kobra X',exact:true}).click();
+  await expect(watt).toHaveValue('145');
+  await page.getByLabel('Filamento (g)',{exact:true}).fill('20');
+  await page.getByLabel('Tempo de máquina (h)',{exact:true}).fill('2');
+  await page.getByText('Calcular reposição e manutenção',{exact:true}).click();
+  await page.getByLabel('Manutenção prevista nesse período (R$)',{exact:true}).scrollIntoViewIfNeeded();
+  await page.evaluate(()=>window.scrollBy(0,250));
+  const dock=page.getByRole('group',{name:'Atalhos de configuração'});
+  await expect(dock).toHaveClass(/p3-setting-list-docked/);
+  await expect(dock).toBeInViewport({ratio:.95});
+  await expect(page.getByRole('region',{name:'Resumo visual do preço'})).toBeInViewport({ratio:.95});
+  await openCalcSetting(page,'Energia');
+  await expect(page.getByLabel('Tarifa de energia (R$/kWh)',{exact:true})).toBeVisible();
+  await page.setViewportSize({width:390,height:844});
+  await openCalcSetting(page,'Impressora');
+  await page.getByText('Calcular reposição e manutenção',{exact:true}).click();
+  await page.getByLabel('Manutenção prevista nesse período (R$)',{exact:true}).scrollIntoViewIfNeeded();
+  await expect(dock).toHaveClass(/p3-setting-list-docked/);
+  await expect(dock).toBeInViewport({ratio:.95});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
