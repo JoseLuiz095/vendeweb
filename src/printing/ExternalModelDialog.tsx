@@ -43,12 +43,14 @@ export type ExternalModelPrefill = {
 export default function ExternalModelDialog({
   model,
   defaults,
+  favorites,
   prefill,
   close,
   saved,
 }: {
   model?: ExternalModel;
   defaults?: PrintCosts;
+  favorites?: import('../modules/printing3d').PrintFavorites;
   prefill?: ExternalModelPrefill;
   close: () => void;
   saved: () => Promise<void>;
@@ -777,6 +779,7 @@ export default function ExternalModelDialog({
                   initialBasis={importedPlateCosts ? { grams: 'batch', hours: 'batch' } : prefill?.projectDraft?.calculation?.basis}
                   allowImport={false}
                   initialCosts={(!importedPlateCosts && prefill?.projectDraft?.calculation?.inputs) || costs || defaults}
+                  initialFavorites={!model&&!prefill?.projectDraft?.calculation&&!prefill?.costs&&!source.metadata?favorites:undefined}
                   initialUnknown={
                     source.metadata
                       ? [

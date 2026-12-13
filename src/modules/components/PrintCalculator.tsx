@@ -20,6 +20,7 @@ import {
   ShoppingBag,
   SlidersHorizontal,
   Store,
+  Star,
   Trash2,
   TrendingDown,
   TrendingUp,
@@ -44,7 +45,8 @@ import {
 } from '../../printing/printPresets';
 import type { InventoryItem } from '../../types';
 import { allocatePrintCosts, calculateAllocatedPrintPrice, calculatePrintBatch, defaultPrintCosts, moduleMoney, averagePrintBatch, machineHourlyCosts, withCombinedMachineRate, depreciationCentsHour, reusablePrintDefaults, printQuantityFields, type PrintCostBasis, type PrintQuantityField } from '../calculator';
-import type { PrintSource } from '../printing3d';
+import { printingApi, type PrintSource, type PrintFavoriteKind, type PrintFavorites } from '../printing3d';
+import EnergyTariffPicker from '../../printing/EnergyTariffPicker';
 import type { PrintCosts } from '../types';
 
 export type PrintCalculatorPlan = { grams: number; hours: number; materialBasis: 'piece' | 'batch'; timeBasis: 'piece' | 'batch' };
@@ -63,6 +65,7 @@ export type PrintCalculatorSnapshot = {
   valid: boolean;
   urgent: boolean;
   units?: number;
+  materialLabel?: string;
 };
 
 const fields: { key: keyof PrintCosts; label: string; factor?: number }[] = [
@@ -153,6 +156,10 @@ export default function PrintCalculator({
   urgencyBps,
   onApply,
   initialCosts,
+  initialFavorites,
+  locationCity,
+  locationState,
+  onFavoriteSaved,
   onSaveDefaults,
   extended = false,
   items = [],
@@ -192,6 +199,10 @@ export default function PrintCalculator({
   allowStlEstimate?: boolean;
   urgencyBps: number;
   initialCosts?: Partial<PrintCosts>;
+  initialFavorites?: PrintFavorites;
+  locationCity?: string;
+  locationState?: string;
+  onFavoriteSaved?: () => void;
   extended?: boolean;
   onSaveDefaults?: (costs: PrintCosts) => Promise<boolean>;
   onApply: (costs: PrintCosts, finalCents: number, urgent: boolean, plan: PrintCalculatorPlan) => void;
@@ -209,6 +220,13 @@ export default function PrintCalculator({
     ? items.find((i) => i.id === initialMaterialId && i.active && inventoryCostPerGram(i) !== null)
     : undefined;
   const initialMaterialCost = initialMaterial ? inventoryCostPerGram(initialMaterial) : null;
+
+  const [favorites, setFavorites] = useState<PrintFavorites>(initialFavorites || {});
+  const [favoriteDefaults, setFavoriteDefaults] = useState<Partial<PrintCosts>>({});
+  const [favoriteBusy, setFavoriteBusy] = useState(false);
+  const [favoriteMessage, setFavoriteMessage] = useState('');
+  const tariffTouched = useRef(false);
+  const automaticTariff = useRef<number | undefined>(undefined);
 
   const [costs, setCosts] = useState<PrintCosts>(() => ({
     ...defaultPrintCosts,
@@ -276,8 +294,8 @@ export default function PrintCalculator({
   const [stlResetKey, setStlResetKey] = useState(0);
   const [importResetKey, setImportResetKey] = useState(0);
   const [selectedStockItemId, setSelectedStockItemId] = useState(() => initialMaterial?.id || '');
-  const [selectedPrinterId, setSelectedPrinterId] = useState('');
-  const [selectedFilamentPresetId, setSelectedFilamentPresetId] = useState('');
+  const [selectedPrinterId, setSelectedPrinterId] = useState(initialFavorites?.printer || '');
+  const [selectedFilamentPresetId, setSelectedFilamentPresetId] = useState(initialMaterial ? '' : initialFavorites?.filament || '');
   const [selectedChannelId, setSelectedChannelId] = useState('');
   const [breakEvenReais, setBreakEvenReais] = useState('45');
   const [partnership, setPartnership] = useState<PartnershipData>();
@@ -290,8 +308,8 @@ export default function PrintCalculator({
   const combinedRate = costs.watts === 0 && costs.energy_cents_kwh === 0;
   const hourly = machineHourlyCosts(costs);
   const previousEnergy = useRef({ watts: defaultPrintCosts.watts, energy_cents_kwh: defaultPrintCosts.energy_cents_kwh });
-  const [printerValue, setPrinterValue] = useState('');
-  const [usefulHours, setUsefulHours] = useState('');
+  const [printerValue, setPrinterValue] = useState(() => PRINTER_PRESETS.find(p=>p.id===initialFavorites?.printer)?.purchaseReais?.toString() || '');
+  const [usefulHours, setUsefulHours] = useState(() => PRINTER_PRESETS.find(p=>p.id===initialFavorites?.printer)?.usefulHours?.toString() || '');
   const [maintenanceValue, setMaintenanceValue] = useState('');
   const estimatedDepreciation = printerValue !== '' && usefulHours !== '' && Number(printerValue) >= 0
     && Number(maintenanceValue) >= 0 && Number(usefulHours) > 0
@@ -351,6 +369,7 @@ export default function PrintCalculator({
   );
 
   const change = (key: keyof PrintCosts, value: number, source = 'Informado por você') => {
+    if (key === 'energy_cents_kwh') tariffTouched.current = true;
     if (key === 'grams' || key === 'hours') setImported(undefined);
     setCosts((c) => ({ ...c, [key]: value }));
     setKnown((k) => new Set(k).add(key));
@@ -361,6 +380,47 @@ export default function PrintCalculator({
     setResetNotice('');
   };
 
+  // Persist only reusable rates, not project measurements, quantity or opt-in extras.
+  useEffect(()=>{
+    if (!simplifiedView || !locationCity || !locationState || initialCosts?.energy_cents_kwh !== undefined) return;
+    let live=true;
+    const norm=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+    void import('../../printing/energyTariffs.json').then(({default:data})=>{
+      if(!live || tariffTouched.current) return;
+      const city=data.cities.find(c=>norm(String(c[0]))===norm(locationCity)&&norm(String(c[1]))===norm(locationState));
+      if(city?.length!==3) return;
+      const provider=data.providers[Number(city[2])];
+      const tariff=provider?.B1;
+      if(!tariff || String(tariff[1])<new Date().toISOString().slice(0,10))return;
+      const rate=Math.round(Number(tariff[0])*100000)/1000;
+      automaticTariff.current=rate;
+      setCosts(c=>c.watts===0&&c.energy_cents_kwh===0?c:{...c,energy_cents_kwh:rate});
+      setSources(v=>({...v,energy_cents_kwh:`ANEEL · ${provider.name} B1, sem tributos`}));
+      setReviewed(false);setFinal('');
+    }).catch(()=>{ /* manual tariff remains available */ });
+    return ()=>{live=false;};
+  },[simplifiedView,locationCity,locationState,initialCosts?.energy_cents_kwh]);
+  const favorite = (kind: PrintFavoriteKind, id: string, patch: Partial<PrintCosts>, label: string) => {
+    const same = favorites[kind] === id;
+    const valuesMatch = Object.entries(patch).every(([k,v]) => (favoriteDefaults[k as keyof PrintCosts] ?? initialCosts?.[k as keyof PrintCosts]) === v);
+    const active = same && valuesMatch;
+    return <button type="button" className="p3-favorite-star" aria-label={active ? `Remover favorito: ${label}` : `Definir como padrão: ${label}`}
+      title={active ? 'Remover estrela (mantém os valores salvos)' : 'Salvar seleção e valor atual para novos cálculos'}
+      aria-pressed={active} disabled={!storeId || initialFavorites===undefined || favoriteBusy || !id || (kind==='filament' && !known.has('cents_per_gram'))}
+      onClick={async ()=>{
+        if (!storeId || favoriteBusy) return;
+        setFavoriteBusy(true);
+        setFavoriteMessage('');
+        try {
+          const response = await printingApi.saveFavorite(storeId,kind,active?null:id,active?{}:patch);
+          setFavorites(response.favorites);
+          setFavoriteDefaults(response.costs);
+          onFavoriteSaved?.();
+          setFavoriteMessage(active?'Estrela removida. Os valores salvos permanecem.':'Padrão da loja salvo.');
+        } catch(e) { setFavoriteMessage('Não foi possível salvar o padrão. '+(e instanceof Error?e.message:'')); }
+        finally { setFavoriteBusy(false); }
+      }}><Star size={19} fill={active?'currentColor':'none'} aria-hidden="true"/></button>;
+  };
   const toggleExtra = (key: keyof PrintCosts, enabled: boolean) => {
     setIncludedExtras(current => {
       const next = new Set(current);
@@ -381,20 +441,22 @@ export default function PrintCalculator({
       ...defaultPrintCosts,
       ...(simplifiedView ? { labor_cents: 0, finishing_cents: 0, machine_cents_hour: 0 } : {}),
       ...initialCosts,
+      ...(automaticTariff.current!==undefined && initialCosts?.energy_cents_kwh===undefined ? {energy_cents_kwh:automaticTariff.current} : {}),
+      ...favoriteDefaults,
       grams: 0,
       hours: 0,
       ...(initialMaterialCost !== null ? { cents_per_gram: initialMaterialCost } : {}),
     };
     setCosts(cleanCosts);
-    setPrinterValue('');
-    setUsefulHours('');
+    setPrinterValue(PRINTER_PRESETS.find(p=>p.id===favorites.printer)?.purchaseReais?.toString() || '');
+    setUsefulHours(PRINTER_PRESETS.find(p=>p.id===favorites.printer)?.usefulHours?.toString() || '');
     setMaintenanceValue('');
     if (simplifiedView) { setDetailed(false); setIncludedExtras(new Set()); }
     previousEnergy.current = { watts: defaultPrintCosts.watts, energy_cents_kwh: defaultPrintCosts.energy_cents_kwh };
     const nextKnown = new Set<string>();
     if (
       initialMaterialCost !== null ||
-      (initialCosts && Number.isFinite(initialCosts.cents_per_gram) && !initialUnknown.includes('cents_per_gram'))
+      (Number.isFinite(favoriteDefaults.cents_per_gram ?? initialCosts?.cents_per_gram) && !initialUnknown.includes('cents_per_gram'))
     ) {
       nextKnown.add('cents_per_gram');
     }
@@ -422,8 +484,8 @@ export default function PrintCalculator({
     setImported(undefined);
     setStlResetKey((k) => k + 1);
     setImportResetKey((k) => k + 1);
-    setSelectedPrinterId('');
-    setSelectedFilamentPresetId('');
+    setSelectedPrinterId(favorites.printer || '');
+    setSelectedFilamentPresetId(initialMaterial ? '' : favorites.filament || '');
     setSelectedChannelId('');
     setSelectedStockItemId(initialMaterial?.id || '');
     setUrgent(false);
@@ -452,7 +514,7 @@ export default function PrintCalculator({
       setUsefulHours(preset.usefulHours?.toString() ?? '');
       setMaintenanceValue('');
     }
-    setCosts((c) => ({ ...c, watts: preset.watts, energy_cents_kwh: combinedRate ? defaultPrintCosts.energy_cents_kwh : c.energy_cents_kwh, machine_cents_hour: preset.machineCentsHour }));
+    setCosts((c) => ({ ...c, watts: favorites.printer===presetId ? (favoriteDefaults.watts ?? initialCosts?.watts ?? preset.watts) : preset.watts, energy_cents_kwh: combinedRate ? (automaticTariff.current ?? defaultPrintCosts.energy_cents_kwh) : c.energy_cents_kwh, machine_cents_hour: favorites.printer===presetId ? (favoriteDefaults.machine_cents_hour ?? initialCosts?.machine_cents_hour ?? preset.machineCentsHour) : preset.machineCentsHour }));
     setSources((s) => ({
       ...s,
       watts: `Impressora ${preset.label}`,
@@ -469,7 +531,7 @@ export default function PrintCalculator({
     if (!preset) return;
     setSelectedStockItemId('');
     setSelectedFilamentPresetId(preset.id);
-    change('cents_per_gram', preset.centsPerGram, `Referência ${preset.label} (${preset.note})`);
+    change('cents_per_gram', favorites.filament===presetId ? (favoriteDefaults.cents_per_gram ?? initialCosts?.cents_per_gram ?? preset.centsPerGram) : preset.centsPerGram, favorites.filament===presetId ? `Padrão da loja: ${preset.label}` : `Referência ${preset.label} (${preset.note})`);
   };
 
   const applyChannelPreset = (presetId: string) => {
@@ -590,6 +652,7 @@ export default function PrintCalculator({
       valid,
       urgent,
       units,
+      materialLabel: FILAMENT_PRESETS.find(p=>p.id===selectedFilamentPresetId)?.label,
     });
   }, [
     unitCosts,
@@ -607,6 +670,7 @@ export default function PrintCalculator({
     units,
     urgencyBps,
     urgent,
+    selectedFilamentPresetId,
   ]);
 
   const breakEvenCents =
@@ -833,6 +897,7 @@ export default function PrintCalculator({
       {showStlEstimator && (
         <StlEstimatorPanel
           key={stlResetKey}
+          preferredMaterial={selectedFilamentPresetId}
           units={units}
           onUnitsChange={batchQuantity === undefined ? changeUnits : undefined}
           onProjectFile={onProjectFile}
@@ -941,7 +1006,7 @@ export default function PrintCalculator({
 
       {simplifiedView && (
         <div className="p3-printer-select">
-          <label>
+          <div className="p3-favorite-row"><label>
             <span className="p3-input-caption"><span className="p3-input-figure"><Printer size={20} aria-hidden="true" /></span> Impressora</span>
             <select aria-label="Impressora do cálculo" value={selectedPrinterId} onChange={e => {
               if (e.target.value) applyPrinterPreset(e.target.value);
@@ -949,13 +1014,22 @@ export default function PrintCalculator({
               <option value="" disabled>Valores atuais da loja / referência</option>
               {PRINTER_PRESETS.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
             </select>
-          </label>
+          </label>{favorite('printer',selectedPrinterId,{watts:costs.watts,machine_cents_hour:costs.machine_cents_hour},'impressora')}</div>
+          <div className="p3-favorite-row"><label>Material
+            <select aria-label="Material do cálculo" value={selectedFilamentPresetId} onChange={e=>applyFilamentPreset(e.target.value)}>
+              <option value="">Preço informado / estoque</option>
+              {FILAMENT_PRESETS.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}
+            </select>
+          </label>{favorite('filament',selectedFilamentPresetId,{cents_per_gram:costs.cents_per_gram},'filamento')}</div>
+          {favoriteMessage && <small role="status">{favoriteMessage}</small>}
+          {initialFavorites===undefined && <small>Estrelas disponíveis após atualização da base de dados.</small>}
           <small>{combinedRate ? 'Custo completo' : 'Energia + reserva da máquina'}: <strong>{moduleMoney(hourly.totalCents)}/h</strong></small>
+          {!combinedRate && <small>Tarifa: R$ {(costs.energy_cents_kwh/100).toLocaleString('pt-BR',{maximumFractionDigits:5})}/kWh · {sources.energy_cents_kwh}</small>}
           {!combinedRate && costs.machine_cents_hour === 0 && <small>Reserva de reposição e manutenção não informada.</small>}
           {selectedPrinterId && (
             <div className="p3-machine-reference">
               <small>Referência ajustável</small>
-              <InfoHint label="Base da estimativa da impressora">{PRINTER_PRESETS.find(p => p.id === selectedPrinterId)?.note}</InfoHint>
+              <InfoHint label="Base da estimativa da impressora">{PRINTER_PRESETS.find(p => p.id === selectedPrinterId)?.note} {PRINTER_PRESETS.find(p => p.id === selectedPrinterId)?.sourceUrl && <a href={PRINTER_PRESETS.find(p => p.id === selectedPrinterId)?.sourceUrl} target="_blank" rel="noreferrer">Consumo</a>} {PRINTER_PRESETS.find(p => p.id === selectedPrinterId)?.priceUrl && <a href={PRINTER_PRESETS.find(p => p.id === selectedPrinterId)?.priceUrl} target="_blank" rel="noreferrer">Preço de referência</a>}</InfoHint>
             </div>
           )}
         </div>
@@ -979,7 +1053,7 @@ export default function PrintCalculator({
         </div>
       )}
 
-      {(simplifiedView ? [baseGroup, ...(detailed ? groups.slice(1, 3) : [])] :
+      {(simplifiedView ? [baseGroup] :
         detailed ? groups : [{ title: 'Dados da peça e margem', keys: ['grams', 'cents_per_gram', 'hours', 'margin_bps'] }]).map(
         (group) => {
           const visible = fields.filter(
@@ -1073,7 +1147,7 @@ export default function PrintCalculator({
                           onChange={(e) => {
                             if (key === 'cents_per_gram') {
                               setSelectedStockItemId('');
-                              setSelectedFilamentPresetId('');
+                              if (!simplifiedView) setSelectedFilamentPresetId('');
                             }
                             change(key, Number(e.target.value) * factor);
                             if (e.target.value === '') {
@@ -1087,6 +1161,7 @@ export default function PrintCalculator({
                         />
                       </label>
 
+                      {simplifiedView && key === 'margin_bps' && favorite('margin','manual',{margin_bps:costs.margin_bps},'margem')}
                       {showBatch && printQuantityFields.includes(key as PrintQuantityField) && (
                         <label>
                           {!simplifiedView && 'Base do valor'}
@@ -1197,6 +1272,18 @@ export default function PrintCalculator({
                   <span>Incluir custos adicionais{detailed && includedExtras.size > 0 ? ` (${includedExtras.size})` : ''}</span>
                 </label>
               )}
+              {simplifiedView && group === baseGroup && detailed && <div className="p3-compact-extras">
+                {fields.filter(f=>optionalCostLabels[f.key] && (extended || !extraFields.has(f.key))).map(({key,label,factor=1})=><div key={key} className="p3-compact-extra">
+                  <label className="p3-extra-cost-switch"><input type="checkbox" checked={includedExtras.has(key)} onChange={e=>toggleExtra(key,e.target.checked)}/><span>Incluir {optionalCostLabels[key]?.toLocaleLowerCase('pt-BR')}</span></label>
+                  {includedExtras.has(key) && <div className="p3-extra-value">
+                    <input aria-label={label.replace(' por unidade','')} type="number" min="0" step=".01" value={(costs[key]??0)/factor} onChange={e=>change(key,Number(e.target.value)*factor)} />
+                    {showBatch && printQuantityFields.includes(key as PrintQuantityField) && <select aria-label={`Base de ${label}`} value={basis[key as PrintQuantityField]||'piece'} onChange={e=>{setBasis(b=>({...b,[key]:e.target.value as NonNullable<PrintCostBasis[PrintQuantityField]>}));setReviewed(false);setFinal('');}}>
+                      <option value="piece">Por peça</option><option value="batch">Lote inteiro</option><option value="cycle">Por ciclo de impressão</option>
+                    </select>}
+                    {key==='packaging_cents' && validUnits && <small>{moduleMoney(unitCosts.packaging_cents??0)} por peça</small>}
+                  </div>}
+                </div>)}
+              </div>}
             </fieldset>
           ) : null;
         },
@@ -1311,7 +1398,7 @@ export default function PrintCalculator({
             onClick={() => {
               try {
                 setSelectedStockItemId('');
-                setSelectedFilamentPresetId('');
+                if (!simplifiedView) setSelectedFilamentPresetId('');
                 change(
                   'cents_per_gram',
                   spoolCostPerGram(Number(rollPrice), Number(rollGrams)),
@@ -1472,9 +1559,10 @@ export default function PrintCalculator({
                 </label>
               </div>
               <div className="p3-calc-field-wrap p3-cost-field-colored" style={{borderInlineStartColor:PRINT_COST_COLORS.machine}}>
-                <label>Tarifa de energia (R$/kWh)
-                  <input type="number" min="0" step="0.01" value={costs.energy_cents_kwh / 100} onChange={e => change('energy_cents_kwh', Number(e.target.value) * 100)} />
-                </label>
+                <div className="p3-favorite-row"><label>Tarifa de energia (R$/kWh)
+                  <input type="number" min="0" step="0.00001" value={costs.energy_cents_kwh / 100} onChange={e => change('energy_cents_kwh', Number(e.target.value) * 100)} />
+                </label>{simplifiedView && favorite('energy','manual',{energy_cents_kwh:costs.energy_cents_kwh},'tarifa de energia')}</div>
+                {simplifiedView && <details className="p3-batch-details"><summary>Consultar tarifa por cidade</summary><EnergyTariffPicker city={locationCity} state={locationState} onApply={(rate,source)=>change('energy_cents_kwh',rate,source)}/></details>}
               </div>
               <div className="p3-calc-field-wrap p3-cost-field-colored" style={{borderInlineStartColor:PRINT_COST_COLORS.machine}}>
                 <label>Depreciação e manutenção (R$/h)
@@ -1492,6 +1580,7 @@ export default function PrintCalculator({
             <label>Vida útil estimada (horas)<input type="number" min="1" step="1" placeholder="5000" value={usefulHours} onChange={e => setUsefulHours(e.target.value)} /></label>
             {simplifiedView && <label>Manutenção prevista nesse período (R$)<input type="number" min="0" step="0.01" placeholder="0" value={maintenanceValue} onChange={e => setMaintenanceValue(e.target.value)} /></label>}
           </div>
+          {simplifiedView && selectedPrinterId && printerValue && <button type="button" className="button" onClick={()=>{const maintenance=Number(printerValue)*.1;setUsefulHours('3000');setMaintenanceValue(String(maintenance));change('machine_cents_hour',depreciationCentsHour((Number(printerValue)+maintenance)*100,3000),'Cenário cauteloso: 3.000 h + 10% manutenção');}}>Cenário cauteloso (3.000 h + 10%)</button>}
           <p className="p3-calc-hint">{simplifiedView ? '(Valor da máquina + manutenção prevista) ÷ horas de uso estimadas. A energia é calculada separadamente.' : 'Valor da máquina ÷ vida útil. Não inclui manutenção adicional.'}</p>
           <button type="button" className="button" disabled={estimatedDepreciation === null || !Number.isFinite(estimatedDepreciation)}
             onClick={() => change('machine_cents_hour', depreciationCentsHour((Number(printerValue) + Number(maintenanceValue)) * 100, Number(usefulHours)), 'Valor e manutenção ÷ vida útil estimada')}>

@@ -6,6 +6,8 @@ import {
   CheckCircle2,
   ClipboardList,
   Clock3,
+  Copy,
+  MessageCircle,
   ExternalLink,
   ImagePlus,
   Layers,
@@ -25,6 +27,7 @@ import type { PrintCosts } from '../modules/types';
 import type { InventoryItem, OptionGroup, OptionItem, Product } from '../types';
 import { roundMoney, slugify } from '../utils/format';
 import { createId } from '../utils/id';
+import { copyText } from '../utils/clipboard';
 import { holdProjectDraft, persistProjectDraft, projectSaveIds, type ProjectDraft, type ProjectSaveIds } from './productProjects';
 import type { StlCalculatedPayload } from './StlEstimatorPanel';
 import {
@@ -53,6 +56,8 @@ export type CalculatorMakerWorldPrefill = {
 
 type Props = {
   snapshot?: PrintCalculatorSnapshot;
+  destination: 'catalog' | 'quote';
+  onDestinationChange: (destination: 'catalog' | 'quote') => void;
   appliedPriceCents: number | null;
   appliedCosts?: PrintCosts;
   importedInfo?: { filename: string; plateName: string; source: PrintSource };
@@ -65,6 +70,8 @@ type Props = {
 
 export default function CalculatorProductBuilder({
   snapshot,
+  destination,
+  onDestinationChange,
   appliedPriceCents,
   appliedCosts,
   importedInfo,
@@ -79,7 +86,8 @@ export default function CalculatorProductBuilder({
   const { showToast } = useToast();
 
   const activeCategories = useMemo(() => categories.filter((c) => c.active), [categories]);
-  const [destination, setDestination] = useState<'catalog' | 'quote'>('catalog');
+  const [quoteNote, setQuoteNote] = useState('');
+  const [quoteCopyStatus, setQuoteCopyStatus] = useState('');
   const [origin, setOrigin] = useState<'own' | 'makerworld'>('own');
   const [name, setName] = useState('');
   const [categoryId, setCategoryId] = useState('');
@@ -357,6 +365,8 @@ export default function CalculatorProductBuilder({
     pendingProject.current=undefined;setProjectPending(false);
     setName('');
     setDimensions('');
+    setQuoteNote('');
+    setQuoteCopyStatus('');
     setOptionGroups([]);
     setDescription('');
     setFiles([]);
@@ -374,7 +384,23 @@ export default function CalculatorProductBuilder({
       .map((f) => f.type)
       .filter(Boolean)
       .join(' / ') ||
-    'PLA de alta precisão';
+    snapshot?.materialLabel || '';
+
+  const quoteUnits = snapshot?.units || 1;
+  const quoteReady = Boolean(snapshot?.valid && snapshot.reviewed && declaredCents !== null && declaredCents <= 100_000_000);
+  const quoteTotal = (declaredCents ?? 0) * quoteUnits;
+  const quoteText = quoteReady ? [
+    `*Orçamento de impressão 3D — ${settings.name}*`,
+    `Peça: ${name.trim() || 'Impressão personalizada'}`,
+    resolvedMaterialLabel ? `Material: ${resolvedMaterialLabel}` : '',
+    dimensions.trim() ? `Dimensões: ${dimensions.trim()}` : '',
+    `Quantidade: ${quoteUnits} un.`,
+    `Valor unitário: ${moduleMoney(declaredCents ?? 0)}`,
+    `*Total: ${moduleMoney(quoteTotal)}*`,
+    quoteNote.trim(),
+    'Se estiver de acordo, me avise para combinarmos a produção.'
+  ].filter(Boolean).join('\n') : '';
+  useEffect(()=>setQuoteCopyStatus(''),[quoteText]);
 
   const handleGenerateProduct = async () => {
     if (lock.current || !canSubmitOwn || declaredCents === null) return;
@@ -615,7 +641,7 @@ export default function CalculatorProductBuilder({
               role="tab"
               aria-selected={destination === 'catalog'}
               className={destination === 'catalog' ? 'is-active' : ''}
-              onClick={() => setDestination('catalog')}
+              onClick={() => onDestinationChange('catalog')}
             >
               <Box size={15} aria-hidden="true" /> Produto no catálogo
             </button>
@@ -624,7 +650,7 @@ export default function CalculatorProductBuilder({
               role="tab"
               aria-selected={destination === 'quote'}
               className={destination === 'quote' ? 'is-active' : ''}
-              onClick={() => setDestination('quote')}
+              onClick={() => onDestinationChange('quote')}
             >
               <ClipboardList size={15} aria-hidden="true" /> Orçamento para cliente
             </button>
@@ -632,10 +658,7 @@ export default function CalculatorProductBuilder({
 
           {destination === 'quote' ? (
             <div className="p3-quote-handoff">
-              <p>
-                Ideal para projetos exclusivos pedidos no WhatsApp (sem cadastrar produto fixo na vitrine). Levamos o
-                custo, o tempo, as dimensões e o preço unitário direto para a ficha de proposta.
-              </p>
+              <p>Compartilhe o preço revisado com o cliente ou registre uma proposta na oficina.</p>
               <label>
                 Nome / identificação do projeto (opcional)
                 <input
@@ -654,7 +677,24 @@ export default function CalculatorProductBuilder({
                   onChange={(e) => setDimensions(e.target.value)}
                 />
               </label>
-              <button type="button" className="primary-button" onClick={handleSendToCustomQuote}>
+              <details className="p3-quote-note">
+                <summary>Adicionar prazo ou observação (opcional)</summary>
+                <label>Prazo ou observação<input maxLength={200} value={quoteNote} onChange={e=>{setQuoteNote(e.target.value);setQuoteCopyStatus('');}} placeholder="Ex.: Retirada em até 3 dias"/></label>
+              </details>
+              {quoteReady ? <section className="p3-client-quote-card" aria-label="Prévia do orçamento para cliente">
+                <div className="p3-client-quote-head"><ClipboardList size={19} aria-hidden="true"/><span><strong>{settings.name}</strong><small>Orçamento de impressão 3D</small></span></div>
+                <strong className="p3-client-quote-name">{name.trim() || 'Impressão personalizada'}</strong>
+                {(resolvedMaterialLabel || dimensions.trim()) && <small>{[resolvedMaterialLabel,dimensions.trim()].filter(Boolean).join(' · ')}</small>}
+                <div className="p3-client-quote-total"><span>{quoteUnits} un. × {moduleMoney(declaredCents ?? 0)}</span><strong>{moduleMoney(quoteTotal)}</strong></div>
+                {quoteNote.trim() && <small>{quoteNote.trim()}</small>}
+                <div className="p3-client-quote-actions">
+                  <button className="secondary-button" type="button" onClick={async()=>{try{await copyText(quoteText);setQuoteCopyStatus('Mensagem copiada.');}catch{setQuoteCopyStatus('Não foi possível copiar automaticamente. Abra o WhatsApp para compartilhar.');}}}><Copy size={16} aria-hidden="true"/> Copiar mensagem</button>
+                  <a className="primary-button" href={`https://wa.me/?text=${encodeURIComponent(quoteText)}`} target="_blank" rel="noopener noreferrer"><MessageCircle size={16} aria-hidden="true"/> WhatsApp</a>
+                </div>
+                {quoteCopyStatus && <small role="status">{quoteCopyStatus}</small>}
+                <small>Você escolhe o contato e confirma o envio no WhatsApp.</small>
+              </section> : <p role="status">Confira o preço e confirme os dados do cálculo para liberar o card de orçamento.</p>}
+              <button type="button" className="secondary-button" disabled={!quoteReady} onClick={handleSendToCustomQuote}>
                 <ClipboardList size={17} aria-hidden="true" /> Abrir orçamento com estes valores
               </button>
             </div>

@@ -59,6 +59,7 @@ export default function PrintingCatalog({items=[]}:{items?:InventoryItem[]}) {
   const [sources, setSources] = useState<ExternalModel[]>([]);
   const [sourceError, setSourceError] = useState('');
   const [defaults, setDefaults] = useState<PrintCosts>();
+  const [favorites, setFavorites] = useState<import('../modules/printing3d').PrintFavorites>();
 
   const refreshSources = async () => {
     try {
@@ -74,6 +75,8 @@ export default function PrintingCatalog({items=[]}:{items?:InventoryItem[]}) {
   useEffect(() => {
     let active = true;
     setSources([]);
+    setDefaults(undefined);
+    setFavorites(undefined);
     setSourceError('');
     void externalModelsApi
       .list(settings.id)
@@ -87,11 +90,11 @@ export default function PrintingCatalog({items=[]}:{items?:InventoryItem[]}) {
           );
         }
       });
-    void restFetch<{ print_cost_defaults?: PrintCosts }[]>(
-      `food_module_settings?select=print_cost_defaults&store_id=eq.${encodeURIComponent(settings.id)}&limit=1`,
+    void restFetch<{ print_cost_defaults?: PrintCosts; print_calculator_favorites?: import('../modules/printing3d').PrintFavorites }[]>(
+      `food_module_settings?select=*&store_id=eq.${encodeURIComponent(settings.id)}&limit=1`,
     )
       .then((rows) => {
-        if (active) setDefaults(rows[0]?.print_cost_defaults);
+        if (active) {setDefaults(rows[0]?.print_cost_defaults);setFavorites(rows[0]?.print_calculator_favorites); }
       })
       .catch(() => {});
     return () => {
@@ -385,6 +388,7 @@ export default function PrintingCatalog({items=[]}:{items?:InventoryItem[]}) {
           key={settings.id + ':' + (review?.product_id || 'new')}
           model={review}
           defaults={defaults}
+          favorites={favorites}
           close={() => setExternal(false)}
           saved={async () => {
             await refreshSources();
@@ -392,7 +396,7 @@ export default function PrintingCatalog({items=[]}:{items?:InventoryItem[]}) {
           }}
         />
       )}
-      {project?.storeId===settings.id&&<Suspense fallback={<p role="status">Abrindo projeto…</p>}><ProductProjectDialog key={`${project.storeId}:${project.id}`} product={project} items={items} defaults={defaults} legacyCosts={sourceByProduct.get(project.id)?.costs||undefined} close={()=>setProject(undefined)} saved={async()=>{await reloadAdmin({silent:true,force:true});}}/></Suspense>}
+      {project?.storeId===settings.id&&<Suspense fallback={<p role="status">Abrindo projeto…</p>}><ProductProjectDialog key={`${project.storeId}:${project.id}`} product={project} items={items} defaults={defaults} favorites={favorites} legacyCosts={sourceByProduct.get(project.id)?.costs||undefined} close={()=>setProject(undefined)} saved={async()=>{await reloadAdmin({silent:true,force:true});}}/></Suspense>}
       {editing && (
         <PrintingDialog
           title={'Regra de venda, preço e publicação · ' + editing.name}

@@ -4,7 +4,6 @@ import WorkspaceTour from '../workbench/WorkspaceTour';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import {
-  ArrowDown,
   ArrowRight,
   Box,
   Boxes,
@@ -101,6 +100,7 @@ export default function PrintingOffice({
 
   // Calculator -> Product builder state
   const [calcSessionKey, setCalcSessionKey] = useState(0);
+  const [calcDestination, setCalcDestination] = useState<'catalog' | 'quote'>('catalog');
   const [calcSnapshot, setCalcSnapshot] = useState<PrintCalculatorSnapshot>();
   const [appliedPriceCents, setAppliedPriceCents] = useState<number | null>(null);
   const [appliedCosts, setAppliedCosts] = useState<PrintCosts>();
@@ -112,6 +112,7 @@ export default function PrintingOffice({
   const resetCalculatorSession = (showFeedback = true) => {
     setCalcSessionKey((k) => k + 1);
     setCalcSnapshot(undefined);
+    setCalcDestination('catalog');
     setAppliedPriceCents(null);
     setAppliedCosts(undefined);
     setImportedInfo(undefined);
@@ -544,9 +545,10 @@ export default function PrintingOffice({
               {appliedPriceCents !== null && (
                 <div className="p3-cost-jump-bar">
                   <strong>Preço confirmado {currency.format(appliedPriceCents / 100)}</strong>
-                  <a className="secondary-button" href="#p3-builder-panel">
-                    <ArrowDown size={15} aria-hidden="true" /> Configurar venda da peça
-                  </a>
+                  <div className="p3-result-actions">
+                    <a className="primary-button" href="#p3-builder-panel" onClick={()=>setCalcDestination('catalog')}><Box size={16} aria-hidden="true"/> Adicionar ao catálogo</a>
+                    <a className="secondary-button" href="#p3-builder-panel" onClick={()=>setCalcDestination('quote')}><ClipboardList size={16} aria-hidden="true"/> Gerar orçamento</a>
+                  </div>
                 </div>
               )}
 
@@ -562,6 +564,10 @@ export default function PrintingOffice({
                     initialMaterialId={initialMaterialId}
                     extended
                     initialCosts={office.snapshot.costDefaults}
+                    initialFavorites={office.snapshot.favorites}
+                    onFavoriteSaved={() => { void office.reload(); }}
+                    locationCity={settings.city}
+                    locationState={settings.state}
                     urgencyBps={office.projects?.settings.urgency_bps || 0}
                     onSaveDefaults={
                       office.snapshot.workflowAvailable ? (costs) => command('cost_defaults', { costs }, true) : undefined
@@ -595,6 +601,8 @@ export default function PrintingOffice({
                   <CalculatorProductBuilder
                     key={`${settings.id}:${calcSessionKey}`}
                     snapshot={calcSnapshot}
+                    destination={calcDestination}
+                    onDestinationChange={setCalcDestination}
                     appliedPriceCents={appliedPriceCents}
                     appliedCosts={appliedCosts}
                     importedInfo={importedInfo}
@@ -665,6 +673,7 @@ export default function PrintingOffice({
                   orders: office.snapshot.orders,
                   extendedCosts: office.snapshot.workflowAvailable,
                   costDefaults: office.snapshot.costDefaults,
+                  favorites: office.snapshot.favorites,
                   saveDefaults: office.snapshot.workflowAvailable
                     ? (costs) => command('cost_defaults', { costs }, true)
                     : undefined,

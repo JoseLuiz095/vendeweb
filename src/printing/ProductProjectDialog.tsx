@@ -10,8 +10,8 @@ import { loadPrintableModel, downloadConvertedStl } from './loadPrintableModel';
 const STLViewport=lazy(()=>import('./STLViewport'));
 import { PROJECT_ACCEPT, projectFileExtension, productProjectsApi, type ProductCostRevision, type ProductProjectFile } from './productProjects';
 
-export default function ProductProjectDialog({product, defaults, legacyCosts, items, close, saved}: {
-  product: Product; defaults?: PrintCosts; legacyCosts?: PrintCosts; items?: InventoryItem[];
+export default function ProductProjectDialog({product, defaults, favorites, legacyCosts, items, close, saved}: {
+  product: Product; defaults?: PrintCosts; favorites?: import('../modules/printing3d').PrintFavorites; legacyCosts?: PrintCosts; items?: InventoryItem[];
   close: () => void; saved: () => Promise<void>;
 }) {
   const [files,setFiles]=useState<ProductProjectFile[]>([]);
@@ -122,6 +122,7 @@ export default function ProductProjectDialog({product, defaults, legacyCosts, it
       {!loading&&openedCalculator&&<fieldset disabled={busy} style={{border:0,padding:0,minWidth:0}}>
         <PrintCalculator key={calculatorKey} storeId={product.storeId} extended allowImport items={items}
           initialCosts={selected?.inputs||legacyCosts||defaults}
+          initialFavorites={!selected&&!legacyCosts?favorites:undefined}
           initialUnknown={selected||legacyCosts?[]:['grams','hours']}
           initialBasis={selected?.basis} initialUnits={selected?.quantity} initialCycles={selected?.cycles} initialFinalCents={selected?.price_cents??price}
           urgencyBps={selected?.urgency_bps||0} initialUrgent={Boolean(selected?.urgency_bps)} applyLabel="Salvar revisão e atualizar preço"
