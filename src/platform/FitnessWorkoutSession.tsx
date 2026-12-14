@@ -8,6 +8,7 @@ import { fitnessIllustrationByKey } from './fitnessExerciseIllustrationLibrary';
 import type { FitnessWorkout } from '../services/fitnessApi';
 import { parseTargetReps } from '../fitness/workoutQuickPresets';
 import './fitnessStudentSession.css';
+import '../fitness/fitness-premium.css';
 import '../fitness/fitness-didactic-mobile.css';
 
 /** Timers are local; authenticated student results are confirmed by the scoped server API. */
@@ -113,14 +114,16 @@ export function FitnessWorkoutSession({ workout, store, token }: { workout: Fitn
     </div>}
     <p className="fitness-session-progress">{progress} de {total} séries marcadas nesta sessão · Dia {selectedDay}</p>
     <progress aria-label={`Progresso do dia ${selectedDay}`} max={total || 1} value={progress}/>
+    {saved?.status==='completed'&&<div className="fp-session-complete" role="status"><strong>✓ Sessão registrada</strong><p>{progress} séries confirmadas neste treino. Seu profissional pode consultar o histórico autorizado.</p></div>}
     <div className="fitness-session-focus">
+      {current<visible.length-1&&<p className="fp-next-exercise"><strong>A seguir:</strong> {visible[current+1].name}</p>}
       <h4>{exercise.name}</h4>
       <FitnessMovement kind={exercise.media_key}/>
       <dl className="fitness-session-metrics"><div><dt>Séries</dt><dd>{exercise.sets}</dd></div><div><dt>Repetições</dt><dd>{exercise.repetitions}</dd></div><div><dt>Descanso</dt><dd>{exercise.rest_seconds}<small> s</small></dd></div></dl>
       <p className="fitness-session-load"><strong>Carga/esforço</strong><span>{exercise.load_or_effort}</span></p>
       <div className="fitness-series-dots" aria-label={`${done} de ${exercise.sets} séries concluídas`}>{Array.from({ length: exercise.sets }, (_, i) => <span key={i} className={i < done ? 'is-done' : ''} aria-hidden="true">{i < done ? '✓' : i + 1}</span>)}</div>
       {done < exercise.sets && (!persistent || saved?.status !== 'completed') && <button type="button" className="primary-button fitness-one-tap-cta" disabled={syncing} onClick={()=>void completeSetOneTap()}><Check size={20} aria-hidden="true"/>{`Fiz a série ${done + 1} de ${exercise.sets} (1 toque)`}</button>}
-      {persistent&&<><div className="fitness-perception-pills" role="group" aria-label="Como sentiu este exercício">{([['easy','😊 Fácil'],['expected','👍 Como esperado'],['guidance','🥵 Pedir ajuda']] as const).map(([val,label])=><button key={val} type="button" className="fitness-perception-pill" aria-pressed={perception===val} disabled={syncing||saved?.status==='completed'} onClick={()=>setPerception(val)}>{label}</button>)}</div>
+      {persistent&&<><div className="fitness-perception-pills" role="group" aria-label="Como sentiu este exercício">{([['easy','😊 Fácil'],['expected','👍 Como esperado'],['hard','Difícil'],['guidance','🥵 Pedir ajuda']] as const).map(([val,label])=><button key={val} type="button" className="fitness-perception-pill" aria-pressed={perception===val} disabled={syncing||saved?.status==='completed'} onClick={()=>setPerception(val)}>{label}</button>)}</div>
       <div className="fitness-record-fields"><label>Carga usada (kg, opcional)<input type="number" min="0" max="2000" step="0.5" value={load} onChange={e=>setLoad(e.target.value)} disabled={syncing||saved?.status==='completed'}/></label><label>Repetições feitas<input type="number" min="0" max="1000" required value={repetitions} onChange={e=>setRepetitions(e.target.value)} disabled={syncing||saved?.status==='completed'}/></label><label>Como foi?<select value={perception} onChange={e=>setPerception(e.target.value as SetResult['perception'])}><option value="expected">Como esperado</option><option value="easy">Mais fácil</option><option value="hard">Mais difícil</option><option value="guidance">Preciso de orientação</option></select></label></div>
       {saved?.status==='active'&&done<exercise.sets&&<div className="fitness-set-chips" aria-label="Atalhos de preenchimento da série">
         <button type="button" className="fitness-set-chip" disabled={syncing} onClick={()=>adjustLoad(-2.5)}>-2,5 kg</button>
@@ -155,3 +158,4 @@ export function FitnessWorkoutSession({ workout, store, token }: { workout: Fitn
     <p className="business-muted fitness-session-note">{persistent?'As séries confirmadas ficam salvas. Cronômetros são locais; vibração depende do aparelho.':'Marcações e cronômetros valem somente nesta sessão e somem ao recarregar.'}</p>
   </div>;
 }
+

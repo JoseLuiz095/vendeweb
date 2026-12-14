@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import '../fitness/fitness-premium.css';
 import { remainingRestSeconds } from './fitnessRestTimer';
 
 type Props = {
@@ -12,10 +13,31 @@ const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds
 /** Changing exercise/day remounts the clocks; nothing is saved as workout history. */
 export function FitnessSessionTimers(props: Props) {
   const [vibration, setVibration] = useState(false);
-  return <SessionTimers key={props.contextKey} {...props} vibration={vibration} setVibration={setVibration}/>;
+  const [sound,setSound]=useState(false);
+  const audio=useRef<AudioContext|null>(null);
+  const soundEnabled=useRef(false);
+  const [soundNotice,setSoundNotice]=useState('');
+  const changeSound=(enabled:boolean)=>{
+    soundEnabled.current=enabled;setSound(enabled);setSoundNotice('');
+    if(!enabled)return;
+    try{audio.current??=new AudioContext();void audio.current.resume().catch(()=>setSoundNotice('Som indisponível; confira o aviso visual.'));}
+    catch{soundEnabled.current=false;setSound(false);setSoundNotice('Som indisponível; confira o aviso visual.');}
+  };
+  const playSound=()=>{
+    if(!soundEnabled.current||document.visibilityState!=='visible')return;
+    try{
+      const context=audio.current;if(!context||context.state!=='running'){setSoundNotice('Som indisponível; confira o aviso visual.');return;}
+      const oscillator=context.createOscillator(),gain=context.createGain();
+      oscillator.type='sine';oscillator.frequency.value=660;gain.gain.setValueAtTime(.06,context.currentTime);gain.gain.exponentialRampToValueAtTime(.001,context.currentTime+.25);
+      oscillator.connect(gain);gain.connect(context.destination);oscillator.start();oscillator.stop(context.currentTime+.25);
+      oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
+    }catch{setSoundNotice('Som indisponível; confira o aviso visual.');}
+  };
+  useEffect(()=>()=>{if(audio.current)void audio.current.close().catch(()=>{});audio.current=null;},[]);
+  return <SessionTimers key={props.contextKey} {...props} vibration={vibration} setVibration={setVibration} sound={sound} setSound={changeSound} playSound={playSound} soundNotice={soundNotice}/>;
 }
 
-function SessionTimers({ restSeconds, restTrigger, onDismissRest, vibration, setVibration }: Props & { vibration: boolean; setVibration: (enabled: boolean) => void }) {
+function SessionTimers({ restSeconds, restTrigger, onDismissRest, vibration, setVibration, sound, setSound, playSound, soundNotice }: Props & { vibration: boolean; setVibration: (enabled: boolean) => void; sound:boolean;setSound:(enabled:boolean)=>void;playSound:()=>void;soundNotice:string }) {
   const [exerciseSeconds, setExerciseSeconds] = useState(0);
   const [exerciseRunning, setExerciseRunning] = useState(false);
   const exerciseElapsed = useRef(0);
@@ -68,6 +90,7 @@ function SessionTimers({ restSeconds, restTrigger, onDismissRest, vibration, set
         finished = true;
         setRestRunning(false);
         setRestFinished(true);
+        playSound();
         // Hidden documents cannot vibrate reliably. The visible completion stays
         // available on return; never request camera access or repeated alerts.
         if (vibrationEnabled.current && document.visibilityState === 'visible' && typeof navigator.vibrate === 'function') {
@@ -129,7 +152,7 @@ function SessionTimers({ restSeconds, restTrigger, onDismissRest, vibration, set
     </div>
     <div className="fitness-timer-card">
       <h5>Descanso</h5>
-      <output className="fitness-timer-value" role="timer" aria-live="off" aria-label={`Descanso: ${restRemaining} segundos restantes`}>{clock(restRemaining)}</output>
+      <div className="fp-timer-ring" style={{'--fp-ring':`${restFinished?100:restSeconds>0?Math.max(0,Math.min(100,restRemaining/restSeconds*100)):0}%`} as CSSProperties}><output className="fitness-timer-value" role="timer" aria-live="off" aria-label={`Descanso: ${restRemaining} segundos restantes`}>{clock(restRemaining)}</output></div>
       <p className="business-muted">{restFinished ? 'Descanso encerrado' : restRemaining > 0 ? restRunning ? 'Contando descanso' : 'Descanso pausado' : restSeconds > 0 ? `Começa ao concluir uma série · ${restSeconds} s` : 'Sem descanso definido na ficha'}</p>
       {restRemaining > 0 && <div className="fitness-session-actions">
         <button type="button" className="secondary-button" onClick={() => {
@@ -149,7 +172,9 @@ function SessionTimers({ restSeconds, restTrigger, onDismissRest, vibration, set
       const enabled = event.target.checked;
       vibrationEnabled.current = enabled; setVibration(enabled); setVibrationNotice('');
     }}/><span>Vibrar ao terminar o descanso{!canVibrate && ' · indisponível neste navegador'}</span></label>
-    <p className="business-muted fitness-timer-limit">Mantenha esta tela aberta. Vibração depende do aparelho; não há alerta garantido com a tela bloqueada.</p>
+    <label className="fitness-check fitness-timer-preference"><input type="checkbox" checked={sound} disabled={typeof AudioContext==='undefined'} onChange={event=>setSound(event.target.checked)}/><span>Som ao terminar o descanso</span></label>
+    {soundNotice&&<p role="status">{soundNotice}</p>}
+    <p className="business-muted fitness-timer-limit">Mantenha esta tela aberta. Som e vibração dependem do aparelho; não há alerta garantido com a tela bloqueada.</p>
     {restFinished && <div className="fitness-rest-finished" role="status">
       <strong>✓ Descanso concluído</strong><p>Confira a próxima série quando estiver pronto.</p>
       <button type="button" className="primary-button" onClick={clearRest}>Entendi</button>
@@ -157,3 +182,4 @@ function SessionTimers({ restSeconds, restTrigger, onDismissRest, vibration, set
     {vibrationNotice && <p role="status">{vibrationNotice}</p>}
   </section>;
 }
+

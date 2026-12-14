@@ -244,3 +244,26 @@ test('atalhos de meta e ajuste de descanso aceleram a execução do aluno em 390
   await expect(page.getByRole('timer',{name:/Descanso: 7[345] segundos restantes/})).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBeTruthy();
 });
+
+
+for(const width of [320,390,768,1366])test(`Premium: ajuda contextual e treino em ${width}px`,async({page},testInfo)=>{
+ await page.setViewportSize({width,height:900});await mockStudent(page);await page.goto(`/fitness/${store}/treinos#fitness-portal-home`);
+ await expect(page.getByRole('heading',{name:'Seu treino está aqui.'})).toBeVisible();
+ await page.locator('.fp-help summary').click();
+ await page.getByLabel('O que você deseja fazer?').fill('treino');
+ const help=page.locator('.fp-help');
+ await expect(help.getByRole('link',{name:/Meu treino/})).toBeVisible();
+ await expect(help.getByRole('link',{name:/Alimentação/})).toHaveCount(0);
+ await page.screenshot({path:testInfo.outputPath('aluno-hoje.png'),animations:'disabled'});
+ await help.getByRole('link',{name:/Meu treino/}).click();
+ await expect(page.getByRole('heading',{name:'Ficha aprovada de teste'})).toBeVisible();
+ await expect(page.locator('.fp-timer-ring')).toBeVisible();
+ await expect(page.getByLabel('Som ao terminar o descanso')).not.toBeChecked();
+ await recordSeries(page,1);
+ await expect(page.locator('.fitness-series-dots .is-done')).toHaveCount(1);
+ await page.getByRole('button',{name:'Tema escuro'}).click();
+ await expect(page.locator('.fitness-premium')).toHaveAttribute('data-fitness-theme','dark');
+ await page.screenshot({path:testInfo.outputPath('aluno-treino-escuro.png'),animations:'disabled'});
+ await page.getByRole('button',{name:'Tema claro'}).click();
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+});

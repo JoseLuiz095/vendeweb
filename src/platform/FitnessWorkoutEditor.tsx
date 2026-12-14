@@ -1,3 +1,4 @@
+import { FitnessDraftSummary } from '../fitness/FitnessPremium';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -263,7 +264,7 @@ export function FitnessWorkoutEditor({ workout, busy, onCancel, onSave }: Props)
           </div>
         </div>}
       </section>
-      <aside id="fitness-builder-library" className={`fitness-builder-library${libraryOpen ? ' is-open' : ''}`} aria-label="Biblioteca de exercícios"><h4>Biblioteca de exercícios</h4><p>Busque pelo nome ou grupo muscular e adicione ao treino {day}.</p><label>Buscar exercício<input type="search" value={query} onChange={e => { setQuery(e.target.value); setPage(0); }} placeholder="Ex.: supino halter, leg press"/></label>
+      <div className="fp-builder-sidebar"><FitnessDraftSummary items={[{label:'Ficha',value:draft.title||'Sem título'},{label:'Dias com exercícios',value:new Set(draft.exercises.map(row=>row.day||'A')).size},{label:'Exercícios',value:draft.exercises.length}]} label="Resumo da ficha de treino"/><aside id="fitness-builder-library" className={`fitness-builder-library${libraryOpen ? ' is-open' : ''}`} aria-label="Biblioteca de exercícios"><h4>Biblioteca de exercícios</h4><p>Busque pelo nome ou grupo muscular e adicione ao treino {day}.</p><label>Buscar exercício<input type="search" value={query} onChange={e => { setQuery(e.target.value); setPage(0); }} placeholder="Ex.: supino halter, leg press"/></label>
         <label>Grupo muscular<select value={group} onChange={e => { setGroup(e.target.value); setPage(0); }}><option value="">Todos os grupos</option>{fitnessIllustrationGroups.map(item => <option key={item}>{item}</option>)}</select></label><label className="fitness-check"><input type="checkbox" checked={includeUnreviewed} onChange={e => { setIncludeUnreviewed(e.target.checked); setPage(0); }}/><span>Incluir nomes em espanhol ainda em revisão</span></label><p role="status">{matches.length} exercício{matches.length === 1 ? '' : 's'} encontrado{matches.length === 1 ? '' : 's'}</p>
         <div className="fitness-builder-results">{matches.slice(page * 12, page * 12 + 12).map(item => <div className="fitness-builder-result" key={item.id}><img src={`/assets/fitness-exercises/${item.id}-${item.pose === 'single' ? 'main' : 'start'}.webp`} alt="" loading="lazy"/><span><strong>{item.label}</strong><small>{item.group}</small></span><button type="button" disabled={draft.exercises.length >= 30} aria-label={`Adicionar ${item.label}`} onClick={() => add(item)}><Plus size={20} aria-hidden="true"/></button></div>)}</div>
         {matches.length > 12 && <div className="fitness-builder-pages"><button type="button" disabled={page === 0} onClick={() => setPage(page - 1)}>Anterior</button><span>Página {page + 1} de {Math.ceil(matches.length / 12)}</span><button type="button" disabled={(page + 1) * 12 >= matches.length} onClick={() => setPage(page + 1)}>Próxima</button></div>}
@@ -272,7 +273,7 @@ export function FitnessWorkoutEditor({ workout, busy, onCancel, onSave }: Props)
           <button type="button" className="secondary-button" disabled={busy || draft.exercises.length >= 30} onClick={addCustomExercise}>Criar exercício personalizado</button>
         </div>}
         <p className="business-muted">Confira a técnica e a demonstração antes de atribuir. Limite de 30 exercícios por ficha.</p>
-      </aside>
+      </aside></div>
     </div>{addedNotice && <p className="fitness-added-feedback" role="status"><Check size={16} aria-hidden="true"/>{addedNotice}</p>}{error && <p role="alert" className="business-message business-message--error">{error}</p>}<div className="fitness-builder-actions"><button type="submit" className="primary-button" disabled={busy || Boolean(activeId)}>Salvar rascunho</button><button type="button" className="secondary-button" disabled={busy} onClick={cancel}>Cancelar</button></div><WorkspaceTour scope="fitness-workout-editor" steps={[
       { target: '.fitness-builder-meta', title: '1. Nome e nível da ficha', description: 'Comece dando um nome claro ou escolha um modelo pronto logo abaixo para ganhar tempo.' },
       { target: '.fitness-builder-days', title: '2. Divisão por treinos (A–G)', description: 'Alterne entre os dias da ficha ou use Copiar dia para replicar uma estrutura rapidamente.' },
@@ -282,3 +283,4 @@ export function FitnessWorkoutEditor({ workout, busy, onCancel, onSave }: Props)
     </fieldset>
   </form>;
 }
+

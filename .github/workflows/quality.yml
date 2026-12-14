@@ -110,8 +110,10 @@ jobs:
           node scripts/rental-postgres-test.mjs
       - name: Percorrer os fluxos no navegador
         run: npm exec --prefix qa -- playwright test --config qa/modules.config.ts progressive-checkout.spec.ts printing3d.spec.ts rental-operations.spec.ts payment-status.spec.ts ux-density.spec.ts
+      - name: Validar os fluxos Premium de Fitness e Nutrição
+        run: npm exec --prefix qa -- playwright test --config qa/fitness.config.ts --grep 'Premium:'
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: ${{ !cancelled() }}
         with:
           name: evidencias-funcionais
           path: |
@@ -131,3 +133,4 @@ jobs:
         run: |
           printf 'Visual e desempenho: %s\nFuncional: %s\n' "$VISUAL" "$FUNCTIONAL" >> "$GITHUB_STEP_SUMMARY"
           test "$VISUAL" = success && test "$FUNCTIONAL" = success
+

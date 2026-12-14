@@ -63,3 +63,44 @@ for(const width of [320,390,768,1366])test(`contracted trainer delivers own paid
  await deliveries.getByRole('button',{name:'Preparar entrega para Aluno autorizado de teste',exact:true}).click();const button=deliveries.getByRole('button',{name:'Disponibilizar esta versão para Aluno autorizado de teste',exact:true});await expect(button).toBeDisabled();await expect(deliveries.getByRole('link',{name:'Voltar à página do aluno'})).toHaveCount(0);
  await navigation.getByRole('button',{name:'Minha rotina',exact:true}).click();await navigation.getByRole('button',{name:'Fichas para entregar',exact:true}).click();await expect(button).toBeDisabled();await deliveries.getByRole('checkbox',{name:/Revisei esta versão/}).check();await button.click();await expect(deliveries.getByRole('status').filter({hasText:'Entrega de treinamento registrada'})).toBeVisible();await expect(deliveries.getByText('Nenhuma ficha personalizada aguarda sua entrega.')).toBeVisible();expect(writes).toEqual([{p_store:store,p_order:order,p_workout:workout,p_reviewed:true}]);expect(requests.some(p=>p.endsWith('/food_fitness_admin_orders_v1')||p.endsWith('/food_fitness_assisted_sale_v1'))).toBeFalsy();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
 });
+
+
+for(const width of [320,390,768,1366])test(`Premium: avaliação visual sem perder medidas em ${width}px`,async({page},testInfo)=>{
+ await page.setViewportSize({width,height:900});await professional(page,'training');await page.goto('/profissional');
+ await expect(page.locator('.fp-hero')).toBeVisible();
+ await page.screenshot({path:testInfo.outputPath('personal-hoje.png'),animations:'disabled'});
+ await page.locator('.fp-help summary').click();
+ await page.locator('.fp-help').getByRole('button',{name:/Registrar avaliação/}).click();
+ await page.getByRole('combobox',{name:'Aluno autorizado',exact:true}).selectOption(student);
+ await page.getByRole('button',{name:'Nova avaliação',exact:true}).click();
+ const map=page.getByRole('region',{name:'Mapa visual de medidas'});
+ await expect(map).toBeVisible();
+ await map.getByRole('button',{name:'Editar Cintura',exact:true}).click();
+ await expect(page.locator('[data-measurement-value="0"]')).toBeFocused();
+ await page.locator('[data-measurement-value="0"]').fill('82');
+ await map.getByRole('button',{name:'Editar Tórax',exact:true}).click();
+ await expect(page.locator('[data-measurement-value="1"]')).toBeFocused();
+ await page.locator('[data-measurement-value="1"]').fill('95');
+ await map.getByRole('button',{name:'Editar Cintura',exact:true}).click();
+ await expect(page.locator('[data-measurement-value="0"]')).toHaveValue('82');
+ await expect(page.locator('[data-measurement-value="1"]')).toHaveValue('95');
+ await expect(map.getByRole('button',{name:/Cintura 82 cm/})).toBeVisible();
+ await page.screenshot({path:testInfo.outputPath('avaliacao-visual.png'),animations:'disabled',fullPage:true});
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+});
+
+test('Premium: nutricionista mantém plano como rascunho e tem resumo em tempo real',async({page},testInfo)=>{
+ await page.setViewportSize({width:390,height:900});await professional(page,'nutrition');await page.goto('/profissional');
+ await page.screenshot({path:testInfo.outputPath('nutricionista-hoje.png'),animations:'disabled'});
+ await page.locator('.fp-help summary').click();
+ await page.locator('.fp-help').getByRole('button',{name:/Preparar plano/}).click();
+ await page.getByRole('button',{name:'Novo rascunho alimentar'}).click();
+ const summary=page.getByRole('complementary',{name:'Resumo do plano alimentar'});
+ await expect(summary).toContainText('Rascunho');
+ await page.getByLabel('Título do plano',{exact:true}).fill('Plano de teste premium');
+ await expect(summary).toContainText('Plano de teste premium');
+ await page.getByRole('button',{name:'Adicionar refeição/dia'}).click();
+ await expect(summary.getByText('Refeições',{exact:true}).locator('..').getByText('2',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Aprovar após revisão CRN'})).toHaveCount(0);
+ await page.screenshot({path:testInfo.outputPath('nutricionista-editor.png'),animations:'disabled',fullPage:true});
+});

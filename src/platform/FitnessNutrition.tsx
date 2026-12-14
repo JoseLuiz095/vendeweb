@@ -1,3 +1,4 @@
+import { FitnessDraftSummary } from '../fitness/FitnessPremium';
 import { useEffect, useState, type FormEvent } from 'react';
 import { nutritionApi, type Meal, type MealItem, type NutritionPlan } from '../services/fitnessNutritionApi';
 import { professionalApi, type AuthorizedStudent } from './professionalApi';
@@ -23,6 +24,7 @@ function StudentMeals({ meals, store, plan }: { meals: Meal[]; store: string; pl
   const index = Math.min(selected, meals.length - 1);
   const activeMealKey = `${index}:${meals[index]?.name || ''}`;
   const isMealDone = daily.completedMeals.includes(activeMealKey);
+  const registeredMeals=meals.filter((meal,i)=>daily.completedMeals.includes(`${i}:${meal.name||''}`)).length;
 
   const toggleMealDone = (mealKey: string) => {
     const nextMeals = daily.completedMeals.includes(mealKey)
@@ -38,12 +40,15 @@ function StudentMeals({ meals, store, plan }: { meals: Meal[]; store: string; pl
   return <div className="fo-stack">
     <div className="fitness-water-bar" aria-label="Controle diário de água">
       <strong>💧 Água hoje: {daily.waterCups} copos</strong>
+      <div className="fp-cups" aria-hidden="true">{Array.from({length:Math.min(30,Math.max(6,daily.waterCups))},(_,i)=><span key={i} className={'fp-cup'+(i<daily.waterCups?' is-filled':'')}/>)}</div>
+      <small>Registro neste navegador. Siga a orientação individual da nutricionista.</small>
       <div className="fo-water-stepper">
         <button type="button" aria-label="Diminuir copo de água" disabled={daily.waterCups <= 0} onClick={() => adjustWater(-1)}>-</button>
         <button type="button" aria-label="Somar 1 copo de água" onClick={() => adjustWater(1)}>+1 copo</button>
       </div>
     </div>
 
+    <div className="fp-meal-progress"><strong>{registeredMeals} de {meals.length} refeições marcadas hoje</strong><progress aria-label="Refeições registradas nesta ficha" max={meals.length} value={registeredMeals}/></div>
     <div className="fitness-meal-slot-tabs" role="group" aria-label="Escolher refeição do dia">
       {meals.map((meal, i) => {
         const slot = classifyMealSlot(meal);
@@ -97,6 +102,7 @@ export function FitnessNutrition({store,token,editor=false}:{store:string;token?
     {notice&&<p role="status">{notice}</p>}
     {loading?<p role="status">Consultando planos autorizados…</p>:!error&&!plans.length&&<p>Nenhum plano alimentar individual está disponível. A publicação exige nutricionista habilitada, sua autorização específica e revisão profissional.</p>}
     {draft&&<form className="fitness-workout-edit" noValidate onSubmit={save}>
+      <FitnessDraftSummary items={[{label:'Título',value:draft.title||'Sem título'},{label:'Refeições',value:draft.meals.length},{label:'Alimentos',value:draft.meals.reduce((sum,meal)=>sum+meal.items.length,0)}]} label="Resumo do plano alimentar"/>
       <label>Aluno autorizado<select required disabled={Boolean(draft.id)} value={draft.student_user_id} onChange={e=>setDraft({...draft,student_user_id:e.target.value})}><option value="">Selecione</option>{students.map(s=><option key={s.student_user_id} value={s.student_user_id}>{s.name}</option>)}</select></label>
       <div className="fitness-preset-chips" role="group" aria-label="Modelos rápidos de cardápio">
         <span className="fitness-preset-chips__label">Modelos prontos (1 toque):</span>
@@ -135,3 +141,4 @@ export function FitnessNutrition({store,token,editor=false}:{store:string;token?
     </article>)}
   </section>;
 }
+
