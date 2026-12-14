@@ -43,7 +43,10 @@ export function CatalogPhotoPreview({ product, onClose }: { product: Product; on
           <button type="button" className="secondary-button" disabled={position === 0} onClick={() => move(-1)}>
             <ChevronLeft size={18} aria-hidden="true"/>Anterior
           </button>
-          <span role="status">{position + 1} de {items.length}</span>
+          <div className="vw-photo-position">
+            <span role="status">{position + 1} de {items.length}</span>
+            <progress aria-hidden="true" value={position + 1} max={items.length}/>
+          </div>
           <button type="button" className="secondary-button" disabled={position === items.length - 1} onClick={() => move(1)}>
             Próxima<ChevronRight size={18} aria-hidden="true"/>
           </button>
