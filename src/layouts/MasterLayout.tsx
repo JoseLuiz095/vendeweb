@@ -117,7 +117,7 @@ export default function MasterLayout() {
             onLogout={() => void logout()}
           />
         </header>
-        <main id="master-main" tabIndex={-1} className="admin-page"><PwaAccessCard role="master" scope={user?.id||''} name="Admin Master" notifications/><div key={location.pathname}><Outlet /></div></main>
+        <main id="master-main" tabIndex={-1} className="admin-page"><PwaAccessCard role="master" scope={user?.id||''} name="Admin Master" notifications/><div className="vw-workspace-view" key={location.pathname}><Outlet /></div></main>
       </section>
       <PlatformHelpButton/>
     </div>
