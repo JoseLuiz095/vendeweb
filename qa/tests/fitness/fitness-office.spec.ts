@@ -162,3 +162,14 @@ test('cadastro salva uma vez e abre o treino contextualizado',async({page})=>{
  expect(creates).toBe(1);
 });
 
+
+test('Premium: loja prioriza conferência manual sem alterar pedido',async({page},testInfo)=>{
+ await page.setViewportSize({width:390,height:900});const {calls}=await office(page);await page.goto('/admin');
+ const hero=page.locator('.fp-hero');
+ await expect(hero.getByRole('heading',{name:'Conferir pagamentos'})).toBeVisible();
+ await page.screenshot({path:testInfo.outputPath('lojista-hoje.png'),animations:'disabled'});
+ await hero.getByRole('link',{name:'Abrir pendências'}).click();
+ await expect(page.getByRole('heading',{name:'Vendas e entregas'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Conferir recebimento',exact:true})).toBeVisible();
+ expect(calls.filter(call=>/save|confirm|create|update|delete/i.test(call.action))).toHaveLength(0);
+});

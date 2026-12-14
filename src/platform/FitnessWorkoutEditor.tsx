@@ -1,7 +1,7 @@
 import { FitnessDraftSummary } from '../fitness/FitnessPremium';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
-import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { useEffect, useMemo, useState, type ReactNode, type KeyboardEvent } from 'react';
+import { DndContext, DragOverlay, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
+import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useForm } from 'react-hook-form';
 import { ArrowDown, ArrowUp, Check, Copy, GripVertical, Plus, Sparkles, Trash2 } from 'lucide-react';
@@ -28,17 +28,17 @@ const QUICK_REST = [45, 60, 90, 120] as const;
 type Props = { workout: FitnessWorkout; busy: boolean; onCancel: () => void; onSave: (workout: FitnessWorkout) => void };
 type WorkoutMetadata = Pick<FitnessWorkout, 'title' | 'level' | 'description'>;
 
-function SortableExercise({ row, index, count, busy, canDuplicate, complete, move, duplicate, remove, children }: {
+function SortableExercise({ row, index, count, busy, canDuplicate, complete, move, duplicate, remove, keyboardSelected, keyboardTarget, onKeyboard, onKeyboardBlur, children }: {
   row: FitnessExercise; index: number; count: number; busy: boolean; canDuplicate: boolean; complete: boolean;
-  move: (id: string, direction: -1 | 1) => void; duplicate: () => void; remove: () => void; children: ReactNode;
+  move: (id: string, direction: -1 | 1) => void; duplicate: () => void; remove: () => void; keyboardSelected:boolean; keyboardTarget:boolean; onKeyboard:(event:KeyboardEvent<HTMLButtonElement>)=>void; onKeyboardBlur:()=>void; children: ReactNode;
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: row.id, disabled: busy });
   return <li ref={setNodeRef} id={`fitness-exercise-${row.id}`} tabIndex={-1}
-    className={isDragging ? 'fitness-sortable-exercise is-dragging' : 'fitness-sortable-exercise'}
+    className={'fitness-sortable-exercise'+(isDragging?' is-dragging':'')+(keyboardTarget?' fp-keyboard-target':'')}
     style={{ transform: CSS.Transform.toString(transform), transition }}>
     <div className="fitness-builder-row-heading">
       <div className="fitness-sortable-title"><button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners}
-        className="fitness-drag-handle" aria-label={`Reordenar ${row.name}`} aria-roledescription="alça de ordenação" disabled={busy}>
+        className="fitness-drag-handle" onKeyDown={onKeyboard} onBlur={onKeyboardBlur} aria-pressed={keyboardSelected||isDragging} aria-label={`Reordenar ${row.name}`} aria-roledescription="alça de ordenação" disabled={busy}>
         <GripVertical size={20} aria-hidden="true"/>
       </button><strong>{index + 1}. {row.name || 'Novo exercício'}</strong>
         {!complete && <span className="fitness-row-status is-missing">Falta detalhe</span>}
@@ -64,11 +64,12 @@ export function FitnessWorkoutEditor({ workout, busy, onCancel, onSave }: Props)
   const [error, setError] = useState('');
   const [invalidId, setInvalidId] = useState('');
   const [activeId, setActiveId] = useState('');
+  const [keyboardDrag,setKeyboardDrag]=useState<{id:string;target:string}|null>(null);
 
   const { register, handleSubmit, setValue, formState: { errors } } = useForm<WorkoutMetadata>({
     defaultValues: { title: workout.title, level: workout.level, description: workout.description }, mode: 'onBlur',
   });
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
   const dirty = JSON.stringify(draft) !== JSON.stringify(workout);
   useEffect(() => {
     if (!dirty) return;
@@ -188,6 +189,31 @@ export function FitnessWorkoutEditor({ workout, busy, onCancel, onSave }: Props)
     const target = visible[visible.findIndex(row => row.id === id) + direction];
     if (target) reorder(id, target.id);
   };
+  // Use logical positions for keyboard reordering rather than viewport geometry:
+  // mobile scroll, expanded details and the sticky sidebar must not alter the target.
+  const stopKeyboardDrag=()=>{
+    if(!keyboardDrag)return;
+    setKeyboardDrag(null);setActiveId('');setAddedNotice('Reordenação cancelada. Ordem mantida.');
+  };
+  const keyboardReorder=(id:string,event:KeyboardEvent<HTMLButtonElement>)=>{
+    if(busy)return;
+    if(event.key==='Tab'){stopKeyboardDrag();return;}
+    const confirm=event.key===' '||event.key==='Enter';
+    if(!keyboardDrag){
+      if(!confirm||activeId)return;
+      event.preventDefault();setKeyboardDrag({id,target:id});setActiveId(id);
+      setAddedNotice(`${exerciseName(id)} selecionado. Use as setas, confirme com Espaço ou Enter, ou cancele com Escape.`);
+      return;
+    }
+    if(keyboardDrag.id!==id)return;
+    if(event.key==='Escape'){event.preventDefault();stopKeyboardDrag();return;}
+    if(confirm){event.preventDefault();reorder(id,keyboardDrag.target);setKeyboardDrag(null);setActiveId('');setAddedNotice(`${exerciseName(id)} colocado na posição ${visible.findIndex(row=>row.id===keyboardDrag.target)+1} do treino ${day}.`);return;}
+    if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key))return;
+    event.preventDefault();const direction=event.key==='ArrowUp'||event.key==='ArrowLeft'?-1:1;
+    const index=visible.findIndex(row=>row.id===keyboardDrag.target);
+    const next=visible[Math.max(0,Math.min(visible.length-1,index+direction))];
+    if(next){setKeyboardDrag({id,target:next.id});setAddedNotice(`${exerciseName(id)} na posição ${visible.findIndex(row=>row.id===next.id)+1} de ${visible.length}. Confirme ou cancele.`);}
+  };
   const endDrag = ({ active, over }: DragEndEvent) => {
     setActiveId('');
     if (over) reorder(String(active.id), String(over.id));
@@ -224,7 +250,7 @@ export function FitnessWorkoutEditor({ workout, busy, onCancel, onSave }: Props)
     <div className="fitness-builder-layout">
       <section className="fitness-builder-list" aria-label={`Exercícios do treino ${day}`}><div className="fitness-builder-list-title"><h4>Treino {day} · {visible.length} exercício{visible.length === 1 ? '' : 's'}</h4><button type="button" className="secondary-button fitness-builder-library-toggle" aria-expanded={libraryOpen} aria-controls="fitness-builder-library" onClick={() => setLibraryOpen(!libraryOpen)}>{libraryOpen ? 'Fechar biblioteca' : 'Adicionar exercício'}</button></div>
         {visible.length === 0 ? <p className="business-muted">Escolha exercícios na biblioteca ou carregue um modelo acima para montar este treino.</p> : <DndContext key={day} sensors={sensors} collisionDetection={closestCenter}
-          onDragStart={({ active }) => setActiveId(String(active.id))} onDragEnd={endDrag} onDragCancel={() => setActiveId('')}
+          onDragStart={({ active }) => {setKeyboardDrag(null);setActiveId(String(active.id));}} onDragEnd={endDrag} onDragCancel={() => setActiveId('')}
           accessibility={{
             screenReaderInstructions: { draggable: 'Para mudar a ordem, pressione Espaço ou Enter na alça. Use as setas para mover, Espaço ou Enter para confirmar e Escape para cancelar.' },
             announcements: {
@@ -242,7 +268,7 @@ export function FitnessWorkoutEditor({ workout, busy, onCancel, onSave }: Props)
               {QUICK_REPS.map(rep => <button type="button" key={rep} className={`fitness-chip ${row.repetitions === rep ? 'is-selected' : ''}`} onClick={() => update(row.id, { repetitions: rep, sets: row.sets <= 1 && !row.repetitions ? 3 : row.sets })}>{rep} reps</button>)}
               {QUICK_REST.map(sec => <button type="button" key={sec} className={`fitness-chip ${row.rest_seconds === sec ? 'is-selected' : ''}`} onClick={() => update(row.id, { rest_seconds: sec })}>{sec}s</button>)}
             </div>;
-            return <SortableExercise key={row.id} row={row} index={index} count={visible.length} busy={busy} canDuplicate={draft.exercises.length < 30} complete={complete} move={move}
+            return <SortableExercise key={row.id} row={row} index={index} count={visible.length} busy={busy} canDuplicate={draft.exercises.length < 30} complete={complete} move={move} keyboardSelected={keyboardDrag?.id===row.id} keyboardTarget={keyboardDrag?.target===row.id} onKeyboard={event=>keyboardReorder(row.id,event)} onKeyboardBlur={()=>{if(keyboardDrag?.id===row.id)stopKeyboardDrag();}}
               duplicate={() => duplicateExercise(row)}
               remove={() => setDraft(current => ({ ...current, exercises: current.exercises.filter(item => item.id !== row.id) }))}>
             <div className="fitness-builder-quick"><label>Séries *<input placeholder="Ex.: 3" aria-label={`Séries de ${row.name}`} type="number" min={1} max={20} value={row.sets || ''} onChange={e => update(row.id, { sets: Number(e.target.value) })}/></label><label>Repetições *<input aria-label={`Repetições de ${row.name}`} maxLength={40} value={row.repetitions} onChange={e => update(row.id, { repetitions: e.target.value })} placeholder="Ex.: 8 a 10"/></label><label>Descanso em segundos *<input placeholder="Ex.: 60" aria-label={`Descanso de ${row.name}`} type="number" min={0} max={1800} value={row.rest_seconds} onChange={e => update(row.id, { rest_seconds: Number(e.target.value) })}/></label></div>
@@ -252,7 +278,7 @@ export function FitnessWorkoutEditor({ workout, busy, onCancel, onSave }: Props)
               <label>Carga ou esforço *<input aria-label="Carga ou esforço" maxLength={160} value={row.load_or_effort} onChange={e => update(row.id, { load_or_effort: e.target.value })} placeholder="Ex.: leve, com técnica controlada"/></label><label>Instruções *<textarea aria-label="Instruções" placeholder="Ex.: mantenha a postura e controle o movimento" maxLength={1000} value={row.instructions} onChange={e => update(row.id, { instructions: e.target.value })}/></label><label>Alternativa *<input aria-label="Alternativa" placeholder="Ex.: exercício equivalente orientado" maxLength={160} value={row.alternative} onChange={e => update(row.id, { alternative: e.target.value })}/></label><details><summary>Músculos, mídia e outros detalhes</summary><FitnessExerciseFields exercise={row} onChange={patch => update(row.id, patch)}/></details></div></details>
           </SortableExercise>;
           })}</ol></SortableContext>
-          <DragOverlay dropAnimation={null}>{activeId ? <div className="fitness-sortable-overlay"><GripVertical size={20} aria-hidden="true"/>{exerciseName(activeId)}</div> : null}</DragOverlay>
+          <DragOverlay dropAnimation={null}>{activeId&&!keyboardDrag ? <div className="fitness-sortable-overlay"><GripVertical size={20} aria-hidden="true"/>{exerciseName(activeId)}</div> : null}</DragOverlay>
         </DndContext>}
         {visible.length > 0 && <div className="fitness-day-tools">
           {hasIncompleteInDay && <div className="fitness-day-presets"><span className="fitness-day-tools__label">Preencher vazios em {day}:</span>

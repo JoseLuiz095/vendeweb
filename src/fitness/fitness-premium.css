@@ -90,3 +90,6 @@
 .fitness-premium[data-fitness-theme=dark] :is(.fp-hero,.fp-session-complete) .primary-button{color:#173831;background:#d1f4b1}
 .fitness-premium[data-fitness-theme=dark] :is(.fitness-builder-library,.fitness-sortable-exercise,.fitness-quick-templates,.fitness-day-tools,.fo-contract,.fo-note){background:#21443a;color:#eaf4ea;border-color:#4e7262}
 .fitness-premium[data-fitness-theme=dark] :is(.fitness-quick-templates__head,.fitness-day-tools__label,.fitness-sortable-help){color:#c2d9cb}
+.fitness-builder .fp-keyboard-target{outline:3px solid #3f865d;outline-offset:2px}
+.fp-reminder-presets{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.fp-reminder-presets button[aria-pressed=true]{background:#dcebd6;color:#173b33;border-color:#528b63}
