@@ -205,3 +205,14 @@
 .vw-photo-dialog > footer > button {
   min-block-size: 48px;
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .vw-photo-position progress {
+    animation: vw-photo-position-in 150ms ease-out;
+  }
+
+  @keyframes vw-photo-position-in {
+    from { opacity: .6; }
+    to { opacity: 1; }
+  }
+}
