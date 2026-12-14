@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 const store = '10000000-0000-4000-8000-000000000001';
@@ -263,6 +264,7 @@ for(const width of [320,390,768,1366])test(`Premium: ajuda contextual e treino e
  await expect(page.locator('.fitness-series-dots .is-done')).toHaveCount(1);
  await page.getByRole('button',{name:'Tema escuro'}).click();
  await expect(page.locator('.fitness-premium')).toHaveAttribute('data-fitness-theme','dark');
+ const audit=await new AxeBuilder({page}).include('.fitness-sync-status').withRules(['color-contrast']).analyze();expect(audit.violations).toEqual([]);
  await page.screenshot({path:testInfo.outputPath('aluno-treino-escuro.png'),animations:'disabled'});
  await page.getByRole('button',{name:'Tema claro'}).click();
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);

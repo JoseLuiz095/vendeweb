@@ -39,7 +39,7 @@ function StudentMeals({ meals, store, plan }: { meals: Meal[]; store: string; pl
 
   return <div className="fo-stack">
     <div className="fitness-water-bar" aria-label="Controle diário de água">
-      <strong>💧 Água hoje: {daily.waterCups} copos</strong>
+      <strong>💧 Água hoje: {daily.waterCups} {daily.waterCups===1?'copo':'copos'}</strong>
       <div className="fp-cups" aria-hidden="true">{Array.from({length:Math.min(30,Math.max(6,daily.waterCups))},(_,i)=><span key={i} className={'fp-cup'+(i<daily.waterCups?' is-filled':'')}/>)}</div>
       <small>Registro neste navegador. Siga a orientação individual da nutricionista.</small>
       <div className="fo-water-stepper">

@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import {expect,test,type Page} from '@playwright/test';
 import {mockBackend,STORE,USER} from '../modules/fixtures';
 const CLIENT='a1000000-0000-4000-8000-000000000001',CONTRACT='b1000000-0000-4000-8000-000000000001';
@@ -167,6 +168,7 @@ test('Premium: loja prioriza conferência manual sem alterar pedido',async({page
  await page.setViewportSize({width:390,height:900});const {calls}=await office(page);await page.goto('/admin');
  const hero=page.locator('.fp-hero');
  await expect(hero.getByRole('heading',{name:'Conferir pagamentos'})).toBeVisible();
+ const audit=await new AxeBuilder({page}).include('.fp-hero').withRules(['color-contrast']).analyze();expect(audit.violations).toEqual([]);
  await page.screenshot({path:testInfo.outputPath('lojista-hoje.png'),animations:'disabled'});
  await hero.getByRole('link',{name:'Abrir pendências'}).click();
  await expect(page.getByRole('heading',{name:'Vendas e entregas'})).toBeVisible();

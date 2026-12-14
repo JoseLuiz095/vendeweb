@@ -93,3 +93,18 @@
 .fitness-builder .fp-keyboard-target{outline:3px solid #3f865d;outline-offset:2px}
 .fp-reminder-presets{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .fp-reminder-presets button[aria-pressed=true]{background:#dcebd6;color:#173b33;border-color:#528b63}
+/* Review of synthetic runner captures: prevent global button colors on lime and
+   locally styled light surfaces inheriting the dark text palette. */
+.fitness-premium .fp-hero .primary-button,.fitness-premium .fp-hero .secondary-button{color:#173b33!important;background:#d1f4b1!important}
+.fitness-premium[data-fitness-theme=dark] .fitness-sync-status{background:#173831;color:#eaf4ea;border:1px solid #648a74}
+.fitness-premium[data-fitness-theme=dark] .fitness-sync-status :is(p,strong,small){color:#eaf4ea}
+.fitness-premium[data-fitness-theme=dark] .fitness-student-dock a{background:#21443a;color:#d8e9dc;border:1px solid #648a74}
+.fitness-premium[data-fitness-theme=dark] .fitness-student-dock a[aria-current=page]{background:#d1f4b1;color:#173b33;border-color:#d1f4b1}
+.fitness-premium[data-fitness-theme=dark] :is(.fitness-water-bar,.fitness-meal-alt-box,.fitness-assessment-values>div){background:#173831;color:#eaf4ea;border-color:#648a74}
+.fitness-premium[data-fitness-theme=dark] .fitness-order-progress li{background:#173831;color:#eaf4ea;border-color:#648a74}
+.fitness-premium[data-fitness-theme=dark] .fitness-order-progress li.is-current{background:#d1f4b1;color:#173b33}
+.fp-professional-assignment{border:1px solid #d4e3d4;border-radius:14px;padding:8px 12px;margin:10px 0;background:#f4f8f3;color:#173b33}
+.fp-professional-assignment>summary{min-height:40px;display:flex;align-items:center;gap:6px;font-weight:700;cursor:pointer}
+.fp-professional-assignment>summary::after{content:"+";margin-left:auto}
+.fp-professional-assignment[open]>summary::after{content:"−"}
+.fp-professional-assignment .fitness-professional-current-store{margin-top:8px}
