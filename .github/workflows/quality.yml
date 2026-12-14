@@ -1,0 +1,133 @@
+name: Padrão de qualidade
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: quality-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+env:
+  PLAYWRIGHT_CHANNEL: ''
+  VITE_SUPABASE_URL: https://localqa.supabase.co
+  VITE_SUPABASE_ANON_KEY: sb_publishable_local_only_synthetic_qa
+  VITE_TURNSTILE_SITE_KEY: local-test-sitekey
+  VITE_PIX_PAYMENT_LINK_ENABLED: 'true'
+  VITE_EXPERIMENTAL_SLICER: 'true'
+jobs:
+  visual:
+    name: Visual, acessibilidade e desempenho
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            qa/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix qa
+      - run: npm exec --prefix qa -- playwright install chromium
+      - run: npm run build
+      - name: Gerar referência a partir da base da PR
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/quality-base" "$BASE_SHA"
+          cd "$RUNNER_TEMP/quality-base"
+          npm ci
+          npm run build
+      - name: Comparar as mesmas telas antes e depois
+        run: |
+          node node_modules/vite/bin/vite.js preview --outDir "$RUNNER_TEMP/quality-base/dist" --host 127.0.0.1 --port 4184 --strictPort &
+          base_pid=$!
+          node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4185 --strictPort &
+          candidate_pid=$!
+          trap 'kill "$base_pid" "$candidate_pid" 2>/dev/null || true' EXIT
+          curl -fsS --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:4184/admin/login >/dev/null
+          curl -fsS --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:4185/admin/login >/dev/null
+          QA_QUALITY_URL=http://127.0.0.1:4184 npm exec --prefix qa -- playwright test --config qa/quality.config.ts --update-snapshots=all
+          if [ -d qa/quality/expected ]; then
+            cp -a qa/quality/expected/. qa/quality/references/
+          fi
+          QA_QUALITY_URL=http://127.0.0.1:4185 npm exec --prefix qa -- playwright test --config qa/quality.config.ts --update-snapshots=none
+      - name: Medir desempenho do login móvel
+        if: ${{ !cancelled() }}
+        run: |
+          node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4185 --strictPort &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+          curl -fsS --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:4185/admin/login >/dev/null
+          export QA_CHROME_PATH="$(node -p "require('./qa/node_modules/playwright').chromium.executablePath()")"
+          npm exec --yes --package=@lhci/cli@0.15.1 -- lhci autorun --config=qa/quality/lighthouserc.cjs
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: evidencias-visuais-e-desempenho
+          path: |
+            qa/quality/references
+            qa/test-results/quality-visual
+            qa/playwright-report/quality
+            qa/test-results/lighthouse
+            .lighthouseci
+          include-hidden-files: true
+          retention-days: 7
+  functional:
+    name: Fluxos críticos e banco isolado
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            qa/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix qa
+      - run: npm exec --prefix qa -- playwright install chromium --only-shell
+      - run: npm run typecheck
+      - run: npm run test:cart
+      - run: npm run test:payment-links
+      - run: npm run test:printing3d
+      - run: npm run test:integrations
+      - run: npm run test:rental-availability
+      - run: npm install --prefix "$RUNNER_TEMP/food-db-runtime" --no-save --no-audit --no-fund embedded-postgres@17.9.0-beta.17 pg@8.16.3
+      - name: Concorrência e reenvio com PostgreSQL real
+        env:
+          FOOD_DB_TEST_RUNTIME: ${{ runner.temp }}/food-db-runtime/node_modules
+        run: |
+          node scripts/counter-sales-postgres-test.mjs
+          node scripts/receipt-payment-postgres-test.mjs
+          node scripts/rental-postgres-test.mjs
+      - name: Percorrer os fluxos no navegador
+        run: npm exec --prefix qa -- playwright test --config qa/modules.config.ts progressive-checkout.spec.ts printing3d.spec.ts rental-operations.spec.ts payment-status.spec.ts ux-density.spec.ts
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: evidencias-funcionais
+          path: |
+            qa/test-results
+            qa/playwright-report
+          retention-days: 7
+  ready:
+    name: Qualidade para revisão
+    if: ${{ always() }}
+    needs: [visual, functional]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Exigir sucesso nas duas baterias
+        env:
+          VISUAL: ${{ needs.visual.result }}
+          FUNCTIONAL: ${{ needs.functional.result }}
+        run: |
+          printf 'Visual e desempenho: %s\nFuncional: %s\n' "$VISUAL" "$FUNCTIONAL" >> "$GITHUB_STEP_SUMMARY"
+          test "$VISUAL" = success && test "$FUNCTIONAL" = success

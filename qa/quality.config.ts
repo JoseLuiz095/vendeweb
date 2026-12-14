@@ -14,14 +14,14 @@ export default defineConfig({
     ...modules.use,
     ...devices['Desktop Chrome'],
     channel: undefined,
-    baseURL: baseURL || modules.use?.baseURL,
+    baseURL: baseURL || 'http://127.0.0.1:4188',
     deviceScaleFactor: 1,
     reducedMotion: 'reduce',
     serviceWorkers: 'block',
   },
   webServer: baseURL ? undefined : {
-    command: 'npm --prefix .. run preview -- --host 127.0.0.1 --port 5174 --strictPort',
-    url: 'http://127.0.0.1:5174',
+    command: 'npm --prefix .. run preview -- --host 127.0.0.1 --port 4188 --strictPort',
+    url: 'http://127.0.0.1:4188',
     timeout: 60_000,
   },
 });
