@@ -267,3 +267,32 @@ for(const width of [320,390,768,1366])test(`Premium: ajuda contextual e treino e
  await page.getByRole('button',{name:'Tema claro'}).click();
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
 });
+
+test('Premium: registros de alimentação e lembrete semanal explícito',async({page},testInfo)=>{
+ await page.setViewportSize({width:390,height:900});await mockStudent(page);
+ await page.route('**/rpc/food_fitness_student_modules_v1',r=>r.fulfill({json:{training:true,nutrition:true,appointments:true}}));
+ await page.route('**/rpc/food_fitness_nutrition_list_v1',r=>r.fulfill({json:[{id:'plan-synthetic',student_user_id:user,title:'Plano de teste',valid_until:'2030-12-31',status:'approved',professional_name:'Nutricionista de teste',registration:'000001',reported_restrictions:'',notes:'',meals:[{day:'',name:'Almoço',time:'12:00',instructions:'Orientação fictícia',seasonings:'',items:[{name:'Alimento de teste',group:'',amount:1,unit:'unit',weight_state:'prepared',household_measure:'Medida da ficha',alternatives:'Troca autorizada de teste'}]}]}]}));
+ await page.route('**/rpc/food_fitness_student_reminders_list',r=>r.fulfill({json:{reminders:[],inbox:[]}}));
+ await page.route('**/rpc/food_fitness_student_authorization_list',r=>r.fulfill({json:{professionals:[]}}));
+ const reminders:unknown[]=[];
+ await page.route('**/rpc/food_fitness_student_reminder_save',r=>{reminders.push(r.request().postDataJSON());return r.fulfill({json:{id:'reminder-synthetic'}})});
+ await page.goto(`/fitness/${store}/treinos#fitness-portal-nutrition`);
+ await expect(page.getByRole('heading',{name:'Plano de teste',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Somar 1 copo de água'}).click();
+ await expect(page.locator('.fp-cup.is-filled')).toHaveCount(1);
+ await page.getByRole('button',{name:'✓ Fiz esta refeição',exact:true}).click();
+ await expect(page.getByRole('progressbar',{name:'Refeições registradas nesta ficha'})).toHaveAttribute('value','1');
+ await page.reload();
+ await expect(page.locator('.fp-cup.is-filled')).toHaveCount(1);
+ await expect(page.getByRole('button',{name:'✓ Refeição concluída hoje',exact:true})).toBeVisible();
+ await page.screenshot({path:testInfo.outputPath('aluno-alimentacao.png'),animations:'disabled',fullPage:true});
+ await page.goto(`/fitness/${store}/treinos#fitness-portal-profile`);
+ await page.getByText('Meus lembretes · 0',{exact:true}).click();
+ await page.getByRole('button',{name:'Uma vez por semana'}).click();
+ await expect(page.getByRole('checkbox',{name:'Segunda',exact:true})).toBeChecked();
+ await expect(page.getByRole('checkbox',{name:'Terça',exact:true})).not.toBeChecked();
+ expect(reminders).toHaveLength(0);
+ await page.getByRole('button',{name:'Adicionar lembrete'}).click();
+ await expect(page.getByText(/Lembrete pessoal salvo/)).toBeVisible();
+ expect(reminders).toEqual([expect.objectContaining({p_store:store,p_weekdays:[1],p_channel:'in_app'})]);
+});
