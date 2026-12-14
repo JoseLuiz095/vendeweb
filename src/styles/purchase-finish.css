@@ -1,0 +1,51 @@
+/* Motion follows changes in cart quantity and checkout progress. */
+.vw-material-density .store-layout .checkout-flow-progress li[aria-current="step"] b {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.vw-material-density .store-layout .checkout-flow-progress li.is-complete:not(:last-child)::after {
+  background-color: var(--food-store-primary, var(--green));
+}
+
+.vw-material-density .store-layout .storefront-product-price {
+  font-variant-numeric: tabular-nums;
+}
+
+.vw-material-density .store-layout .vw-cart-quantity {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 820px) {
+  .vw-material-density .store-layout .store-bottom-navigation > :is(a, button) {
+    min-block-size: 48px;
+    align-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vw-material-density .store-layout :is(.checkout-flow-progress li.is-active > span, .vw-cart-quantity) {
+    animation: vw-purchase-confirm var(--vw-motion-enter) var(--vw-motion-ease);
+  }
+
+  .vw-material-density .store-layout .vw-checkout-step-label {
+    display: inline-block;
+    animation: vw-checkout-label-in var(--vw-motion-enter) var(--vw-motion-ease);
+  }
+
+  .vw-material-density .store-layout .checkout-flow-progress li:not(:last-child)::after {
+    transition: background-color var(--vw-motion-enter) var(--vw-motion-ease);
+  }
+
+  @keyframes vw-purchase-confirm {
+    from { transform: scale(.85); }
+    55% { transform: scale(1.08); }
+    to { transform: scale(1); }
+  }
+
+  @keyframes vw-checkout-label-in {
+    from { opacity: .7; transform: translateY(3px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}

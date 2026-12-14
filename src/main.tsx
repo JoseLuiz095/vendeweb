@@ -17,6 +17,7 @@ import './styles/material-density.css';
 import './styles/material-density-workspaces.css';
 import './styles/material-density-public.css';
 import './styles/workspace-finish.css';
+import './styles/purchase-finish.css';
 
 const OrderPayment = lazy(() => import('./pages/store/OrderPayment'));
 const isPaymentPage = /^\/pagamento\/pix\/?$/.test(window.location.pathname);
