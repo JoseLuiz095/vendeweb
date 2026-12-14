@@ -531,7 +531,7 @@ export default function Checkout({ embedded = false }: { embedded?: boolean } = 
       <section className="checkout-main">
         <div className="page-title checkout-flow-title"><span className="eyebrow">SEU PEDIDO</span><h1>{embedded ? 'Continue seu pedido' : 'Finalizar pedido'}</h1><p>Informe seus dados e escolha como pagar. É rápido e sem cadastro.</p></div>
         <ol className="checkout-flow-progress" aria-label="Etapas da finalização">{['Dados e entrega', 'Finalizar'].map((label, index) => <li key={label} aria-current={step === index ? 'step' : undefined} className={step === index ? 'is-active' : index < step ? 'is-complete' : ''}><span>{index < step ? '✓' : index + 1}</span><b>{label}</b></li>)}</ol>
-        <h2 className="checkout-flow-heading" ref={stepHeading} tabIndex={-1}>{['Seus dados e entrega', 'Pagamento e revisão'][step]}</h2>
+        <h2 className="checkout-flow-heading" ref={stepHeading} tabIndex={-1}><span key={step} className="vw-checkout-step-label">{['Seus dados e entrega', 'Pagamento e revisão'][step]}</span></h2>
         {submitError && <div className="checkout-inline-error" role="alert" tabIndex={-1}><AlertCircle size={19}/><div><strong>Não foi possível finalizar ainda</strong><span>{submitError}</span></div></div>}
 
         <div className="checkout-step" hidden={step !== 0}>

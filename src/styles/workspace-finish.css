@@ -1,0 +1,56 @@
+/* Finish shared by the merchant workspaces. Segment colors remain local. */
+.vw-material-density {
+  --vw-motion-quick: 120ms;
+  --vw-motion-enter: 180ms;
+  --vw-motion-ease: cubic-bezier(.2, .75, .25, 1);
+}
+
+.vw-material-density .admin-shell {
+  --vw-workspace-line: var(--food-admin-line, #e4e2dd);
+  --vw-workspace-accent: var(--food-admin-accent, #25634f);
+}
+
+.vw-material-density :is(.admin-shell .admin-card, .fitness-office .fo-panel, .p3-office .p3-panel, .food-modules .module-card, .beauty-shell .beauty-card, .business-workspace .business-card) {
+  border-color: var(--vw-workspace-line, #e4e2dd);
+}
+
+.vw-material-density .admin-shell :is(.admin-page-title, .fo-heading, .p3-page-heading, .business-heading) {
+  padding-block-end: var(--density-gap);
+  border-block-end: 1px solid var(--vw-workspace-line);
+}
+
+.vw-material-density .admin-shell :is(.admin-page-title, .fo-heading, .p3-page-heading, .business-heading) h1 {
+  text-wrap: balance;
+}
+
+/* A short underline stays visible for the selected destination, even on custom themes. */
+.vw-material-density :is(.admin-mobile-dock, .fitness-mobile-dock, .p3-mobile-dock) > a[aria-current="page"] > span {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 820px) {
+  .vw-material-density :is(.admin-mobile-dock, .fitness-mobile-dock, .p3-mobile-dock) > :is(a, button) {
+    min-block-size: 48px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vw-workspace-view :is(.admin-page-title, .fo-heading, .p3-page-heading, .business-heading) h1 {
+    animation: vw-workspace-title-in var(--vw-motion-enter) var(--vw-motion-ease);
+  }
+
+  .vw-material-density :is(.admin-mobile-dock, .fitness-mobile-dock, .p3-mobile-dock) > :is(a, button) > svg {
+    transition: transform var(--vw-motion-quick) var(--vw-motion-ease);
+  }
+
+  .vw-material-density :is(.admin-mobile-dock, .fitness-mobile-dock, .p3-mobile-dock) > :is(a, button):active > svg {
+    transform: scale(.88);
+  }
+
+  @keyframes vw-workspace-title-in {
+    from { opacity: .7; transform: translateY(3px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
