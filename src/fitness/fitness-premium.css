@@ -108,3 +108,6 @@
 .fp-professional-assignment>summary::after{content:"+";margin-left:auto}
 .fp-professional-assignment[open]>summary::after{content:"−"}
 .fp-professional-assignment .fitness-professional-current-store{margin-top:8px}
+/* The professional portal's outer business-card styles must not mute the
+   description inside the dark hero. */
+.fitness-premium .fp-hero p{color:#e2efe6!important}

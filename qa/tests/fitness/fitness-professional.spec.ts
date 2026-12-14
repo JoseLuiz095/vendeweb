@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import {expect,test,type Page} from '@playwright/test';
 const store='10000000-0000-4000-8000-000000000001',user='20000000-0000-4000-8000-000000000001',student='30000000-0000-4000-8000-000000000001';
 async function professional(page:Page,kind:'training'|'nutrition',mfa=false){
@@ -68,6 +69,7 @@ for(const width of [320,390,768,1366])test(`contracted trainer delivers own paid
 for(const width of [320,390,768,1366])test(`Premium: avaliação visual sem perder medidas em ${width}px`,async({page},testInfo)=>{
  await page.setViewportSize({width,height:900});await professional(page,'training');await page.goto('/profissional');
  await expect(page.locator('.fp-hero')).toBeVisible();
+ const audit=await new AxeBuilder({page}).include('.fp-hero').withRules(['color-contrast']).analyze();expect(audit.violations).toEqual([]);
  await page.screenshot({path:testInfo.outputPath('personal-hoje.png'),animations:'disabled'});
  await page.locator('.fp-help summary').click();
  await page.locator('.fp-help').getByRole('button',{name:/Registrar avaliação/}).click();
