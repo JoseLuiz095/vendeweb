@@ -3,15 +3,20 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useStore } from '../../contexts/StoreContext';
 import CounterQuickCharge from '../../components/admin/CounterQuickCharge';
 import CounterSalesWorkspace from '../../components/admin/CounterSalesWorkspace';
+import CashRegisterTab from '../../components/admin/CashRegisterTab';
+import ExchangeVoucherTab from '../../components/admin/ExchangeVoucherTab';
 
 export default function CounterSales() {
   const { settings, products, reloadAdmin, dataMode, loading } = useStore();
   const { membership } = useAuth();
   const [params, setParams] = useSearchParams();
-  const tab = params.get('modo') === 'periodos' ? 'periods' : 'pdv';
-  const setTab = (next: 'pdv' | 'periods') => {
+  const modo = params.get('modo');
+  const tab = modo === 'periodos' ? 'periods' : modo === 'caixa' ? 'cash' : modo === 'trocas' ? 'exchange' : 'pdv';
+  const setTab = (next: 'pdv' | 'periods' | 'cash' | 'exchange') => {
     const updated = new URLSearchParams(params);
     if (next === 'periods') updated.set('modo', 'periodos');
+    else if (next === 'cash') updated.set('modo', 'caixa');
+    else if (next === 'exchange') updated.set('modo', 'trocas');
     else updated.delete('modo');
     setParams(updated);
   };
@@ -41,10 +46,32 @@ export default function CounterSales() {
         >
           Pontos sem atendente (Períodos)
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'cash'}
+          className={tab === 'cash' ? 'primary-button' : 'secondary-button'}
+          onClick={() => setTab('cash')}
+        >
+          Caixa do dia (Gaveta)
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'exchange'}
+          className={tab === 'exchange' ? 'primary-button' : 'secondary-button'}
+          onClick={() => setTab('exchange')}
+        >
+          Trocas e Vale-troca
+        </button>
       </div>
 
       {tab === 'pdv' ? (
         <CounterQuickCharge key={`pdv:${membership.storeId}`} />
+      ) : tab === 'cash' ? (
+        <CashRegisterTab key={`cash:${membership.storeId}`} />
+      ) : tab === 'exchange' ? (
+        <ExchangeVoucherTab key={`exchange:${membership.storeId}`} />
       ) : (
         <CounterSalesWorkspace
           key={membership.storeId}

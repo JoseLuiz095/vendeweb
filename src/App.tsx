@@ -61,6 +61,8 @@ const ProfessionalPortal=lazy(()=>import('./platform/ProfessionalPortal'));
 const StoreAI=lazy(()=>import('./pages/admin/StoreAI'));
 const AutomationsAdmin=lazy(()=>import('./pages/admin/Automations'));
 const SupportInbox=lazy(()=>import('./support/SupportInbox'));
+const TablesAndWaiter=lazy(()=>import('./pages/admin/TablesAndWaiter'));
+const CommercialSuite=lazy(()=>import('./pages/admin/CommercialSuite'));
 
 function ProtectedAdmin() {
   const { user, membership, loading } = useAuth();
@@ -165,6 +167,8 @@ export default function App() {
       <Route path="/admin/ia" element={<StoreAI />} />
       <Route path="/admin/automacoes" element={<AutomationsAdmin />} />
       <Route path="/admin/atendimento" element={<SupportInbox />} />
+      <Route path="/admin/mesas" element={<TablesAndWaiter />} />
+      <Route path="/admin/gestao-comercial" element={<CommercialSuite />} />
     </Route>
 
     <Route path="/admin-master/login" element={<MasterLogin />} />

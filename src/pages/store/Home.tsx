@@ -26,6 +26,7 @@ import { isEventProduct, canScheduleStockShortage } from '../../utils/cartAvaila
 import { storefrontAvailabilityRank } from '../../utils/storefrontAvailability';
 import { getWhatsAppUrl } from '../../utils/whatsapp';
 import { EventBudgetPage, EventBudgetCTA } from './EventBudgetPage';
+import { clearActiveTable, getActiveTable, normalizeTableCode, setActiveTable } from '../../utils/tableSession';
 const BeautyBooking=lazy(()=>import('../../beauty/BeautyBooking'));
 const PrintCustomRequest=lazy(()=>import('../../modules/components/PrintCustomRequest'));
 
@@ -49,6 +50,17 @@ function StorefrontHome(){
   const [catalogType,setCatalogType]=useState<'all'|'products'|'services'|'consultations'|'content'>('all');
   const pickup = usePickupAvailability(segment.id!=='fitness'&&segment.id!=='beauty');
   const [searchParams]=useSearchParams();
+  const tableParam = normalizeTableCode(searchParams.get('mesa'));
+  const [activeTable, setActiveTableState] = useState(() => tableParam || getActiveTable(settings.id));
+  useEffect(() => {
+    if (!settings.id) return;
+    if (tableParam) {
+      setActiveTable(settings.id, tableParam);
+      setActiveTableState(tableParam);
+    } else {
+      setActiveTableState(getActiveTable(settings.id));
+    }
+  }, [settings.id, tableParam]);
   const eventMode=searchParams.get('eventos')==='1';
   const resolvingPoint=Boolean((searchParams.get('ponto') || pickup.pickupLocationId) && (pickup.pointsLoading || !pickup.selectedPoint && !pickup.invalidQr && !pickup.pointsError));
   const productCard = (product: typeof products[number], category?: typeof categories[number]) => {
@@ -107,6 +119,21 @@ function StorefrontHome(){
   return <>
     <StoreHeader/>
     <section id="cardapio" className="container storefront-body food-marketplace-body">
+      {activeTable && (
+        <div className="ops-summary-banner" role="status" style={{ marginBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <span><strong>Atendimento na Mesa {activeTable}</strong> — escolha os itens e finalize o pedido.</span>
+          <button
+            type="button"
+            className="secondary-button compact-button"
+            onClick={() => {
+              clearActiveTable(settings.id);
+              setActiveTableState('');
+            }}
+          >
+            Sair da mesa
+          </button>
+        </div>
+      )}
       {traditionalPresentation&&<h2 className="storefront-welcome">Escolha seu favorito</h2>}
       {!traditionalPresentation&&<div className="fitness-discovery" role="search"><label className="fitness-catalog-search"><Search size={19}/><span className="sr-only">Buscar no catálogo</span><input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Buscar produtos, serviços e conteúdos"/></label><label className="fitness-type-select">Tipo<select value={catalogType} onChange={event=>setCatalogType(event.target.value as typeof catalogType)}><option value="all">Tudo</option><option value="products">Produtos</option><option value="services">Serviços</option><option value="consultations">Consultas</option><option value="content">Conteúdos</option></select></label></div>}
       {enhanced&&(catalogType==='all'||catalogType==='products')&&<section className="catalog-discovery-tools" aria-label="Organizar produtos do catálogo"><label>Ordenar produtos<select aria-label="Ordenar produtos" value={sort} onChange={e=>setSort(e.target.value)}><option value="recommended">Sugestão da loja</option><option value="price-low">Menor preço</option><option value="name">Nome do produto</option></select></label><button type="button" aria-pressed={savedOnly} onClick={()=>{setSavedOnly(!savedOnly);setSelectedCategory('all');}}>Produtos salvos ({activeProducts.filter(p=>saved.includes(p.id)).length})</button><button type="button" onClick={()=>{setSavedOnly(false);setSort('recommended');setSelectedCategory('all');setQuery('');}}>Limpar filtros</button><p>{savedOnly?'Mostrando seus produtos salvos neste navegador.':'Toque no coração para guardar produtos e decidir com calma. A seleção fica separada por loja neste navegador.'}</p>{savedOnly&&visible.length===0&&!query&&<p role="status">Nenhum produto salvo disponível. Salve um produto no coração ou limpe os filtros para explorar o catálogo.</p>}</section>}

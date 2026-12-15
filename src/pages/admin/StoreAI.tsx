@@ -11,7 +11,7 @@ import './store-ai.css';
 
 type Message={role:'user'|'assistant';text:string;fileName?:string;actions?:{label:string;href:string}[];source?:'consulta'|'orientacao'};
 const formats=['image/jpeg','image/png','image/webp','application/pdf'];
-const allowedLinks=new Set(['/admin/pedidos?queue=payment','/admin/pedidos','/admin/configuracoes','/admin/configuracoes#settings-pedidos-fora-horario','/admin/produtos','/admin/negocio','/admin/estoque','/admin/primeiros-passos','/admin/categorias','/admin/entregas','/admin/plano','/admin/automacoes']);
+const allowedLinks=new Set(['/admin/pedidos?queue=payment','/admin/pedidos','/admin/configuracoes','/admin/configuracoes#settings-pedidos-fora-horario','/admin/produtos','/admin/negocio','/admin/estoque','/admin/primeiros-passos','/admin/categorias','/admin/entregas','/admin/plano','/admin/automacoes','/admin/mesas','/admin/gestao-comercial']);
 
 function safeActions(value:unknown):{label:string;href:string}[]{
   return (Array.isArray(value)?value:[]).filter((item:unknown):item is {label:string;href:string}=>!!item&&typeof item==='object'&&typeof (item as {label?:unknown}).label==='string'&&typeof (item as {href?:unknown}).href==='string'&&allowedLinks.has((item as {href:string}).href)).slice(0,6).map(item=>({label:item.label.slice(0,80),href:item.href}));

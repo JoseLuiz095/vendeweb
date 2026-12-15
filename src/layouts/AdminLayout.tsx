@@ -89,6 +89,8 @@ const navSections: Array<{ label: string; items: Array<{ to: string; label: stri
     items: [
       { to: '/admin/pedidos', label: 'Pedidos', icon: ShoppingBag },
       { to: '/admin/vendas-presenciais', label: 'Vendas presenciais', icon: WalletCards },
+      { to: '/admin/mesas', label: 'Mesas e garçom', icon: UtensilsCrossed },
+      { to: '/admin/gestao-comercial', label: 'Gestão comercial & O.S.', icon: Boxes },
       { to: '/admin/financeiro', label: 'Financeiro', icon: Landmark, requiresFeature: 'finance' },
       { to: '/admin/analytics', label: 'Análises', icon: BarChart3, requiresFeature: 'analytics' },
     ],
@@ -154,7 +156,7 @@ function segmentSections(segment:string): typeof navSections {
   {label:'Configuração',items:pick(['/admin/configuracoes','/admin/plano','/admin/negocio','/admin/primeiros-passos'])},
  ];
  return [
-  {label:'Seu dia a dia',items:pick(['/admin','/admin/pedidos','/admin/vendas-presenciais'])},
+  {label:'Seu dia a dia',items:pick(['/admin','/admin/pedidos','/admin/vendas-presenciais','/admin/mesas','/admin/gestao-comercial'])},
   {label:catalog[segment]||'Catálogo e estoque',items:pick(['/admin/produtos','/admin/estoque','/admin/categorias'])},
   {label:'Financeiro e resultados',items:pick(['/admin/financeiro','/admin/analytics'])},
   {label:'Loja e recebimentos',items:pick(['/admin/configuracoes','/admin/configuracoes#settings-pix','/admin/entregas','/admin/plano'])},
