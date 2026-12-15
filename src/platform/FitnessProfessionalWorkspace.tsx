@@ -31,14 +31,14 @@ export function FitnessProfessionalWorkspace({store,kind,messages}:{store:string
  const upcoming=appointments.filter(a=>['scheduled','confirmed'].includes(a.status)&&Date.parse(a.starts_at)>=Date.now())
   .sort((a,b)=>a.starts_at.localeCompare(b.starts_at));
  const next=upcoming[0];
- const tabs=[{id:'routine',label:'Minha rotina',icon:Home},{id:'students',label:kind==='nutrition'?'Pacientes e avaliações':'Alunos e avaliações',icon:Users},{id:'agenda',label:'Minha agenda',icon:CalendarDays},{id:'content',label:kind==='nutrition'?'Planos alimentares':'Treinos e modelos',icon:kind==='nutrition'?Salad:Dumbbell},{id:'deliveries',label:kind==='nutrition'?'Planos para entregar':'Fichas para entregar',icon:ClipboardCheck},{id:'messages',label:'Mensagens',icon:MessageSquare}];
+ const tabs=[{id:'routine',label:'Minha rotina',icon:Home},{id:'students',label:kind==='nutrition'?'Pacientes e avaliações':'Alunos e avaliações',icon:Users},{id:'agenda',label:'Minha agenda',icon:CalendarDays},{id:'content',label:kind==='nutrition'?'Planos alimentares':'Treinos e modelos',icon:kind==='nutrition'?Salad:Dumbbell},{id:'deliveries',label:kind==='nutrition'?'Planos para entregar':'Fichas para entregar',icon:ClipboardCheck},{id:'messages',label:'Conteúdo e avisos',icon:MessageSquare}];
  return <FitnessPremiumShell><section className="fitness-professional-workspace fitness-office fo-professional-layout"><nav className="fo-professional-nav fitness-area-nav" aria-label="Atendimento profissional">{tabs.map(({id,label,icon:Icon})=><button type="button" key={id} aria-pressed={area===id} onClick={()=>setArea(id as ProfessionalArea)}><Icon size={19} aria-hidden="true"/>{label}</button>)}</nav><div className="fo-professional-body">
  {area==='routine'&&<><FitnessPremiumHero eyebrow={kind==='nutrition'?'ROTINA DA NUTRICIONISTA':'ROTINA DO PERSONAL'} title={loading?'Preparando sua agenda':error?'Consulte sua rotina':next?'Próximo atendimento':'Organize seu próximo atendimento'} description={next&&!error?next.service_name+' · '+new Date(next.starts_at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'Atenda, revise e entregue somente o que pertence ao seu perfil.'}><button className="primary-button" type="button" onClick={()=>setArea('agenda')}>Abrir agenda</button></FitnessPremiumHero>
  <FitnessContextHelp actions={[
  {label:kind==='nutrition'?'Preparar plano':'Preparar treino',detail:'Modelos e rascunhos editáveis',onClick:()=>setArea('content')},
  {label:'Registrar avaliação',detail:'Medidas e revisão do profissional',onClick:()=>setArea('students','assessment')},
  {label:'Consultar entregas',detail:'Demandas do perfil',onClick:()=>setArea('deliveries')},
- {label:'Assistente profissional',detail:'Sugestões gerais de IA, sem dados pessoais',onClick:()=>setArea('messages')}
+ {label:'Conteúdo e notificações',detail:'Posts, stories, calendário, avisos e IA sem dados pessoais',onClick:()=>setArea('messages')}
  ]}/><section className="business-card">
   <h2>{kind==='nutrition'?'Hoje na Nutrição':'Meu próximo atendimento'}</h2>
   {loading?<p role="status">Consultando agenda…</p>:error?<p role="alert">Não foi possível consultar a agenda. <button type="button" onClick={()=>setRevision(v=>v+1)}>Tentar novamente</button></p>
@@ -61,4 +61,5 @@ export function FitnessProfessionalWorkspace({store,kind,messages}:{store:string
  {area==='agenda'&&<section className="business-card"><h2>Minha agenda</h2><p>Horário de Brasília · somente atendimentos atribuídos à sua conta.</p>{loading?<p role="status">Consultando agenda…</p>:error?<p role="alert">{error} <button type="button" onClick={()=>setRevision(v=>v+1)}>Tentar novamente</button></p>:!appointments.length?<p>Nenhum atendimento encontrado.</p>:<ul className="fitness-records">{appointments.map(a=><li key={a.id}><strong>{a.service_name}</strong><span>{new Date(a.starts_at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})} · {appointmentLabels[a.status]||a.status}</span></li>)}</ul>}</section>}
  </div></section></FitnessPremiumShell>;
 }
+
 

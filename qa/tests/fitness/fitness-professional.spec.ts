@@ -106,3 +106,95 @@ test('Premium: nutricionista mantém plano como rascunho e tem resumo em tempo r
  await expect(page.getByRole('button',{name:'Aprovar após revisão CRN'})).toHaveCount(0);
  await page.screenshot({path:testInfo.outputPath('nutricionista-editor.png'),animations:'disabled',fullPage:true});
 });
+
+
+test('Premium: estúdio semanal cria artes e rascunhos sem envio implícito',async({page},testInfo)=>{
+ await page.setViewportSize({width:390,height:900});await professional(page,'training');const writes:unknown[]=[];
+ await page.route('**/rpc/food_professional_message_recipients',r=>r.fulfill({json:[{student_user_id:student,name:'Aluno autorizado',training_authorized:true,nutrition_authorized:false}]}));
+ await page.route('**/rpc/food_professional_publication_save',r=>{writes.push(r.request().postDataJSON());return r.fulfill({json:{id:'draft-test',status:'draft'}})});
+ await page.goto('/profissional?area-profissional=messages');
+ const studio=page.getByRole('region',{name:'Conteúdo e notificações'});await expect(studio).toBeVisible();
+ await expect(studio.locator('.fcs-day')).toHaveCount(6);
+ await expect(studio.getByLabel('Horário de Brasília')).toHaveValue('08:00');
+ await studio.getByLabel('Frequência').selectOption('1');await expect(studio.locator('.fcs-day')).toHaveCount(1);
+ await studio.getByRole('button',{name:'Story Texto e arte vertical 9:16'}).click();
+ await expect(studio.getByLabel('Texto de story')).toHaveValue(/Story 1/);
+ const contrast=await new AxeBuilder({page}).include('.fcs-header').include('.fcs-art').withRules(['color-contrast']).analyze();expect(contrast.violations).toEqual([]);
+ await studio.screenshot({path:testInfo.outputPath('estudio-story-mobile.png'),animations:'disabled'});
+ const downloadPromise=page.waitForEvent('download');
+ await studio.getByRole('button',{name:'Baixar arte PNG'}).click();const download=await downloadPromise;
+ expect(download.suggestedFilename()).toMatch(/^vendeweb-story-.*\.png$/);
+ await studio.getByRole('button',{name:'Preparar notificação'}).click();
+ const editor=page.locator('#professional-content-editor');
+ await expect(editor.getByRole('combobox',{name:'Destino',exact:true})).toHaveValue('student_message');
+ await expect(editor.getByLabel('Título',{exact:true})).not.toHaveValue('');
+ await expect(editor.getByRole('combobox',{name:'Categoria',exact:true})).toHaveValue('training');
+ expect(writes).toHaveLength(0);
+ await expect(editor.getByRole('button',{name:'Revisar, aprovar e programar envio'})).toBeDisabled();
+ await editor.getByRole('combobox',{name:'Aluno destinatário',exact:true}).selectOption(student);
+ await editor.getByRole('button',{name:'Salvar rascunho',exact:true}).click();
+ await expect.poll(()=>writes.length).toBe(1);
+ expect(writes[0]).toMatchObject({p_store:store,p_channel:'student_message',p_recipient:student,p_category:'training'});
+ await expect(page.getByText('Rascunho privado salvo. Nenhum conteúdo foi publicado ou enviado.')).toBeVisible();
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+ await page.screenshot({path:testInfo.outputPath('conteudo-notificacoes-mobile.png'),animations:'disabled',fullPage:true});
+});
+
+test('Premium: lote somente para alunos com consentimento e aprovação explícita',async({page})=>{
+ await page.setViewportSize({width:1366,height:900});await professional(page,'training');
+ const second='31000000-0000-4000-8000-000000000001',denied='32000000-0000-4000-8000-000000000001';
+ const saves:any[]=[],approvals:any[]=[];
+ await page.route('**/rpc/food_professional_message_recipients',r=>r.fulfill({json:[
+ {student_user_id:student,name:'Aluno A',training_authorized:true,nutrition_authorized:false},
+ {student_user_id:second,name:'Aluno B',training_authorized:true,nutrition_authorized:false},
+ {student_user_id:denied,name:'Aluno sem autorização de treino',training_authorized:false,nutrition_authorized:false}]}));
+ await page.route('**/rpc/food_professional_publication_save',r=>{const body=r.request().postDataJSON();saves.push(body);return r.fulfill({json:{id:body.p_id,status:'draft'}})});
+ await page.route('**/rpc/food_professional_publication_approve',r=>{approvals.push(r.request().postDataJSON());return r.fulfill({json:{status:'scheduled'}})});
+ await page.goto('/profissional?area-profissional=messages');
+ const studio=page.getByRole('region',{name:'Conteúdo e notificações'});
+ await studio.getByRole('button',{name:'Preparar notificação'}).click();
+ const editor=page.locator('#professional-content-editor');
+ await editor.getByRole('combobox',{name:'Destinatários',exact:true}).selectOption('group');
+ await expect(editor.getByRole('checkbox',{name:'Aluno sem autorização de treino'})).toHaveCount(0);
+ await editor.getByRole('button',{name:'Selecionar até 20 autorizados'}).click();
+ await expect(editor.getByRole('checkbox',{name:'Aluno A',exact:true})).toBeChecked();
+ await expect(editor.getByRole('checkbox',{name:'Aluno B',exact:true})).toBeChecked();
+ expect(saves).toHaveLength(0);expect(approvals).toHaveLength(0);
+ await editor.getByLabel('Data e hora programadas (Brasília)').fill('2030-12-16T08:00');
+ await editor.getByRole('checkbox',{name:/Revisei este conteúdo e aprovo/}).check();
+ await editor.getByRole('button',{name:'Revisar, aprovar e programar envio'}).click();
+ await expect(editor.getByText(/2 de 2 programadas/)).toBeVisible();
+ expect(saves.map(row=>row.p_recipient)).toEqual([student,second]);
+ expect(new Set(saves.map(row=>row.p_id)).size).toBe(2);
+ expect(approvals).toHaveLength(2);expect(approvals.every(row=>row.p_scheduled_at==='2030-12-16T11:00:00.000Z')).toBe(true);
+ expect(approvals.map(row=>row.p_id)).toEqual(saves.map(row=>row.p_id));
+});
+
+test('Premium: nutricionista tem ideias do seu perfil e novas sugestões',async({page})=>{
+ await page.setViewportSize({width:320,height:900});await professional(page,'nutrition');await page.goto('/profissional?area-profissional=messages');
+ const studio=page.getByRole('region',{name:'Conteúdo e notificações'});await expect(studio).toBeVisible();
+ await expect(studio.locator('.fcs-art h3')).toHaveText('Alimentação sem extremos');
+ await studio.getByRole('button',{name:'Novas ideias'}).click();
+ await expect(studio.locator('.fcs-art h3')).not.toHaveText('Alimentação sem extremos');
+ await studio.getByRole('button',{name:'Ideias extras com IA'}).click();
+ await expect(page.getByRole('combobox',{name:'Tarefa',exact:true})).toHaveValue('calendar');
+ await expect(page.getByLabel('O que deseja preparar?')).toHaveValue(/post, story/);
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+});
+
+test('Premium: falha parcial de lote exige conferir histórico e não tenta reenviar',async({page})=>{
+ await professional(page,'training');const second='31000000-0000-4000-8000-000000000001';const saves:any[]=[],approvals:any[]=[];
+ await page.route('**/rpc/food_professional_message_recipients',r=>r.fulfill({json:[{student_user_id:student,name:'Aluno A',training_authorized:true,nutrition_authorized:false},{student_user_id:second,name:'Aluno B',training_authorized:true,nutrition_authorized:false}]}));
+ await page.route('**/rpc/food_professional_publication_save',r=>{const body=r.request().postDataJSON();saves.push(body);return r.fulfill({json:{id:body.p_id,status:'draft'}})});
+ await page.route('**/rpc/food_professional_publication_approve',r=>{approvals.push(r.request().postDataJSON());return approvals.length===1?r.fulfill({json:{status:'scheduled'}}):r.fulfill({status:403,json:{message:'Consentimento revogado'}})});
+ await page.goto('/profissional?area-profissional=messages');
+ await page.getByRole('region',{name:'Conteúdo e notificações'}).getByRole('button',{name:'Preparar notificação'}).click();
+ const editor=page.locator('#professional-content-editor');await editor.getByRole('combobox',{name:'Destinatários',exact:true}).selectOption('group');await editor.getByRole('button',{name:'Selecionar até 20 autorizados'}).click();
+ await editor.getByLabel('Data e hora programadas (Brasília)').fill('2030-12-16T08:00');
+ await editor.getByRole('checkbox',{name:/Revisei este conteúdo e aprovo/}).check();
+ await editor.getByRole('button',{name:'Revisar, aprovar e programar envio'}).click();
+ await expect(editor.getByText(/1 de 2 programadas.*1 com programação não confirmada/)).toBeVisible();
+ await expect(editor.getByText(/Confira o histórico antes de repetir/)).toBeVisible();
+ expect(saves).toHaveLength(2);expect(approvals).toHaveLength(2);
+ await expect(editor.getByRole('button',{name:'Revisar, aprovar e programar envio'})).toBeDisabled();
+});

@@ -348,6 +348,9 @@ test('produto gerado pela calculadora conserva arquivo original e parâmetros ap
   expect(records[1]).toMatchObject({p_product:records[0].p_product,p_store:STORE,p_inputs:{grams:100,hours:3,packaging_cents:50,labor_cents:0,finishing_cents:0},p_basis:{grams:'batch',hours:'batch',packaging_cents:'batch'},p_quantity:5,p_apply:false});
   expect(created).toHaveLength(1);
   await expect(page).toHaveURL(/\/admin\/produtos$/);
+  // PR #388 intentionally separates the active and inactive catalog views.
+  await expect(page.getByText('Projeto arquivado',{exact:true})).toHaveCount(0);
+  await page.getByRole('button',{name:'Inativas',exact:true}).click();
   await expect(page.getByText('Projeto arquivado',{exact:true})).toBeVisible();
 });
 
