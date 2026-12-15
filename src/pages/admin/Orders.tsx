@@ -139,6 +139,9 @@ const newManualOrder = (): Omit<ManualOrderInput, 'items'> => ({
 
 export default function OrdersAdmin() {
   const { orders, products, loading, error, reloadAdmin, reloadOrders, updateOrderStatus, updateOrderStatuses, updateOrderDetails, confirmOrderPayment, returnReceiptToReceivable, createManualOrder, settings } = useStore();
+  const isPrinting3d = getBusinessSegment(settings.visualTheme).id === 'printing3d';
+  const kitchenEnabled = !isPrinting3d && settings.kdsEnabled;
+  const notifyKitchenStatus = !isPrinting3d && settings.kdsNotifyCustomer;
   const { showToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const queue = ['payment','fulfillment','scheduled','kitchen'].includes(searchParams.get('queue')||'') ? searchParams.get('queue') : null;
@@ -770,7 +773,7 @@ export default function OrdersAdmin() {
   const changeStatusWithCustomerDraft = async (order: Order, status: OrderStatus) => {
     if (order.status === status) return;
     const changed = await changeStatus(order.id, status);
-    if (changed && settings.kdsNotifyCustomer && order.customerPhone) setNotifyOrderId(order.id);
+    if (changed && notifyKitchenStatus && order.customerPhone) setNotifyOrderId(order.id);
   };
 
   const operationalStatuses = (order: Order) => statusOptions.filter((option) => order.deliveryType === 'delivery'
@@ -897,9 +900,9 @@ export default function OrdersAdmin() {
     window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
   };
   useEffect(()=>{
-    if (queue !== 'kitchen' || settings.kdsEnabled) return;
+    if (queue !== 'kitchen' || kitchenEnabled) return;
     const params=new URLSearchParams(searchParams);params.delete('queue');setSearchParams(params,{replace:true});
-  },[queue,settings.kdsEnabled,searchParams,setSearchParams]);
+  },[queue,kitchenEnabled,searchParams,setSearchParams]);
   const selectQueue=(next:string|null)=>{
     const params=new URLSearchParams(searchParams);
     if(next)params.set('queue',next);else params.delete('queue');
@@ -1055,7 +1058,7 @@ export default function OrdersAdmin() {
       <td><div className="order-customer"><strong>{paymentLabel[order.paymentMethod]}</strong>{order.paymentMethod === 'cash' && order.needsChange && order.changeFor ? <span>Troco para {currency.format(order.changeFor)}</span> : null}</div></td>
       <td><strong>{currency.format(order.total)}</strong>{order.deliveryFee ? <small className="order-fee-note">inclui {currency.format(order.deliveryFee)} de entrega</small> : null}</td>
        <td>{order.paymentStatus === 'paid' ? <span className="order-payment-received"><CheckCircle2 size={15}/><span><strong>{order.paymentReportedByCustomer?'Pago informado pelo cliente':'Recebido'}</strong>{order.paymentReceivedAt ? <small>{formatDateTimeBR(order.paymentReceivedAt)}</small> : null}</span></span> : order.status === 'cancelled' ? <span className="order-payment-cancelled">Pedido cancelado</span> : <><span className="order-payment-pending"><CircleDollarSign size={15}/><strong>{order.status === 'delivered' || order.status === 'picked_up' ? 'Entregue · A pagar' : 'A receber do cliente'}</strong></span><small className={`order-inventory-note order-inventory-note--${order.inventoryStatus || 'not_tracked'}`}>{order.inventoryStatus === 'awaiting_restock' ? 'Aguardando reposição' : order.inventoryStatus === 'reserved' ? 'Estoque reservado' : order.inventoryStatus === 'committed' ? 'Estoque baixado' : 'A confirmação fica na área Financeiro acima.'}</small></>}</td>
-       <td><div className="order-status-actions-v061"><label className={`order-status-control order-status-control--${draftStatus} ${statusDrafts[order.id] ? 'is-draft' : ''}`}><span>{statusDrafts[order.id] ? 'Alteração pendente' : statusLabel[order.status]}</span><select value={draftStatus} disabled={batchSaving || updatingId === order.id} onChange={(event) => setOrderStatusDraft(order, event.target.value as OrderStatus)} aria-label={`Status do pedido ${order.orderNumber || order.id}`}>{operationalStatuses(order).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>{settings.kdsNotifyCustomer && order.customerPhone && whatsappButton(order, 'status')}</div></td>
+       <td><div className="order-status-actions-v061"><label className={`order-status-control order-status-control--${draftStatus} ${statusDrafts[order.id] ? 'is-draft' : ''}`}><span>{statusDrafts[order.id] ? 'Alteração pendente' : statusLabel[order.status]}</span><select value={draftStatus} disabled={batchSaving || updatingId === order.id} onChange={(event) => setOrderStatusDraft(order, event.target.value as OrderStatus)} aria-label={`Status do pedido ${order.orderNumber || order.id}`}>{operationalStatuses(order).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>{notifyKitchenStatus && order.customerPhone && whatsappButton(order, 'status')}</div></td>
       <td>{formatDateTimeBR(order.createdAt)}</td>
        <td><button type="button" className="order-inline-action" onClick={() => setDetailsOrderId(order.id)}><Eye size={14}/>Detalhes</button></td>
     </tr>;
@@ -1096,7 +1099,7 @@ export default function OrdersAdmin() {
       <button type="button" aria-pressed={queue==='payment'} onClick={() => selectQueue('payment')}><CircleDollarSign size={22}/><span><strong>Conferir pagamentos</strong></span><b>{workCounts.payment}</b></button>
       <button type="button" aria-pressed={queue==='fulfillment'} onClick={() => selectQueue('fulfillment')}><ShoppingBag size={22}/><span><strong>Entregas pendentes</strong></span><b>{workCounts.fulfillment}</b></button>
       <button type="button" aria-pressed={queue==='scheduled'} onClick={() => selectQueue('scheduled')}><CalendarDays size={22}/><span><strong>Agendados</strong></span><b>{workCounts.scheduled}</b></button>
-      {settings.kdsEnabled && <button type="button" aria-pressed={queue==='kitchen'} onClick={() => selectQueue('kitchen')}><ChefHat size={22}/><span><strong>Cozinha</strong></span><b>{kdsOrders.length}</b></button>}
+      {kitchenEnabled && <button type="button" aria-pressed={queue==='kitchen'} onClick={() => selectQueue('kitchen')}><ChefHat size={22}/><span><strong>Cozinha</strong></span><b>{kdsOrders.length}</b></button>}
     </nav>
 
     {['food','confectionery'].includes(getBusinessSegment(settings.visualTheme).id)&&<PartyPreparationPanel/>}
@@ -1161,7 +1164,7 @@ export default function OrdersAdmin() {
       </details>}
     </div>}
 
-    {settings.kdsEnabled && queue==='kitchen' && <section className="kds-board-v061"><div className="kds-board-v061__heading"><div><span className="eyebrow">COZINHA / KDS</span><h2><ChefHat size={21}/>Fila da cozinha</h2><InfoHint>O quadro é opcional e usa os mesmos pedidos da operação, sem uma nova tela ou permissão.</InfoHint></div><span>{kdsOrders.length} em andamento</span></div><div className="kds-columns-v061">{kdsStatuses.map((status) => <section key={status}><header><strong>{statusLabel[status]}</strong><span>{kdsOrders.filter((order) => order.status === status).length}</span></header><div>{kdsOrders.filter((order) => order.status === status).map((order) => <article key={order.id}><strong>#{formatOrderNumber(order.orderNumber)} · {order.customerName}</strong><span>{currency.format(order.total)} · {order.deliveryType === 'delivery' ? 'Delivery' : 'Retirada'}</span><button type="button" className="secondary-button" onClick={()=>setDetailsOrderId(order.id)}>Ver pedido</button><div className="kds-status-buttons-v062">{operationalStatuses(order).filter((option)=>option.value !== 'cancelled').map((option)=><button type="button" key={option.value} className={order.status===option.value?'active':''} disabled={updatingId===order.id || order.status===option.value} onClick={()=>void changeStatusWithCustomerDraft(order,option.value)}>{option.label}</button>)}</div><button type="button" className="kds-cancel-v062" disabled={updatingId===order.id || order.status==='cancelled'} onClick={()=>void changeStatus(order.id,'cancelled')}>Cancelar</button>{settings.kdsNotifyCustomer && whatsappButton(order, 'status')}</article>)}</div></section>)}</div></section>}
+    {kitchenEnabled && queue==='kitchen' && <section className="kds-board-v061"><div className="kds-board-v061__heading"><div><span className="eyebrow">COZINHA / KDS</span><h2><ChefHat size={21}/>Fila da cozinha</h2><InfoHint>O quadro é opcional e usa os mesmos pedidos da operação, sem uma nova tela ou permissão.</InfoHint></div><span>{kdsOrders.length} em andamento</span></div><div className="kds-columns-v061">{kdsStatuses.map((status) => <section key={status}><header><strong>{statusLabel[status]}</strong><span>{kdsOrders.filter((order) => order.status === status).length}</span></header><div>{kdsOrders.filter((order) => order.status === status).map((order) => <article key={order.id}><strong>#{formatOrderNumber(order.orderNumber)} · {order.customerName}</strong><span>{currency.format(order.total)} · {order.deliveryType === 'delivery' ? 'Delivery' : 'Retirada'}</span><button type="button" className="secondary-button" onClick={()=>setDetailsOrderId(order.id)}>Ver pedido</button><div className="kds-status-buttons-v062">{operationalStatuses(order).filter((option)=>option.value !== 'cancelled').map((option)=><button type="button" key={option.value} className={order.status===option.value?'active':''} disabled={updatingId===order.id || order.status===option.value} onClick={()=>void changeStatusWithCustomerDraft(order,option.value)}>{option.label}</button>)}</div><button type="button" className="kds-cancel-v062" disabled={updatingId===order.id || order.status==='cancelled'} onClick={()=>void changeStatus(order.id,'cancelled')}>Cancelar</button>{notifyKitchenStatus && whatsappButton(order, 'status')}</article>)}</div></section>)}</div></section>}
 
     {selectedOrderIds.length > 0 && !detailsOrder && <aside className="orders-batch-status-bar" aria-live="polite">
       <div><strong>{selectedOrderIds.length} {selectedOrderIds.length === 1 ? 'pedido selecionado' : 'pedidos selecionados'}</strong><span>{pendingStatusChanges.length ? `${pendingStatusChanges.length} alteração${pendingStatusChanges.length === 1 ? '' : 'ões'} de status pendente${pendingStatusChanges.length === 1 ? '' : 's'}.` : 'Escolha o novo status nos pedidos selecionados.'}</span></div>

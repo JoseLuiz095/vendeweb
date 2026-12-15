@@ -1,3 +1,4 @@
+import CartOptionSummary from '../../components/CartOptionSummary';
 import { AlertCircle, ArrowLeft, ArrowRight, Plus, RotateCcw, ShoppingBag, Trash2 } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
@@ -6,7 +7,7 @@ import { LoadingState } from '../../components/ui/AsyncState';
 import { QuantityControl } from '../../components/QuantityControl';
 import { cartItemUnitTotal, useCart } from '../../contexts/CartContext';
 import { useStore } from '../../contexts/StoreContext';
-import { currency } from '../../utils/format';
+import { currency, formatProductName } from '../../utils/format';
 import { loadRecentOrder } from '../../utils/customerSales';
 import { storefrontPath } from '../../utils/storefrontRoute';
 import type { SelectedOption } from '../../types';
@@ -83,12 +84,9 @@ export default function Cart() {
         {settings.pickupEnabled && <PickupPointSelector points={pickup.points} value={pickup.pickupLocationId} onChange={pickup.setPickupLocationId} loading={pickup.pointsLoading} error={pickup.pointsError} invalidQr={pickup.invalidQr} identifiedByQr={pickup.identifiedByQr}/>}
         {pickup.selectedPoint && pickup.availabilityError && <p className="store-point-stock store-point-stock--warning" role="status">{pickup.availabilityError}</p>}
         <div className="cart-list">{items.map((item) => <article key={item.id} className="cart-item">
-          <ProductMedia src={item.imageUrl} emoji={item.visualEmoji} alt={item.productName} emojiClassName="cart-item__emoji-v060"/>
-          <div className="cart-item__main"><strong>{item.productName}</strong>{isEventLine(item)&&<small>Evento · {item.partyPackageWeightGrams} g por pacote</small>}
-            {item.options.length > 0 && <div className="cart-option-summary">{Array.from(new Set(item.options.map((option) => option.groupId))).map((groupId) => {
-              const groupOptions = item.options.filter((option) => option.groupId === groupId);
-              return <span key={groupId}><b>{groupOptions[0].groupName}:</b> {groupOptions.map((option) => `${option.itemName}${option.quantity > 1 ? ` ×${option.quantity}` : ''}`).join(', ')}</span>;
-            })}</div>}
+          <ProductMedia src={item.imageUrl} emoji={item.visualEmoji} alt={formatProductName(item.productName)} emojiClassName="cart-item__emoji-v060"/>
+          <div className="cart-item__main"><strong className="store-product-name">{formatProductName(item.productName)}</strong>{isEventLine(item)&&<small>Evento · {item.partyPackageWeightGrams} g por pacote</small>}
+            <CartOptionSummary options={item.options}/>
             <b>{currency.format(cartItemUnitTotal(item))} / un.</b>
             {pickup.selectedPoint && products.find((product) => product.id === item.productId) && <PointStockNotice product={products.find((product) => product.id === item.productId)!} pointName={pickup.selectedPoint.name} row={pointStock(pickup.availability,item.productId)} eventMode={isEventLine(item)} quantity={items.filter((candidate) => candidate.productId === item.productId).reduce((sum, candidate) => sum + candidate.quantity, 0)}/>}
           </div>
@@ -100,7 +98,7 @@ export default function Cart() {
         {suggestions.length > 0 && <section className="cart-upsell-v061"><div className="cart-upsell-v061__heading"><span className="eyebrow">COMBINE COM SEU PEDIDO</span><h2>Que tal levar também?</h2><p>Confira estas sugestões se quiser completar sua escolha.</p></div><div className="cart-upsell-v061__grid">{suggestions.map((product) => {
           const canQuickAdd = canAddWithoutOptions(product);
           const price = product.promotionalPrice ?? product.price;
-          return <article key={product.id}><ProductMedia src={product.imageUrl} emoji={product.visualEmoji} alt={product.name}/><div><strong>{product.name}</strong><span>{currency.format(price)}</span></div>{canQuickAdd ? <button type="button" disabled={lineLimit(product.id,`${product.id}|base`)<1} onClick={() => addItem(product, 1, [])}><Plus size={16}/>Adicionar</button> : <Link to={storefrontPath(storeBasePath, `/produto/${product.slug}`)}>Personalizar <ArrowRight size={15}/></Link>}</article>;
+          return <article key={product.id}><ProductMedia src={product.imageUrl} emoji={product.visualEmoji} alt={formatProductName(product.name)}/><div><strong className="store-product-name">{formatProductName(product.name)}</strong><span>{currency.format(price)}</span></div>{canQuickAdd ? <button type="button" disabled={lineLimit(product.id,`${product.id}|base`)<1} onClick={() => addItem(product, 1, [])}><Plus size={16}/>Adicionar</button> : <Link to={storefrontPath(storeBasePath, `/produto/${product.slug}`)}>Personalizar <ArrowRight size={15}/></Link>}</article>;
         })}</div></section>}
       </section>
       <aside className="order-summary cart-navigation-layer">

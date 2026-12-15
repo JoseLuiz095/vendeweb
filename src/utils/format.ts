@@ -1,5 +1,7 @@
 export const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
+export const formatProductName = (name: string) => name.trim().replace(/\s+/gu, ' ');
+
 export const slugify = (value: string) => value
   .normalize('NFD')
   .replace(/[\u0300-\u036f]/g, '')

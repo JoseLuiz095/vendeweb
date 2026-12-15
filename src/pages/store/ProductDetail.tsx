@@ -7,7 +7,7 @@ import { LoadingState } from '../../components/ui/AsyncState';
 import { cartItemIdFor, MAX_CART_ITEM_QUANTITY, useCart } from '../../contexts/CartContext';
 import { useStore } from '../../contexts/StoreContext';
 import type { OptionGroup, PartyOrderConfig, SelectedOption } from '../../types';
-import { currency, roundMoney } from '../../utils/format';
+import { currency, formatProductName, roundMoney } from '../../utils/format';
 import { useToast } from '../../contexts/ToastContext';
 import { publicProductUrl, storefrontPath } from '../../utils/storefrontRoute';
 import { trackPublicEvent } from '../../services/analyticsApi';
@@ -70,6 +70,7 @@ function CommerceProductDetail() {
   if(eventMode)returnParams.set('eventos','1');
   if(searchParams.get('ponto'))returnParams.set('ponto',searchParams.get('ponto')!);
   const { products, categories, settings, loading, storeBasePath } = useStore();
+  const isPrinting3d = getBusinessSegment(settings.visualTheme).id === 'printing3d';
   const catalogLabels = catalogNavigationLabels(settings.visualTheme);
   const { addItem, items } = useCart();
   const pickup = usePickupAvailability();
@@ -250,7 +251,7 @@ function CommerceProductDetail() {
     <div className="container product-detail-layout">
       <section className="product-gallery">
         <div className="product-main-image">
-          <ProductMedia key={gallery[imageIndex] || product.imageUrl} className="vw-gallery-photo" src={gallery[imageIndex] || product.imageUrl} loading="eager" fetchPriority="high" emoji={product.visualEmoji} imageCount={product.images.length} alt={product.name} emojiClassName="product-detail-emoji-v060"/>
+          <ProductMedia key={gallery[imageIndex] || product.imageUrl} className="vw-gallery-photo" src={gallery[imageIndex] || product.imageUrl} loading="eager" fetchPriority="high" emoji={product.visualEmoji} imageCount={product.images.length} alt={formatProductName(product.name)} emojiClassName="product-detail-emoji-v060"/>
           {gallery.length > 1 && <>
             <button type="button" className="gallery-arrow gallery-arrow--prev" onClick={() => moveImage(-1)} aria-label="Imagem anterior"><ChevronLeft size={20}/></button>
             <button type="button" className="gallery-arrow gallery-arrow--next" onClick={() => moveImage(1)} aria-label="Próxima imagem"><ChevronRight size={20}/></button>
@@ -258,16 +259,16 @@ function CommerceProductDetail() {
               {gallery.map((src, index) => <button type="button" key={`dot-${src}-${index}`} className={imageIndex === index ? "active" : ""} onClick={() => setImageIndex(index)} role="tab" aria-selected={imageIndex === index} aria-label={`Ver imagem ${index + 1}`} />)}
             </div>
           </>}
-          {product.preparationTimeMinutes > 0 && <span className="gallery-badge"><Clock3 size={14}/>+{product.preparationTimeMinutes} min</span>}
+          {!isPrinting3d && product.preparationTimeMinutes > 0 && <span className="gallery-badge"><Clock3 size={14}/>+{product.preparationTimeMinutes} min</span>}
         </div>
         {gallery.length > 1 && <div className="gallery-thumbs">{gallery.map((src, index) => <button key={`${src}-${index}`} className={imageIndex === index ? 'active' : ''} onClick={() => setImageIndex(index)}><ProductMedia src={src} alt={`${product.name} ${index + 1}`}/></button>)}</div>}
       </section>
 
       <section className="product-detail-info">
         <span className="eyebrow">{category?.name ?? 'PRODUTO'}</span>
-        <h1>{product.name}</h1>
+        <h1 className="store-product-name">{formatProductName(product.name)}</h1>
         <p className="product-long-description">{product.description}</p>
-        {!partyConfig && <p className="storefront-product-price">{currency.format(product.promotionalPrice ?? product.price)}</p>}
+        {!partyConfig && <p className="storefront-product-price"><strong>{currency.format(product.promotionalPrice ?? product.price)}</strong>{product.promotionalPrice != null && <del>{currency.format(product.price)}</del>}</p>}
         {settings.pickupEnabled && <PickupPointSelector points={pickup.points} value={pickup.pickupLocationId} onChange={pickup.setPickupLocationId} loading={pickup.pointsLoading} error={pickup.pointsError} invalidQr={pickup.invalidQr} compact/>}
         {pickup.selectedPoint && <PointStockNotice product={product} pointName={pickup.selectedPoint.name} row={localStock} quantity={quantity} eventMode={Boolean(partyConfig)}/>}
         {pickup.selectedPoint && pickup.availabilityError && <p className="store-point-stock store-point-stock--warning" role="status">{pickup.availabilityError}</p>}
@@ -279,7 +280,7 @@ function CommerceProductDetail() {
         </section>}
         {!partyConfig && scheduled && <div className="made-to-order made-to-order--stock"><Clock3 size={22} aria-hidden="true"/><div><strong>Sob encomenda</strong><span>{product.trackStock ? `Prazo mínimo de ${Math.max(1,product.productionDays)} dia(s). Escolha a data ao finalizar.` : product.productionDays>0 ? `Prazo estimado de produção: ${product.productionDays} dia(s).` : 'Produzido após confirmação do pedido.'}</span></div></div>}
         {!partyConfig && blocked && outOfStock && <p className="store-point-stock store-point-stock--warning">Esgotado. Consulte outro ponto de retirada.</p>}
-        {product.preparationTimeMinutes > 0 && <div className="made-to-order"><Clock3 size={19}/><div><strong>Tempo adicional de preparo</strong><span>Este item pode acrescentar cerca de {product.preparationTimeMinutes} minutos ao prazo do pedido.</span></div></div>}
+        {!isPrinting3d && product.preparationTimeMinutes > 0 && <div className="made-to-order"><Clock3 size={19}/><div><strong>Tempo adicional de preparo</strong><span>Este item pode acrescentar cerca de {product.preparationTimeMinutes} minutos ao prazo do pedido.</span></div></div>}
 
         {product.optionGroups.filter((group) => group.active).map((group) => {
           const activeItems = group.items.filter((item) => item.active);
