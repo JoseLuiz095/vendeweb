@@ -227,7 +227,7 @@ export default function ExternalModelDialog({
         );
       } else {
         setNotice(
-          'Arquivo .3mf bruto lido: criador/licença extraídos. Para peso e tempo automáticos, fatie no Bambu Studio (.gcode.3mf) ou preencha na calculadora.',
+          'Projeto 3MF aberto. Para preencher peso e tempo automaticamente, importe o arquivo fatiado (.gcode.3mf) ou informe esses valores na calculadora.',
         );
       }
     } catch (err) {
