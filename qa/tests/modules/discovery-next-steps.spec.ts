@@ -53,6 +53,9 @@ test('calculadora começa básica e mantém custo detalhado ao alternar',async({
  const labor=page.getByLabel('Mão de obra (R$)',{exact:true});
  const toggle=page.getByRole('checkbox',{name:/Incluir custos adicionais/});
  await expect(labor).toBeHidden();
+ const settingsRow=(label:string)=>page.locator('.p3-setting-row').filter({has:page.getByText(label,{exact:true})});
+ await settingsRow('Adicionais').click();
+ await expect(toggle).not.toBeChecked();
  await toggle.check();
  const includeLabor=page.getByRole('checkbox',{name:'Incluir mão de obra',exact:true});
  await includeLabor.check();
@@ -61,7 +64,7 @@ test('calculadora começa básica e mantém custo detalhado ao alternar',async({
  await expect(labor).toBeHidden();
  await toggle.check();
  await expect(labor).toHaveValue('3.5');
- await page.getByText('Máquina, filamento e configurações',{exact:true}).click();
+ await settingsRow('Impressora').click();
  await expect(page.getByLabel('Potência média (W)',{exact:true})).toBeVisible();
 });
 
