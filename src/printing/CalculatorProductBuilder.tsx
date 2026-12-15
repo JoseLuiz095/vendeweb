@@ -36,6 +36,7 @@ import {
   draftProductDescription,
   extractSuggestedColorNames,
   fulfillmentFieldsForMode,
+  isPrintingColorGroup,
   type PrintFulfillmentMode,
   type PrintSpecPreset,
 } from './printPresets';
@@ -449,6 +450,7 @@ export default function CalculatorProductBuilder({
       preparationTimeMinutes: 0,
       sortOrder: 0,
       optionGroups: validatedGroups,
+      printingColorItemIds: validatedGroups.some(isPrintingColorGroup) ? null : [],
       variations: [],
       addons: [],
       defaultOrderStatus: 'received',

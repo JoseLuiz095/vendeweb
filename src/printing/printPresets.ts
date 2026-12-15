@@ -263,6 +263,9 @@ export type PrintSpecPreset = {
   items: Array<{ name: string; description?: string; priceDelta: number }>;
 };
 
+export const isPrintingColorGroup = (group: { active: boolean; name: string }) =>
+  group.active && ['cor', 'cores', 'cor da peça', 'cor do filamento'].includes(group.name.trim().toLowerCase());
+
 export const PRINT_SPEC_PRESETS: PrintSpecPreset[] = [
   {
     id: 'color',

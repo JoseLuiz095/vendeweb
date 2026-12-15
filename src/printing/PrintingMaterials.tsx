@@ -22,7 +22,28 @@ export default function PrintingMaterials({
   reload: () => Promise<void>;
   children: React.ReactNode;
 }) {
-  const { products } = useStore();
+  const { products, reloadAdmin } = useStore();
+  const [colorDraft, setColorDraft] = useState<{ id: string; name: string }>();
+  const [colorBusy, setColorBusy] = useState(false);
+  const [colorError, setColorError] = useState('');
+  const colorLock = useRef(false);
+  const saveColor = async (itemId: string, input: { printingColorName?: string; printingColorOffered?: boolean }) => {
+    if (colorLock.current) return;
+    colorLock.current = true;
+    setColorBusy(true);
+    setColorError('');
+    try {
+      await inventoryApi.updateItem(store, itemId, input);
+      await Promise.all([reload(), reloadAdmin({ silent: true, force: true })]);
+      setColorDraft(undefined);
+      setNotice('Disponibilidade da cor atualizada.');
+    } catch (error) {
+      setColorError(error instanceof Error ? error.message : 'Não foi possível salvar a cor.');
+    } finally {
+      colorLock.current = false;
+      setColorBusy(false);
+    }
+  };
   const [query, setQuery] = useState('');
   const [low, setLow] = useState(false);
   const [create, setCreate] = useState(false);
@@ -30,7 +51,7 @@ export default function PrintingMaterials({
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [purchases, setPurchases] = useState(false);
-  const [draft, setDraft] = useState({ name: '', unit: 'g' as InventoryUnit, minimum: '100' });
+  const [draft, setDraft] = useState({ name: '', unit: 'g' as InventoryUnit, minimum: '100', color: '' });
   const lock = useRef(false);
 
   const trackedCatalogPieces = products.filter((p) => p.trackStock);
@@ -104,6 +125,7 @@ export default function PrintingMaterials({
           Precisam de atenção
         </button>
       </div>
+      {colorError && <p role="alert">{colorError}</p>}
       {notice && (
         <p role="status" className="p3-success">
           {notice}
@@ -132,6 +154,23 @@ export default function PrintingMaterials({
                 </span>
               </div>
               <h2>{i.name}</h2>
+              {i.printingColorName && <p>{i.printingColorName} · {i.printingColorOffered === false
+                ? 'Inativa na compra' : i.currentQuantity > 0 ? 'Ativa na compra' : 'Ativa na compra · saldo zero'}</p>}
+              {colorDraft?.id === i.id ? <div className="p3-row">
+                <label>Cor para compra<input maxLength={80} value={colorDraft.name}
+                  onChange={(event) => setColorDraft({ id: i.id, name: event.target.value })}/></label>
+                <button type="button" className="primary-button" disabled={colorBusy}
+                  onClick={() => void saveColor(i.id, { printingColorName: colorDraft.name })}>Salvar cor</button>
+                <button type="button" className="secondary-button" disabled={colorBusy}
+                  onClick={() => setColorDraft(undefined)}>Cancelar</button>
+              </div> : <div className="p3-row">
+                <button type="button" className="secondary-button" disabled={colorBusy}
+                  onClick={() => setColorDraft({ id: i.id, name: i.printingColorName || '' })}>{i.printingColorName ? 'Editar cor' : 'Cadastrar cor'}</button>
+                {i.printingColorName && <button type="button" className="secondary-button" disabled={colorBusy}
+                  onClick={() => void saveColor(i.id, { printingColorOffered: i.printingColorOffered === false })}>
+                  {i.printingColorOffered === false ? 'Ativar cor na compra' : 'Inativar cor na compra'}
+                </button>}
+              </div>}
               <strong className="p3-material-quantity">
                 {number(i.currentQuantity)} <small>{i.unit}</small>
               </strong>
@@ -205,11 +244,12 @@ export default function PrintingMaterials({
                   itemType: 'other',
                   unit: draft.unit,
                   reorderPoint: Number(draft.minimum),
+                  printingColorName: draft.color,
                 });
                 setCreate(false);
                 setNotice('Material cadastrado. Registre a compra recebida para adicionar saldo e custo.');
-                setDraft({ ...draft, name: '' });
-                await reload();
+                setDraft({ ...draft, name: '', color: '' });
+                await Promise.all([reload(), reloadAdmin({ silent: true, force: true })]);
               } catch (err) {
                 setError((err as Error).message);
               } finally {
@@ -228,6 +268,12 @@ export default function PrintingMaterials({
                 onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                 placeholder="Ex.: PLA branco · marca e cor"
               />
+            </label>
+            <label>
+              Cor para compra (opcional)
+              <input maxLength={80} value={draft.color} placeholder="Ex.: Branco"
+                onChange={(event) => setDraft({ ...draft, color: event.target.value })}/>
+              <small>A cor pode ser oferecida mesmo quando o saldo está zerado.</small>
             </label>
             <div className="p3-form-grid">
               <label>

@@ -117,6 +117,7 @@ export type PartyOrderConfig = {
 };
 
 export type Product = {
+  printingColorItemIds?: string[] | null;
   id: string;
   storeId: string;
   slug: string;
@@ -820,6 +821,8 @@ export type InventoryUnit = 'g' | 'kg' | 'ml' | 'l' | 'un' | 'pack';
 export type InventoryMovementType = 'purchase' | 'adjustment_in' | 'adjustment_out' | 'consumption' | 'production' | 'loss' | 'return' | 'opening_balance';
 
 export type InventoryItem = {
+  printingColorName?: string;
+  printingColorOffered?: boolean;
   id: string;
   storeId: string;
   productId?: string;

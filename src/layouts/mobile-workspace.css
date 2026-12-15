@@ -10,6 +10,8 @@
 .manual-order-modal > h2:has(+ .info-hint) { display: inline; }
 .manual-order-modal { scroll-padding-block: 20px 170px; }
 .manual-order-modal .manual-item-stock { margin: 0 0 8px; font-size: .8rem; color: var(--muted); overflow-wrap: anywhere; }
+.manual-order-modal label.manual-option-choice { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.manual-order-modal label.manual-option-choice input { width: 18px; height: 18px; min-height: 0; flex: none; }
 .manual-location-field { min-width: 0; display: grid; align-content: start; gap: 4px; }
 .manual-location-field__heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-weight: 650; }
 .manual-location-field select { width: 100%; min-width: 0; }

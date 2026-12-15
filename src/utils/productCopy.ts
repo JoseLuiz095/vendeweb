@@ -27,7 +27,7 @@ export function createProductCopy(source: Product, catalog: readonly Product[]):
     // buildProducts already converts legacy variants/addons into editable groups.
     variations: [],
     addons: [],
-    optionGroups: source.optionGroups.map((group) => {
+    optionGroups: source.optionGroups.filter((group) => group.id !== source.id).map((group) => {
       const id = createId();
       return {
         ...structuredClone(group), id,
