@@ -8,9 +8,12 @@ import {WhatsAppOrderImportPanel,type WhatsAppOrderImportApplyPayload} from '../
 import type {KnownCustomerRef} from '../utils/whatsappOrderParser';
 import {normalizeWhatsappPhone} from '../utils/customerSales';
 import {currency} from '../utils/format';
-import type {Order,ManualOrderInput} from '../types';
+import type {Order,ManualOrderInput,ManualOrderItemInput} from '../types';
 import {orderLane,orderStageLabels} from './officeModel';
 import PrintingDialog from './PrintingDialog';
+type OrderLine = { id: string; quantity: number; options: ManualOrderItemInput['options'] };
+const emptyOrderLine = (): OrderLine => ({id: '', quantity: 1, options: []});
+
 export default function PrintingOrders(){
  const store=useStore();const {orders,products,settings}=store;
  const navigate=useNavigate();
@@ -18,8 +21,34 @@ export default function PrintingOrders(){
  const [query,setQuery]=useState(''),[payment,setPayment]=useState('all'),[history,setHistory]=useState(false),[selected,setSelected]=useState<Order>(),[receive,setReceive]=useState<Order>(),[ack,setAck]=useState(false),[create,setCreate]=useState(false),[waOpen,setWaOpen]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  useEffect(()=>{setPayment(queue==='payment'?'pending':'all');setHistory(false);},[queue,location.key]);
  const [draft,setDraft]=useState({name:'',phone:'',scheduled:'',method:'pix' as ManualOrderInput['paymentMethod'],fulfillment:'pickup' as 'pickup'|'delivery',source:'other' as ManualOrderInput['source'],notes:''});
- const [lines,setLines]=useState([{id:'',quantity:1}]);const lock=useRef(false),requestKey=useRef(crypto.randomUUID());
+ const [lines,setLines]=useState<OrderLine[]>([emptyOrderLine()]);const lock=useRef(false),requestKey=useRef(crypto.randomUUID());
  const activeCatalogProducts=useMemo(()=>products.filter(p=>p.active),[products]);
+ const updateChoices = (lineIndex: number, groupId: string, itemIds: string[]) => {
+  setLines(current => current.map((line, index) => index === lineIndex ? {
+   ...line,
+   options: [...line.options.filter(option => option.groupId !== groupId),
+    ...itemIds.map(itemId => ({groupId, itemId, quantity: 1}))],
+  } : line));
+  setError('');
+ };
+ const orderIssue = () => {
+  for (const line of lines) {
+   const product = activeCatalogProducts.find(candidate => candidate.id === line.id);
+   if (!product) return 'Escolha uma peça ativa para cada item do pedido.';
+   for (const group of product.optionGroups.filter(group => group.active)) {
+    const available = group.items.filter(item => item.active);
+    if (available.length < group.minChoices) return `${product.name}: ative opções suficientes em “${group.name}” na ficha da peça.`;
+    const selected = available.filter(item => line.options.some(option => option.groupId === group.id && option.itemId === item.id));
+    if (selected.length < group.minChoices) return `${product.name}: preencha “${group.name}”.`;
+   }
+   const availableStock = (product.stockQuantity ?? 0) - (product.stockReservedQuantity ?? 0);
+   if (!draft.scheduled && product.trackStock && line.quantity > availableStock) {
+    return `${product.name}: informe o prazo combinado para registrar a encomenda sem saldo suficiente.`;
+   }
+  }
+  return '';
+ };
+
  const knownCustomers=useMemo<KnownCustomerRef[]>(()=>{
   const map=new Map<string,KnownCustomerRef>();
   for(const o of orders){
@@ -44,7 +73,7 @@ export default function PrintingOrders(){
   const matchedLines=parsed.matchedItems
    .filter(item=>Boolean(item.productId))
    .slice(0,30)
-   .map(item=>({id:item.productId!,quantity:item.quantity}));
+   .map(item=>({id:item.productId!,quantity:item.quantity,options:[]}));
   if(matchedLines.length)setLines(matchedLines);
   setWaOpen(false);
   setNotice('Dados do WhatsApp preenchidos! Confira as peças e salve o pedido.');
@@ -64,9 +93,46 @@ export default function PrintingOrders(){
  <p className="p3-footnote">Alterar o andamento não confirma pagamento nem registra consumo de filamento. Os lotes e seus arquivos ficam na Fila de impressão.</p>
  {selected&&<OrderDetailsModal order={orders.find(o=>o.id===selected.id)||selected} products={products} settings={settings} saving={busy} onClose={()=>setSelected(undefined)} onSave={async input=>{if(await run(()=>store.updateOrderDetails(selected.id,input)))setSelected(undefined);}}/>}
  {receive&&<PrintingDialog title="Conferir recebimento" busy={busy} close={()=>setReceive(undefined)}><p>Pedido #{receive.orderNumber} · {receive.customerName}</p><h3>{currency.format(receive.total)}</h3><p>{receive.paymentMethod === 'pix' ? 'Confira o valor e o pagador no extrato do banco antes de confirmar o Pix.' : 'Confira o crédito na conta do lojista antes da confirmação manual.'} A aprovação do projeto e a entrega são etapas separadas.</p><label className="p3-check"><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/>Conferi o recebimento deste valor</label>{error&&<p role="alert">{error}</p>}<button className="primary-button" disabled={busy||!ack} onClick={async()=>{if(await run(()=>store.confirmOrderPayment(receive.id)))setReceive(undefined);}}>Confirmar recebimento manual</button></PrintingDialog>}
- {create&&<PrintingDialog title="Registrar pedido de peças do catálogo" busy={busy} close={()=>{setCreate(false);setWaOpen(false);}}>{waOpen?<WhatsAppOrderImportPanel products={activeCatalogProducts} knownCustomers={knownCustomers} productLabel="peça" deliverySupported={settings.deliveryEnabled} onApply={applyWhatsappOrder} onClose={()=>setWaOpen(false)} compact/>:<div className="wa-modal-import-trigger"><div><strong>Recebeu o pedido pelo WhatsApp?</strong><small>Cole a mensagem ou o print da conversa para preencher as peças e o cliente.</small></div><button type="button" className="secondary-button compact-button" onClick={()=>setWaOpen(true)}><MessageCircle size={15}/>Colar WhatsApp / Print</button></div>}<form onSubmit={async e=>{e.preventDefault();if(!lines.length||lines.some(l=>!l.id))return;const input:ManualOrderInput={customerName:draft.name,customerPhone:draft.phone,source:draft.source,paymentMethod:draft.method,fulfillment:draft.fulfillment,status:'received',received:false,scheduledFor:draft.scheduled?new Date(draft.scheduled).toISOString():undefined,notes:draft.notes,requestId:requestKey.current,items:lines.map(l=>({productId:l.id,quantity:l.quantity,options:[]}))};if(await run(()=>store.createManualOrder(input))){setCreate(false);setWaOpen(false);requestKey.current=crypto.randomUUID();setLines([{id:'',quantity:1}]);setDraft({name:'',phone:'',scheduled:'',method:'pix',fulfillment:'pickup',source:'other',notes:''});}}}><p>Para uma peça personalizada ainda sem preço, comece em Orçamentos e projetos.</p><div className="p3-form-grid"><label>Nome do cliente<input required minLength={2} value={draft.name} onChange={e=>setDraft({...draft,name:e.target.value})}/></label><label>WhatsApp<input type="tel" value={draft.phone} onChange={e=>setDraft({...draft,phone:e.target.value})}/></label><label>Prazo combinado<input type="datetime-local" value={draft.scheduled} onChange={e=>setDraft({...draft,scheduled:e.target.value})}/></label><label>Forma de pagamento<select value={draft.method} onChange={e=>setDraft({...draft,method:e.target.value as ManualOrderInput['paymentMethod']})}><option value="pix">Pix</option><option value="card">Cartão</option><option value="cash">Dinheiro</option><option value="confirm">A combinar</option></select></label><label>Entrega ou retirada<select value={draft.fulfillment} onChange={e=>setDraft({...draft,fulfillment:e.target.value as 'pickup'|'delivery'})}><option value="pickup">Retirada</option><option value="delivery" disabled={!settings.deliveryEnabled}>Delivery{settings.deliveryEnabled?'':' (desativado)'}</option></select></label></div>
- {lines.map((line,n)=><div className="p3-order-line" key={n}><label>Peça {n+1}<select required value={line.id} onChange={e=>setLines(current=>current.map((l,i)=>i===n?{...l,id:e.target.value}:l))}><option value="">Escolha a peça</option>{activeCatalogProducts.map(p=><option key={p.id} value={p.id}>{p.name} · {currency.format(p.promotionalPrice??p.price)}</option>)}</select></label><label>Quantidade<input required type="number" min="1" max="100000" value={line.quantity} onChange={e=>setLines(current=>current.map((l,i)=>i===n?{...l,quantity:Number(e.target.value)}:l))}/></label>{lines.length>1&&<button type="button" className="p3-text-button" onClick={()=>setLines(current=>current.filter((_,i)=>i!==n))}>Remover peça {n+1}</button>}</div>)}
- <button type="button" className="secondary-button" disabled={lines.length>=30} onClick={()=>setLines([...lines,{id:'',quantity:1}])}><Plus size={16}/>Adicionar peça</button><label>Observações<textarea maxLength={2000} value={draft.notes} onChange={e=>setDraft({...draft,notes:e.target.value})}/></label><p>O servidor confere opções, preços e disponibilidade. Este cadastro não confirma recebimento.</p>{error&&<p role="alert" className="p3-error">{error}</p>}<button className="primary-button" disabled={busy||!lines.length}><ShoppingBag size={17}/>Salvar pedido a receber</button></form></PrintingDialog>}
+ {create&&<PrintingDialog title="Registrar pedido de peças do catálogo" busy={busy} close={()=>{setCreate(false);setWaOpen(false);}}>{waOpen?<WhatsAppOrderImportPanel products={activeCatalogProducts} knownCustomers={knownCustomers} productLabel="peça" deliverySupported={settings.deliveryEnabled} onApply={applyWhatsappOrder} onClose={()=>setWaOpen(false)} compact/>:<div className="wa-modal-import-trigger"><div><strong>Recebeu o pedido pelo WhatsApp?</strong><small>Cole a mensagem ou o print da conversa para preencher as peças e o cliente.</small></div><button type="button" className="secondary-button compact-button" onClick={()=>setWaOpen(true)}><MessageCircle size={15}/>Colar WhatsApp / Print</button></div>}<form onSubmit={async e=>{e.preventDefault();if(!lines.length)return;const issue=orderIssue();if(issue){setError(issue);return;}const input:ManualOrderInput={customerName:draft.name,customerPhone:draft.phone,source:draft.source,paymentMethod:draft.method,fulfillment:draft.fulfillment,status:'received',received:false,scheduledFor:draft.scheduled?new Date(draft.scheduled).toISOString():undefined,notes:draft.notes,requestId:requestKey.current,items:lines.map(l=>({productId:l.id,quantity:l.quantity,options:l.options}))};if(await run(()=>store.createManualOrder(input))){setCreate(false);setWaOpen(false);requestKey.current=crypto.randomUUID();setLines([emptyOrderLine()]);setDraft({name:'',phone:'',scheduled:'',method:'pix',fulfillment:'pickup',source:'other',notes:''});}}}><p>Para uma peça personalizada ainda sem preço, comece em Orçamentos e projetos.</p><div className="p3-form-grid"><label>Nome do cliente<input required minLength={2} value={draft.name} onChange={e=>setDraft({...draft,name:e.target.value})}/></label><label>WhatsApp<input type="tel" value={draft.phone} onChange={e=>setDraft({...draft,phone:e.target.value})}/></label><label>Prazo combinado<input type="datetime-local" value={draft.scheduled} onChange={e=>setDraft({...draft,scheduled:e.target.value})}/></label><label>Forma de pagamento<select value={draft.method} onChange={e=>setDraft({...draft,method:e.target.value as ManualOrderInput['paymentMethod']})}><option value="pix">Pix</option><option value="card">Cartão</option><option value="cash">Dinheiro</option><option value="confirm">A combinar</option></select></label><label>Entrega ou retirada<select value={draft.fulfillment} onChange={e=>setDraft({...draft,fulfillment:e.target.value as 'pickup'|'delivery'})}><option value="pickup">Retirada</option><option value="delivery" disabled={!settings.deliveryEnabled}>Delivery{settings.deliveryEnabled?'':' (desativado)'}</option></select></label></div>
+ {lines.map((line,n)=>{
+  const product = activeCatalogProducts.find(candidate => candidate.id === line.id);
+  return <div className="p3-order-line" key={n}><label>Peça {n+1}<select required value={line.id} onChange={e=>setLines(current=>current.map((l,i)=>i===n?{...l,id:e.target.value,options:[]}:l))}><option value="">Escolha a peça</option>{activeCatalogProducts.map(p=><option key={p.id} value={p.id}>{p.name} · {currency.format(p.promotionalPrice??p.price)}</option>)}</select></label><label>Quantidade<input required type="number" min="1" max="100000" value={line.quantity} onChange={e=>setLines(current=>current.map((l,i)=>i===n?{...l,quantity:Number(e.target.value)}:l))}/></label>{lines.length>1&&<button type="button" className="p3-text-button" onClick={()=>setLines(current=>current.filter((_,i)=>i!==n))}>Remover peça {n+1}</button>}
+  {product?.optionGroups.filter(group => group.active).map(group => {
+   const choices = group.items.filter(choice => choice.active);
+   const selectedIds = choices.filter(choice => line.options.some(option => option.groupId === group.id && option.itemId === choice.id)).map(choice => choice.id);
+   const label = `${group.name}${group.minChoices > 0 ? ' (obrigatório)' : ' (opcional)'}`;
+   const describe = (choice: typeof choices[number]) => choice.priceDelta
+    ? `${choice.name} · ${choice.priceDelta > 0 ? '+' : ''}${currency.format(choice.priceDelta)}`
+    : choice.name;
+
+   if (choices.length < group.minChoices) {
+    return <p key={group.id} className="p3-error">{group.name}: ative opções suficientes na ficha de {product.name}.</p>;
+   }
+   if (!choices.length) return null;
+
+   if (group.maxChoices === 1) return <label key={group.id}>{label}
+    <select value={selectedIds[0] ?? ''} onChange={event => updateChoices(n, group.id, event.target.value ? [event.target.value] : [])}>
+     <option value="">{group.minChoices > 0 ? 'Selecione uma opção' : 'Sem seleção'}</option>
+     {choices.map(choice => <option key={choice.id} value={choice.id}>{describe(choice)}</option>)}
+    </select>
+   </label>;
+
+   return <fieldset key={group.id}>
+    <legend>{label}</legend>
+    <small>Selecione {group.minChoices > 0 ? `de ${group.minChoices} a` : 'até'} {group.maxChoices}.</small>
+    {choices.map(choice => {
+     const checked = selectedIds.includes(choice.id);
+     return <label key={choice.id}>
+      <input type="checkbox" checked={checked} disabled={!checked && selectedIds.length >= group.maxChoices}
+       onChange={event => updateChoices(n, group.id, event.target.checked
+        ? [...selectedIds, choice.id] : selectedIds.filter(id => id !== choice.id))}/>
+      {describe(choice)}
+     </label>;
+    })}
+   </fieldset>;
+  })}
+ </div>;})}
+ <button type="button" className="secondary-button" disabled={lines.length>=30} onClick={()=>setLines([...lines,emptyOrderLine()])}><Plus size={16}/>Adicionar peça</button><label>Observações<textarea maxLength={2000} value={draft.notes} onChange={e=>setDraft({...draft,notes:e.target.value})}/></label><p>O servidor confere opções, preços e disponibilidade. Este cadastro não confirma recebimento.</p>{error&&<p role="alert" className="p3-error">{error}</p>}<button className="primary-button" disabled={busy||!lines.length}><ShoppingBag size={17}/>Salvar pedido a receber</button></form></PrintingDialog>}
  </>;
 }
 
