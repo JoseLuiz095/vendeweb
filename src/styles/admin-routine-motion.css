@@ -187,3 +187,32 @@
     transform: scale(.98);
   }
 }
+
+.vw-photo-position {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-inline-size: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.vw-photo-position progress {
+  inline-size: min(64px, 100%);
+  block-size: 4px;
+  accent-color: #245b48;
+}
+
+.vw-photo-dialog > footer > button {
+  min-block-size: 48px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vw-photo-position progress {
+    animation: vw-photo-position-in 150ms ease-out;
+  }
+
+  @keyframes vw-photo-position-in {
+    from { opacity: .6; }
+    to { opacity: 1; }
+  }
+}

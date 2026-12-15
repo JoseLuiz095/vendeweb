@@ -123,3 +123,12 @@
   border-radius: 10px;
   background: #fff;
 }
+
+.vw-material-density .rental-workspace .rental-availability-details[open] {
+  border-color: var(--food-admin-accent, #727b72);
+}
+
+.vw-material-density .rental-availability-details[open] > summary {
+  border-block-end: 1px solid var(--food-admin-line, #ddd);
+  margin-block-end: var(--density-gap);
+}

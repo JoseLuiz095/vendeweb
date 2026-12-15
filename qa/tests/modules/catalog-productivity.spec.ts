@@ -248,6 +248,9 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
 
     await page.keyboard.press('ArrowRight');
     await expect(preview.getByRole('status')).toHaveText('2 de 2');
+    await expect(preview.locator('progress')).toHaveJSProperty('value', 2);
+    await expect(preview.locator('progress')).toHaveCSS('animation-name', reducedMotion === 'reduce' ? 'none' : 'vw-photo-position-in');
+    await expect(preview.getByRole('button', { name: 'Anterior' })).toHaveCSS('min-height', '48px');
     await expect(preview.getByRole('img')).toHaveAttribute('src', secondPhoto);
     await expect.poll(() => requests).toBe(1);
     expect(await preview.evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth + 1)).toBe(true);
