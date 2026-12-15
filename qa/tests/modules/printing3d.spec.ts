@@ -710,3 +710,54 @@ test('desativar uma peça move o produto das listas ativas para Inativas', async
   await page.getByRole('button', {name: 'Inativas', exact: true}).click();
   await expect(piece).toBeVisible();
 });
+
+test('pedido agendado de impressão com saldo zero envia a escala obrigatória', async ({page}) => {
+  await mockBackend(page, {auth: true, enabled: true});
+  await page.route('**/rpc/food_business_status', route => route.fulfill({
+    json: {profile: {store_id: STORE, primary_segment: 'printing3d'}, legacy: false, modules: [{code: 'custom', effective: true}]},
+  }));
+  const piece = {...catalogProduct, name: 'Mini Jesus', stock_quantity: 0, made_to_order: true};
+  const groupId = 'd0000000-0000-4000-8000-000000000010';
+  const choiceId = 'd0000000-0000-4000-8000-000000000011';
+  await page.route('**/rest/v1/food_products?**', route => route.fulfill({json: [piece]}));
+  await page.route('**/rest/v1/food_product_option_groups?**', route => route.fulfill({
+    json: [{product_id: piece.id, store_id: STORE, option_group_id: groupId, sort_order: 1}],
+  }));
+  await page.route('**/rest/v1/food_option_groups?**', route => route.fulfill({
+    json: [{id: groupId, store_id: STORE, name: 'Tamanho / escala', kind: 'choice', min_choices: 1, max_choices: 1, active: true, sort_order: 1}],
+  }));
+  await page.route('**/rest/v1/food_option_items?**', route => route.fulfill({
+    json: [{id: choiceId, store_id: STORE, group_id: groupId, name: 'Mini', price_delta: 0, active: true, sort_order: 1}],
+  }));
+  let submitted: unknown;
+  await page.route('**/rpc/food_create_admin_order_v1', route => {
+    submitted = route.request().postDataJSON().payload;
+    return route.fulfill({json: [{order_id: id, order_number: 100, order_total: 50}]});
+  });
+
+  await page.goto('/admin/pedidos');
+  await page.getByRole('button', {name: 'Registrar pedido', exact: true}).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Nome do cliente').fill('Cliente de teste');
+  await dialog.getByLabel('Peça 1').selectOption(piece.id);
+  await dialog.getByLabel('Quantidade').fill('5');
+  const submit = dialog.getByRole('button', {name: 'Salvar pedido a receber'});
+  await submit.click();
+  await expect(dialog.getByRole('alert')).toContainText('Tamanho / escala');
+  expect(submitted).toBeUndefined();
+
+  await dialog.getByLabel('Tamanho / escala (obrigatório)').selectOption(choiceId);
+  await submit.click();
+  await expect(dialog.getByRole('alert')).toContainText('prazo combinado');
+  expect(submitted).toBeUndefined();
+
+  await dialog.getByLabel('Prazo combinado').fill('2099-01-02T18:00');
+  await submit.click();
+  await expect(dialog).toHaveCount(0);
+  expect(submitted).toMatchObject({
+    received: false,
+    status: 'received',
+    scheduled_for: expect.any(String),
+    items: [{product_id: piece.id, quantity: 5, options: [{group_id: groupId, item_id: choiceId, quantity: 1}]}],
+  });
+});
