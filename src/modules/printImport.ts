@@ -239,33 +239,43 @@ export async function inspect3mfProject(file: File): Promise<Inspected3mfProject
     };
   }
 
+  const modelPath = '3d/3dmodel.model';
+  let hasModelEntry = false;
   const entries = readZipEntries(bytes, (name) => {
     const lower = name.toLowerCase();
-    if (name === 'Metadata/slice_info.config') return { maxSize: MAX_META, optional: false };
-    if (lower === '3d/3dmodel.model') return { maxSize: MAX_MODEL_XML, optional: true };
+    if (lower === 'metadata/slice_info.config') return { maxSize: MAX_META, optional: true };
+    if (lower === '_rels/.rels') return { maxSize: MAX_META, optional: true };
+    if (lower === modelPath) {
+      hasModelEntry = true;
+      return { maxSize: MAX_MODEL_XML, optional: true };
+    }
     if (/^metadata\/plate_\d+(?:_small)?\.png$/i.test(name)) return { maxSize: MAX_META, optional: true };
     return null;
   });
+  const getEntry = (path: string) => [...entries].find(([name]) => name.toLowerCase() === path)?.[1];
+  const modelBytes = getEntry(modelPath);
+  const modelXml = modelBytes ? decoder.decode(modelBytes) : '';
+  const metadata = modelBytes ? parse3mfModelMetadata(modelXml) : null;
+  const relationships = getEntry('_rels/.rels');
+  const relationshipXml = relationships ? decoder.decode(relationships) : '';
+  const linkedModel = !/<!DOCTYPE|<!ENTITY/i.test(relationshipXml) &&
+    [...relationshipXml.matchAll(/<(?:\w+:)?Relationship\b([^>]*)>/gi)].some((match) => {
+      const relationship = attrs(match[1]);
+      return /\/3dmodel$/i.test(relationship.Type || '') && !relationship.TargetMode &&
+        relationship.Target?.replace(/^\//, '').toLowerCase() === modelPath;
+    });
+  // A large model may exceed the metadata read limit. Keep it as an original
+  // project when its package still identifies the model part.
+  const hasProject = modelBytes ? /<(?:\w+:)?model\b/i.test(modelXml) : hasModelEntry && linkedModel;
 
-  const sliceBytes = entries.get('Metadata/slice_info.config');
-  const plates = sliceBytes ? parseSliceInfo(decoder.decode(sliceBytes)) : [];
+  const sliceBytes = getEntry('metadata/slice_info.config');
+  const sliceXml = sliceBytes ? decoder.decode(sliceBytes) : '';
+  const plates = sliceBytes && (!hasProject || /<plate\b|<!DOCTYPE|<!ENTITY/i.test(sliceXml))
+    ? parseSliceInfo(sliceXml)
+    : [];
   const sliced = plates.length > 0;
-
-  let modelEntry: Uint8Array | undefined;
-  for (const [entryName, entryBytes] of entries) {
-    if (entryName.toLowerCase() === '3d/3dmodel.model') {
-      modelEntry = entryBytes;
-      break;
-    }
-  }
-  const metadata = modelEntry ? parse3mfModelMetadata(decoder.decode(modelEntry)) : null;
-
-  const hasUsefulMeta = Boolean(
-    metadata && (metadata.title || metadata.designer || metadata.license || metadata.copyright || metadata.description || metadata.makerWorldUrl || metadata.origin)
-  );
-
-  if (!sliced && !hasUsefulMeta) {
-    throw new Error('Este 3MF não contém metadados de modelo nem estimativas de fatiamento reconhecíveis.');
+  if (!sliced && !hasProject) {
+    throw new Error('O arquivo não contém um modelo 3MF reconhecível nem estimativas de fatiamento.');
   }
 
   const firstPlateId = plates[0]?.id || '1';

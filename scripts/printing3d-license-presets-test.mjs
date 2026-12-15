@@ -402,3 +402,28 @@ test('totais do lote preservam o preço unitário e o rateio da mesa', () => {
   assert.equal(plate.hoursTotal, 6);
   assert.equal(calculateBatchMetrics(costs, 0, [3]).rows[0].profitTotalCents, -rows[1].costTotalCents);
 });
+
+test('abre projeto 3MF do Bambu sem autoria, licença ou mesas fatiadas', async () => {
+  const zip = buildZip([
+    { name: '3D/3dmodel.model', data: '<model unit="millimeter"><resources/><build/></model>', compress: false },
+    { name: 'Metadata/slice_info.config', data: '<config><header/></config>', compress: false },
+  ]);
+  const project = await inspect3mfProject(makeFakeFile('projeto_AMS.3mf', zip));
+  assert.equal(project.sliced, false);
+  assert.deepEqual(project.plates, []);
+  assert.equal(project.metadata?.license, '');
+  assert.equal(project.metadata?.designer, '');
+
+  const unrelatedZip = buildZip([{ name: 'readme.txt', data: 'Arquivo comum', compress: false }]);
+  await assert.rejects(inspect3mfProject(makeFakeFile('comum.3mf', unrelatedZip)), /modelo 3MF reconhecível/);
+});
+
+test('preserva projeto quando a parte do modelo supera a leitura de metadados', async () => {
+  const zip = buildZip([
+    { name: '3D/3dmodel.model', data: '<model>' + ' '.repeat(4 * 1024 * 1024) + '</model>', compress: false },
+    { name: '_rels/.rels', data: '<Relationships><Relationship Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel" Target="/3D/3dmodel.model"/></Relationships>', compress: false },
+  ]);
+  const project = await inspect3mfProject(makeFakeFile('maior.3mf', zip));
+  assert.equal(project.sliced, false);
+  assert.equal(project.metadata, null);
+});
