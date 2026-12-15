@@ -6,6 +6,7 @@ import {
   Box,
   Calculator,
   ExternalLink,
+  Pencil,
   Plus,
   Search,
   ShieldCheck,
@@ -335,7 +336,7 @@ export default function PrintingCatalog({items=[]}:{items?:InventoryItem[]}) {
                   >
                     Preço, estoque e publicação
                   </button>
-                  <Link to={'/admin/produtos/' + p.id}>Editar ficha e opções</Link>
+                  <Link className="secondary-button" to={'/admin/produtos/' + p.id}><Pencil size={15} aria-hidden="true"/> Editar ficha e opções</Link>
                   <button type="button" className="secondary-button" onClick={()=>setProject(p)}><Calculator size={15}/> Projeto 3D e custos</button>
                   {moduleIsActive(business, 'creator') && (
                     <button
@@ -542,7 +543,7 @@ export default function PrintingCatalog({items=[]}:{items?:InventoryItem[]}) {
                 Salvar alteração
               </button>
               <Link className="secondary-button" to={'/admin/produtos/' + editing.id}>
-                Editar especificações (cores / opções)
+                <Pencil size={15} aria-hidden="true"/> Editar ficha e opções
               </Link>
             </div>
           </form>
