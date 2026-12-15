@@ -633,8 +633,9 @@ test('potência acompanha modelo e material, preserva medição do par e atalhos
 });
 
 
+test.use({ launchOptions: { args: ['--enable-unsafe-swiftshader'] } });
+
 test.describe('imagem em relevo', () => {
-  test.use({ launchOptions: { args: ['--enable-unsafe-swiftshader'] } });
 
   test('abre pela oficina, separa o fundo e exporta STL e 3MF no celular', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 850 });
