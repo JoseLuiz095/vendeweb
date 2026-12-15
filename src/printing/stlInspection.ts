@@ -82,8 +82,7 @@ export function validateStlPositions(values: ArrayLike<number>) {
   }
 }
 
-export function computeStlMeshMetrics(buffer: ArrayBuffer): StlMeshMetrics {
-  const info = inspectStl(buffer);
+export function createStlMetricsAccumulator() {
   let minX = Infinity;
   let minY = Infinity;
   let minZ = Infinity;
@@ -163,6 +162,32 @@ export function computeStlMeshMetrics(buffer: ArrayBuffer): StlMeshMetrics {
     signedVolume6 += ax * (by * dz - bz * dy) + ay * (bz * dx - bx * dz) + az * (bx * dy - by * dx);
   };
 
+  return {
+    addTriangle,
+    finish(info: Pick<StlMeshMetrics, 'format' | 'triangles'>): StlMeshMetrics {
+      const sx = Math.max(0, maxX - minX);
+      const sy = Math.max(0, maxY - minY);
+      const sz = Math.max(0, maxZ - minZ);
+      const surfaceAreaRaw2 = area2 * 0.5;
+      const rawVolume = Math.abs(signedVolume6) / 6;
+      const openMeshFallback = rawVolume <= 1e-6 && surfaceAreaRaw2 > 0;
+      const volumeRaw3 = openMeshFallback ? surfaceAreaRaw2 * 1.2 : rawVolume;
+
+      return {
+        format: info.format,
+        triangles: info.triangles,
+        sizeRaw: [sx, sy, sz],
+        surfaceAreaRaw2,
+        volumeRaw3,
+        openMeshFallback,
+      };
+    },
+  };
+}
+
+export function computeStlMeshMetrics(buffer: ArrayBuffer): StlMeshMetrics {
+  const info = inspectStl(buffer);
+  const {addTriangle, finish} = createStlMetricsAccumulator();
   if (info.format === 'binary') {
     const view = new DataView(buffer);
     for (let i = 0; i < info.triangles; i++) {
@@ -201,22 +226,7 @@ export function computeStlMeshMetrics(buffer: ArrayBuffer): StlMeshMetrics {
     }
   }
 
-  const sx = Math.max(0, maxX - minX);
-  const sy = Math.max(0, maxY - minY);
-  const sz = Math.max(0, maxZ - minZ);
-  const surfaceAreaRaw2 = area2 * 0.5;
-  const rawVolume = Math.abs(signedVolume6) / 6;
-  const openMeshFallback = rawVolume <= 1e-6 && surfaceAreaRaw2 > 0;
-  const volumeRaw3 = openMeshFallback ? surfaceAreaRaw2 * 1.2 : rawVolume;
-
-  return {
-    format: info.format,
-    triangles: info.triangles,
-    sizeRaw: [sx, sy, sz],
-    surfaceAreaRaw2,
-    volumeRaw3,
-    openMeshFallback,
-  };
+  return finish(info);
 }
 
 export function estimatePrintFromStlMetrics(
