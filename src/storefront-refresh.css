@@ -92,3 +92,7 @@
  from {opacity:0;transform:translateY(14px)}
  to {opacity:1;transform:translateY(0)}
 }
+
+.store-product-name { overflow-wrap: anywhere; }
+.storefront-product-price { display: flex; align-items: baseline; flex-wrap: wrap; gap: .5rem; }
+.storefront-product-price del { font-size: .85rem; font-weight: 500; color: var(--muted, #52645a); }

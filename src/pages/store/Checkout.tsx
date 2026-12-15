@@ -1,3 +1,4 @@
+import CartOptionSummary from '../../components/CartOptionSummary';
 import { receiptContactsEnabled } from '../../services/receiptContactsApi';
 import { AlertCircle, ArrowLeft, Banknote, CheckCircle2, CreditCard, LocateFixed, LockKeyhole, LoaderCircle, MapPin, QrCode, ShieldCheck, ShoppingBag, Store, Truck, UserRound } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
@@ -15,7 +16,7 @@ import { getAnalyticsSessionId, trackPublicEvent } from '../../services/analytic
 import { lookupCep } from '../../services/cepApi';
 import { lookupCurrentLocationAddress } from '../../services/geolocationApi';
 import type { CheckoutData, OptionGroup, OrderConfirmation, PartyOrderConfig, PaymentMethod } from '../../types';
-import { currency, roundMoney } from '../../utils/format';
+import { currency, formatProductName, roundMoney } from '../../utils/format';
 import { saveOrderConfirmation } from '../../utils/orderConfirmation';
 import { buildPixCopyPasteWithAmount, buildStaticPixCopyPaste } from '../../utils/pix';
 import { buildWhatsAppMessage } from '../../utils/whatsapp';
@@ -28,7 +29,7 @@ import { PickupPointSelector } from './PickupPointSelector';
 import { pointStock, usePickupAvailability } from './usePickupAvailability';
 import '../../components/checkout/checkout-refinements.css';
 import '../../styles/operational-summary.css';
-import { catalogNavigationLabels } from '../../segments/businessSegments';
+import { catalogNavigationLabels, getBusinessSegment } from '../../segments/businessSegments';
 import { buildPresencialPitch, canFastTrackExpressStep, isExpressPickupMode } from '../../utils/presencialFlow';
 
 const initial: CheckoutData = {
@@ -76,6 +77,7 @@ export default function Checkout({ embedded = false }: { embedded?: boolean } = 
   const items = quickId ? allItems.filter((item) => item.id === quickId).map((item) => ({ ...item, quantity: Math.min(item.quantity, quickQuantity) })) : allItems;
   const subtotal = calculateCartSubtotal(items);
   const { settings, products, deliveryZones, registerOrder, loading, storeBasePath } = useStore();
+  const isPrinting3d = getBusinessSegment(settings.visualTheme).id === 'printing3d';
   const catalogLabels = catalogNavigationLabels(settings.visualTheme);
   const checkoutRequestKey = `${requestKey(settings.id)}:${quickId || 'cart'}`;
   const { showToast } = useToast();
@@ -590,11 +592,11 @@ export default function Checkout({ embedded = false }: { embedded?: boolean } = 
         <span className="eyebrow">RESUMO</span>
         <div className="store-checkout-context"><strong>{settings.name}</strong><span>{form.fulfillment === 'pickup' ? pickup.selectedPoint ? `Retirada em ${pickup.selectedPoint.name} · validação no pedido` : pickup.pointsLoading ? 'Consultando ponto de retirada…' : 'Estoque principal · retirada a combinar com a loja' : 'Entrega no endereço informado'}</span></div>
         <details key={step} className="checkout-summary-products" open={step === 1}><summary>Produtos ({items.reduce((count, item) => count + item.quantity, 0)})</summary>
-         <div className="checkout-items-mini">{items.map((item) => { const product = products.find((candidate) => candidate.id === item.productId); const config = isEventLine(item) ? (product?.partyOrderConfig?.enabled ? product.partyOrderConfig : readPartyConfig(product?.optionGroups || [])) : undefined; return <div key={item.id}><span>{item.quantity}x {item.productName}{config && <small>{item.partyPackageWeightGrams || config.packageWeightGrams} g por pacote · encomenda para festa</small>}{item.options.length > 0 && <small>{item.options.map((option) => option.itemName).join(' · ')}</small>}</span><strong>{currency.format(cartItemUnitTotal(item) * item.quantity)}</strong></div>; })}</div>
+         <div className="checkout-items-mini">{items.map((item) => { const product = products.find((candidate) => candidate.id === item.productId); const config = isEventLine(item) ? (product?.partyOrderConfig?.enabled ? product.partyOrderConfig : readPartyConfig(product?.optionGroups || [])) : undefined; return <div key={item.id}><span><strong className="store-product-name">{item.quantity}× {formatProductName(item.productName)}</strong>{config && <small>{item.partyPackageWeightGrams || config.packageWeightGrams} g por pacote · encomenda para festa</small>}<CartOptionSummary options={item.options}/></span><strong>{currency.format(cartItemUnitTotal(item) * item.quantity)}</strong></div>; })}</div>
         {!quickId && <details className="checkout-quantity-editor"><summary>Editar quantidades</summary>{items.map(item => {
           const product=products.find(candidate=>candidate.id===item.productId);
           const limit=product ? cartLineLimit(product,items,item.id,form.fulfillment==='pickup' && pickup.selectedPoint ? pickup.availability===null ? null : Number(pointStock(pickup.availability,item.productId)?.available || 0) : undefined) : 0;
-          return <div className="checkout-quantity-line" key={item.id}><span>{item.productName}{item.options.length>0 && <small>{item.options.map(option=>option.itemName).join(' · ')}</small>}</span><QuantityControl value={item.quantity} max={limit} onChange={value=>updateQuantity(item.id,value)}/></div>;
+          return <div className="checkout-quantity-line" key={item.id}><span><strong className="store-product-name">{formatProductName(item.productName)}</strong><CartOptionSummary options={item.options}/></span><QuantityControl value={item.quantity} max={limit} onChange={value=>updateQuantity(item.id,value)}/></div>;
         })}<Link to={storefrontPath(storeBasePath,'/carrinho')}>Remover ou personalizar itens</Link></details>}
         {quickId && <Link to={storefrontPath(storeBasePath,'/carrinho')}>Editar itens no carrinho</Link>}
         </details>
@@ -602,7 +604,7 @@ export default function Checkout({ embedded = false }: { embedded?: boolean } = 
         {form.fulfillment === 'delivery' && <div className="summary-line"><span>Entrega</span><strong>{deliveryFeePending ? 'Informe a área de entrega' : deliveryFee === 0 ? 'Grátis' : currency.format(deliveryFee)}</strong></div>}
         <div className="summary-total"><span>{deliveryFeePending ? 'Subtotal dos produtos' : 'Total'}</span><strong>{currency.format(total)}</strong></div>
         {deliveryFeePending && <p role="status">O total será atualizado após a escolha da área de entrega.</p>}
-        {(partySchedulingRequired || stockSchedulingRequired || items.some(item => products.find(product => product.id === item.productId)?.madeToOrder)) && estimatedMax > 0 && <div className="preparation-summary"><CheckCircle2 size={18}/><div><strong>Previsão atual:</strong><span>{estimatedMin}–{estimatedMax} minutos</span></div></div>}
+        {(partySchedulingRequired || stockSchedulingRequired || items.some(item => products.find(product => product.id === item.productId)?.madeToOrder)) && !isPrinting3d && estimatedMax > 0 && <div className="preparation-summary"><CheckCircle2 size={18}/><div><strong>Previsão atual:</strong><span>{estimatedMin}–{estimatedMax} minutos</span></div></div>}
         <div hidden={step !== 1} className="checkout-review-actions">
         {!isDoceLuaPilot && <label className="checkout-review-check checkout-review-check-v44"><input type="checkbox" checked={form.reviewConfirmed} onChange={(event) => update('reviewConfirmed', event.target.checked)}/><span><strong>Confirmo que revisei o pedido.</strong><small>Confira itens, telefone, endereço e pagamento antes de registrar.</small></span></label>}
         {isDoceLuaPilot && <div className="checkout-pilot-note"><CheckCircle2 size={17}/><span>O pedido será conferido pela loja no painel após o envio. Guarde o número exibido na confirmação.</span></div>}

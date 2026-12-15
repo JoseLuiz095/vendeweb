@@ -8,7 +8,7 @@ import ReceiptContactsSettings from '../../components/admin/ReceiptContactsSetti
 import CounterSalesSettings from '../../components/admin/CounterSalesSettings';
 import { ArrowDown, ArrowUp, Banknote, ChevronDown, Clock3, CreditCard, ImagePlus, Info, QrCode, RotateCcw, Store, Truck, Bell, MessageCircle, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { ImageWithFallback } from '../../components/ui/ImageWithFallback';
 import { ErrorState, LoadingState } from '../../components/ui/AsyncState';
 import { useStore } from '../../contexts/StoreContext';
@@ -61,6 +61,7 @@ export default function SettingsAdmin() {
   const canCustomBanner = planHasFeature(planUsage.plan, 'custom_banner');
   const canUseDoceLua = isDoceLuaStore(form);
   const businessProfile = getBusinessSegment(form.visualTheme);
+  const isPrinting3d = businessProfile.id === 'printing3d';
   const messageTemplates = normalizeCustomerMessageTemplates(form.messageTemplates);
   const pristineSettings = useMemo(() => cloneSettingsForForm(settings), [settings]);
   const hasUnsavedChanges = Boolean(logoFile || coverFile) || JSON.stringify(form) !== JSON.stringify(pristineSettings);
@@ -70,7 +71,7 @@ export default function SettingsAdmin() {
     setCollapsedSections((current) => ({ ...current, [id]: !current[id] }));
   };
   const settingsGroups = [
-    { label: 'Loja e atendimento', items: [{ id: 'identity', label: 'Dados e visual', icon: Store, terms: 'logo nome endereço funcionamento horário aparência cores' }, { id: 'service', label: 'Pedidos e entregas', icon: Truck, terms: 'retirada agendamento preparo delivery' }, { id: 'stock', label: 'Estoque', icon: Store, terms: 'locais depósitos' }] },
+    { label: 'Loja e atendimento', items: [{ id: 'identity', label: 'Dados e visual', icon: Store, terms: 'logo nome endereço funcionamento horário aparência cores' }, { id: 'service', label: 'Pedidos e entregas', icon: Truck, terms: isPrinting3d ? 'retirada agendamento entrega prazo produção' : 'retirada agendamento preparo delivery' }, { id: 'stock', label: 'Estoque', icon: Store, terms: 'locais depósitos' }] },
     { label: 'Recebimento das vendas', items: [{ id: 'counter', label: 'Venda presencial', icon: Store, terms: 'evento ponto conferencia contagem sobras dinheiro pix sem pedido' }, { id: 'confirm', label: 'Confirmação manual', icon: Banknote, terms: 'pagamento' }, { id: 'pix', label: 'Pix', icon: QrCode, terms: 'pagamento chave copia e cola conta banco notificação extrato recebimento' }, { id: 'card', label: 'Cartão', icon: CreditCard, terms: 'pagamento maquininha' }, { id: 'cash', label: 'Dinheiro', icon: Banknote, terms: 'pagamento troco' }, { id: 'order', label: 'Ordem no checkout', icon: CreditCard, terms: 'sequência pagamento' }] },
     { label: 'Comunicação e conta', items: [{ id: 'contacts', label: 'WhatsApp da loja', icon: MessageCircle, terms: 'telefone contato' }, { id: 'receipts', label: 'Destinos de comprovantes', icon: MessageCircle, terms: 'whatsapp telefone contato ponto retirada' }, { id: 'alerts', label: 'Notificações', icon: Bell, terms: 'alertas push' }, { id: 'messages', label: 'Mensagens', icon: MessageCircle, terms: 'modelos conversa' }, { id: 'growth', label: 'Vendas e relacionamento', icon: Sparkles, terms: 'marketing' }, { id: 'password', label: 'Senha da conta', icon: Store, terms: 'segurança alterar acesso' }] },
   ];
@@ -272,7 +273,7 @@ export default function SettingsAdmin() {
       return;
     }
 
-    if (form.averagePreparationMax < form.averagePreparationMin) {
+    if (!isPrinting3d && form.averagePreparationMax < form.averagePreparationMin) {
       showToast('O tempo máximo de preparo não pode ser menor que o tempo mínimo.', 'error');
       return;
     }
@@ -396,7 +397,7 @@ export default function SettingsAdmin() {
                 <label className="opening-day-toggle"><input type="checkbox" checked={day.enabled} onChange={(e)=>updateOpeningDay(day.day,{enabled:e.target.checked})}/><span>{openingDayName(day.day)}</span></label>
                 <label>Abre<input type="time" disabled={!day.enabled} value={day.open} onChange={(e)=>updateOpeningDay(day.day,{open:e.target.value})}/></label>
                 <label>Fecha<input type="time" disabled={!day.enabled} value={day.close} onChange={(e)=>updateOpeningDay(day.day,{close:e.target.value})}/></label>
-                <label className="opening-break-toggle"><input type="checkbox" disabled={!day.enabled} checked={Boolean(day.breakStart && day.breakEnd)} onChange={(e)=>updateOpeningDay(day.day,e.target.checked?{breakStart:day.breakStart||'12:00',breakEnd:day.breakEnd||'13:00'}:{breakStart:'',breakEnd:''})}/><span>Fechar para almoço</span></label>
+                <label className="opening-break-toggle"><input type="checkbox" disabled={!day.enabled} checked={Boolean(day.breakStart && day.breakEnd)} onChange={(e)=>updateOpeningDay(day.day,e.target.checked?{breakStart:day.breakStart||'12:00',breakEnd:day.breakEnd||'13:00'}:{breakStart:'',breakEnd:''})}/><span>{isPrinting3d ? 'Pausa no atendimento' : 'Fechar para almoço'}</span></label>
                 <label>Início da pausa<input type="time" disabled={!day.enabled || !(day.breakStart && day.breakEnd)} value={day.breakStart || ''} onChange={(e)=>updateOpeningDay(day.day,{breakStart:e.target.value})}/></label>
                 <label>Fim da pausa<input type="time" disabled={!day.enabled || !(day.breakStart && day.breakEnd)} value={day.breakEnd || ''} onChange={(e)=>updateOpeningDay(day.day,{breakEnd:e.target.value})}/></label>
               </div>)}</div>
@@ -432,10 +433,10 @@ export default function SettingsAdmin() {
             <label className="switch-row"><span><strong>Retirada</strong><small>Permitir retirada na loja</small></span><input type="checkbox" checked={form.pickupEnabled} onChange={(e) => update('pickupEnabled', e.target.checked)} /></label>
             {form.deliveryEnabled && <label><span>Início das entregas <small className="muted">opcional</small></span><input type="time" value={form.deliveryStartTime || ''} onChange={(e) => update('deliveryStartTime', e.target.value || undefined)} /><small>Antes deste horário, o delivery fica bloqueado. A retirada continua disponível.</small></label>}
             {form.pickupEnabled && <div className="form-grid"><label><span>Início da retirada</span><input type="time" value={form.pickupStartTime || '07:00'} onChange={(e) => update('pickupStartTime', e.target.value || undefined)} /></label><label><span>Fim da retirada</span><input type="time" value={form.pickupEndTime || '22:00'} onChange={(e) => update('pickupEndTime', e.target.value || undefined)} /></label><small className="muted full">A retirada usa esta janela própria, sem herdar o horário inicial do delivery.</small></div>}
-            <div className="form-grid preparation-config"><label>Preparo mínimo (min)<input type="number" min="0" max="600" value={form.averagePreparationMin} onChange={(e)=>update('averagePreparationMin',Math.max(0,Number(e.target.value)))} /></label><label>Preparo máximo (min)<input type="number" min="0" max="600" value={form.averagePreparationMax} onChange={(e)=>update('averagePreparationMax',Math.max(0,Number(e.target.value)))} /></label></div>
+            {isPrinting3d ? <div className="admin-info-box"><Info size={17}/><span>Defina o prazo de produção de cada peça em <Link to="/admin/produtos">Produtos</Link>, na disponibilidade do produto.</span></div> : <div className="form-grid preparation-config"><label>Preparo mínimo (min)<input type="number" min="0" max="600" value={form.averagePreparationMin} onChange={(e)=>update('averagePreparationMin',Math.max(0,Number(e.target.value)))} /></label><label>Preparo máximo (min)<input type="number" min="0" max="600" value={form.averagePreparationMax} onChange={(e)=>update('averagePreparationMax',Math.max(0,Number(e.target.value)))} /></label></div>}
             <label id="settings-pedidos-fora-horario" className="switch-row"><span><strong>Aceitar pedidos fora do horário</strong><small>Quando ativado, o cliente pode pedir com a loja fechada e confirmar a próxima janela; também pode escolher um horário futuro.</small></span><input type="checkbox" checked={form.allowScheduledOrders} onChange={(e)=>update('allowScheduledOrders',e.target.checked)} /></label>
-            <label className="switch-row"><span><strong>Modo cozinha / KDS</strong><small>Exibe um quadro operacional dentro de Pedidos e libera mensagens prontas de atualização para o cliente.</small></span><input type="checkbox" checked={form.kdsEnabled} onChange={(e)=>update('kdsEnabled',e.target.checked)} /></label>
-            {form.kdsEnabled && <label className="switch-row"><span><strong>Preparar mensagem ao mudar status</strong><small>Ao avançar o pedido, abre o WhatsApp com uma mensagem pronta para o lojista apenas confirmar o envio.</small></span><input type="checkbox" checked={form.kdsNotifyCustomer} onChange={(e)=>update('kdsNotifyCustomer',e.target.checked)} /></label>}
+            {!isPrinting3d && <label className="switch-row"><span><strong>Modo cozinha / KDS</strong><small>Exibe um quadro operacional dentro de Pedidos e libera mensagens prontas de atualização para o cliente.</small></span><input type="checkbox" checked={form.kdsEnabled} onChange={(e)=>update('kdsEnabled',e.target.checked)} /></label>}
+            {!isPrinting3d && form.kdsEnabled && <label className="switch-row"><span><strong>Preparar mensagem ao mudar status</strong><small>Ao avançar o pedido, abre o WhatsApp com uma mensagem pronta para o lojista apenas confirmar o envio.</small></span><input type="checkbox" checked={form.kdsNotifyCustomer} onChange={(e)=>update('kdsNotifyCustomer',e.target.checked)} /></label>}
           </section>
 
           <section id="settings-alerts" className={`admin-card form-section settings-collapsible ${collapsedSections.alerts ? 'is-collapsed' : ''}`}>
