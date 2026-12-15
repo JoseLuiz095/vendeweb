@@ -680,3 +680,33 @@ test.describe('imagem em relevo', () => {
     expect(writes).toEqual([]);
   });
 });
+
+test('desativar uma peça move o produto das listas ativas para Inativas', async ({page}) => {
+  await mockBackend(page, {auth: true, enabled: true});
+  await page.route('**/rpc/food_business_status', route => route.fulfill({
+    json: {profile: {store_id: STORE, primary_segment: 'printing3d'}, legacy: false, modules: [{code: 'custom', effective: true}]},
+  }));
+  let product = {...catalogProduct};
+  await page.route('**/rest/v1/food_products?**', route => {
+    if (route.request().method() === 'PATCH') {
+      product = {...product, ...route.request().postDataJSON()};
+    }
+    return route.fulfill({json: [product]});
+  });
+
+  await page.goto('/admin/produtos');
+  const grid = page.locator('[data-tour="catalog-grid"]');
+  const piece = grid.getByText(product.name, {exact: true});
+  await expect(piece).toBeVisible();
+  await grid.getByRole('button', {name: 'Preço, estoque e publicação'}).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('checkbox', {name: 'Publicar no catálogo'}).uncheck();
+  await dialog.getByRole('button', {name: 'Salvar alteração'}).click();
+
+  await expect(dialog).toHaveCount(0);
+  await expect(piece).toHaveCount(0);
+  await page.getByRole('button', {name: 'Peças prontas', exact: true}).click();
+  await expect(piece).toHaveCount(0);
+  await page.getByRole('button', {name: 'Inativas', exact: true}).click();
+  await expect(piece).toBeVisible();
+});

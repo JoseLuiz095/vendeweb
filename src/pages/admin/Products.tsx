@@ -33,7 +33,7 @@ export default function ProductsAdmin() {
   const [photoProductId, setPhotoProductId] = useState('');
   const [query, setQuery] = useState('');
   const [visualCatalog, setVisualCatalog] = useState(true);
-  const [status, setStatus] = useState('all');
+  const [status, setStatus] = useState('active');
   const [busyId, setBusyId] = useState('');
   const savingRef = useRef(false);
   const [draft, setDraft] = useState<QuickDraft | null>(null);
@@ -41,10 +41,10 @@ export default function ProductsAdmin() {
   const [saveError, setSaveError] = useState('');
   const activeStoreRef = useRef(settings.id);
   activeStoreRef.current = settings.id;
-  useEffect(() => { setMarketingId(''); setPhotoProductId(''); setDraft(null); setSaveError(''); setQuery(''); setStatus('all'); }, [settings.id]);
+  useEffect(() => { setMarketingId(''); setPhotoProductId(''); setDraft(null); setSaveError(''); setQuery(''); setStatus('active'); }, [settings.id]);
   useEffect(() => { if (draft) editorRef.current?.querySelector<HTMLInputElement>('input')?.focus(); }, [draft?.id]);
   const filtered = useMemo(() => products.filter(product => product.name.toLocaleLowerCase('pt-BR').includes(query.trim().toLocaleLowerCase('pt-BR'))
-    && (status === 'all' || (status === 'active' ? product.active : status === 'hidden' ? !product.active : product.availabilityStatus !== 'available' || product.stockStatus === 'unavailable'))), [products, query, status]);
+    && (status === 'hidden' ? !product.active : product.active && (status === 'active' || product.availabilityStatus !== 'available' || product.stockStatus === 'unavailable'))), [products, query, status]);
 
   const toggle = async (product: Product) => {
     if (savingRef.current || (segment.id === 'fitness' && !product.active)) return;
@@ -107,7 +107,7 @@ export default function ProductsAdmin() {
     <div className="admin-page-title"><div><span className="eyebrow">OFERTAS DA LOJA</span><h1>Catálogo</h1><InfoHint>Crie cada tipo no módulo correspondente. Estoque, agenda, acesso e pagamento seguem regras próprias.</InfoHint></div><div className="catalog-create-actions"><Link className="primary-button" to="/admin/produtos/novo"><Plus size={18}/>Novo produto</Link>{canCreateServices&&<Link className="secondary-button" to="/admin/operacao?tab=services">Novo serviço ou consulta</Link>}{canCreateContent&&<Link className="secondary-button" to="/admin/operacao?tab=links">Novo conteúdo ou link</Link>}</div></div>
     <section className={`admin-card no-padding catalog-products-card${visualCatalog ? ' catalog-products-card--visual' : ''}`}>
       <div className="vw-catalog-controls">
-      <div className="table-toolbar catalog-toolbar"><div className="admin-search"><Search size={18}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder={segmentPresentation ? segment.searchPlaceholder : 'Buscar produto...'} aria-label={segmentPresentation ? segment.searchPlaceholder : 'Buscar produto...'}/></div><label className="catalog-status-filter"><span>Mostrar</span><select aria-label="Filtrar produtos por status" value={status} onChange={event => setStatus(event.target.value)}><option value="all">Todos</option><option value="active">Publicados</option><option value="hidden">Ocultos</option><option value="unavailable">Indisponíveis</option></select></label><span aria-live="polite">{filtered.length} itens</span></div>
+      <div className="table-toolbar catalog-toolbar"><div className="admin-search"><Search size={18}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder={segmentPresentation ? segment.searchPlaceholder : 'Buscar produto...'} aria-label={segmentPresentation ? segment.searchPlaceholder : 'Buscar produto...'}/></div><label className="catalog-status-filter"><span>Mostrar</span><select aria-label="Filtrar produtos por status" value={status} onChange={event => setStatus(event.target.value)}><option value="active">Publicados</option><option value="hidden">Inativos</option><option value="unavailable">Indisponíveis</option></select></label><span aria-live="polite">{filtered.length} itens</span></div>
       <div className="catalog-view-controls" role="group" aria-label="Visualização do catálogo"><button type="button" className="secondary-button" aria-pressed={visualCatalog} onClick={() => setVisualCatalog(true)}>Ver imagens</button><button type="button" className="secondary-button" aria-pressed={!visualCatalog} onClick={() => setVisualCatalog(false)}>Ver tabela</button></div>
         <details className="vw-catalog-plan">
           <summary>
