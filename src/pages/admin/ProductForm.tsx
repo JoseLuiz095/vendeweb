@@ -6,6 +6,8 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { ImageWithFallback } from '../../components/ui/ImageWithFallback';
 import { LoadingState } from '../../components/ui/AsyncState';
 import { FloatingSaveBar } from '../../components/admin/FloatingSaveBar';
+import { inventoryApi } from '../../services/inventoryApi';
+import type { InventoryItem } from '../../types';
 import { useStore } from '../../contexts/StoreContext';
 import { useToast } from '../../contexts/ToastContext';
 import type { OptionGroup, OptionGroupKind, OptionItem, PartyOrderConfig, Product, ProductImage } from '../../types';
@@ -20,6 +22,7 @@ import {
   FULFILLMENT_MODE_OPTIONS,
   PRINT_SPEC_PRESETS,
   fulfillmentFieldsForMode,
+  isPrintingColorGroup,
   resolveFulfillmentMode,
   type PrintFulfillmentMode,
 } from '../../printing/printPresets';
@@ -119,7 +122,7 @@ const readPartyConfig = (groups: OptionGroup[]): PartyOrderConfig => {
 };
 const productForEditor = (product: Product): Product => ({
   ...structuredClone(product),
-  optionGroups: product.optionGroups.filter((group) => !isPartyConfigGroup(group)),
+  optionGroups: product.optionGroups.filter((group) => !isPartyConfigGroup(group) && group.id !== product.id),
 });
 
 const mediaFields = (images: ProductImage[]): Pick<Product, 'images' | 'gallery' | 'imageUrl'> => {
@@ -143,7 +146,7 @@ export default function ProductForm() {
   const optionPresets: GroupPreset[] = foodPresentation
     ? groupPresets
     : businessProfile.id === 'printing3d'
-      ? PRINT_SPEC_PRESETS.map((p) => ({
+      ? PRINT_SPEC_PRESETS.filter((preset) => preset.name !== 'Cor').map((p) => ({
           label: p.buttonLabel,
           name: p.name,
           kind: p.kind,
@@ -183,6 +186,9 @@ export default function ProductForm() {
     const source = existing || duplicateSource;
     return source?.partyOrderConfig || (source ? readPartyConfig(source.optionGroups) : defaultPartyConfig());
   });
+  const [palette, setPalette] = useState<InventoryItem[]>([]);
+  const [paletteError, setPaletteError] = useState(false);
+  const hasManualColorGroup = product.optionGroups.some(isPrintingColorGroup);
   const [files, setFiles] = useState<File[]>([]);
   const [saving, setSaving] = useState(false);
   const persistedId = useRef<string | undefined>(undefined);
@@ -190,6 +196,17 @@ export default function ProductForm() {
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const [externalSource, setExternalSource] = useState<ExternalModel>();
   const [externalReviewOpen, setExternalReviewOpen] = useState(false);
+
+  useEffect(() => {
+    if (businessProfile.id !== 'printing3d' || !settings.id) return;
+    let current = true;
+    setPalette([]);
+    setPaletteError(false);
+    void inventoryApi.listItems(settings.id, true).then((items) => {
+      if (current) setPalette(items.filter((item) => item.printingColorName));
+    }).catch(() => { if (current) setPaletteError(true); });
+    return () => { current = false; };
+  }, [businessProfile.id, settings.id]);
 
   useEffect(() => {
     // Background catalog refreshes (including image mutations) must not erase
@@ -338,6 +355,9 @@ export default function ProductForm() {
         preparationTimeMinutes: Math.max(0, Math.trunc(product.preparationTimeMinutes || 0)),
         trackStock: product.trackStock,
         stockQuantity: product.trackStock ? Math.max(0, Math.trunc(product.stockQuantity ?? 0)) : undefined,
+        printingColorItemIds: businessProfile.id === 'printing3d'
+          ? hasManualColorGroup ? null : product.printingColorItemIds ?? []
+          : product.printingColorItemIds,
         optionGroups: product.optionGroups.map((group, groupIndex) => ({
           ...group,
           storeId: settings.id,
@@ -563,6 +583,24 @@ export default function ProductForm() {
         <div className="subform-section">
           <div className="subform-title"><div><span className="eyebrow">PERSONALIZAÇÃO</span><h3>Grupos de opções</h3><p className="muted">{foodPresentation ? 'Configure tamanho, ponto de preparo, adicionais e remoções.' : businessProfile.id === 'florist' ? 'Configure tamanho do arranjo, embalagem e cartão do presente.' : businessProfile.id === 'printing3d' ? 'Configure material, cor e acabamento da peça.' : 'Configure tamanhos, cores, escolhas e serviços adicionais.'}</p></div><button type="button" className="secondary-button" onClick={addGroup}><Plus size={16}/>Adicionar grupo</button></div>
           <div className="option-preset-bar-v060"><span>Adicionar rapidamente:</span><div>{optionPresets.map((preset) => <button type="button" key={preset.label} onClick={() => addPresetGroup(preset)}><Plus size={14}/>{preset.label}</button>)}</div></div>
+          {businessProfile.id === 'printing3d' && <fieldset className="admin-card">
+            <legend>Cores da loja</legend>
+            {hasManualColorGroup ? <p>Este produto usa um grupo de cor próprio. Remova ou inative esse grupo para usar as cores cadastradas nos insumos.</p> : <>
+              <p>Sem marcações, todas as cores ativas da loja ficam disponíveis. Marque apenas as cores que deseja oferecer nesta peça.</p>
+              {paletteError && <p role="alert">Não foi possível carregar as cores da loja.</p>}
+              {palette.map((item) => {
+                const selected = product.printingColorItemIds ?? [];
+                return <label key={item.id} className="switch-row">
+                  <span>{item.printingColorName}{item.printingColorName !== item.name ? ` · ${item.name}` : ''}
+                    {(!item.active || item.printingColorOffered === false) && ' (inativa na compra)'}</span>
+                  <input type="checkbox" checked={selected.includes(item.id)}
+                    onChange={(event) => update('printingColorItemIds', event.target.checked
+                      ? [...selected, item.id] : selected.filter((id) => id !== item.id))}/>
+                </label>;
+              })}
+            </>}
+            <Link to="/admin/estoque">Gerenciar cores nos insumos</Link>
+          </fieldset>}
                     {product.optionGroups.length === 0 ? <div className="option-builder-empty"><p>Este produto não possui personalizações.</p><button type="button" className="secondary-button" onClick={addGroup}><Plus size={16}/>Criar primeiro grupo</button></div> : <div className="option-builder-list">
             {product.optionGroups.map((group) => <section className="option-builder-group" key={group.id}>
               <header><button type="button" className="option-builder-toggle" aria-expanded={Boolean(openGroups[group.id])} onClick={() => setOpenGroups((current) => ({ ...current, [group.id]: !current[group.id] }))}><ChevronDown size={17} className={openGroups[group.id] ? 'is-open' : ''}/><strong>{group.name || 'Novo grupo'}</strong><span>{kindLabel[group.kind]} · {group.minChoices}-{group.maxChoices} escolha(s)</span></button><button type="button" className="row-delete" onClick={() => removeGroup(group.id)} aria-label="Excluir grupo"><Trash2 size={16}/></button></header>

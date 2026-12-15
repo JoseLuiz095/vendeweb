@@ -42,6 +42,8 @@ export const inventoryUnitLabels: Record<InventoryUnit, string> = {
 };
 
 type InventoryItemRow = {
+  printing_color_name?: string | null;
+  printing_color_offered?: boolean;
   id: string;
   store_id: string;
   product_id: string | null;
@@ -116,7 +118,7 @@ type LowStockInventoryRow = {
 
 // Respostas enxutas e previsíveis para o painel. Assim, uma coluna nova do
 // banco não passa a ser exposta acidentalmente sem entrar no mapeamento.
-const INVENTORY_ITEM_SELECT = 'id,store_id,product_id,name,sku,item_type,unit,current_quantity,average_unit_cost,last_unit_cost,reorder_point,low_stock_alert_enabled,active,notes,created_at,updated_at';
+const INVENTORY_ITEM_SELECT = 'id,store_id,product_id,name,sku,item_type,unit,current_quantity,average_unit_cost,last_unit_cost,reorder_point,low_stock_alert_enabled,active,notes,created_at,updated_at,printing_color_name,printing_color_offered';
 const INVENTORY_MOVEMENT_SELECT = 'id,store_id,inventory_item_id,movement_type,quantity_delta,quantity_before,quantity_after,unit_cost,total_cost,source_type,source_id,source_reference,reason,notes,idempotency_key,created_by,created_at';
 const RECIPE_SELECT = 'id,store_id,product_id,name,yield_quantity,yield_unit,active,notes,created_at,updated_at';
 const RECIPE_ITEM_SELECT = 'id,store_id,recipe_id,inventory_item_id,stage,quantity,unit,waste_percent,sort_order,created_at,updated_at';
@@ -140,6 +142,8 @@ const mapItem = (row: InventoryItemRow): InventoryItem => ({
   minimumQuantity: numberValue(row.reorder_point),
   lowStockAlertEnabled: row.low_stock_alert_enabled !== false,
   active: row.active,
+  printingColorName: row.printing_color_name || undefined,
+  printingColorOffered: row.printing_color_offered,
   notes: row.notes || undefined,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
@@ -255,7 +259,7 @@ export const inventoryApi = {
     }));
   },
 
-  async updateItem(storeId: string, itemId: string, input: { name?: string; itemType?: InventoryItemType; reorderPoint?: number; lowStockAlertEnabled?: boolean; notes?: string; active?: boolean }): Promise<InventoryItem> {
+  async updateItem(storeId: string, itemId: string, input: { name?: string; itemType?: InventoryItemType; reorderPoint?: number; lowStockAlertEnabled?: boolean; notes?: string; active?: boolean; printingColorName?: string; printingColorOffered?: boolean }): Promise<InventoryItem> {
     if (isDemoMode) throw new Error('A edição de insumos exige o modo conectado ao Supabase.');
     const body: Record<string, unknown> = {};
     if (input.name !== undefined) body.name = input.name.trim();
@@ -264,6 +268,8 @@ export const inventoryApi = {
     if (input.lowStockAlertEnabled !== undefined) body.low_stock_alert_enabled = input.lowStockAlertEnabled;
     if (input.notes !== undefined) body.notes = input.notes.trim() || null;
     if (input.active !== undefined) body.active = input.active;
+    if (input.printingColorName !== undefined) body.printing_color_name = input.printingColorName.trim() || null;
+    if (input.printingColorOffered !== undefined) body.printing_color_offered = input.printingColorOffered;
     if (input.name !== undefined && !String(input.name).trim()) throw new Error('Informe o nome do insumo.');
     const rows = await restFetch<InventoryItemRow[]>(`food_inventory_items?select=${INVENTORY_ITEM_SELECT}&id=eq.${encodeURIComponent(itemId)}&store_id=eq.${encodeURIComponent(storeId)}`, {
       method: 'PATCH',
@@ -309,7 +315,7 @@ export const inventoryApi = {
     return this.updateItem(storeId, itemId, { active: true });
   },
 
-  async createItem(input: { storeId: string; name: string; itemType: InventoryItemType; unit: InventoryUnit; reorderPoint: number; currentQuantity?: number; averageUnitCost?: number }): Promise<InventoryItem> {
+  async createItem(input: { storeId: string; name: string; itemType: InventoryItemType; unit: InventoryUnit; reorderPoint: number; currentQuantity?: number; averageUnitCost?: number; printingColorName?: string }): Promise<InventoryItem> {
     if (isDemoMode) throw new Error('O cadastro de insumos exige o modo conectado ao Supabase.');
     const rows = await restFetch<InventoryItemRow[]>(`food_inventory_items?select=${INVENTORY_ITEM_SELECT}`, {
       method: 'POST',
@@ -319,6 +325,7 @@ export const inventoryApi = {
         item_type: input.itemType,
         unit: input.unit,
         reorder_point: Math.max(0, input.reorderPoint),
+        ...(input.printingColorName?.trim() ? { printing_color_name: input.printingColorName.trim() } : {}),
         // O saldo inicial passa pela RPC de ajuste para manter o livro de movimentos.
         current_quantity: 0,
         average_unit_cost: 0,

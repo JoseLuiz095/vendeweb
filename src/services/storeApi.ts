@@ -68,6 +68,7 @@ type StoreRow = {
 };
 type CategoryRow = { id: string; store_id: string; name: string; slug: string; description: string | null; active: boolean; sort_order: number };
 type ProductRow = {
+  printing_color_item_ids?: string[] | null;
   id: string; store_id: string; category_id: string; name: string; slug: string; description: string; price: number | string;
   promotional_price: number | string | null; active: boolean; featured: boolean; made_to_order: boolean; production_days: number | null;
   stock_status: Product['stockStatus']; internal_code?: string | null; visual_emoji?: string | null; availability_status?: Product['availabilityStatus'] | null;
@@ -300,7 +301,7 @@ const buildProducts = (
     // A foto marcada como principal precisa ser também a primeira da galeria pública.
     const orderedProductImages = primary ? [primary, ...productImages.filter((image) => image.id !== primary.id)] : productImages;
     const linkedGroupIds = productOptionLinks.filter((link) => link.product_id === row.id).sort((a,b) => a.sort_order - b.sort_order).map((link) => link.option_group_id);
-    let productGroups = linkedGroupIds.map((groupId) => groups.find((group) => group.id === groupId)).filter((group): group is OptionGroup => Boolean(group));
+    let productGroups = linkedGroupIds.map((groupId) => groups.find((group) => group.id === groupId)).filter((group): group is OptionGroup => Boolean(group && (group.id !== row.id || group.active)));
 
     // Fallback de rollout: banco antigo ainda sem grupos Food Service.
     if (!productGroups.length) {
@@ -318,6 +319,7 @@ const buildProducts = (
       madeToOrder:row.made_to_order, productionDays:row.production_days || 0, stockStatus:row.stock_status || 'available',
       stockLabel:row.stock_status === 'low_stock' ? 'Últimas unidades' : row.stock_status === 'unavailable' ? 'Indisponível' : undefined,
       internalCode:row.internal_code || undefined, availabilityStatus:row.availability_status || (row.stock_status === 'unavailable' ? 'unavailable' : 'available'),
+      printingColorItemIds: row.printing_color_item_ids,
       trackStock:row.track_stock ?? false, stockQuantity:row.stock_quantity ?? undefined, stockReservedQuantity:row.stock_reserved_quantity ?? 0, preparationTimeMinutes:row.preparation_time_minutes ?? 0, sortOrder:row.sort_order ?? 0,
       partyOrderConfig: row.party_order_enabled ? { enabled:true, pricePerGram:toNumber(row.party_price_per_gram), packageWeightGrams:Math.max(1,toNumber(row.party_package_weight_grams) || 100), minimumPackages:Math.max(1,row.party_minimum_packages || 1), leadTimeDays:Math.max(0,row.party_lead_time_days || 0), artworkInstructions:row.party_artwork_instructions || '' } : undefined,
       defaultOrderStatus: row.default_order_status || 'received',
@@ -680,6 +682,7 @@ export const storeApi = {
       party_lead_time_days:partyConfig?.leadTimeDays ?? 0,
       party_artwork_instructions:partyConfig?.artworkInstructions?.trim() || null,
       party_artwork_url:null,
+      ...(product.printingColorItemIds === undefined ? {} : { printing_color_item_ids: product.printingColorItemIds }),
       default_order_status:product.defaultOrderStatus || 'received',
     };
     await restFetch<ProductRow[]>('food_products?on_conflict=id&select=*',{method:'POST',body:payload,prefer:'resolution=merge-duplicates,return=representation'});
@@ -696,8 +699,8 @@ export const storeApi = {
       });
     }
 
-    await restFetch<unknown>(`food_product_option_groups?product_id=eq.${encode(product.id)}`,{method:'DELETE'});
-    for (const [groupIndex, group] of product.optionGroups.entries()) {
+    await restFetch<unknown>(`food_product_option_groups?product_id=eq.${encode(product.id)}&option_group_id=neq.${encode(product.id)}`,{method:'DELETE'});
+    for (const [groupIndex, group] of product.optionGroups.filter((group) => group.id !== product.id).entries()) {
       const groupPayload={id:group.id,store_id:product.storeId,name:group.name,description:group.description||null,kind:group.kind,min_choices:group.minChoices,max_choices:group.maxChoices,active:group.active,sort_order:(groupIndex+1)*10};
       await restFetch<unknown>('food_option_groups?on_conflict=id',{method:'POST',body:groupPayload,prefer:'resolution=merge-duplicates'});
       await restFetch<unknown>(`food_option_items?group_id=eq.${encode(group.id)}`,{method:'DELETE'});

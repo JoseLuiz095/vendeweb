@@ -496,13 +496,20 @@ export default function OrdersAdmin() {
         return;
       }
     }
-    const incompleteProduct = manualItems.find((item) => {
+    for (const item of manualItems) {
       const product = products.find((current) => current.id === item.productId);
-      return product?.optionGroups.some((group) => group.active && new Set(item.options.filter((option) => option.groupId === group.id).map((option) => option.itemId)).size < group.minChoices);
-    });
-    if (incompleteProduct) {
-      reportManualError('Revise as opções obrigatórias dos produtos selecionados.');
-      return;
+      if (!product) continue;
+      const missingGroup = product.optionGroups.find((group) => group.active
+        && group.items.filter((choice) => choice.active && item.options.some(
+          (option) => option.groupId === group.id && option.itemId === choice.id,
+        )).length < group.minChoices);
+      if (missingGroup) {
+        const availableChoices = missingGroup.items.filter((choice) => choice.active).length;
+        reportManualError(availableChoices < missingGroup.minChoices
+          ? `${product.name}: ative pelo menos ${missingGroup.minChoices} opção(ões) em “${missingGroup.name}” no cadastro do produto.`
+          : `${product.name}: selecione pelo menos ${missingGroup.minChoices} opção(ões) em “${missingGroup.name}”.`);
+        return;
+      }
     }
     if (manualOrder.paymentMethod === 'pix' && manualPixChargeNow && !manualPixPreviewPayload) {
       reportManualError(manualPixPreview.error || 'Configure o PIX da loja antes de cobrar agora.');
@@ -1243,7 +1250,50 @@ export default function OrdersAdmin() {
               <div className="form-grid">
                 <p className="manual-item-stock">{stockLocations.find(location => location.id === manualLocationId)?.name}: {manualStockLabel(product)}</p><div className="manual-quantity-field"><span>Quantidade</span><QuantityControl value={item.quantity} onChange={(quantity) => updateManualItem(item.productId, { quantity })}/></div>
                 <div><strong>{currency.format(roundMoney(((product.promotionalPrice ?? product.price) + item.options.reduce((sum, option) => { const group = product.optionGroups.find((current) => current.id === option.groupId); const choice = group?.items.find((current) => current.id === option.itemId); return sum + (choice?.priceDelta || 0) * option.quantity; }, 0)) * item.quantity))}</strong><br/><button type="button" className="secondary-button" onClick={() => setManualItems((items) => items.filter((current) => current.productId !== item.productId))}>Remover item</button></div>
-                {product.optionGroups.filter((group) => group.active).map((group) => <label key={group.id} className="full">{group.name}{group.minChoices > 0 ? ' (obrigatório)' : ' (opcional)'}<select multiple={group.maxChoices > 1} value={group.maxChoices > 1 ? item.options.filter((option) => option.groupId === group.id).map((option) => option.itemId) : item.options.find((option) => option.groupId === group.id)?.itemId || ''} onChange={(event) => updateManualOptionGroup(item.productId, group.id, Array.from(event.currentTarget.selectedOptions, (option) => option.value))}>{group.minChoices === 0 && group.maxChoices <= 1 ? <option value="">Sem seleção</option> : null}{group.items.filter((choice) => choice.active).map((choice) => <option key={choice.id} value={choice.id}>{choice.name}{choice.priceDelta ? ` · ${choice.priceDelta > 0 ? '+' : ''}${currency.format(choice.priceDelta)}` : ''}</option>)}</select><small>{group.maxChoices > 1 ? `Selecione até ${group.maxChoices} opções.` : 'Selecione uma opção.'}</small></label>)}
+                {product.optionGroups.filter((group) => group.active).map((group) => {
+                  const choices = group.items.filter((choice) => choice.active);
+                  const selectedIds = choices.filter((choice) => item.options.some(
+                    (option) => option.groupId === group.id && option.itemId === choice.id,
+                  )).map((choice) => choice.id);
+                  const choiceLabel = (choice: typeof choices[number]) => choice.priceDelta
+                    ? `${choice.name} · ${choice.priceDelta > 0 ? '+' : ''}${currency.format(choice.priceDelta)}`
+                    : choice.name;
+                  const label = `${group.name} (${group.minChoices > 0 ? 'obrigatório' : 'opcional'})`;
+
+                  if (choices.length < group.minChoices) {
+                    return <div key={group.id} className="full">
+                      <strong>{label}</strong>
+                      <p>Ative pelo menos {group.minChoices} opção(ões) no cadastro de {product.name}.</p>
+                    </div>;
+                  }
+                  if (!choices.length) return null;
+
+                  if (group.maxChoices <= 1) {
+                    return <label key={group.id} className="full">{label}
+                      <select value={selectedIds[0] || ''}
+                        onChange={(event) => updateManualOptionGroup(item.productId, group.id, event.target.value ? [event.target.value] : [])}>
+                        <option value="" disabled={group.minChoices > 0}>{group.minChoices > 0 ? 'Selecione uma opção' : 'Sem seleção'}</option>
+                        {choices.map((choice) => <option key={choice.id} value={choice.id}>{choiceLabel(choice)}</option>)}
+                      </select>
+                    </label>;
+                  }
+
+                  return <fieldset key={group.id} className="full">
+                    <legend>{label}</legend>
+                    <small>{group.minChoices > 0 ? `Selecione de ${group.minChoices} a ${group.maxChoices} opções.` : `Selecione até ${group.maxChoices} opções.`}</small>
+                    {choices.map((choice) => {
+                      const checked = selectedIds.includes(choice.id);
+                      return <label key={choice.id} className="manual-option-choice">
+                        <input type="checkbox" checked={checked}
+                          disabled={!checked && selectedIds.length >= group.maxChoices}
+                          onChange={(event) => updateManualOptionGroup(item.productId, group.id, event.target.checked
+                            ? [...selectedIds, choice.id]
+                            : selectedIds.filter((id) => id !== choice.id))}/>
+                        {choiceLabel(choice)}
+                      </label>;
+                    })}
+                  </fieldset>;
+                })}
               </div>
             </fieldset>;
           })}
