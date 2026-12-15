@@ -57,7 +57,7 @@ export function FitnessStudentPreferences({store,userId,token,onAuthorizationCha
         <label>Rotina<select value={kind} onChange={event=>changeKind(event.target.value as StudentReminder['kind'])}>{Object.entries(kinds).map(([value,name])=><option value={value} key={value}>{name}</option>)}</select></label>
         <label>Nome do lembrete<input required maxLength={100} value={label} onChange={event=>setLabel(event.target.value)}/></label>
         <label>Horário (São Paulo)<input required type="time" value={time} onChange={event=>setTime(event.target.value)}/></label>
-        <fieldset><legend>Dias</legend><div className="fitness-student-days">{days.map(([short,name],day)=><label key={day} title={name}><input type="checkbox" aria-label={name} checked={weekdays.includes(day)} onChange={event=>setWeekdays(current=>event.target.checked?[...current,day].sort():current.filter(value=>value!==day))}/><span>{short}</span></label>)}</div></fieldset>
+        <fieldset><legend>Dias</legend><div className="fp-reminder-presets" aria-label="Frequências rápidas"><button type="button" className="secondary-button" aria-pressed={weekdays.length===1} onClick={()=>setWeekdays([1])}>Uma vez por semana</button><button type="button" className="secondary-button" aria-pressed={weekdays.join(',')==='1,2,3,4,5'} onClick={()=>setWeekdays([1,2,3,4,5])}>Dias úteis</button><button type="button" className="secondary-button" aria-pressed={weekdays.length===7} onClick={()=>setWeekdays([0,1,2,3,4,5,6])}>Todos os dias</button></div><p className="business-muted">Escolha a frequência e ajuste os dias abaixo. Só será agendado ao salvar.</p><div className="fitness-student-days">{days.map(([short,name],day)=><label key={day} title={name}><input type="checkbox" aria-label={name} checked={weekdays.includes(day)} onChange={event=>setWeekdays(current=>event.target.checked?[...current,day].sort():current.filter(value=>value!==day))}/><span>{short}</span></label>)}</div></fieldset>
         <label>Canal<select value={channel} onChange={event=>setChannel(event.target.value as StudentReminder['channel'])}><option value="in_app">Na VendeWeb</option><option value="push" disabled={!pushReady}>Notificação no aparelho{pushReady?'':' · indisponível neste navegador'}</option></select></label>
         <button className="primary-button" disabled={busy||!label.trim()||weekdays.length===0}>{busy?'Salvando…':editingReminder?'Atualizar lembrete':'Adicionar lembrete'}</button>
         {editingReminder&&<button type="button" className="secondary-button" disabled={busy} onClick={()=>setEditingReminder('')}>Cancelar edição</button>}
@@ -70,4 +70,5 @@ export function FitnessStudentPreferences({store,userId,token,onAuthorizationCha
     </>}
   </section>;
 }
+
 

@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import {expect,test,type Page} from '@playwright/test';
 import {mockBackend,STORE,USER} from '../modules/fixtures';
 const CLIENT='a1000000-0000-4000-8000-000000000001',CONTRACT='b1000000-0000-4000-8000-000000000001';
@@ -25,7 +26,7 @@ for(const width of [320,390,768,1366])test(`integral Fitness office navigates an
  async function navigate(name:string){if(width<1050)await page.getByRole('button',{name:'Abrir menu',exact:true}).click();await page.getByRole('navigation',{name:'Navegação do negócio'}).getByRole('link',{name,exact:true}).click();}
  await navigate('Alunos e pacientes');await page.getByRole('button',{name:'Abrir atendimento',exact:true}).click();await expect(page.getByRole('heading',{name:'Ana de teste'})).toBeVisible();await page.getByRole('button',{name:'Fichas da nutricionista',exact:true}).click();await expect(page.getByRole('button',{name:'Anexar ficha final'})).toBeVisible();
  await navigate('Financeiro');await expect(page.getByRole('heading',{name:'Seu financeiro, sem trabalho duplicado'})).toBeVisible();await expect(page.getByText('R$ 150,00',{exact:true}).first()).toBeVisible();await page.getByRole('button',{name:'Registrar despesa',exact:true}).click();await page.getByRole('textbox',{name:'Descrição',exact:true}).fill('Aluguel de teste');
- await navigate('Contratações');await expect(page.getByRole('heading',{name:'Contratações, do pedido à entrega'})).toBeVisible();await expect(page.getByText('Acesso por esta compra')).toBeVisible();await page.getByRole('button',{name:'Conferir recebimento',exact:true}).click();await expect(page.getByRole('button',{name:'Confirmar recebimento com segurança'})).toBeDisabled();
+ await navigate('Contratações');await expect(page.getByRole('heading',{name:'Vendas e entregas'})).toBeVisible();await expect(page.getByText('Acesso por esta compra')).toBeVisible();await page.getByRole('button',{name:'Conferir recebimento',exact:true}).click();await expect(page.getByRole('button',{name:'Confirmar recebimento com segurança'})).toBeDisabled();
  await navigate('Financeiro');await expect(page.getByRole('textbox',{name:'Descrição',exact:true})).toHaveValue('Aluguel de teste');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();expect(failures).toEqual([]);await page.screenshot({path:info.outputPath(`fitness-finance-${width}.png`),fullPage:true});
 });
 test('owner delivers immutable attributed original without granting native nutrition editing',async({page})=>{
@@ -36,7 +37,7 @@ test('expense failure keeps draft and never claims success',async({page})=>{
 });
 test('products retain their own flow and non-Fitness has no Fitness office',async({page})=>{
  await office(page);await page.goto('/admin/pedidos');
- await expect(page.getByRole('heading',{name:'Contratações, do pedido à entrega',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Vendas e entregas',exact:true})).toBeVisible();
  await page.getByRole('link',{name:'Consultar pedidos de produtos →',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Pedidos',exact:true,level:1})).toBeVisible();
  await page.getByRole('button',{name:/Conferir pagamentos/}).click();
@@ -160,4 +161,17 @@ test('cadastro salva uma vez e abre o treino contextualizado',async({page})=>{
  await expect(page).toHaveURL(new RegExp('/admin/fitness/treinos\\?person='+saved+'&action=new'));
  await expect(page.getByRole('heading',{name:'Criar ficha de treino'})).toBeVisible();
  expect(creates).toBe(1);
+});
+
+
+test('Premium: loja prioriza conferência manual sem alterar pedido',async({page},testInfo)=>{
+ await page.setViewportSize({width:390,height:900});const {calls}=await office(page);await page.goto('/admin');
+ const hero=page.locator('.fp-hero');
+ await expect(hero.getByRole('heading',{name:'Conferir pagamentos'})).toBeVisible();
+ const audit=await new AxeBuilder({page}).include('.fp-hero').withRules(['color-contrast']).analyze();expect(audit.violations).toEqual([]);
+ await page.screenshot({path:testInfo.outputPath('lojista-hoje.png'),animations:'disabled'});
+ await hero.getByRole('link',{name:'Abrir pendências'}).click();
+ await expect(page.getByRole('heading',{name:'Vendas e entregas'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Conferir recebimento',exact:true})).toBeVisible();
+ expect(calls.filter(call=>/save|confirm|create|update|delete/i.test(call.action))).toHaveLength(0);
 });

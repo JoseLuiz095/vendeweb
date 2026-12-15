@@ -1,0 +1,113 @@
+/* Isolated fitness/nutrition presentation; no permissions or data changes. */
+.fitness-premium,.fitness-office,.fitness-student-workspace,.fitness-session-app,.fitness-nutrition,.fitness-followup,.fitness-builder{--fp-ink:#173b33;--fp-accent:#20634f;--fp-surface:#f1f6ef;--fp-border:#d4e3d4;--fp-muted:#526d60;--fp-hero:#173f36;--fp-lime:#d1f4b1;min-width:0}
+.fitness-premium{min-width:0;max-width:100%}
+.fp-appearance{display:flex;justify-content:flex-end;margin:0 0 10px}
+.fp-appearance button{min-height:44px;gap:7px;display:inline-flex;align-items:center}
+.fp-hero{position:relative;isolation:isolate;overflow:hidden;background:var(--fp-hero,#173f36);color:#fff;border-radius:22px;padding:clamp(20px,3vw,34px);display:grid;gap:12px;align-content:center;min-width:0}
+.fp-hero::after{content:"";position:absolute;z-index:-1;inline-size:220px;block-size:220px;border:30px solid #ffffff12;border-radius:50%;inset-inline-end:-95px;inset-block-start:-130px;pointer-events:none}
+.fp-hero h2{color:#fff;font-size:clamp(1.4rem,2.5vw,2.1rem);line-height:1.13;margin:0;letter-spacing:-.035em;overflow-wrap:anywhere}
+.fp-hero p{color:#e2efe6;margin:0;line-height:1.5}
+.fp-eyebrow{font-size:.72rem;letter-spacing:.11em;text-transform:uppercase;font-weight:800;color:var(--fp-accent,#20634f)}
+.fp-hero .fp-eyebrow{color:var(--fp-lime,#d1f4b1)}
+.fp-hero-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.fp-hero .primary-button,.fp-hero .secondary-button{background:var(--fp-lime,#d1f4b1);color:#173f36;border-color:transparent;min-height:46px;text-decoration:none}
+.fp-help{border:1px solid var(--fp-border,#d4e3d4);background:var(--fp-surface,#f1f6ef);border-radius:16px;padding:12px 15px;margin:12px 0;color:var(--fp-ink,#173b33)}
+.fp-help summary{font-weight:750;cursor:pointer;display:flex;gap:8px;align-items:center;min-height:44px}
+.fp-help summary::after{content:"+";margin-left:auto;font-size:1.2rem}
+.fp-help[open] summary::after{content:"−"}
+.fp-help-content{display:grid;gap:12px;padding:6px 0}
+.fp-help-content p{margin:0}
+.fp-help-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px}
+.fp-help-actions a,.fp-help-actions button{background:#fff;border:1px solid var(--fp-border,#d4e3d4);border-radius:12px;color:#173b33;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;padding:12px;text-decoration:none;min-height:50px;font:inherit;cursor:pointer}
+.fp-help-actions small{display:block;margin-top:3px;color:#526d60}
+.fp-draft-summary{padding:15px;border:1px solid var(--fp-border,#d4e3d4);background:var(--fp-surface,#f1f6ef);border-radius:16px;color:var(--fp-ink,#173b33);min-width:0}
+.fp-draft-summary dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,110px),1fr));margin:10px 0;gap:10px}
+.fp-draft-summary dt{font-size:.78rem;color:var(--fp-muted,#526d60)}
+.fp-draft-summary dd{font-weight:750;font-size:1.05rem;margin:0;overflow-wrap:anywhere}
+.fp-draft-summary p{display:flex;align-items:center;gap:7px;margin:0;font-size:.8rem}
+.fp-draft-summary svg{flex:none}
+.fp-body-map{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;padding:16px;border:1px solid var(--fp-border,#d4e3d4);background:var(--fp-surface,#f1f6ef);border-radius:20px;color:var(--fp-ink,#173b33)}
+.fp-body-map h3,.fp-body-map p{margin:0 0 8px}
+.fp-body-illustration{position:relative;width:min(100%,160px);height:auto;aspect-ratio:100/260;margin:10px auto;color:#8aaf99}
+.fp-body-illustration svg{width:100%;height:100%;fill:currentColor;stroke:currentColor}
+.fp-body-illustration .fp-map-guide{fill:none;stroke:#507e69;stroke-dasharray:3 3;stroke-width:1}
+.fp-hotspot{position:absolute;transform:translate(-50%,-50%);width:44px;height:44px;display:grid;place-items:center;border:0;background:transparent;cursor:pointer;z-index:1}
+.fp-hotspot span{width:17px;height:17px;border-radius:50%;background:#fff;border:3px solid #21634e;box-shadow:0 0 0 4px #21634e22}
+.fp-hotspot.is-filled span{background:#21634e;border-color:#fff}
+.fp-map-regions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-content:start}
+.fp-map-regions button{display:grid;gap:4px;text-align:left;min-height:48px;background:#fff;color:#173b33;border:1px solid var(--fp-border,#d4e3d4);border-radius:12px;padding:9px;overflow-wrap:anywhere;cursor:pointer}
+.fp-map-regions small{color:#526d60}
+.fp-measure-highlight{outline:2px solid #287257;outline-offset:3px}
+.fp-timer-ring{--fp-ring:0%;position:relative;display:grid;place-items:center;aspect-ratio:1;inline-size:116px;border-radius:50%;margin:12px auto;background:conic-gradient(#397f5f var(--fp-ring),#dbe7dc 0)}
+.fp-timer-ring::before{content:"";position:absolute;inset:9px;background:#fff;border-radius:50%}
+.fp-timer-ring .fitness-timer-value{position:relative;z-index:1;line-height:1;color:#173b33;font-variant-numeric:tabular-nums}
+.fp-cups{display:flex;flex-wrap:wrap;gap:6px}
+.fp-cup{inline-size:23px;block-size:28px;border:2px solid #598675;border-radius:4px 4px 9px 9px;background:transparent}
+.fp-cup.is-filled{background:#93d2bc;animation:fp-fill .28s ease-out}
+.fp-meal-progress{display:grid;gap:6px}
+.fp-meal-progress progress,.fitness-session-app progress{inline-size:100%;block-size:10px;accent-color:#397f5f;border-radius:12px}
+.fp-session-complete{border:1px solid #b3d4b8;background:#e7f4e1;color:#173b33;border-radius:16px;padding:16px;display:grid;gap:6px;animation:fp-in .25s ease-out}
+.fp-session-complete p{margin:0}
+.fp-next-exercise{padding:12px 14px;background:var(--fp-surface,#f1f6ef);border-radius:14px;color:var(--fp-ink,#173b33);overflow-wrap:anywhere}
+.fp-history-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:8px;margin:14px 0}
+.fp-history-summary>div{border:1px solid var(--fp-border,#d4e3d4);background:var(--fp-surface,#f1f6ef);color:var(--fp-ink,#173b33);border-radius:14px;padding:14px;display:grid;gap:4px}
+.fp-history-summary strong{font-size:1.65rem;line-height:1.1;font-variant-numeric:tabular-nums}
+.fitness-premium .fitness-today-focus{border-radius:22px;background:#173f36;color:white;padding:clamp(18px,3vw,30px);box-shadow:0 10px 24px #173f361c}
+.fitness-premium .fitness-today-focus :is(h3,p,strong,span){color:inherit}
+.fitness-premium .fitness-today-focus .primary-button{background:#d1f4b1;color:#173f36;border-color:transparent}
+.fitness-premium .fitness-today-shortcuts>a,.fitness-premium .fo-attention>a{border-radius:17px;transition:transform .18s ease,box-shadow .18s ease}
+.fitness-premium :is(.fitness-today-shortcuts>a,.fo-attention>a):hover{transform:translateY(-2px);box-shadow:0 8px 18px #173f3615}
+.fitness-premium :is(.fo-panel,.business-card,.fitness-workout-card,.fitness-order-card,.fitness-session-focus){border-radius:18px;min-width:0}
+.fitness-premium :is(.fitness-record-fields,.fitness-session-metrics,.fo-columns,.fitness-builder-layout)>*{min-width:0}
+.fitness-premium .fitness-series-dots .is-done{animation:fp-fill .25s ease-out}
+.fitness-premium .fitness-order-progress .is-current{font-weight:800}
+.fitness-premium .fitness-meal-big-card{border-radius:18px}
+.fitness-premium :is(.primary-button,.secondary-button,.fitness-meal-slot-tab,.fitness-day-pill,.fitness-perception-pill){min-height:44px}
+.fitness-premium :is(button,a,summary):focus-visible{outline:3px solid #62a779;outline-offset:3px}
+.fitness-premium[data-fitness-theme=dark]{background:#142e29;border-radius:20px;padding:12px;color:#eaf4ea;color-scheme:dark;--fp-ink:#eaf4ea;--fp-accent:#bce7af;--fp-surface:#21443a;--fp-border:#4e7262;--fp-muted:#c2d9cb}
+.fitness-premium[data-fitness-theme=dark] :is(.fo-panel,.business-card,.fitness-workout-card,.fitness-order-card,.fitness-session-focus,.fitness-timer-card,.fitness-meal-big-card,.fitness-today-shortcuts>a,.fo-attention>a,.fitness-today-intake-card,.fitness-meal-item-card){background:#21443a;color:#eaf4ea;border-color:#4e7262}
+.fitness-premium[data-fitness-theme=dark] :is(.fo-panel,.business-card,.fitness-workout-card,.fitness-order-card,.fitness-session-focus,.fitness-timer-card,.fitness-meal-big-card,.fitness-today-shortcuts>a,.fo-attention>a) :is(h2,h3,h4,h5,p,small,label,dt,dd,strong){color:inherit}
+.fitness-premium[data-fitness-theme=dark] :is(input,select,textarea){color:#eef8ee;background:#173831;border-color:#648a74}
+.fitness-premium[data-fitness-theme=dark] .fp-timer-ring .fitness-timer-value{color:#173b33}
+@keyframes fp-fill{from{transform:scale(.86);opacity:.65}to{transform:scale(1);opacity:1}}
+@keyframes fp-in{from{transform:translateY(5px);opacity:.65}to{transform:translateY(0);opacity:1}}
+@media(max-width:767px){.fp-hero-actions>*{flex:1 1 100%}.fp-body-map{grid-template-columns:1fr;gap:8px}.fp-body-illustration{width:140px}.fp-draft-summary{padding:12px}.fitness-premium[data-fitness-theme=dark]{padding:8px}.fp-appearance{margin-bottom:6px}}
+@media(prefers-reduced-motion:reduce){.fitness-premium :is(.fitness-today-shortcuts>a,.fo-attention>a,.fitness-series-dots .is-done),.fp-cup,.fp-session-complete{animation:none!important;transition:none!important;transform:none!important}}
+.fp-help-content input{min-width:0;width:100%;min-height:44px;padding:10px;border:1px solid var(--fp-border,#d4e3d4);border-radius:11px;background:#fff;color:#173b33}
+.fp-ai-prompts{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.fp-ai-prompts button{white-space:normal;text-align:start;min-height:44px;overflow-wrap:anywhere}
+.fitness-premium[data-fitness-theme=dark]{--surface:#21443a;--surface-alt:#2b4d43;--muted:#c2d9cb;--border:#557767;--text:#eaf4ea;--fp-border:#557767}
+.fitness-premium[data-fitness-theme=dark] :is(.fitness-office,.fitness-student-workspace,.fitness-session-app,.fitness-nutrition,.fitness-followup,.fitness-builder){--fp-ink:#eaf4ea;--fp-accent:#bce7af;--fp-surface:#21443a;--fp-border:#4e7262;--fp-muted:#c2d9cb}
+.fitness-premium[data-fitness-theme=dark] .fp-help-actions :is(button,a),.fitness-premium[data-fitness-theme=dark] .fp-map-regions button{background:#173831;border-color:#648a74;color:#eef8ee}
+.fitness-premium[data-fitness-theme=dark] :is(.fp-help-actions,.fp-map-regions) small{color:#c2d9cb}
+.fitness-premium[data-fitness-theme=dark] .fitness-session-metrics>div{background:#173831;color:#eaf4ea}
+.fitness-premium .fp-hero :is(.primary-button,.secondary-button){background:var(--fp-lime,#d1f4b1);color:#173f36;border-color:transparent}
+.fp-builder-sidebar{display:grid;gap:12px;align-content:start;min-width:0}
+@media(min-width:1051px){.fp-builder-sidebar{position:sticky;top:16px;align-self:start}.fp-builder-sidebar .fp-draft-summary dl{grid-template-columns:1fr 1fr}}
+.fitness-premium[data-fitness-theme=dark] .fitness-office{--fo-ink:#eaf4ea;--fo-muted:#c2d9cb;--fo-line:#4e7262;--fo-green:#bce7af;--fo-soft:#25493e}
+.fitness-premium[data-fitness-theme=dark] .fitness-office .primary-button{background:#bce7af;color:#173831}
+.fitness-premium[data-fitness-theme=dark] .fitness-office .secondary-button{color:#173831;background:#d9e9d8}
+.fitness-premium[data-fitness-theme=dark] :is(.fp-hero,.fp-session-complete) .primary-button{color:#173831;background:#d1f4b1}
+.fitness-premium[data-fitness-theme=dark] :is(.fitness-builder-library,.fitness-sortable-exercise,.fitness-quick-templates,.fitness-day-tools,.fo-contract,.fo-note){background:#21443a;color:#eaf4ea;border-color:#4e7262}
+.fitness-premium[data-fitness-theme=dark] :is(.fitness-quick-templates__head,.fitness-day-tools__label,.fitness-sortable-help){color:#c2d9cb}
+.fitness-builder .fp-keyboard-target{outline:3px solid #3f865d;outline-offset:2px}
+.fp-reminder-presets{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.fp-reminder-presets button[aria-pressed=true]{background:#dcebd6;color:#173b33;border-color:#528b63}
+/* Review of synthetic runner captures: prevent global button colors on lime and
+   locally styled light surfaces inheriting the dark text palette. */
+.fitness-premium .fp-hero .primary-button,.fitness-premium .fp-hero .secondary-button{color:#173b33!important;background:#d1f4b1!important}
+.fitness-premium[data-fitness-theme=dark] .fitness-sync-status{background:#173831;color:#eaf4ea;border:1px solid #648a74}
+.fitness-premium[data-fitness-theme=dark] .fitness-sync-status :is(p,strong,small){color:#eaf4ea}
+.fitness-premium[data-fitness-theme=dark] .fitness-student-dock a{background:#21443a;color:#d8e9dc;border:1px solid #648a74}
+.fitness-premium[data-fitness-theme=dark] .fitness-student-dock a[aria-current=page]{background:#d1f4b1;color:#173b33;border-color:#d1f4b1}
+.fitness-premium[data-fitness-theme=dark] :is(.fitness-water-bar,.fitness-meal-alt-box,.fitness-assessment-values>div){background:#173831;color:#eaf4ea;border-color:#648a74}
+.fitness-premium[data-fitness-theme=dark] .fitness-order-progress li{background:#173831;color:#eaf4ea;border-color:#648a74}
+.fitness-premium[data-fitness-theme=dark] .fitness-order-progress li.is-current{background:#d1f4b1;color:#173b33}
+.fp-professional-assignment{border:1px solid #d4e3d4;border-radius:14px;padding:8px 12px;margin:10px 0;background:#f4f8f3;color:#173b33}
+.fp-professional-assignment>summary{min-height:40px;display:flex;align-items:center;gap:6px;font-weight:700;cursor:pointer}
+.fp-professional-assignment>summary::after{content:"+";margin-left:auto}
+.fp-professional-assignment[open]>summary::after{content:"−"}
+.fp-professional-assignment .fitness-professional-current-store{margin-top:8px}
+/* The professional portal's outer business-card styles must not mute the
+   description inside the dark hero. */
+.fitness-premium .fp-hero p{color:#e2efe6!important}

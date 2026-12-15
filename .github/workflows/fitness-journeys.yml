@@ -48,13 +48,20 @@ jobs:
       - run: npm ci --prefix qa
       - run: npm exec --prefix qa -- playwright install --with-deps chromium
       - run: npm exec --prefix qa -- playwright test --config qa/fitness.config.ts
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: fitness-portal-premium-evidencias
+          path: qa/test-results/fitness
+          retention-days: 7
       - run: npm exec --prefix qa -- playwright test --config qa/fitness-editor.config.ts
       - run: npm exec --prefix qa -- playwright test --config qa/fitness-documents.config.ts
       - run: npm exec --prefix qa -- playwright test --config qa/workspace-tools.config.ts
       - run: npm run build
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: ${{ !cancelled() }}
         with:
-          name: fitness-journeys-failure
+          name: fitness-journeys-evidencias
           path: qa/test-results
           retention-days: 7
+

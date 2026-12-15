@@ -1,3 +1,4 @@
+import { FitnessPremiumHero } from '../../fitness/FitnessPremium';
 import { useEffect,useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { fitnessPurchasePath } from '../../fitness/uxNavigation';
@@ -22,13 +23,9 @@ export function FitnessStudentToday({store,token,clientId,name,training,nutritio
  const pending=orders.filter(o=>o.state==='pending'||o.state==='paid'&&o.fulfillment_state!=='delivered');
  const intakeFilled=isIntakeFilled(intake);
  const intakeSummary=intakeFilled&&intake?summarizeIntake(intake):null;
- return <section id="fitness-portal-home" className="fitness-today"><header className="fitness-commerce-heading"><div><span className="fitness-commerce-eyebrow">SEU DIA</span><h2>Olá, {name}</h2><p>Seu acompanhamento e o próximo passo da compra.</p></div><button type="button" className="secondary-button" disabled={busy} onClick={()=>setRevision(v=>v+1)}><RefreshCw size={17} aria-hidden="true"/>Atualizar meu início</button></header>
+ return <section id="fitness-portal-home" className="fitness-today"><header className="fitness-commerce-heading"><div><span className="fitness-commerce-eyebrow">SEU DIA</span><h2>Olá, {name}</h2><p>Seu acompanhamento, em um só lugar. Confira sua próxima ação.</p></div><button type="button" className="secondary-button" disabled={busy} onClick={()=>setRevision(v=>v+1)}><RefreshCw size={17} aria-hidden="true"/>Atualizar meu início</button></header>
  {errors.map(error=><p role="alert" key={error}>{error}</p>)}{busy?<p role="status">Conferindo seu acompanhamento…</p>:<>
- {workouts.length>0&&<article className="fitness-today-focus">
-  <Dumbbell aria-hidden="true"/><span>FICHA DISPONÍVEL</span><h3>Seu treino está aqui.</h3>
-  <p>Escolha o dia da ficha para começar ou retomar a sessão.</p>
-  <a className="primary-button" href="#fitness-portal-workouts">Começar ou continuar treino <ArrowRight size={18} aria-hidden="true"/></a>
- </article>}
+ {workouts.length>0&&<FitnessPremiumHero eyebrow="PRÓXIMA AÇÃO · FICHA DISPONÍVEL" title="Seu treino está aqui." description={workouts.length===1?workouts[0].title+' · Escolha o dia para começar ou retomar.':workouts.length+' fichas disponíveis · escolha a sua.'}><a className="primary-button" href="#fitness-portal-workouts">Começar ou continuar treino <ArrowRight size={18} aria-hidden="true"/></a></FitnessPremiumHero>}
  {!workouts.length&&pending[0]&&<article className="fitness-today-focus">
   <ShoppingBag aria-hidden="true"/><h3>{pending[0].offer_name}</h3>
   <FitnessOrderProgress order={pending[0]}/>
@@ -50,4 +47,5 @@ export function FitnessStudentToday({store,token,clientId,name,training,nutritio
  <a href="#fitness-portal-more">Agenda, compras, avisos e autorizações →</a></>}
  </section>;
 }
+
 

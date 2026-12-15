@@ -3,6 +3,7 @@ import { FitnessIntakeCard } from '../../fitness/FitnessIntakeCard';
 import { nutritionDocumentsApi } from '../../services/fitnessNutritionDocumentsApi';
 import { useEffect, useState } from 'react';
 import { Link,useLocation } from 'react-router-dom';
+import { FitnessPremiumShell, FitnessContextHelp } from '../../fitness/FitnessPremium';
 import { FitnessStudentToday } from './FitnessStudentToday';
 import '../../platform/fitnessCommerce.css';
 import { Ellipsis, CalendarDays, ChartNoAxesCombined, ClipboardCheck, Dumbbell, Home, Salad, ShoppingBag, UserRound } from 'lucide-react';
@@ -28,7 +29,8 @@ export function FitnessStudentWorkspace({store,token,userId,clientId,name,identi
  useEffect(()=>{setVisitedWorkouts(false);},[store,token]);
  if(error)return <p role="alert">{error} <button type="button" className="secondary-button" onClick={()=>setRetry(v=>v+1)}>Tentar novamente</button></p>;
  if(!modules)return <p role="status">Preparando suas áreas…</p>;
- return <div className="fitness-student-workspace"><nav className="fitness-student-dock" aria-label="Áreas do aluno">{[{id:'home',label:'Hoje',icon:Home},...links.filter(l=>['workouts','nutrition','evolution'].includes(l.id)).map(l=>({...l,label:l.id==='workouts'?'Treino':l.id==='nutrition'?'Nutrição':l.label})),{id:'more',label:'Mais',icon:Ellipsis}].map(({id,label,icon:Icon})=><a key={id} href={`#fitness-portal-${id}`} aria-current={area===id||id==='more'&&['intake','purchases','agenda','profile','authorizations'].includes(area)?'page':undefined}><Icon aria-hidden="true"/>{label}</a>)}</nav>
+ return <FitnessPremiumShell><div className="fitness-student-workspace"><nav className="fitness-student-dock" aria-label="Áreas do aluno">{[{id:'home',label:'Hoje',icon:Home},...links.filter(l=>['workouts','nutrition','evolution'].includes(l.id)).map(l=>({...l,label:l.id==='workouts'?'Treino':l.id==='nutrition'?'Nutrição':l.label})),{id:'more',label:'Mais',icon:Ellipsis}].map(({id,label,icon:Icon})=><a key={id} href={`#fitness-portal-${id}`} aria-current={area===id||id==='more'&&['intake','purchases','agenda','profile','authorizations'].includes(area)?'page':undefined}><Icon aria-hidden="true"/>{label}</a>)}</nav>
+ {area==='home'&&<FitnessContextHelp actions={links.filter(link=>['workouts','nutrition','evolution','agenda','purchases','authorizations'].includes(link.id)).map(link=>({label:link.label,detail:link.id==='authorizations'?'Permissões, avisos e mensagens':'Abrir esta área',href:'#fitness-portal-'+link.id}))}/>}
  {area==='home'&&<FitnessStudentToday key={`${store}:${revision}`} store={store} token={token} clientId={clientId} name={name} training={modules.training} appointments={modules.appointments} nutrition={Boolean(modules.nutrition||external||documentError)}/>}
  {storePath&&<Link className="fitness-back" to={storePath}>← Voltar à minha loja</Link>}
  {area==='more'&&<section className="business-card"><h2>Meu espaço</h2><div className="fitness-more-links">{links.filter(l=>['intake','purchases','agenda','authorizations','profile'].includes(l.id)).map(({id,label,icon:Icon})=><a key={id} href={`#fitness-portal-${id}`}><Icon aria-hidden="true"/>{label}</a>)}</div></section>}
@@ -39,6 +41,7 @@ export function FitnessStudentWorkspace({store,token,userId,clientId,name,identi
  {area==='agenda'&&modules.appointments&&<FitnessStudentAgenda store={store} token={token}/>}
  {area==='purchases'&&<FitnessOfferCheckout store={store} token={token} selected={offer} selectedOrder={new URLSearchParams(location.search).get('compra')}/>}
  {(area==='profile'||area==='authorizations')&&<>{area==='profile'&&<section id="fitness-portal-profile" className="business-card"><h2>Perfil e segurança</h2><p>Conta confirmada: <strong>{identity}</strong></p><p>O acesso vale para esta conta e esta loja. A troca de aparelho pode exigir liberação da sessão.</p><button type="button" className="secondary-button" disabled={busy} onClick={onSignOut}>Sair do Fitness</button></section>}<section className="business-card" id="fitness-portal-messages"><h2>Autorizações, avisos e mensagens</h2><FitnessStudentPreferences store={store} userId={userId} token={token} onAuthorizationChange={()=>setRevision(v=>v+1)}/></section></>}
- </div>;
+ </div></FitnessPremiumShell>;
 }
+
 
