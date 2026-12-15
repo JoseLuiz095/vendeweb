@@ -29,7 +29,10 @@ test('calculadora rateia mesa, usa preço do rolo e invalida aceite quando dados
  await page.getByText('1. Preencher pelo arquivo do projeto',{exact:true}).click();await page.getByLabel('Peças produzidas na mesa').fill('2');
  await page.getByLabel('Arquivo fatiado',{exact:true}).setInputFiles({name:'teste.gcode',mimeType:'text/plain',buffer:Buffer.from('; model printing time: 2h\n; total filament weight [g] : 40')});
  await page.getByRole('button',{name:'Preencher previsão com esta mesa'}).click();await expect(page.getByLabel('Filamento (g)',{exact:true})).toHaveValue('40');await expect(page.getByLabel('Tempo de máquina (h)',{exact:true})).toHaveValue('2');
- await page.getByText('Máquina, filamento e configurações',{exact:true}).click();await page.getByText('2. Calcular o custo pelo rolo ou estoque',{exact:true}).click();await page.getByLabel('Preço pago no rolo (R$)').fill('90');await page.getByRole('button',{name:'Usar custo deste rolo'}).click();await expect(page.getByLabel('Custo do filamento por grama (R$)',{exact:true})).toHaveValue('0.09');
+ const filament = page.locator('.p3-setting-row').filter({has:page.getByText('Filamento',{exact:true})});
+ await filament.click();
+ const spool = page.getByText('Calcular pelo rolo / estoque',{exact:true});
+ await spool.click();await page.getByLabel('Preço pago no rolo (R$)').fill('90');await page.getByRole('button',{name:'Usar custo deste rolo'}).click();await expect(page.getByLabel('Custo do filamento por grama (R$)',{exact:true})).toHaveValue('0.09');
  const apply=page.getByRole('button',{name:'Conferir preço sugerido',exact:true});await expect(apply).toBeDisabled();await page.getByLabel('Conferi os dados e custos da peça').check();await expect(apply).toBeEnabled();
  await page.getByText('Ver detalhes do cálculo',{exact:true}).click();
  const batch=page.getByRole('region',{name:'Total do lote'});
@@ -42,7 +45,7 @@ test('calculadora rateia mesa, usa preço do rolo e invalida aceite quando dados
  await page.getByLabel('Peças produzidas na mesa').fill('2');
  await expect(batch).toHaveText(initial,{useInnerText:true});
  await page.getByLabel('Preço final por unidade (R$)',{exact:true}).fill('1000000000000000');await expect(page.getByRole('alert')).toContainText('preço final entre');await expect(apply).toBeDisabled();await page.getByLabel('Preço final por unidade (R$)',{exact:true}).fill('');
- await page.getByText('1. Preencher pelo arquivo do projeto',{exact:true}).click();await page.getByText('2. Calcular o custo pelo rolo ou estoque',{exact:true}).click();await page.screenshot({path:'qa/test-results/preview-calculadora-390.png',fullPage:true});
+ await page.getByText('1. Preencher pelo arquivo do projeto',{exact:true}).click();await spool.click();await page.screenshot({path:'qa/test-results/preview-calculadora-390.png',fullPage:true});
 });
 test('arquivo sem tempo exige completar o dado; divergência de filamentos bloqueia aplicação',async({page})=>{
  await setup(page);await page.goto('/admin/impressao-3d/custos');await page.getByText('Importar arquivo 3D',{exact:true}).click();await page.getByText('1. Preencher pelo arquivo do projeto',{exact:true}).click();

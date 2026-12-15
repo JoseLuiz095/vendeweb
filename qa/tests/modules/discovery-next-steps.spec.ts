@@ -63,7 +63,8 @@ test('calculadora começa básica e mantém custo detalhado ao alternar',async({
  await toggle.uncheck();
  await expect(includeLabor).not.toBeChecked();
  await toggle.check();
- await expect(labor).toHaveValue('3.5');
+ await expect(includeLabor).toBeChecked();
+ await expect.poll(() => labor.evaluate((input: HTMLInputElement) => input.valueAsNumber)).toBe(3.5);
  await settingsRow('Impressora').click();
  await expect(page.getByLabel('Potência média (W)',{exact:true})).toBeVisible();
 });
