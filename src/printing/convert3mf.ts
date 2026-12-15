@@ -1,5 +1,5 @@
 import { readZipEntries } from '../modules/printImport';
-import { MAX_STL_TRIANGLES } from './stlInspection';
+import { createStlMetricsAccumulator, MAX_STL_TRIANGLES, type StlMeshMetrics } from './stlInspection';
 
 type Matrix = number[];
 type ObjectInfo = { xml: string; path: string };
@@ -25,7 +25,14 @@ function point(m:Matrix,x:number,y:number,z:number) {
   return p;
 }
 /** Read only model parts; transforms, units and referenced parts are preserved in geometry. */
-export function convert3mfToStl(buffer:ArrayBuffer):{stl:ArrayBuffer; triangles:number; objects:number} {
+export function convert3mfToStl(buffer: ArrayBuffer): {stl: ArrayBuffer; triangles: number; objects: number} {
+  const result = read3mfGeometry(buffer);
+  if (!result.stl) throw new Error('A geometria excede o limite de conversão para STL.');
+  return {...result, stl: result.stl};
+}
+
+export function read3mfGeometry(buffer: ArrayBuffer, allowMetricsOnly = false): {stl?: ArrayBuffer; metrics?: StlMeshMetrics; triangles: number; objects: number} {
+  const maxTriangles = allowMetricsOnly ? 2 * MAX_STL_TRIANGLES : MAX_STL_TRIANGLES;
   if(!buffer.byteLength||buffer.byteLength>25*1024*1024)throw new Error('Escolha um 3MF de até 25 MiB.');
   const maxModelBytes = 125 * 1024 * 1024;
   let inflated=0;
@@ -79,20 +86,36 @@ export function convert3mfToStl(buffer:ArrayBuffer):{stl:ArrayBuffer; triangles:
   }
   if(!meshes.length)throw new Error('O 3MF não contém peças imprimíveis.');
   let count=0;
-  for(const mesh of meshes)for(const unused of mesh.body.matchAll(/<(?:\w+:)?triangle\b/gi)){void unused;if(++count>MAX_STL_TRIANGLES)throw new Error('A prévia aceita até 2 milhões de triângulos.');}
+  for(const mesh of meshes)for(const unused of mesh.body.matchAll(/<(?:\w+:)?triangle\b/gi)){void unused;if(++count>maxTriangles)throw new Error(allowMetricsOnly ? 'A leitura de medidas aceita até 4 milhões de triângulos.' : 'A prévia aceita até 2 milhões de triângulos.');}
   if(!count)throw new Error('O 3MF não contém triângulos.');
-  const out=new ArrayBuffer(84+count*50),view=new DataView(out);view.setUint32(80,count,true);let index=0;
+  const out = count <= MAX_STL_TRIANGLES ? new ArrayBuffer(84 + count * 50) : undefined;
+  const view = out ? new DataView(out) : undefined;
+  view?.setUint32(80, count, true);
+  const metrics = view ? undefined : createStlMetricsAccumulator();
+  let index = 0;
   for(const mesh of meshes){
     const vertices:number[]=[];
     for(const m of mesh.body.matchAll(/<(?:\w+:)?vertex\b([^>]*?)\/?\s*>/gi)){
       const a=attributes(m[1]);if(a.x===undefined||a.y===undefined||a.z===undefined)throw new Error('Vértice incompleto no 3MF.');
       vertices.push(...point(mesh.matrix,Number(a.x),Number(a.y),Number(a.z)));
-      if(vertices.length>MAX_STL_TRIANGLES*9)throw new Error('Projeto excede o limite de vértices.');
+      if(vertices.length>maxTriangles*9)throw new Error('Projeto excede o limite de vértices.');
     }
     for(const m of mesh.body.matchAll(/<(?:\w+:)?triangle\b([^>]*?)\/?\s*>/gi)){
       const a=attributes(m[1]),ids=[a.v1,a.v2,a.v3].map(v=>v!==undefined&&/^\d+$/.test(v)?Number(v):-1),o=84+index++*50;
-      for(let n=0;n<3;n++){const v=ids[n]*3;if(v<0||v+2>=vertices.length)throw new Error('Triângulo aponta para vértice inexistente.');for(let j=0;j<3;j++)view.setFloat32(o+12+n*12+j*4,vertices[v+j],true);}
+      const [aIndex, bIndex, cIndex] = ids.map(id => id * 3);
+      if (ids.some(id => id < 0 || id * 3 + 2 >= vertices.length)) throw new Error('Triângulo aponta para vértice inexistente.');
+      if (view) {
+        for (let n = 0; n < 3; n++) {
+          for (let j = 0; j < 3; j++) view.setFloat32(o + 12 + n * 12 + j * 4, vertices[ids[n] * 3 + j], true);
+        }
+      } else {
+        metrics?.addTriangle(
+          vertices[aIndex], vertices[aIndex + 1], vertices[aIndex + 2],
+          vertices[bIndex], vertices[bIndex + 1], vertices[bIndex + 2],
+          vertices[cIndex], vertices[cIndex + 1], vertices[cIndex + 2],
+        );
+      }
     }
   }
-  return {stl:out,triangles:count,objects:meshes.length};
+  return {stl: out, metrics: metrics?.finish({format: 'binary', triangles: count}), triangles: count, objects: meshes.length};
 }

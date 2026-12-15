@@ -7,6 +7,7 @@ import {
 } from './stlInspection';
 import { formatDurationHuman } from './printPresets';
 import { loadPrintableModel, downloadConvertedStl } from './loadPrintableModel';
+import { projectFileExtension } from './productProjects';
 import './stl-preview.css';
 
 const STLViewport = lazy(() => import('./STLViewport'));
@@ -67,6 +68,8 @@ export default function StlEstimatorPanel({
   const [sliceProgress, setSliceProgress] = useState('');
   const [slicedOverride, setSlicedOverride] = useState<{ grams: number; hours: number }>();
   const [error, setError] = useState('');
+  const [previewError, setPreviewError] = useState('');
+  const [archiveError, setArchiveError] = useState('');
   const [appliedBadge, setAppliedBadge] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
@@ -114,6 +117,8 @@ export default function StlEstimatorPanel({
     setSliceBusy(false);
     setSliceProgress('');
     setError('');
+    setPreviewError('');
+    setArchiveError('');
     setBusy(false);
     setAppliedBadge(false);
     if (inputRef.current) inputRef.current.value = '';
@@ -145,16 +150,24 @@ export default function StlEstimatorPanel({
     const currentSeq = ++seqRef.current;
     setBusy(true);
     try {
-      const loaded = await loadPrintableModel(file);
+      onClearEstimate?.();
+      onProjectFile?.(undefined);
+      setFilename(file.name);
+      try {
+        projectFileExtension(file);
+        onProjectFile?.(file);
+      } catch (archiveIssue) {
+        setArchiveError(archiveIssue instanceof Error ? archiveIssue.message : 'O arquivo não pode ser guardado no histórico.');
+      }
+      const loaded = await loadPrintableModel(file, true);
       const data = loaded.buffer;
-      const parsed = computeStlMeshMetrics(data);
+      const parsed = loaded.metrics ?? (data ? computeStlMeshMetrics(data) : undefined);
+      if (!parsed) throw new Error('Não foi possível ler as medidas do modelo.');
       if (currentSeq !== seqRef.current) return;
 
       const autoUnit: 'mm' | 'cm' = !loaded.converted && Math.max(...parsed.sizeRaw) > 0 && Math.max(...parsed.sizeRaw) < 4 ? 'cm' : 'mm';
       setConverted(loaded.converted);
       setBuffer(data);
-      onProjectFile?.(file);
-      setFilename(file.name);
       setMetrics(parsed);
       setUnit(autoUnit);
 
@@ -271,12 +284,16 @@ export default function StlEstimatorPanel({
         </div>
         {filename && (
           <button type="button" className="secondary-button p3-stl-clear-btn" onClick={() => clearModel(true)}>
-            <Trash2 size={15} aria-hidden="true" /> Remover STL e limpar
+            <Trash2 size={15} aria-hidden="true" /> Remover modelo e limpar
           </button>
         )}
       </div>
 
-      {!buffer ? (
+      {filename && !metrics && !busy && !archiveError && <p role="status">
+        {filename} pode ser salvo no histórico do produto. Preencha peso e tempo na calculadora se as medidas estiverem indisponíveis.
+      </p>}
+      {archiveError && <p role="status">Histórico do produto: {archiveError}</p>}
+      {!filename || !metrics ? (
         <label className="p3-stl-dropzone">
           <Box size={22} aria-hidden="true" />
           <div>
@@ -298,10 +315,11 @@ export default function StlEstimatorPanel({
               <strong>{filename}</strong>
               <span>{metrics?.triangles.toLocaleString('pt-BR')} triângulos</span>
             </div>
-            {converted && <div><p>Prévia da montagem completa: contém todas as peças imprimíveis encontradas. Confirme a quantidade e revise o peso e o tempo no Bambu Studio. O 3MF original será mantido; o STL não conserva cores, configurações ou separação das peças.</p><button type="button" className="secondary-button" onClick={()=>downloadConvertedStl(buffer,filename)}>Baixar STL da geometria</button></div>}
-            <Suspense fallback={<p role="status">Carregando prévia 3D interativa…</p>}>
-              <STLViewport buffer={buffer} onDimensions={() => {}} onError={setError} />
-            </Suspense>
+            {converted && buffer && <div><p>Prévia da montagem completa: contém todas as peças imprimíveis encontradas. Confirme a quantidade e revise o peso e o tempo no Bambu Studio. O 3MF original será mantido; o STL não conserva cores, configurações ou separação das peças.</p><button type="button" className="secondary-button" onClick={()=>downloadConvertedStl(buffer,filename)}>Baixar STL da geometria</button></div>}
+            {buffer ? <Suspense fallback={<p role="status">Carregando prévia 3D interativa…</p>}>
+              <STLViewport buffer={buffer} onDimensions={() => {}} onError={setPreviewError} />
+            </Suspense> : <p role="status">Modelo detalhado. As medidas e a estimativa estão disponíveis.</p>}
+            {previewError && <p role="status">{previewError} As medidas e a estimativa continuam disponíveis.</p>}
           </div>
 
           {geometricEstimate && activeGrams !== null && activeHours !== null && (
@@ -473,7 +491,7 @@ export default function StlEstimatorPanel({
                   {appliedBadge ? 'Peso e tempo aplicados na calculadora' : 'Aplicar peso e tempo na calculadora'}
                 </button>
 
-                {metrics?.format === 'binary' && !slicedOverride && (
+                {buffer && metrics?.format === 'binary' && !slicedOverride && (
                   <button
                     type="button"
                     className="button"
