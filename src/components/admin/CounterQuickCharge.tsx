@@ -1,4 +1,4 @@
-import { Banknote, CheckCircle2, Copy, CreditCard, MessageCircle, QrCode, RefreshCw, Search, ShoppingBag } from 'lucide-react';
+import { Banknote, CheckCircle2, Copy, CreditCard, FileText, MessageCircle, Printer, QrCode, RefreshCw, Search, ShoppingBag } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -12,6 +12,10 @@ import { currency } from '../../utils/format';
 import { buildPixPayloadWithAmount } from '../../utils/pix';
 import type { KnownCustomerRef } from '../../utils/whatsappOrderParser';
 import { WhatsAppOrderImportPanel, type WhatsAppOrderImportApplyPayload } from './WhatsAppOrderImportPanel';
+import { loadCommercialSuite, updateCommercialSuite } from '../../services/commercialSuiteStore';
+import { buildOrderThermalHtml, openThermalPrintWindow } from '../../utils/thermalPrintHtml';
+import { downloadPdfBlob, generateCommercialPdfBlob } from '../../utils/commercialDocumentPdf';
+import { createId } from '../../utils/id';
 
 const PARTY_CONFIG_GROUP = '__foodweb_party_order_config__';
 
@@ -54,6 +58,11 @@ export default function CounterQuickCharge() {
   const [error, setError] = useState('');
   const [result, setResult] = useState<ChargeResult | null>(null);
   const [qrImage, setQrImage] = useState('');
+  const [cashReceived, setCashReceived] = useState('');
+  const [selectedSellerId, setSelectedSellerId] = useState('');
+  const [voucherCode, setVoucherCode] = useState('');
+  const [appliedVoucherAmount, setAppliedVoucherAmount] = useState(0);
+  const suite = useMemo(() => loadCommercialSuite(settings.id), [settings.id]);
   const requestIdRef = useRef<string>(typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}`);
 
   const knownCustomers = useMemo<KnownCustomerRef[]>(() => {
@@ -143,6 +152,9 @@ export default function CounterQuickCharge() {
     setError('');
     setResult(null);
     setQrImage('');
+    setCashReceived('');
+    setVoucherCode('');
+    setAppliedVoucherAmount(0);
     requestIdRef.current = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
   };
 
@@ -188,6 +200,10 @@ export default function CounterQuickCharge() {
     setBusy(true);
     setError('');
     try {
+      const voucherNote = appliedVoucherAmount > 0 && voucherCode.trim()
+        ? `[Vale-troca ${voucherCode.trim()}: -${currency.format(appliedVoucherAmount)}]`
+        : '';
+      const compiledNotes = [orderNotes.trim(), voucherNote].filter(Boolean).join(' ').trim();
       const created = await createManualOrder({
         customerName: customerName.trim() || 'Cliente balcão',
         customerPhone: customerPhone.trim() || undefined,
@@ -196,7 +212,7 @@ export default function CounterQuickCharge() {
         paymentMethod,
         status: 'picked_up',
         received: paymentMethod !== 'pix',
-        notes: orderNotes.trim() || undefined,
+        notes: compiledNotes || undefined,
         items: selectedItems.map(({ product, quantity }) => ({
           productId: product.id,
           quantity,
@@ -232,6 +248,36 @@ export default function CounterQuickCharge() {
         pixError,
         confirmed: paymentMethod !== 'pix',
       });
+      if (appliedVoucherAmount > 0 && voucherCode.trim()) {
+        const code = voucherCode.trim();
+        updateCommercialSuite(settings.id, (cur) => ({
+          ...cur,
+          vouchers: cur.vouchers.map((v) => {
+            if (v.code !== code || v.status !== 'active') return v;
+            const remaining = Math.max(0, Math.round((v.remainingAmount - created.total) * 100) / 100);
+            return { ...v, remainingAmount: remaining, status: remaining <= 0 ? 'used' : 'active' };
+          }),
+        }));
+      }
+      if (selectedSellerId) {
+        const seller = suite.sellers.find((s) => s.id === selectedSellerId);
+        if (seller) {
+          updateCommercialSuite(settings.id, (cur) => ({
+            ...cur,
+            sellerSales: [
+              {
+                id: createId(),
+                sellerId: seller.id,
+                orderNumber: created.orderNumber,
+                total: created.total,
+                commissionAmount: Math.round(created.total * (seller.commissionPercent / 100) * 100) / 100,
+                createdAt: new Date().toISOString(),
+              },
+              ...cur.sellerSales,
+            ],
+          }));
+        }
+      }
       showToast(`Venda #${created.orderNumber} registrada no sistema.`, 'success');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Não foi possível registrar a venda.');
@@ -311,6 +357,70 @@ export default function CounterQuickCharge() {
           <button type="button" className="primary-button" onClick={resetSale}>
             <RefreshCw size={16} />Nova venda no balcão
           </button>
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() => {
+              const html = buildOrderThermalHtml({
+                storeName: settings.name,
+                storePhone: settings.whatsapp,
+                orderNumber: result.orderNumber,
+                createdAt: new Date().toLocaleString('pt-BR'),
+                customerName: customerName.trim() || 'Cliente balcão',
+                customerPhone: customerPhone.trim() || undefined,
+                fulfillmentLabel: 'Balcão (PDV)',
+                paymentLabel: result.paymentMethod.toUpperCase(),
+                paymentStatusLabel: result.confirmed ? 'Pago' : 'Aguardando PIX',
+                items: selectedItems.map(({ product, quantity }) => ({
+                  name: product.name,
+                  quantity,
+                  unitPrice: product.promotionalPrice ?? product.price,
+                  total: (product.promotionalPrice ?? product.price) * quantity,
+                })),
+                subtotal: result.total,
+                total: result.total,
+                pixQrDataUrl: qrImage || undefined,
+              });
+              openThermalPrintWindow(`Cupom #${result.orderNumber}`, html, '80mm');
+            }}
+          >
+            <Printer size={16} />Cupom térmico 80mm
+          </button>
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() => {
+              void generateCommercialPdfBlob({
+                kind: 'NOTA DE VENDA',
+                documentNumber: String(result.orderNumber),
+                issuedAt: new Date().toLocaleDateString('pt-BR'),
+                storeName: settings.name,
+                storePhone: settings.whatsapp,
+                storeCity: settings.city,
+                primaryColor: settings.visualTheme.primaryColor,
+                customerName: customerName.trim() || 'Cliente balcão',
+                customerPhone: customerPhone.trim() || undefined,
+                items: selectedItems.map(({ product, quantity }) => ({
+                  name: product.name,
+                  quantity,
+                  unitPrice: product.promotionalPrice ?? product.price,
+                  total: (product.promotionalPrice ?? product.price) * quantity,
+                })),
+                subtotal: result.total,
+                total: result.total,
+                pixConfig: {
+                  enabled: settings.pixEnabled,
+                  receiptMode: settings.pixReceiptMode,
+                  copyPaste: settings.pixCopyPaste,
+                  key: settings.pixKey,
+                  receiver: settings.pixReceiver,
+                  city: settings.city,
+                },
+              }).then((blob) => downloadPdfBlob(blob, `nota-venda-${result.orderNumber}.pdf`));
+            }}
+          >
+            <FileText size={16} />Nota PDF + PIX
+          </button>
           <Link className="secondary-button" to={`/admin/pedidos?highlight=${result.orderId}`}>Abrir pedido #{result.orderNumber}</Link>
         </div>
       </section>
@@ -362,7 +472,26 @@ export default function CounterQuickCharge() {
               aria-label="Buscar produto no balcão"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Buscar produto por nome ou código..."
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter') return;
+                const code = query.trim().toLocaleLowerCase('pt-BR');
+                if (!code) return;
+                const exact = allAvailableProducts.find((p) => {
+                  const meta = suite.productMeta[p.id];
+                  return (
+                    (p.internalCode && p.internalCode.toLocaleLowerCase('pt-BR') === code) ||
+                    (meta?.sku && meta.sku.toLocaleLowerCase('pt-BR') === code) ||
+                    (meta?.ean && meta.ean.toLocaleLowerCase('pt-BR') === code)
+                  );
+                });
+                if (exact) {
+                  event.preventDefault();
+                  setQty(exact, (quantities[exact.id] || 0) + 1);
+                  setQuery('');
+                  showToast(`Bipado: +1 ${exact.name}`, 'success');
+                }
+              }}
+              placeholder="Buscar ou bipar código de barras (Enter)..."
             />
           </label>
 
@@ -440,6 +569,56 @@ export default function CounterQuickCharge() {
               <label className="full">
                 Observações do pedido <span className="optional-label">importadas</span>
                 <textarea rows={2} maxLength={500} value={orderNotes} onChange={(event) => setOrderNotes(event.target.value)} />
+              </label>
+            )}
+            {paymentMethod === 'cash' && (
+              <label className="full">
+                Valor recebido em dinheiro (para troco)
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={cashReceived}
+                  onChange={(e) => setCashReceived(e.target.value)}
+                  placeholder="Ex.: 100,00"
+                />
+                {Number(cashReceived) > total && (
+                  <small style={{ color: '#15803d', fontWeight: 700 }}>
+                    Troco: {currency.format(Number(cashReceived) - total)}
+                  </small>
+                )}
+              </label>
+            )}
+            {suite.sellers.filter((s) => s.active).length > 0 && (
+              <label className="full">
+                Vendedor(a) <span className="optional-label">comissão</span>
+                <select value={selectedSellerId} onChange={(e) => setSelectedSellerId(e.target.value)}>
+                  <option value="">Sem vendedor</option>
+                  {suite.sellers.filter((s) => s.active).map((s) => (
+                    <option key={s.id} value={s.id}>{s.name} ({s.commissionPercent}%)</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {suite.vouchers.some((v) => v.status === 'active') && (
+              <label className="full">
+                Código Vale-Troca <span className="optional-label">opcional</span>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <input value={voucherCode} onChange={(e) => setVoucherCode(e.target.value.toUpperCase())} placeholder="VT-XXXXXX" />
+                  <button
+                    type="button"
+                    className="secondary-button compact-button"
+                    onClick={() => {
+                      const found = suite.vouchers.find((v) => v.code === voucherCode.trim() && v.status === 'active');
+                      if (!found) { showToast('Vale-troca não encontrado ou já utilizado.', 'error'); return; }
+                      setAppliedVoucherAmount(found.remainingAmount);
+                      showToast(`Vale-troca aplicado: ${currency.format(found.remainingAmount)}`, 'success');
+                    }}
+                  >
+                    Aplicar
+                  </button>
+                </div>
+                {appliedVoucherAmount > 0 && <small>Crédito aplicado: {currency.format(appliedVoucherAmount)}</small>}
               </label>
             )}
           </div>

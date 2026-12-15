@@ -1,7 +1,7 @@
 import { StaffConversation } from '../conversation/StaffConversation';
 import { orderConversationEnabled } from '../../services/orderConversationApi';
 import { restFetch } from '../../lib/supabaseRest';
-import { CreditCard, MapPin, Pencil, Save, Store, Truck, X, Minus, Plus, Trash2, Ban, History } from 'lucide-react';
+import { CreditCard, FileText, MapPin, Pencil, Printer, Save, Store, Truck, X, Minus, Plus, Trash2, Ban, History } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useModalAccessibility } from '../useModalAccessibility';
 import type { Order, OrderDetailsUpdate, OrderItem, Product, StoreSettings } from '../../types';
@@ -10,6 +10,8 @@ import './delivery-route.css';
 import { currency, formatDateTimeBR } from '../../utils/format';
 import { formatOrderNumber } from '../../utils/orderConfirmation';
 import { deliveryMapAddress, deliverySearchUrl, deliveryWhatsAppUrl } from '../../utils/deliveryMaps';
+import { buildOrderThermalHtml, openThermalPrintWindow } from '../../utils/thermalPrintHtml';
+import { downloadPdfBlob, generateCommercialPdfBlob } from '../../utils/commercialDocumentPdf';
 
 type OrderDetailsModalProps = {
   order: Order;
@@ -229,7 +231,51 @@ export function OrderDetailsModal({ order, products, settings, onClose, onSave, 
       {orderConversationEnabled && !editing && <StaffConversation storeId={order.storeId} orderId={order.id}/>}
 
       <div className="master-modal-actions order-details-modal__actions">
-        {editing ? <><button type="button" className="secondary-button" onClick={() => setEditing(false)} disabled={saving}>Cancelar</button><button type="button" className="primary-button" onClick={() => void submit()} disabled={saving || !draft.customerName.trim() || (canEditItems && draftItems.length === 0)}><Save size={16} />{saving ? 'Salvando...' : 'Salvar alterações'}</button></> : <><button type="button" className="secondary-button" onClick={onClose}>Fechar</button>{order.paymentStatus !== 'paid' && order.status !== 'cancelled' && onCancelOrder && <button type="button" className="order-details-modal__cancel-button" onClick={() => void cancelOrder()} disabled={cancelling}><Ban size={16}/>{cancelling ? 'Cancelando...' : 'Cancelar pedido'}</button>}{canEdit && <button type="button" className="primary-button" onClick={() => setEditing(true)}><Pencil size={16} />Editar pedido</button>}</>}
+        {editing ? <><button type="button" className="secondary-button" onClick={() => setEditing(false)} disabled={saving}>Cancelar</button><button type="button" className="primary-button" onClick={() => void submit()} disabled={saving || !draft.customerName.trim() || (canEditItems && draftItems.length === 0)}><Save size={16} />{saving ? 'Salvando...' : 'Salvar alterações'}</button></> : <><button type="button" className="secondary-button" onClick={onClose}>Fechar</button><button type="button" className="secondary-button" onClick={() => {
+          const html = buildOrderThermalHtml({
+            storeName: settings.name,
+            storePhone: settings.whatsapp,
+            orderNumber: formatOrderNumber(order.orderNumber),
+            createdAt: formatDateTimeBR(order.createdAt),
+            customerName: order.customerName,
+            customerPhone: order.customerPhone,
+            fulfillmentLabel: order.deliveryType === 'delivery' ? 'Delivery' : 'Retirada',
+            addressText: address || order.deliveryAddress,
+            paymentLabel: paymentLabel(order),
+            paymentStatusLabel: order.paymentStatus === 'paid' ? 'Recebido' : 'A receber',
+            items: (order.items || []).map((i) => ({ name: i.productName, quantity: i.quantity, unitPrice: i.unitPrice, total: i.itemTotal })),
+            subtotal: order.subtotal,
+            deliveryFee: order.deliveryFee,
+            total: order.total,
+            notes: order.notes,
+          });
+          openThermalPrintWindow(`Pedido #${formatOrderNumber(order.orderNumber)}`, html, '80mm');
+        }}><Printer size={16} />Térmica 80mm</button><button type="button" className="secondary-button" onClick={() => {
+          void generateCommercialPdfBlob({
+            kind: 'NOTA DE VENDA',
+            documentNumber: String(formatOrderNumber(order.orderNumber)),
+            issuedAt: formatDateTimeBR(order.createdAt),
+            storeName: settings.name,
+            storePhone: settings.whatsapp,
+            storeCity: settings.city,
+            primaryColor: settings.visualTheme.primaryColor,
+            customerName: order.customerName,
+            customerPhone: order.customerPhone,
+            customerAddress: address || order.deliveryAddress,
+            items: (order.items || []).map((i) => ({ name: i.productName, quantity: i.quantity, unitPrice: i.unitPrice, total: i.itemTotal })),
+            subtotal: order.subtotal,
+            total: order.total,
+            notes: order.notes,
+            pixConfig: {
+              enabled: settings.pixEnabled,
+              receiptMode: settings.pixReceiptMode,
+              copyPaste: settings.pixCopyPaste,
+              key: settings.pixKey,
+              receiver: settings.pixReceiver,
+              city: settings.city,
+            },
+          }).then((blob) => downloadPdfBlob(blob, `pedido-${formatOrderNumber(order.orderNumber)}.pdf`));
+        }}><FileText size={16} />PDF + PIX</button>{order.paymentStatus !== 'paid' && order.status !== 'cancelled' && onCancelOrder && <button type="button" className="order-details-modal__cancel-button" onClick={() => void cancelOrder()} disabled={cancelling}><Ban size={16}/>{cancelling ? 'Cancelando...' : 'Cancelar pedido'}</button>}{canEdit && <button type="button" className="primary-button" onClick={() => setEditing(true)}><Pencil size={16} />Editar pedido</button>}</>}
       </div>
     </section>
   </div>;

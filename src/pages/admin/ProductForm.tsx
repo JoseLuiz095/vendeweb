@@ -157,7 +157,8 @@ export default function ProductForm() {
         }))
       : [
           {label:'Tamanho',name:'Tamanho',kind:'variant',minChoices:1,maxChoices:1,description:'Escolha o tamanho.',items:[{name:'Pequeno',priceDelta:0},{name:'Médio',priceDelta:0},{name:'Grande',priceDelta:0}]},
-          {label:'Cor',name:'Cor',kind:'choice',minChoices:1,maxChoices:1,description:'Escolha a cor disponível.',items:[{name:'Branco',priceDelta:0},{name:'Preto',priceDelta:0}]},
+          {label:'Grade Moda (P ao GG)',name:'Tamanho',kind:'variant',minChoices:1,maxChoices:1,description:'Escolha o tamanho da peça.',items:[{name:'P',priceDelta:0},{name:'M',priceDelta:0},{name:'G',priceDelta:0},{name:'GG',priceDelta:0}]},
+          {label:'Cor',name:'Cor',kind:'choice',minChoices:1,maxChoices:1,description:'Escolha a cor disponível.',items:[{name:'Branco',priceDelta:0},{name:'Preto',priceDelta:0},{name:'Azul',priceDelta:0}]},
         ];
   const { showToast } = useToast();
   const navigate = useNavigate();

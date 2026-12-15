@@ -31,6 +31,7 @@ import '../../components/checkout/checkout-refinements.css';
 import '../../styles/operational-summary.css';
 import { catalogNavigationLabels, getBusinessSegment } from '../../segments/businessSegments';
 import { buildPresencialPitch, canFastTrackExpressStep, isExpressPickupMode } from '../../utils/presencialFlow';
+import { getActiveTable } from '../../utils/tableSession';
 
 const initial: CheckoutData = {
   customerName: '', customerPhone: '', customerEmail: '', fulfillment: 'delivery', zipCode: '', street: '', addressNumber: '', complement: '',
@@ -104,6 +105,9 @@ export default function Checkout({ embedded = false }: { embedded?: boolean } = 
     if (settings.pickupEnabled && pickup.identifiedByQr && appliedQr.current !== key) {
       appliedQr.current = key;
       setForm(current => ({ ...current, fulfillment: 'pickup' }));
+    } else if (settings.pickupEnabled && getActiveTable(settings.id)) {
+      setForm(current => (current.fulfillment === 'pickup' ? current : { ...current, fulfillment: 'pickup' }));
+      setFulfillmentChosen(true);
     }
   }, [settings.id, settings.pickupEnabled, pickup.identifiedByQr, searchParams]);
 
@@ -444,7 +448,11 @@ export default function Checkout({ embedded = false }: { embedded?: boolean } = 
       }
       // A Doce Lua não exibe o checkbox de revisão no piloto, mas o registro
       // continua marcado como revisado para manter compatibilidade com o demo.
-      const payloadForm: CheckoutData = { ...form, receiptPickupLocationId: receiptContactsEnabled ? pickup.points.find(p=>p.short_code.toUpperCase()===receiptSourceCode)?.id : undefined, pickupLocationId: form.fulfillment === 'pickup' ? pickup.selectedPoint?.id : undefined, deliveryFee, reviewConfirmed: form.reviewConfirmed || isDoceLuaPilot };
+      const activeTable = getActiveTable(settings.id);
+      const notesWithTable = activeTable && !/^\[Mesa\s+/i.test(form.notes || '')
+        ? `[Mesa ${activeTable}]${form.notes?.trim() ? ` ${form.notes.trim()}` : ''}`
+        : form.notes;
+      const payloadForm: CheckoutData = { ...form, notes: notesWithTable, receiptPickupLocationId: receiptContactsEnabled ? pickup.points.find(p=>p.short_code.toUpperCase()===receiptSourceCode)?.id : undefined, pickupLocationId: form.fulfillment === 'pickup' ? pickup.selectedPoint?.id : undefined, deliveryFee, reviewConfirmed: form.reviewConfirmed || isDoceLuaPilot };
       const result = await registerOrder(settings, items, payloadForm, subtotal, {
         turnstileToken,
         analyticsSessionId: getAnalyticsSessionId(settings.id),
