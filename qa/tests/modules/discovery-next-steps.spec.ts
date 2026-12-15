@@ -61,7 +61,7 @@ test('calculadora começa básica e mantém custo detalhado ao alternar',async({
  await includeLabor.check();
  await labor.fill('3.50');
  await toggle.uncheck();
- await expect(labor).toBeHidden();
+ await expect(includeLabor).not.toBeChecked();
  await toggle.check();
  await expect(labor).toHaveValue('3.5');
  await settingsRow('Impressora').click();
