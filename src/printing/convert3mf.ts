@@ -78,7 +78,7 @@ export function convert3mfToStl(buffer:ArrayBuffer):{stl:ArrayBuffer; triangles:
   }
   if(!meshes.length)throw new Error('O 3MF não contém peças imprimíveis.');
   let count=0;
-  for(const mesh of meshes)for(const unused of mesh.body.matchAll(/<(?:\w+:)?triangle\b/gi)){void unused;if(++count>MAX_STL_TRIANGLES)throw new Error('A prévia aceita até 1,5 milhão de triângulos.');}
+  for(const mesh of meshes)for(const unused of mesh.body.matchAll(/<(?:\w+:)?triangle\b/gi)){void unused;if(++count>MAX_STL_TRIANGLES)throw new Error('A prévia aceita até 2 milhões de triângulos.');}
   if(!count)throw new Error('O 3MF não contém triângulos.');
   const out=new ArrayBuffer(84+count*50),view=new DataView(out);view.setUint32(80,count,true);let index=0;
   for(const mesh of meshes){
