@@ -6,6 +6,32 @@ on:
 permissions:
   contents: read
 jobs:
+  image-relief:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+      - run: node --test scripts/printing3d-image-relief-test.mjs
+      - name: Gerar conversor HTML para uso offline
+        run: |
+          node --input-type=module <<'JS'
+          import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+          const folder = 'public/ferramentas/';
+          const page = readFileSync(folder + 'imagem-em-relevo.html', 'utf8');
+          const code = readFileSync(folder + 'imagem-em-relevo.js', 'utf8');
+          const external = '<script defer src="./imagem-em-relevo.js"></script>';
+          if (!page.includes(external) || /<\/script/i.test(code)) throw new Error('HTML offline inválido');
+          const inline = '<script>document.addEventListener("DOMContentLoaded", () => {\n' + code + '\n});</script>';
+          mkdirSync('relief-download', { recursive: true });
+          writeFileSync('relief-download/Imagem_em_Relevo.html', page.replace(external, () => inline));
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VendeWeb-Imagem-em-Relevo
+          path: relief-download/Imagem_em_Relevo.html
+          if-no-files-found: error
   regression:
     runs-on: ubuntu-latest
     steps:

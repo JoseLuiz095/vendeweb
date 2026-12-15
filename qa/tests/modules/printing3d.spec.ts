@@ -631,3 +631,52 @@ test('potência acompanha modelo e material, preserva medição do par e atalhos
   await expect(dock).toBeInViewport({ratio:.95});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
+
+
+test.use({ launchOptions: { args: ['--enable-unsafe-swiftshader'] } });
+
+test.describe('imagem em relevo', () => {
+
+  test('abre pela oficina, separa o fundo e exporta STL e 3MF no celular', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 850 });
+    const { writes } = await setup(page, 'printing3d', 'costs');
+    const [tool] = await Promise.all([
+      page.waitForEvent('popup'),
+      page.getByRole('link', { name: 'Imagem em relevo (nova aba)' }).click(),
+    ]);
+    const errors: string[] = [];
+    tool.on('pageerror', error => errors.push(error.message));
+    await expect(tool.getByRole('heading', { name: 'Imagem em relevo' })).toBeVisible();
+    const png = await tool.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 120;
+      canvas.height = 144;
+      const context = canvas.getContext('2d')!;
+      context.fillStyle = '#faf0de';
+      context.fillRect(0, 0, 120, 144);
+      context.fillStyle = '#666666';
+      context.fillRect(26, 19, 75, 105);
+      context.fillStyle = '#151515';
+      context.fillRect(46, 37, 25, 65);
+      return canvas.toDataURL('image/png').split(',')[1];
+    });
+    await tool.getByLabel('Imagem', { exact: true }).setInputFiles({
+      name: 'retrato-teste.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64'),
+    });
+    await tool.getByLabel('Paleta').selectOption('sepia');
+    await expect(tool.getByText(/Z 1,6 mm/)).toBeVisible();
+    await expect(tool.locator('#viewer')).toBeVisible();
+    await tool.getByRole('button', { name: 'Inclinar' }).click();
+    for (const [format, label] of [['stl', 'Baixar STL'], ['3mf', 'Baixar 3MF colorido']]) {
+      const [download] = await Promise.all([
+        tool.waitForEvent('download'),
+        tool.getByRole('button', { name: label }).click(),
+      ]);
+      expect(download.suggestedFilename()).toBe('Quadro_em_Relevo.' + format);
+      expect(await download.failure()).toBeNull();
+    }
+    expect(await tool.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    expect(errors).toEqual([]);
+    expect(writes).toEqual([]);
+  });
+});

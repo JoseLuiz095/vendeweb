@@ -199,6 +199,17 @@ export default function PrintingOffice({
         </div>
         <div className="p3-heading-actions">
           <WorkspaceTour scope={`${settings.id}:${section}`} steps={printingTourSteps[section]} />
+          {(section === 'overview' || section === 'costs') && (
+            <a
+              className="secondary-button"
+              href="/ferramentas/imagem-em-relevo.html"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Layers3 size={16} aria-hidden="true" />
+              Imagem em relevo (nova aba)
+            </a>
+          )}
           {section === 'costs' && (
             <button
               type="button"

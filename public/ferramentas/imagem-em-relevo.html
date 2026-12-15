@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Imagem em relevo | VendeWeb</title>
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'">
+<style>
+:root{color-scheme:light;--ink:#29211b;--accent:#683e29;--muted:#695a50;--paper:#f6f2eb;--line:#dfd4c8}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:75rem;margin:auto;padding:clamp(1rem,4vw,3rem)}h1,h2,p{margin:0}h1{font:600 clamp(2rem,5vw,3.5rem)/1.05 Georgia,serif;letter-spacing:-.035em}h2{font-size:1.125rem}
+header p,.help{margin-top:.55rem;color:var(--muted)}.layout{display:grid;grid-template-columns:minmax(18rem,23rem) minmax(0,1fr);gap:1rem;margin-top:1.5rem}
+.card{min-width:0;padding:clamp(1rem,3vw,1.5rem);border:1px solid var(--line);border-radius:1rem;background:#fffcf7}
+form{display:grid;gap:.8rem}label{display:grid;gap:.3rem;font-weight:600}input,select,button{font:inherit;color:inherit;max-width:100%}
+select,input[type=number],button{min-height:2.65rem;padding:.35rem .65rem;border:1px solid #9e8876;border-radius:.45rem;background:#fffdf9}
+button{cursor:pointer;font-weight:650}button:disabled{opacity:.50;cursor:default}button.primary{color:#fff;background:var(--accent);border-color:var(--accent)}
+:focus-visible{outline:3px solid #a64e21;outline-offset:2px}.row{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem}.sizes{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}
+input[type=color]{width:3rem;height:2.65rem;padding:.2rem;background:#fff;border:1px solid #9e8876;border-radius:.45rem}input[type=range]{width:100%;accent-color:var(--accent)}.check{display:flex;align-items:center;gap:.55rem;font-weight:500}.small{font-size:.9rem}.preview{display:grid;gap:.8rem;align-content:start}.stage{position:relative;display:grid;place-items:center;min-height:20rem;aspect-ratio:5/4;background:#e7dbcc;border-radius:.7rem;overflow:hidden}
+canvas{display:block;width:100%;height:100%;position:absolute;inset:0;touch-action:none}canvas[hidden]{display:none}.empty{padding:1.15rem;text-align:center;color:#514337}.source{padding:0;border:0;background:none;color:var(--accent);text-decoration:underline;min-height:2rem}
+.output{border-top:1px solid var(--line);padding-top:.8rem}.output p+p{margin-top:.55rem}#status{min-height:1.5em}.sample-hint{margin-top:.4rem}@media(max-width:47rem){.layout{grid-template-columns:1fr}.stage{min-height:16rem}}
+</style>
+<script defer src="./imagem-em-relevo.js"></script>
+</head>
+<body><main>
+<header><h1>Imagem em relevo</h1><p>Transforme um PNG, JPG ou WebP em um quadro imprimível. A imagem é processada no seu navegador.</p></header>
+<div class="layout">
+<section class="card" aria-labelledby="config-title">
+<form id="settings">
+<h2 id="config-title">Ajustar o quadro</h2>
+<label>Imagem <input id="image" type="file" accept="image/png,image/jpeg,image/webp"></label>
+<label>Paleta <select id="palette">
+<option value="brown">Marrom sobre branco</option>
+<option value="white">Branco sobre marrom</option>
+<option value="sepia">Branco e três tons de marrom</option>
+</select></label>
+<div class="sizes">
+<label>Largura em mm <input id="width" type="number" min="40" max="240" value="180" required></label>
+<label>Altura em mm <input id="height" type="number" min="40" max="240" value="216" required></label>
+</div>
+<label class="check"><input id="isolate" type="checkbox" checked>Separar o fundo pela cor</label>
+<div id="mask-settings">
+<div class="row"><label>Cor do fundo <input id="background" type="color" value="#faf0de"></label><button type="button" class="source" id="sample" disabled>Escolher na foto</button></div>
+<label>Tolerância do fundo <input id="tolerance" type="range" min="10" max="100" value="29"></label>
+<p class="help small">Use um fundo uniforme. Selecione a cor na foto e ajuste a tolerância até os rostos e as roupas ficarem completos.</p>
+</div>
+<label>Relevo do retrato <input id="relief" type="range" min="0.8" max="2.4" step="0.16" value="1.44"><output id="relief-value" for="relief">1,44 mm</output></label>
+<label class="check"><input id="outline" type="checkbox" checked>Realçar o contorno</label>
+<label class="check"><input id="margin" type="checkbox" checked>Limpar bordas da imagem</label>
+</form></section>
+<section class="card preview" aria-labelledby="preview-title">
+<h2 id="preview-title">Prévia do quadro</h2>
+<div class="stage" id="stage"><p id="empty" class="empty">Selecione a imagem para ver o quadro.</p>
+<canvas id="viewer" aria-label="Visualização 3D do relevo" hidden></canvas>
+<canvas id="source" aria-label="Imagem para escolher a cor de fundo" hidden></canvas></div>
+<div class="row" aria-label="Ângulo da prévia">
+<button type="button" data-view="front" disabled>Frente</button>
+<button type="button" data-view="tilt" disabled>Inclinar</button>
+<button type="button" id="finish-sample" hidden>Voltar ao quadro</button>
+</div>
+<div class="output">
+<div class="row">
+<button id="save-3mf" type="button" class="primary" disabled>Baixar 3MF colorido</button>
+<button id="save-stl" type="button" disabled>Baixar STL</button>
+</div>
+<p class="small help" id="pause">Carregue a imagem para calcular as alturas das trocas de filamento.</p>
+<p class="small help">O STL guarda a geometria. As cores do 3MF são de visualização e podem variar conforme o fatiador.</p>
+<p id="status" role="status" class="small"></p>
+</div>
+</section></div></main></body>
+</html>
