@@ -2,7 +2,7 @@ import { MAX_STL_BYTES } from './stlInspection';
 export async function loadPrintableModel(file:File):Promise<{buffer:ArrayBuffer;converted:boolean;triangles?:number}> {
   if(!/\.(stl|3mf)$/i.test(file.name))throw new Error('Escolha um arquivo STL ou 3MF.');
   const is3mf=/\.3mf$/i.test(file.name);
-  if(!file.size||file.size>(is3mf?25*1024*1024:MAX_STL_BYTES))throw new Error(is3mf?'Escolha um 3MF de até 25 MiB.':'Escolha um STL de até 80 MiB.');
+  if(!file.size||file.size>(is3mf?25*1024*1024:MAX_STL_BYTES))throw new Error(is3mf?'Escolha um 3MF de até 25 MiB.':'Escolha um STL de até 100 MiB.');
   const buffer=await file.arrayBuffer();
   if(!is3mf)return {buffer,converted:false};
   const worker=new Worker(new URL('./convert3mf.worker.ts',import.meta.url),{type:'module'});

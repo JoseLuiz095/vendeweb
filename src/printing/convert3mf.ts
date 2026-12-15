@@ -27,14 +27,15 @@ function point(m:Matrix,x:number,y:number,z:number) {
 /** Read only model parts; transforms, units and referenced parts are preserved in geometry. */
 export function convert3mfToStl(buffer:ArrayBuffer):{stl:ArrayBuffer; triangles:number; objects:number} {
   if(!buffer.byteLength||buffer.byteLength>25*1024*1024)throw new Error('Escolha um 3MF de até 25 MiB.');
+  const maxModelBytes = 125 * 1024 * 1024;
   let inflated=0;
   const entries=readZipEntries(new Uint8Array(buffer),name=>{
     if(name==='_rels/.rels')return {maxSize:512*1024};
-    if(/^3D\/.*\.model$/i.test(name))return {maxSize:110*1024*1024};
+    if(/^3D\/.*\.model$/i.test(name))return {maxSize:maxModelBytes};
     return null;
-  },125*1024*1024);
+  },maxModelBytes);
   for(const b of entries.values()) inflated+=b.length;
-  if(inflated>125*1024*1024||entries.size>60)throw new Error('Projeto excede o limite de leitura segura.');
+  if(inflated>maxModelBytes||entries.size>60)throw new Error('Projeto excede o limite de leitura segura.');
   const decoder=new TextDecoder('utf-8',{fatal:true});
   const rel=entries.get('_rels/.rels');
   if(!rel)throw new Error('O 3MF não possui arquivo de relacionamentos.');
@@ -78,7 +79,7 @@ export function convert3mfToStl(buffer:ArrayBuffer):{stl:ArrayBuffer; triangles:
   }
   if(!meshes.length)throw new Error('O 3MF não contém peças imprimíveis.');
   let count=0;
-  for(const mesh of meshes)for(const unused of mesh.body.matchAll(/<(?:\w+:)?triangle\b/gi)){void unused;if(++count>MAX_STL_TRIANGLES)throw new Error('A prévia aceita até 1,5 milhão de triângulos.');}
+  for(const mesh of meshes)for(const unused of mesh.body.matchAll(/<(?:\w+:)?triangle\b/gi)){void unused;if(++count>MAX_STL_TRIANGLES)throw new Error('A prévia aceita até 2 milhões de triângulos.');}
   if(!count)throw new Error('O 3MF não contém triângulos.');
   const out=new ArrayBuffer(84+count*50),view=new DataView(out);view.setUint32(80,count,true);let index=0;
   for(const mesh of meshes){

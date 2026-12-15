@@ -281,7 +281,7 @@ export default function StlEstimatorPanel({
           <Box size={22} aria-hidden="true" />
           <div>
             <strong>Selecionar modelo .STL ou .3MF para visualizar e calcular</strong>
-            <small>STL até 80 MiB ou 3MF até 25 MiB · processado neste dispositivo</small>
+            <small>STL até 100 MiB ou 3MF até 25 MiB · processado neste dispositivo</small>
           </div>
           <input
             ref={inputRef}
