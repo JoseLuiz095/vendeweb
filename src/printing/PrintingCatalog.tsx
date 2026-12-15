@@ -40,7 +40,7 @@ export default function PrintingCatalog({items=[]}:{items?:InventoryItem[]}) {
   const { products, categories, settings, updateProductCommercial, reloadAdmin } = useStore();
   const [searchParams, setSearchParams] = useSearchParams();
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState('all');
+  const [filter, setFilter] = useState('active');
   const [category, setCategory] = useState('all');
   const [editing, setEditing] = useState<Product>();
   const [project,setProject]=useState<Product>();
@@ -140,11 +140,11 @@ export default function PrintingCatalog({items=[]}:{items?:InventoryItem[]}) {
         [p.name, p.internalCode, p.description].some((v) =>
           v?.toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR')),
         )) &&
-      (filter === 'all' ||
-        (filter === 'hidden' && !p.active) ||
-        (filter === 'made' && p.madeToOrder) ||
-        (filter === 'ready' && !p.madeToOrder) ||
-        (filter === 'imported' && sourceByProduct.has(p.id))),
+      (filter === 'hidden' ? !p.active :
+        filter === 'imported' ? sourceByProduct.has(p.id) :
+        p.active && (filter === 'active' ||
+          (filter === 'made' && p.madeToOrder) ||
+          (filter === 'ready' && !p.madeToOrder))),
   );
 
   return (
@@ -187,10 +187,10 @@ export default function PrintingCatalog({items=[]}:{items?:InventoryItem[]}) {
       <div className="p3-filters" data-tour="catalog-filters">
         <div className="p3-chips">
           {[
-            ['all', 'Todas'],
+            ['active', 'Ativas'],
             ['ready', 'Peças prontas'],
             ['made', 'Sob encomenda'],
-            ['hidden', 'Ocultas'],
+            ['hidden', 'Inativas'],
             ...(sources.length > 0 ? [['imported', `MakerWorld / Licenças (${sources.length})`]] : []),
           ].map(([id, label]) => (
             <button type="button" aria-pressed={filter === id} key={id} onClick={() => setFilter(id)}>
