@@ -43,6 +43,7 @@ export default function StlEstimatorPanel({
   onApplyEstimate,
   onClearEstimate,
   onProjectFile,
+  incomingFile,
 }: {
   units?: number;
   preferredMaterial?: string;
@@ -50,6 +51,7 @@ export default function StlEstimatorPanel({
   onApplyEstimate: (payload: StlCalculatedPayload) => void;
   onClearEstimate?: () => void;
   onProjectFile?: (file: File | undefined) => void;
+  incomingFile?: File;
 }) {
   const [buffer, setBuffer] = useState<ArrayBuffer>();
   const [filename, setFilename] = useState('');
@@ -196,6 +198,10 @@ export default function StlEstimatorPanel({
       if (currentSeq === seqRef.current) setBusy(false);
     }
   };
+
+  useEffect(() => {
+    if (incomingFile) void handleFileChange(incomingFile);
+  }, [incomingFile]);
 
   // Re-sync automatically when user changes STL parameters (infill, layer, material, unit, supports, speed)
   const isFirstRenderRef = useRef(true);
