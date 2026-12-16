@@ -325,7 +325,7 @@ export default function Landing() {
         </section>
         <ExistingValueSection variant="food" />
 
-        <CommercialOperationSuite />
+        <CommercialOperationSuite trialDays={trialDays} />
 
         <CommercialModules />
 
