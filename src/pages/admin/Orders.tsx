@@ -484,18 +484,15 @@ export default function OrdersAdmin() {
       return;
     }
     const scheduledAt = manualOrder.scheduledFor ? new Date(manualOrder.scheduledFor) : null;
-    const minimumSchedule = manualOrder.fulfillment === 'delivery' ? nextDeliveryWindow(settings.deliveryStartTime) : tomorrowStart();
-    if (scheduledAt && (!Number.isFinite(scheduledAt.getTime()) || scheduledAt < minimumSchedule)) {
-      reportManualError(manualOrder.fulfillment === 'delivery'
-        ? `O delivery futuro precisa ser agendado a partir de amanhã às ${settings.deliveryStartTime || '18:00'}.`
-        : 'A retirada futura precisa ser agendada a partir de amanhã.');
+    if (scheduledAt && (!Number.isFinite(scheduledAt.getTime()) || scheduledAt.getTime() <= Date.now())) {
+      reportManualError('Escolha um horário futuro para agendar o pedido.');
       return;
     }
-    if (manualOrder.fulfillment === 'delivery' && !scheduledAt && settings.deliveryStartTime) {
+    if (manualOrder.fulfillment === 'delivery' && settings.deliveryStartTime) {
       const [startHour, startMinute] = settings.deliveryStartTime.split(':').map(Number);
-      const now = new Date();
-      if (now.getHours() * 60 + now.getMinutes() < startHour * 60 + startMinute) {
-        reportManualError(`O delivery só pode ser lançado a partir das ${settings.deliveryStartTime}. Para antes desse horário, selecione retirada ou agende para amanhã.`);
+      const deliveryAt = scheduledAt ?? new Date();
+      if (deliveryAt.getHours() * 60 + deliveryAt.getMinutes() < startHour * 60 + startMinute) {
+        reportManualError(`As entregas começam às ${settings.deliveryStartTime}. Selecione retirada ou escolha um horário de entrega a partir desse horário.`);
         return;
       }
     }
@@ -1225,7 +1222,7 @@ export default function OrdersAdmin() {
            {manualOrderMode === 'scheduled' && <>
              <label>Cliente<input required value={manualOrder.customerName} onChange={(event) => setManualOrder((current) => ({ ...current, customerName: event.target.value }))} placeholder="Nome do cliente"/></label>
              <label>Como será recebido?<select value={manualOrder.fulfillment || 'pickup'} onChange={(event) => { const fulfillment = event.target.value as ManualOrderInput['fulfillment']; setManualOrder((current) => ({ ...current, fulfillment })); setManualFormError(''); }}><option value="pickup">Retirada</option><option value="delivery" disabled={!settings.deliveryEnabled}>Delivery{settings.deliveryEnabled ? '' : ' (desativado)'}</option></select><small>Delivery respeita o início configurado; retirada não.</small></label>
-             <label>Agendar pedido <span className="optional-label">opcional</span><input type="datetime-local" min={localDateTimeInputValue(manualOrder.fulfillment === 'delivery' ? nextDeliveryWindow(settings.deliveryStartTime) : tomorrowStart())} value={manualOrder.scheduledFor || ''} onChange={(event) => { setManualFormError(''); setManualOrder((current) => ({ ...current, scheduledFor: event.target.value || undefined })); }}/><span className="manual-order-schedule-actions"><button type="button" className="text-button" onClick={scheduleManualRestock}>Amanhã{manualOrder.fulfillment === 'delivery' ? ` às ${settings.deliveryStartTime || '18:00'}` : ''}</button><small>Para encomendas sem estoque, disponível somente a partir de amanhã{manualOrder.fulfillment === 'delivery' && settings.deliveryStartTime ? ` e delivery após ${settings.deliveryStartTime}` : ''}.</small></span></label>
+             <label>Agendar pedido <span className="optional-label">opcional</span><input type="datetime-local" min={localDateTimeInputValue(new Date())} value={manualOrder.scheduledFor || ''} onChange={(event) => { setManualFormError(''); setManualOrder((current) => ({ ...current, scheduledFor: event.target.value || undefined })); }}/><span className="manual-order-schedule-actions"><button type="button" className="text-button" onClick={scheduleManualRestock}>Amanhã{manualOrder.fulfillment === 'delivery' ? ` às ${settings.deliveryStartTime || '18:00'}` : ''}</button><small>Pode agendar para hoje, desde que o horário ainda não tenha passado{manualOrder.fulfillment === 'delivery' && settings.deliveryStartTime ? ` e a entrega seja a partir das ${settings.deliveryStartTime}` : ''}.</small></span></label>
              <details className="manual-order-more-options" open={manualMoreOptionsOpen} onToggle={(event) => setManualMoreOptionsOpen(event.currentTarget.open)}><summary>Mais opções <small>telefone, origem e recebimento</small></summary><div className="form-grid manual-order-more-options__grid"><label>Telefone <span className="optional-label">opcional</span><input value={manualOrder.customerPhone || ''} onChange={(event) => setManualOrder((current) => ({ ...current, customerPhone: event.target.value }))} placeholder="(27) 99999-9999"/></label><label>Origem<select value={manualOrder.source} onChange={(event) => setManualOrder((current) => ({ ...current, source: event.target.value as ManualOrderSource }))}>{manualSourceOptions.map((source) => <option key={source.value} value={source.value}>{source.label}</option>)}</select></label><label>Status inicial<select value={manualOrder.status} onChange={(event) => { const status = event.target.value as OrderStatus; setManualOrder((current) => ({ ...current, status, received: status === 'cancelled' ? false : current.received })); }}>{statusOptions.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}</select></label><label>Recebimento<select value={manualOrder.received ? 'paid' : 'pending'} disabled={manualOrder.status === 'cancelled'} onChange={(event) => setManualOrder((current) => ({ ...current, received: event.target.value === 'paid' }))}><option value="pending">A receber do cliente</option><option value="paid">Recebido</option></select><small>Use “A receber” para confirmar depois no painel.</small></label></div></details>
            </>}
            <div className="manual-location-field"><div className="manual-location-field__heading"><label htmlFor="manual-stock-location">Estoque de saída</label><InfoHint label="Como funciona o estoque de saída">A venda usa somente o saldo disponível do ponto selecionado. Entregue ou retirado faz a baixa física; os demais status mantêm a reserva.</InfoHint></div><select id="manual-stock-location" required disabled={manualLocationsLoading} value={manualLocationId} onChange={(event) => { setManualLocationId(event.target.value); setManualFormError(''); }}><option value="">Selecione o ponto</option>{stockLocations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select></div>

@@ -951,10 +951,9 @@ export const storeApi = {
       const now = new Date().toISOString();
       let requiresRestock = false;
       const scheduledAt = input.scheduledFor ? new Date(input.scheduledFor) : null;
-      const tomorrow = new Date();
-      tomorrow.setHours(0, 0, 0, 0);
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      if (scheduledAt && (!Number.isFinite(scheduledAt.getTime()) || scheduledAt < tomorrow)) throw new Error('O lançamento futuro precisa ser agendado a partir de amanhã.');
+      if (scheduledAt && (!Number.isFinite(scheduledAt.getTime()) || scheduledAt.getTime() <= Date.now())) {
+        throw new Error('Escolha um horário futuro para agendar o pedido.');
+      }
       if (input.fulfillment === 'delivery' && store.deliveryStartTime) {
         const [startHour, startMinute] = store.deliveryStartTime.split(':').map(Number);
         const reference = scheduledAt || new Date();

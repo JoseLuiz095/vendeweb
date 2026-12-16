@@ -715,6 +715,7 @@ test('desativar uma peça move o produto das listas ativas para Inativas', async
 });
 
 test('pedido agendado de impressão com saldo zero envia a escala obrigatória', async ({page}) => {
+  await page.clock.setFixedTime(new Date('2026-12-16T16:42:00Z'));
   await mockBackend(page, {auth: true, enabled: true});
   await page.route('**/rpc/food_business_status', route => route.fulfill({
     json: {profile: {store_id: STORE, primary_segment: 'printing3d'}, legacy: false, modules: [{code: 'custom', effective: true}]},
@@ -754,7 +755,12 @@ test('pedido agendado de impressão com saldo zero envia a escala obrigatória',
   await expect(dialog.getByRole('alert')).toContainText('prazo combinado');
   expect(submitted).toBeUndefined();
 
-  await dialog.getByLabel('Prazo combinado').fill('2099-01-02T18:00');
+  await dialog.getByLabel('Prazo combinado').fill('2026-12-16T12:00');
+  await submit.click();
+  await expect(dialog.getByRole('alert')).toContainText('horário futuro');
+  expect(submitted).toBeUndefined();
+
+  await dialog.getByLabel('Prazo combinado').fill('2026-12-16T18:00');
   await submit.click();
   await expect(dialog).toHaveCount(0);
   const pix = page.getByRole('dialog', {name: 'Pix do pedido #100'});
