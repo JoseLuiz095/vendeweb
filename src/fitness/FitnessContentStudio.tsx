@@ -1,6 +1,6 @@
 import { useId,useMemo,useState,type CSSProperties } from 'react';
 import { CalendarDays,Clipboard,Download,Image,MessageCircle,RefreshCw,Sparkles } from 'lucide-react';
-import { brazilDay,contentText,formats,nextMonday,planContent,type ContentFormat,type ContentIdea,type ContentRole } from './fitnessContentStudio';
+import { brazilDay,contentText,formats,nextMonday,planContent,type ContentFormat,type ContentIdea,type ContentRole } from './fitnessContentStudioModel';
 import './fitness-content-studio.css';
 
 type PreparedContent={title:string;body:string;category:ContentIdea['category'];dateTime:string;channel:'student_message'|'storefront'};

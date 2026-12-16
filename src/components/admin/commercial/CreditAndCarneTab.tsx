@@ -1,3 +1,5 @@
+import { buildCreditInstallments } from '../../../utils/commercialCredit';
+import CommercialCustomerLookup from './CommercialCustomerLookup';
 import { CheckCircle2, CreditCard, MessageCircle, Plus, Printer } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useStore } from '../../../contexts/StoreContext';
@@ -59,21 +61,13 @@ export default function CreditAndCarneTab() {
       return;
     }
 
-    const financed = total - down;
-    const perInstallment = Math.round((financed / count) * 100) / 100;
-    const baseDate = new Date(`${firstDueDate}T12:00:00`);
-
-    const installments = Array.from({ length: count }, (_, idx) => {
-      const due = new Date(baseDate);
-      due.setMonth(due.getMonth() + idx);
-      return {
-        number: idx + 1,
-        dueDate: due.toISOString().slice(0, 10),
-        amount: idx === count - 1 ? Math.round((financed - perInstallment * (count - 1)) * 100) / 100 : perInstallment,
-        status: 'pending' as const,
-      };
-    });
-
+    let installments: CreditAccount['installments'];
+    try {
+      installments = buildCreditInstallments(total, down, count, firstDueDate);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Confira os dados do parcelamento.', 'error');
+      return;
+    }
     const contract: CreditAccount = {
       id: createId(),
       contractNumber: nextSequentialCode('CR-', suite.creditAccounts.length),
@@ -106,7 +100,7 @@ export default function CreditAndCarneTab() {
           ? {
               ...acc,
               installments: acc.installments.map((inst) =>
-                inst.number === instNumber ? { ...inst, status: 'paid', paidAt: new Date().toISOString() } : inst,
+                inst.number === instNumber && inst.status === 'pending' ? { ...inst, status: 'paid', paidAt: new Date().toISOString() } : inst,
               ),
             }
           : acc,
@@ -150,6 +144,7 @@ export default function CreditAndCarneTab() {
           <CreditCard size={20} />
         </div>
         <div className="form-grid">
+          <CommercialCustomerLookup key={settings.id} suite={suite} onSelect={c => { setCustomerName(c.name); setCustomerPhone(c.phone || ""); setCustomerDoc(c.doc || ""); }} />
           <label>Cliente *<input required value={customerName} onChange={(e) => setCustomerName(e.target.value)} /></label>
           <label>WhatsApp<input value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} /></label>
           <label>CPF / Doc<input value={customerDoc} onChange={(e) => setCustomerDoc(e.target.value)} /></label>

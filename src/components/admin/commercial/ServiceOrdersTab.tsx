@@ -1,3 +1,4 @@
+import CommercialCustomerLookup from './CommercialCustomerLookup';
 import { FileText, MessageCircle, Plus, Printer, Search, Wrench } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useStore } from '../../../contexts/StoreContext';
@@ -231,6 +232,7 @@ export default function ServiceOrdersTab() {
           <Wrench size={20} />
         </div>
         <div className="form-grid">
+          <CommercialCustomerLookup key={settings.id} suite={suite} onSelect={c => { setCustomerName(c.name); setCustomerPhone(c.phone || ""); setCustomerDoc(c.doc || ""); }} />
           <label>Cliente *<input required value={customerName} onChange={(e) => setCustomerName(e.target.value)} /></label>
           <label>WhatsApp<input value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="(27) 99999-9999" /></label>
           <label>CPF / Documento<input value={customerDoc} onChange={(e) => setCustomerDoc(e.target.value)} /></label>

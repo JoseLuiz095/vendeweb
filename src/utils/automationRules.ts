@@ -1,4 +1,5 @@
 import type { Order, Product } from '../types';
+import type { CommercialSuiteData } from '../services/commercialSuiteStore';
 
 export type AutomationRuleId =
   | 'payment_reminder'
@@ -6,7 +7,13 @@ export type AutomationRuleId =
   | 'delayed_orders'
   | 'scheduled_upcoming'
   | 'inactive_customers'
-  | 'post_sale';
+  | 'post_sale'
+  | 'credit_overdue'
+  | 'service_order_ready'
+  | 'quote_open'
+  | 'birthday_upcoming';
+
+export type AutomationRuleOverride = { enabled?: boolean; threshold?: number; template?: string };
 
 export type AutomationRuleConfig = {
   id: AutomationRuleId;
@@ -84,27 +91,71 @@ export const DEFAULT_AUTOMATION_RULES: AutomationRuleConfig[] = [
     threshold: 3,
     template: 'Olá {cliente}! Tudo certo com seu pedido #{pedido}? Seu feedback ajuda muito nosso negócio!',
   },
+  {
+    id: 'credit_overdue',
+    label: 'Parcelas de crediário em atraso',
+    description: 'Lista parcelas do crediário vencidas há mais dias que o limite.',
+    unitLabel: 'dias de atraso',
+    enabled: true,
+    threshold: 1,
+    template: 'Olá {cliente}! Identificamos a parcela {parcela} do contrato {contrato} ({valor}) vencida em {vencimento}. Podemos ajudar com o pagamento?',
+  },
+  {
+    id: 'service_order_ready',
+    label: 'O.S. pronta aguardando retirada',
+    description: 'Avisa quando uma O.S. está pronta e o cliente ainda não retirou.',
+    unitLabel: 'dias aguardando retirada',
+    enabled: true,
+    threshold: 2,
+    template: 'Olá {cliente}! Sua O.S. {os} ({equipamento}) está pronta para retirada. Valor: {valor}.',
+  },
+  {
+    id: 'quote_open',
+    label: 'Orçamentos sem resposta',
+    description: 'Lembra orçamentos em aberto há mais dias que o limite.',
+    unitLabel: 'dias em aberto',
+    enabled: true,
+    threshold: 3,
+    template: 'Olá {cliente}! Passando para saber se conseguiu avaliar o orçamento {orcamento} no valor de {valor}. Posso ajustar algo?',
+  },
+  {
+    id: 'birthday_upcoming',
+    label: 'Aniversariantes',
+    description: 'Sugere mensagem para clientes que fazem aniversário nos próximos dias.',
+    unitLabel: 'dias de antecedência',
+    enabled: true,
+    threshold: 3,
+    template: 'Olá {cliente}! A equipe deseja um feliz aniversário! Preparamos uma condição especial para você.',
+  },
 ];
 
 const storageKey = (storeId: string) => `vendeweb_automations_v1:${storeId}`;
+
+export function applyAutomationOverrides(saved: Partial<Record<string, AutomationRuleOverride>> | null | undefined): AutomationRuleConfig[] {
+  return DEFAULT_AUTOMATION_RULES.map((base) => {
+    const override = saved?.[base.id];
+    if (!override) return { ...base };
+    const threshold = Number(override.threshold);
+    return {
+      ...base,
+      enabled: typeof override.enabled === 'boolean' ? override.enabled : base.enabled,
+      threshold: Number.isFinite(threshold) && threshold >= 1 ? Math.round(threshold) : base.threshold,
+      template: typeof override.template === 'string' && override.template.trim() ? override.template.slice(0, 500) : base.template,
+    };
+  });
+}
+
+export function automationRulesToOverrides(rules: AutomationRuleConfig[]): Record<string, AutomationRuleOverride> {
+  return Object.fromEntries(rules.map((item) => [item.id, { enabled: item.enabled, threshold: item.threshold, template: item.template }]));
+}
 
 export function loadStoreAutomationRules(storeId: string): AutomationRuleConfig[] {
   if (!storeId || typeof window === 'undefined') return DEFAULT_AUTOMATION_RULES.map((item) => ({ ...item }));
   try {
     const raw = window.localStorage.getItem(storageKey(storeId));
     if (!raw) return DEFAULT_AUTOMATION_RULES.map((item) => ({ ...item }));
-    const saved = JSON.parse(raw) as Partial<Record<AutomationRuleId, Partial<AutomationRuleConfig>>>;
-    return DEFAULT_AUTOMATION_RULES.map((base) => {
-      const override = saved?.[base.id];
-      if (!override) return { ...base };
-      const threshold = Number(override.threshold);
-      return {
-        ...base,
-        enabled: typeof override.enabled === 'boolean' ? override.enabled : base.enabled,
-        threshold: Number.isFinite(threshold) && threshold >= 1 ? Math.round(threshold) : base.threshold,
-        template: typeof override.template === 'string' && override.template.trim() ? override.template.slice(0, 500) : base.template,
-      };
-    });
+    const saved = JSON.parse(raw) as Partial<Record<AutomationRuleId, AutomationRuleOverride>>;
+    return applyAutomationOverrides(saved);
   } catch {
     return DEFAULT_AUTOMATION_RULES.map((item) => ({ ...item }));
   }
@@ -113,8 +164,7 @@ export function loadStoreAutomationRules(storeId: string): AutomationRuleConfig[
 export function saveStoreAutomationRules(storeId: string, rules: AutomationRuleConfig[]): void {
   if (!storeId || typeof window === 'undefined') return;
   try {
-    const map = Object.fromEntries(rules.map((item) => [item.id, { enabled: item.enabled, threshold: item.threshold, template: item.template }]));
-    window.localStorage.setItem(storageKey(storeId), JSON.stringify(map));
+    window.localStorage.setItem(storageKey(storeId), JSON.stringify(automationRulesToOverrides(rules)));
   } catch {
     /* localStorage indisponível */
   }
@@ -130,11 +180,13 @@ export function evaluateStoreAutomations({
   rules,
   orders,
   products,
+  suite,
   nowMs = Date.now(),
 }: {
   rules: AutomationRuleConfig[];
   orders: Order[];
   products: Product[];
+  suite?: Pick<CommercialSuiteData, 'creditAccounts' | 'serviceOrders' | 'quotes' | 'customers'>;
   nowMs?: number;
 }): AutomationAlert[] {
   const byId = new Map(rules.map((item) => [item.id, item]));
@@ -285,6 +337,129 @@ export function evaluateStoreAutomations({
           cliente: order.customerName,
           pedido: String(order.orderNumber),
         }),
+      });
+    }
+  }
+
+  if (suite) alerts.push(...evaluateCommercialSuiteAlerts(byId, suite, nowMs));
+
+  return alerts;
+}
+
+function evaluateCommercialSuiteAlerts(
+  byId: Map<AutomationRuleId, AutomationRuleConfig>,
+  suite: Pick<CommercialSuiteData, 'creditAccounts' | 'serviceOrders' | 'quotes' | 'customers'>,
+  nowMs: number,
+): AutomationAlert[] {
+  const alerts: AutomationAlert[] = [];
+  const DAY = 86_400_000;
+
+  const credit = byId.get('credit_overdue');
+  if (credit?.enabled) {
+    for (const account of suite.creditAccounts || []) {
+      for (const inst of account.installments || []) {
+        if (inst.status !== 'pending') continue;
+        const due = new Date(`${inst.dueDate}T12:00:00`).getTime();
+        const late = Math.floor((nowMs - due) / DAY);
+        if (!Number.isFinite(late) || late < credit.threshold) continue;
+        alerts.push({
+          id: `credit:${account.id}:${inst.number}`,
+          ruleId: 'credit_overdue',
+          title: `Parcela ${inst.number} em atraso · ${account.customerName}`,
+          detail: `${account.contractNumber} · ${formatMoney(inst.amount)} · ${late} dia(s) de atraso`,
+          actionTo: '/admin/gestao-comercial?aba=crediario',
+          actionLabel: 'Abrir crediário',
+          customerPhone: account.customerPhone,
+          message: applyTemplate(credit.template, {
+            cliente: account.customerName,
+            parcela: String(inst.number),
+            contrato: account.contractNumber,
+            valor: formatMoney(inst.amount),
+            vencimento: new Date(`${inst.dueDate}T12:00:00`).toLocaleDateString('pt-BR'),
+          }),
+        });
+      }
+    }
+  }
+
+  const osRule = byId.get('service_order_ready');
+  if (osRule?.enabled) {
+    for (const os of suite.serviceOrders || []) {
+      if (os.status !== 'ready') continue;
+      const waited = Math.floor((nowMs - new Date(os.updatedAt).getTime()) / DAY);
+      if (!Number.isFinite(waited) || waited < osRule.threshold) continue;
+      alerts.push({
+        id: `os:${os.id}`,
+        ruleId: 'service_order_ready',
+        title: `O.S. ${os.number} pronta · ${os.customerName}`,
+        detail: `${os.equipment} · aguardando retirada há ${waited} dia(s)`,
+        actionTo: '/admin/gestao-comercial?aba=os',
+        actionLabel: 'Abrir O.S.',
+        customerPhone: os.customerPhone,
+        message: applyTemplate(osRule.template, {
+          cliente: os.customerName,
+          os: os.number,
+          equipamento: os.equipment,
+          valor: formatMoney(os.total),
+        }),
+      });
+    }
+  }
+
+  const quoteRule = byId.get('quote_open');
+  if (quoteRule?.enabled) {
+    for (const quote of suite.quotes || []) {
+      if (quote.status !== 'open') continue;
+      const age = Math.floor((nowMs - new Date(quote.createdAt).getTime()) / DAY);
+      if (!Number.isFinite(age) || age < quoteRule.threshold) continue;
+      alerts.push({
+        id: `quote:${quote.id}`,
+        ruleId: 'quote_open',
+        title: `Orçamento ${quote.number} sem resposta · ${quote.customerName}`,
+        detail: `${formatMoney(quote.total)} · em aberto há ${age} dia(s)`,
+        actionTo: '/admin/gestao-comercial?aba=orcamentos',
+        actionLabel: 'Abrir orçamento',
+        customerPhone: quote.customerPhone,
+        message: applyTemplate(quoteRule.template, {
+          cliente: quote.customerName,
+          orcamento: quote.number,
+          valor: formatMoney(quote.total),
+        }),
+      });
+    }
+  }
+
+  const birthdayRule = byId.get('birthday_upcoming');
+  if (birthdayRule?.enabled) {
+    const today = new Date(nowMs);
+    const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+    for (const customer of suite.customers || []) {
+      const rawBirth = (customer.birthDate || '').trim();
+      let month = 0;
+      let day = 0;
+      const isoMatch = /^\d{4}-(\d{1,2})-(\d{1,2})/.exec(rawBirth);
+      const brMatch = /^(\d{1,2})\/(\d{1,2})(?:\/\d{2,4})?$/.exec(rawBirth);
+      if (isoMatch) {
+        month = Number(isoMatch[1]);
+        day = Number(isoMatch[2]);
+      } else if (brMatch) {
+        day = Number(brMatch[1]);
+        month = Number(brMatch[2]);
+      }
+      if (month < 1 || month > 12 || day < 1 || day > 31) continue;
+      const next = new Date(today.getFullYear(), month - 1, day);
+      if (next.getTime() < todayStart) next.setFullYear(today.getFullYear() + 1);
+      const ahead = Math.round((next.getTime() - todayStart) / DAY);
+      if (ahead < 0 || ahead > birthdayRule.threshold) continue;
+      alerts.push({
+        id: `birthday:${customer.id}`,
+        ruleId: 'birthday_upcoming',
+        title: `Aniversário ${ahead === 0 ? 'hoje' : `em ${ahead} dia(s)`} · ${customer.name}`,
+        detail: 'Boa oportunidade para um contato de relacionamento',
+        actionTo: '/admin/gestao-comercial?aba=equipe-importacao',
+        actionLabel: 'Ver clientes',
+        customerPhone: customer.phone,
+        message: applyTemplate(birthdayRule.template, { cliente: customer.name }),
       });
     }
   }

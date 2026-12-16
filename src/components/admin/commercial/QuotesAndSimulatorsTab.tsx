@@ -1,3 +1,4 @@
+import CommercialCustomerLookup from './CommercialCustomerLookup';
 import { Calculator, CheckCircle2, FileText, MessageCircle, Plus, Ruler } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useStore } from '../../../contexts/StoreContext';
@@ -341,6 +342,7 @@ export default function QuotesAndSimulatorsTab() {
       <form className="admin-card" onSubmit={saveQuote}>
         <h2>{mode === 'vidracaria' ? 'Orçamento por m² (Vidraçaria)' : mode === 'serralheria' ? 'Simulador de Esquadrias e Plano de Corte' : 'Novo Orçamento Comercial'}</h2>
         <div className="form-grid">
+          <CommercialCustomerLookup key={settings.id} suite={suite} onSelect={c => { setCustomerName(c.name); setCustomerPhone(c.phone || ""); setCustomerAddress(c.address || ""); }} />
           <label>Cliente *<input required value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Nome do cliente" /></label>
           <label>WhatsApp<input value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="(27) 99999-9999" /></label>
           <label className="full">Endereço da obra/entrega<input value={customerAddress} onChange={(e) => setCustomerAddress(e.target.value)} placeholder="Rua, número, bairro..." /></label>

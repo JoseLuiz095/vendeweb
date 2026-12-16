@@ -214,6 +214,8 @@ export type CommercialSuiteData = {
   fixedExpenses: FixedExpenseTemplate[];
   notes: StoreNote[];
   tableClosedAt: Record<string, string>;
+  /** Regras de automação sincronizadas entre aparelhos (somente enabled/threshold/template). */
+  automationRules: Record<string, { enabled?: boolean; threshold?: number; template?: string }>;
 };
 
 const emptySuite = (): CommercialSuiteData => ({
@@ -234,6 +236,7 @@ const emptySuite = (): CommercialSuiteData => ({
   fixedExpenses: [],
   notes: [],
   tableClosedAt: {},
+  automationRules: {},
 });
 
 const storageKey = (storeId: string) => `vendeweb_commercial_suite_v1:${storeId}`;
@@ -309,6 +312,7 @@ export function mergeCommercialSuites(
     fixedExpenses: mergeById(base.fixedExpenses, remote.fixedExpenses, local.fixedExpenses),
     notes: mergeById(base.notes, remote.notes, local.notes),
     tableClosedAt: mergeRecord(base.tableClosedAt || {}, remote.tableClosedAt || {}, local.tableClosedAt || {}),
+    automationRules: mergeRecord(base.automationRules || {}, remote.automationRules || {}, local.automationRules || {}),
   };
 }
 
@@ -364,7 +368,8 @@ const hasMeaningfulData = (data: CommercialSuiteData): boolean => {
     data.sellerSales.length > 0 ||
     data.customers.length > 0 ||
     data.fixedExpenses.length > 0 ||
-    data.notes.length > 0
+    data.notes.length > 0 ||
+    Object.keys(data.automationRules || {}).length > 0
   );
 };
 
@@ -495,7 +500,8 @@ export function useCommercialSuite(storeId: string) {
 
   useEffect(() => {
     setSuite(loadCommercialSuite(storeId));
-    void syncCommercialSuiteFromServer(storeId).then((synced) => setSuite(synced));
+    let active = true;
+    void syncCommercialSuiteFromServer(storeId).then((synced) => { if (active) setSuite(synced); });
     const onUpdate = (ev: Event) => {
       const detail = (ev as CustomEvent<{ storeId?: string }>).detail;
       if (!detail?.storeId || detail.storeId === storeId) {
@@ -503,7 +509,7 @@ export function useCommercialSuite(storeId: string) {
       }
     };
     window.addEventListener(SUITE_EVENT, onUpdate);
-    return () => window.removeEventListener(SUITE_EVENT, onUpdate);
+    return () => { active = false; window.removeEventListener(SUITE_EVENT, onUpdate); };
   }, [storeId]);
 
   const update = (updater: (current: CommercialSuiteData) => CommercialSuiteData) => {
