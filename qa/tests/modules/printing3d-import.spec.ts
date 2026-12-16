@@ -1,3 +1,4 @@
+import {readFile} from 'node:fs/promises';
 import {test,expect,type Page} from '@playwright/test';
 import {mockBackend,STORE,product,snapshot,settings} from './fixtures';
 const defaults={grams:20,hours:2,cents_per_gram:12,watts:200,energy_cents_kwh:100,machine_cents_hour:200,labor_cents:500,finishing_cents:100,margin_bps:3000};
@@ -119,10 +120,17 @@ test('cria uma miniatura de família e usa o STL na calculadora do lojista', asy
   const download = page.waitForEvent('download');
   await result.getByRole('button', { name: 'Baixar STL' }).click();
   expect((await download).suggestedFilename()).toBe('miniaturas-em-grupo.stl');
-  if (await result.getByRole('button', { name: 'Baixar prévia PNG' }).isVisible()) {
+  const previewButton = result.getByRole('button', { name: 'Baixar prévia PNG' });
+  const rendererUnavailable = result.getByText(/Não foi possível abrir a visualização 3D/);
+  await expect(previewButton.or(rendererUnavailable)).toBeVisible();
+  if (await previewButton.isVisible()) {
     const preview = page.waitForEvent('download');
-    await result.getByRole('button', { name: 'Baixar prévia PNG' }).click();
-    expect((await preview).suggestedFilename()).toBe('previa-miniatura.png');
+    await previewButton.click();
+    const image = await preview;
+    expect(image.suggestedFilename()).toBe('previa-miniatura.png');
+    const png = await readFile((await image.path())!);
+    expect(png.subarray(1, 4).toString()).toBe('PNG');
+    expect(png.length).toBeGreaterThan(2500);
   }
   expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
   await result.getByRole('button', { name: 'Usar na calculadora' }).click();
