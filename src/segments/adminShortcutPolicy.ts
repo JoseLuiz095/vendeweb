@@ -17,6 +17,9 @@ export type AdminShortcutAccess = {
 const managers = ['owner', 'admin', 'manager'];
 const stockSegments: BusinessSegment[] = ['food','confectionery','retail','printing3d','rentals','florist'];
 const preparationRoutes = ['/admin','/admin/primeiros-passos','/admin/produtos','/admin/produtos/novo','/admin/estoque','/admin/categorias','/admin/entregas','/admin/configuracoes','/admin/negocio'];
+/** Ramos em que cada ferramenta aparece no menu. Apenas apresentação: a rota continua acessível por link direto. */
+const tableServiceSegments: BusinessSegment[] = ['food'];
+const commercialSuiteHiddenSegments: BusinessSegment[] = ['personal', 'fitness', 'nutrition', 'creator', 'beauty'];
 const operationModules: Record<string, ModuleCode> = {
   clients:'clients', followups:'clients', appointments:'appointments', services:'appointments', campaigns:'creator', links:'creator',
 };
@@ -27,6 +30,8 @@ export function isAdminShortcutAvailable(to: string, access: AdminShortcutAccess
   const has = (code: ModuleCode) => access.modules.includes(code);
   const manager = managers.includes(access.role || '');
   if (access.limited && !preparationRoutes.includes(path)) return false;
+  if (path === '/admin/mesas') return tableServiceSegments.includes(access.segment) && (manager || access.role === 'attendant');
+  if (path === '/admin/gestao-comercial') return !commercialSuiteHiddenSegments.includes(access.segment) && manager;
   if (path === '/admin/financeiro') return access.finance;
   if (path === '/admin/analytics') return access.analytics;
   if (path === '/admin/vendas-presenciais') return manager && access.counterSales;

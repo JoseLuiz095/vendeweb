@@ -41,6 +41,13 @@ test('acesso disponível preserva os atalhos e acesso limitado não conduz a ped
  }
  assert.equal(isAdminShortcutAvailable('/admin/produtos/novo',{...base,limited:true}),true);
  assert.equal(isAdminShortcutAvailable('/admin/impressao-3d/producao',{...base,segment:'printing3d',printingOffice:true}),true);
+ assert.equal(isAdminShortcutAvailable('/admin/mesas',{...base,segment:'food'}),true);
+ assert.equal(isAdminShortcutAvailable('/admin/mesas',{...base,segment:'food',role:'attendant'}),true);
+ for(const seg of ['nutrition','confectionery','florist','rentals']) assert.equal(isAdminShortcutAvailable('/admin/mesas',{...base,segment:seg}),false,seg);
+ assert.equal(isAdminShortcutAvailable('/admin/mesas',{...base,segment:'food',limited:true}),false);
+ for(const seg of ['retail','services','food']) assert.equal(isAdminShortcutAvailable('/admin/gestao-comercial',{...base,segment:seg}),true,seg);
+ for(const seg of ['personal','fitness','nutrition','creator','beauty']) assert.equal(isAdminShortcutAvailable('/admin/gestao-comercial',{...base,segment:seg}),false,seg);
+ assert.equal(isAdminShortcutAvailable('/admin/gestao-comercial',{...base,segment:'retail',role:'staff'}),false);
 });
 test('atalhos de Beleza exigem o ramo, perfil gestor e módulos ativos',()=>{
  const beauty={...base,segment:'beauty'};

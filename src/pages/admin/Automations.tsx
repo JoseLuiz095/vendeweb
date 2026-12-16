@@ -3,7 +3,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore } from '../../contexts/StoreContext';
 import { useToast } from '../../contexts/ToastContext';
+import { useCommercialSuite } from '../../services/commercialSuiteStore';
 import {
+  applyAutomationOverrides,
+  automationRulesToOverrides,
   DEFAULT_AUTOMATION_RULES,
   evaluateStoreAutomations,
   loadStoreAutomationRules,
@@ -20,18 +23,27 @@ const whatsappHref = (phone: string, text: string) => {
 };
 
 export default function Automations() {
+  const { settings } = useStore();
+  return <StoreAutomations key={settings.id} />;
+}
+
+function StoreAutomations() {
   const { settings, orders, products } = useStore();
   const { showToast } = useToast();
+  const [suite, updateSuite] = useCommercialSuite(settings.id);
+  const serverOverrides = suite.automationRules;
+  const hasServerRules = Object.keys(serverOverrides || {}).length > 0;
   const [rules, setRules] = useState<AutomationRuleConfig[]>(() => loadStoreAutomationRules(settings.id));
   const [filterRule, setFilterRule] = useState<AutomationRuleId | 'all'>('all');
 
   useEffect(() => {
-    setRules(loadStoreAutomationRules(settings.id));
-  }, [settings.id]);
+    // O servidor é a fonte de verdade; o localStorage só vale enquanto nada foi salvo na nuvem.
+    setRules(hasServerRules ? applyAutomationOverrides(serverOverrides) : loadStoreAutomationRules(settings.id));
+  }, [settings.id, hasServerRules, serverOverrides]);
 
   const alerts = useMemo(
-    () => evaluateStoreAutomations({ rules, orders, products }),
-    [rules, orders, products],
+    () => evaluateStoreAutomations({ rules, orders, products, suite }),
+    [rules, orders, products, suite],
   );
   const visibleAlerts = useMemo(
     () => filterRule === 'all' ? alerts : alerts.filter((item) => item.ruleId === filterRule),
@@ -48,13 +60,15 @@ export default function Automations() {
 
   const save = () => {
     saveStoreAutomationRules(settings.id, rules);
-    showToast('Regras de automação salvas para esta loja.', 'success');
+    updateSuite((cur) => ({ ...cur, automationRules: automationRulesToOverrides(rules) }));
+    showToast('Regras salvas neste aparelho. A sincronização com a loja ocorre em segundo plano.', 'success');
   };
 
   const resetDefaults = () => {
     const fresh = DEFAULT_AUTOMATION_RULES.map((item) => ({ ...item }));
     setRules(fresh);
     saveStoreAutomationRules(settings.id, fresh);
+    updateSuite((cur) => ({ ...cur, automationRules: automationRulesToOverrides(fresh) }));
     showToast('Padrões restaurados.', 'info');
   };
 

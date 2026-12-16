@@ -4,7 +4,7 @@ import { TurnstileWidget } from '../components/ui/TurnstileWidget';
 import { UserProfileMenu } from '../components/ui/UserProfileMenu';
 import { appConfig } from '../lib/config';
 import { FitnessContentStudio } from '../fitness/FitnessContentStudio';
-import { dateTimeBrazil, scheduledIso } from '../fitness/fitnessContentStudio';
+import { dateTimeBrazil, scheduledIso } from '../fitness/fitnessContentStudioModel';
 import { FitnessProfessionalWorkspace } from './FitnessProfessionalWorkspace';
 import { professionalCredential } from '../utils/professionalCredential';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';

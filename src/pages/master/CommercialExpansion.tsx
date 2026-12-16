@@ -85,7 +85,7 @@ export default function CommercialExpansion() {
       <div>
         <span className="eyebrow">EXPANSÃO COMERCIAL</span>
         <h1>Modelos por ramo, demos e campanhas</h1>
-        <p>Gerencie modelos de entrada dos 11 segmentos, acompanhe conversão de demonstrações e gere links rastreados.</p>
+        <p>Gerencie modelos de entrada dos {BUSINESS_SEGMENTS.length} segmentos, acompanhe conversão de demonstrações e gere links rastreados.</p>
       </div>
       <button type="button" className="secondary-button" onClick={() => void load()}><RefreshCw size={16} />Atualizar</button>
     </div>

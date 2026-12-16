@@ -4,6 +4,12 @@ import { parseNfeXml, calculateConvertedUnitCost } from '../src/utils/nfeXmlPars
 import { calculateGlassQuote, calculateEsquadriaQuote, pack1DBars } from '../src/utils/cutPlanCalculator.ts';
 import { buildCode128Svg, encodeCode128B } from '../src/utils/barcodeSvg.ts';
 import { parseSpreadsheetText, parseMoneyBr } from '../src/utils/spreadsheetImport.ts';
+import {
+  DEFAULT_AUTOMATION_RULES,
+  applyAutomationOverrides,
+  automationRulesToOverrides,
+  evaluateStoreAutomations,
+} from '../src/utils/automationRules.ts';
 
 test('parseNfeXml extrai cabeçalho, itens e rateia frete/desconto/IPI', () => {
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -87,4 +93,83 @@ test('thermalPrintHtml não usa inline script nem onclick (conformidade CSP)', a
   assert.equal(content.includes('onclick='), false);
   assert.equal(content.includes('<script'), false);
   assert.ok(content.includes('openTableQrPrintWindow'));
+});
+
+test('automationRules preserva 10 regras e avalia crediário, O.S., orçamento e aniversariantes', () => {
+  assert.equal(DEFAULT_AUTOMATION_RULES.length, 10);
+  const customized = DEFAULT_AUTOMATION_RULES.map((r) =>
+    r.id === 'quote_open' ? { ...r, threshold: 5, template: 'Oi {cliente}, {orcamento} ({valor})' } : r,
+  );
+  const overrides = automationRulesToOverrides(customized);
+  const restored = applyAutomationOverrides(overrides);
+  const quoteRule = restored.find((r) => r.id === 'quote_open');
+  assert.equal(quoteRule?.threshold, 5);
+  assert.equal(quoteRule?.template, 'Oi {cliente}, {orcamento} ({valor})');
+
+  const nowMs = new Date('2026-12-16T12:00:00').getTime();
+  const alerts = evaluateStoreAutomations({
+    rules: restored,
+    orders: [],
+    products: [],
+    nowMs,
+    suite: {
+      creditAccounts: [
+        {
+          id: 'c1',
+          contractNumber: 'CR-0001',
+          customerName: 'Ana',
+          customerPhone: '27999991111',
+          totalAmount: 200,
+          downPayment: 0,
+          createdAt: '2026-11-01T10:00:00Z',
+          installments: [{ number: 1, dueDate: '2026-12-10', amount: 100, status: 'pending' }],
+        },
+      ],
+      serviceOrders: [
+        {
+          id: 'os1',
+          number: 'OS-0001',
+          status: 'ready',
+          customerName: 'Bruno',
+          customerPhone: '27999992222',
+          equipment: 'iPhone 13',
+          defect: 'Tela',
+          items: [],
+          laborCost: 300,
+          discount: 0,
+          total: 300,
+          warrantyDays: 90,
+          createdAt: '2026-12-10T10:00:00Z',
+          updatedAt: '2026-12-12T10:00:00Z',
+        },
+      ],
+      quotes: [
+        {
+          id: 'q1',
+          number: 'ORC-0001',
+          segmentKind: 'vidracaria',
+          customerName: 'Carla',
+          customerPhone: '27999993333',
+          items: [],
+          discount: 0,
+          total: 850,
+          status: 'open',
+          createdAt: '2026-12-01T10:00:00Z',
+        },
+      ],
+      customers: [
+        { id: 'u1', name: 'Davi', phone: '27999994444', birthDate: '1990-12-17' },
+        { id: 'u2', name: 'Eva', phone: '27999995555', birthDate: '18/12/1995' },
+      ],
+    },
+  });
+
+  const byRule = new Map(alerts.map((a) => [a.ruleId, a]));
+  assert.equal(byRule.get('credit_overdue')?.actionTo, '/admin/gestao-comercial?aba=crediario');
+  assert.match(byRule.get('credit_overdue')?.message || '', /CR-0001/);
+  assert.equal(byRule.get('service_order_ready')?.actionTo, '/admin/gestao-comercial?aba=os');
+  assert.match(byRule.get('service_order_ready')?.message || '', /OS-0001/);
+  assert.equal(byRule.get('quote_open')?.actionTo, '/admin/gestao-comercial?aba=orcamentos');
+  assert.equal(byRule.get('quote_open')?.message, 'Oi Carla, ORC-0001 (R$\u00a0850,00)');
+  assert.equal(alerts.filter((a) => a.ruleId === 'birthday_upcoming').length, 2);
 });
