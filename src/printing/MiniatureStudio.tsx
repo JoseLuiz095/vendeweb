@@ -23,7 +23,7 @@ const newPerson = (id: number): Person => ({
   id, proportions: neutralFace, hair: 'short', glasses: false, beard: false, size: 'standard', usedPhoto: false,
 });
 
-export default function MiniatureStudio({ close, onCalculate }: { close: () => void; onCalculate: (file: File) => void }) {
+export default function MiniatureStudio({ close, onCalculate, initialPhoto }: { close: () => void; onCalculate: (file: File) => void; initialPhoto?: File }) {
   const [people, setPeople] = useState(() => [newPerson(1)]);
   const [height, setHeight] = useState('85');
   const [readingId, setReadingId] = useState<number>();
@@ -78,6 +78,12 @@ export default function MiniatureStudio({ close, onCalculate }: { close: () => v
       if (mounted.current) setReadingId(undefined);
     }
   }
+
+  useEffect(() => {
+    if (!initialPhoto) return;
+    const task = window.setTimeout(() => void readPhoto(1, initialPhoto), 0);
+    return () => window.clearTimeout(task);
+  }, [initialPhoto]);
 
   function generate() {
     if (busy || worker.current || !validHeight) return;

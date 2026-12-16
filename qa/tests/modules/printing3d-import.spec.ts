@@ -1,3 +1,4 @@
+import { strToU8, zipSync } from 'three/examples/jsm/libs/fflate.module.js';
 import {readFile} from 'node:fs/promises';
 import {test,expect,type Page} from '@playwright/test';
 import {mockBackend,STORE,product,snapshot,settings} from './fixtures';
@@ -26,9 +27,9 @@ for(const width of [320,390,768,1366])test(`importação assistida com rascunho 
  expect(writes).toHaveLength(1);expect(writes[0].p_model.permission).toBe('unknown');expect(writes[0].p_model.source_url).toBe('https://makerworld.com/pt/models/12345-meu-modelo');expect(writes[0].p_model.price_reviewed).toBe(false);expect(writes[0].p_draft.price_cents).toBe(0);
 });
 test('calculadora rateia mesa, usa preço do rolo e invalida aceite quando dados mudam',async({page})=>{
- await setup(page);await page.setViewportSize({width:390,height:900});await page.goto('/admin/impressao-3d/custos');await page.getByText('Importar arquivo 3D',{exact:true}).click();
- await page.getByText('1. Preencher pelo arquivo do projeto',{exact:true}).click();await page.getByLabel('Peças produzidas na mesa').fill('2');
- await page.getByLabel('Arquivo fatiado',{exact:true}).setInputFiles({name:'teste.gcode',mimeType:'text/plain',buffer:Buffer.from('; model printing time: 2h\n; total filament weight [g] : 40')});
+ await setup(page);await page.setViewportSize({width:390,height:900});await page.goto('/admin/impressao-3d/custos');await page.getByText('Importar imagem ou projeto 3D',{exact:true}).click();
+ await page.getByLabel('Selecionar arquivo',{exact:true}).setInputFiles({name:'teste.gcode',mimeType:'text/plain',buffer:Buffer.from('; model printing time: 2h\n; total filament weight [g] : 40')});
+ await page.getByLabel('Peças produzidas na mesa').fill('2');
  await page.getByRole('button',{name:'Preencher previsão com esta mesa'}).click();await expect(page.getByLabel('Filamento (g)',{exact:true})).toHaveValue('40');await expect(page.getByLabel('Tempo de máquina (h)',{exact:true})).toHaveValue('2');
  const filament = page.locator('.p3-setting-row').filter({has:page.getByText('Filamento',{exact:true})});
  await filament.click();
@@ -46,15 +47,15 @@ test('calculadora rateia mesa, usa preço do rolo e invalida aceite quando dados
  await page.getByLabel('Peças produzidas na mesa').fill('2');
  await expect(batch).toHaveText(initial,{useInnerText:true});
  await page.getByLabel('Preço final por unidade (R$)',{exact:true}).fill('1000000000000000');await expect(page.getByRole('alert')).toContainText('preço final entre');await expect(apply).toBeDisabled();await page.getByLabel('Preço final por unidade (R$)',{exact:true}).fill('');
- await page.getByText('1. Preencher pelo arquivo do projeto',{exact:true}).click();await spool.click();await page.screenshot({path:'qa/test-results/preview-calculadora-390.png',fullPage:true});
+ await page.getByText('Importar imagem ou projeto 3D',{exact:true}).click();await spool.click();await page.screenshot({path:'qa/test-results/preview-calculadora-390.png',fullPage:true});
 });
 test('arquivo sem tempo exige completar o dado; divergência de filamentos bloqueia aplicação',async({page})=>{
- await setup(page);await page.goto('/admin/impressao-3d/custos');await page.getByText('Importar arquivo 3D',{exact:true}).click();await page.getByText('1. Preencher pelo arquivo do projeto',{exact:true}).click();
- await page.getByLabel('Arquivo fatiado',{exact:true}).setInputFiles({name:'sem-tempo.gcode',mimeType:'text/plain',buffer:Buffer.from('; total filament weight [g] : 40')});await page.getByRole('button',{name:'Preencher previsão com esta mesa'}).click();
+ await setup(page);await page.goto('/admin/impressao-3d/custos');await page.getByText('Importar imagem ou projeto 3D',{exact:true}).click();
+ await page.getByLabel('Selecionar arquivo',{exact:true}).setInputFiles({name:'sem-tempo.gcode',mimeType:'text/plain',buffer:Buffer.from('; total filament weight [g] : 40')});await page.getByRole('button',{name:'Preencher previsão com esta mesa'}).click();
  await expect(page.getByText(/Dados insuficientes: Tempo de impressão/)).toBeVisible();await expect(page.getByRole('button',{name:'Conferir preço sugerido',exact:true})).toBeDisabled();
- await page.getByLabel('Arquivo fatiado',{exact:true}).setInputFiles({name:'cores.gcode',mimeType:'text/plain',buffer:Buffer.from('; model printing time: 1h\n; total filament weight [g] : 40\n; filament used [g] = 10, 10')});
+ await page.getByLabel('Selecionar arquivo',{exact:true}).setInputFiles({name:'cores.gcode',mimeType:'text/plain',buffer:Buffer.from('; model printing time: 1h\n; total filament weight [g] : 40\n; filament used [g] = 10, 10')});
  await expect(page.getByText(/O peso dos filamentos difere/)).toBeVisible();await expect(page.getByRole('button',{name:'Preencher previsão com esta mesa'})).toBeDisabled();
- await page.getByLabel('Arquivo fatiado',{exact:true}).setInputFiles({name:'modelo.obj',mimeType:'text/plain',buffer:Buffer.from('v 0 0 0')});await expect(page.getByRole('alert')).toContainText('Use 3MF fatiado ou G-code');
+ await page.getByLabel('Selecionar arquivo',{exact:true}).setInputFiles({name:'modelo.obj',mimeType:'text/plain',buffer:Buffer.from('v 0 0 0')});await expect(page.getByRole('alert')).toContainText('Use STL, 3MF, G-code, PNG, JPG ou WebP');
 });
 test('outro ramo mantém catálogo existente sem importação MakerWorld',async({page})=>{await mockBackend(page,{auth:true,enabled:true});await page.goto('/admin/produtos');await expect(page.getByRole('button',{name:'Trazer do MakerWorld',exact:true})).toHaveCount(0);await expect(page.getByText(snapshot.products[0].name,{exact:true}).filter({visible:true})).toBeVisible();});
 test('importar previsão no orçamento não aplica custo sem revisão do lojista',async({page})=>{
@@ -102,12 +103,22 @@ test('orçamento sem preço e validação de campo em etapa oculta',async({page}
  await dialog.getByRole('button',{name:'4. Conferir e salvar',exact:true}).click();await dialog.getByRole('button',{name:'Salvar orçamento',exact:true}).click();await expect.poll(()=>writes.length).toBe(1);expect(writes[0].p_data.final_cents).toBeNull();
 });
 
+const pictureFile = {
+  name: 'retrato.png',
+  mimeType: 'image/png',
+  buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR4nGNgYGD4DwIM////ZwAAOPwH+ZoO8D8AAAAASUVORK5CYII=', 'base64'),
+};
+
 test('cria uma miniatura de família e usa o STL na calculadora do lojista', async ({ page }) => {
+  await page.route('https://storage.googleapis.com/mediapipe-models/**', route => route.abort());
   await setup(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/admin/impressao-3d/custos');
-  await page.getByRole('button', { name: 'Criar miniaturas 3D', exact: true }).click();
+  await page.getByText('Importar imagem ou projeto 3D', { exact: true }).click();
+  await page.getByLabel('Selecionar arquivo', { exact: true }).setInputFiles(pictureFile);
+  await page.getByRole('button', { name: 'Miniatura personalizada', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Criar miniaturas 3D' });
+  await expect(dialog.getByRole('alert')).toBeVisible();
   await dialog.getByRole('button', { name: 'Adicionar pessoa' }).click();
   await dialog.getByRole('group', { name: 'Pessoa 2' }).getByLabel('Proporção da figura').selectOption('small');
   await dialog.getByRole('group', { name: 'Pessoa 2' }).getByLabel('Óculos').check();
@@ -151,10 +162,70 @@ test('lê uma foto de referência com o modelo real no navegador', async ({ page
   }
   await setup(page);
   await page.goto('/admin/impressao-3d/custos');
-  await page.getByRole('button', { name: 'Criar miniaturas 3D', exact: true }).click();
+  await page.getByText('Importar imagem ou projeto 3D', { exact: true }).click();
+  await page.getByLabel('Selecionar arquivo', { exact: true }).setInputFiles(photo!);
+  await page.getByRole('button', { name: 'Miniatura personalizada', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Criar miniaturas 3D' });
-  await dialog.getByLabel('Foto de referência').setInputFiles(photo!);
   await expect(dialog.getByText('Proporções da foto aplicadas.')).toBeVisible({ timeout: 30_000 });
   await dialog.getByRole('button', { name: 'Gerar miniatura 3D' }).click();
   await expect(dialog.getByRole('region', { name: 'Miniatura gerada' })).toBeVisible();
+});
+
+test('a mesma entrada converte um PNG em quadro e importa o STL gerado', async ({ page }) => {
+  await setup(page);
+  await page.goto('/admin/impressao-3d/custos');
+  await page.getByText('Importar imagem ou projeto 3D',{exact:true}).click();
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 32;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = 'white';
+    ctx.fillRect(0, 0, 32, 32);
+    ctx.fillStyle = 'black';
+    ctx.fillRect(8, 8, 24, 24);
+    return canvas.toDataURL().split(',')[1];
+  });
+  await page.getByLabel('Selecionar arquivo',{exact:true}).setInputFiles({ ...pictureFile, buffer: Buffer.from(png,'base64') });
+  await expect(page.getByRole('button',{name:'Miniatura personalizada'})).toBeVisible();
+  await page.getByRole('button',{name:'Quadro em relevo'}).click();
+  const dialog = page.getByRole('dialog',{name:'Criar quadro em relevo'});
+  await dialog.getByLabel('Largura (mm)').fill('100');
+  await dialog.getByLabel('Altura do quadro (mm)').fill('120');
+  await dialog.getByRole('button',{name:'Gerar quadro 3D'}).click();
+  const result = dialog.getByRole('region',{name:'Quadro gerado'});
+  await expect(result).toContainText('100 × 120 mm');
+  const download = page.waitForEvent('download');
+  await result.getByRole('button',{name:'Baixar STL'}).click();
+  const stl = await download;
+  expect(stl.suggestedFilename()).toBe('quadro-retrato.stl');
+  const colorDownload = page.waitForEvent('download');
+  await result.getByRole('button',{name:'Baixar 3MF com cores'}).click();
+  const colorProject = await colorDownload;
+  expect(colorProject.suggestedFilename()).toBe('quadro-retrato.3mf');
+  expect((await readFile((await colorProject.path())!)).subarray(0, 2).toString()).toBe('PK');
+  await result.getByRole('button',{name:'Usar na calculadora'}).click();
+  const estimator = page.getByRole('region',{name:'Visualizar e calcular projeto em STL'});
+  await expect(estimator.getByText('quadro-retrato.stl',{exact:true})).toBeVisible();
+  await page.getByLabel('Selecionar arquivo',{exact:true}).setInputFiles({
+    name: 'quadro-reimportado.stl',
+    mimeType: 'model/stl',
+    buffer: await readFile((await stl.path())!),
+  });
+  await expect(estimator.getByText('quadro-reimportado.stl',{exact:true})).toBeVisible();
+});
+
+test('o tipo de 3MF é identificado pelo conteúdo do arquivo', async ({ page }) => {
+  await setup(page);
+  await page.goto('/admin/impressao-3d/custos');
+  await page.getByText('Importar imagem ou projeto 3D',{exact:true}).click();
+  const picker = page.getByLabel('Selecionar arquivo',{exact:true});
+  const model = '<model unit="millimeter"><resources><object id="1"><mesh><vertices><vertex x="0" y="0" z="0"/><vertex x="10" y="0" z="0"/><vertex x="0" y="10" z="0"/><vertex x="0" y="0" z="10"/></vertices><triangles><triangle v1="0" v2="2" v3="1"/><triangle v1="0" v2="1" v3="3"/><triangle v1="0" v2="3" v3="2"/><triangle v1="1" v2="2" v3="3"/></triangles></mesh></object></resources><build><item objectid="1"/></build></model>';
+  await picker.setInputFiles({ name: 'forma.3mf', mimeType: 'model/3mf', buffer: Buffer.from(zipSync({ '3D/3dmodel.model': strToU8(model) })) });
+  await expect(page.getByRole('region',{name:'Visualizar e calcular projeto em STL'})).toContainText('forma.3mf');
+  const sliceInfo = '<config><plate><metadata key="index" value="1"/><metadata key="prediction" value="3600"/><metadata key="weight" value="21"/></plate></config>';
+  await picker.setInputFiles({ name: 'mesa.3mf', mimeType: 'model/3mf', buffer: Buffer.from(zipSync({ 'Metadata/slice_info.config': strToU8(sliceInfo) })) });
+  await expect(page.getByText('Fonte: mesa.3mf · estimativa do fatiador')).toBeVisible();
+  await expect(page.getByRole('region',{name:'Visualizar e calcular projeto em STL'})).toHaveCount(0);
+  await page.getByRole('button',{name:'Preencher previsão com esta mesa'}).click();
+  await expect(page.getByLabel('Filamento (g)',{exact:true})).toHaveValue('21');
 });

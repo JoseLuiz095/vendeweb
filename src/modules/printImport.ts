@@ -157,11 +157,13 @@ export function readZipEntries(bytes: Uint8Array, matchTarget: (name: string) =>
   return entries;
 }
 
+export class MissingSliceInfoError extends Error {}
+
 // Read just slice_info.config. Bounded output prevents ZIP bombs, including forged sizes.
 export function sliceInfoFromZip(bytes: Uint8Array): string {
   const entries = readZipEntries(bytes, name => name === 'Metadata/slice_info.config' ? { maxSize: MAX_META, optional: false } : null);
   const found = entries.get('Metadata/slice_info.config');
-  if (!found) throw new Error('Este 3MF não contém estimativas de fatiamento. No Bambu Studio, fatie e exporte o arquivo fatiado (.gcode.3mf).');
+  if (!found) throw new MissingSliceInfoError('Este 3MF não contém estimativas de fatiamento. No Bambu Studio, fatie e exporte o arquivo fatiado (.gcode.3mf).');
   return decoder.decode(found);
 }
 

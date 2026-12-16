@@ -44,6 +44,7 @@ export default function StlEstimatorPanel({
   onClearEstimate,
   onProjectFile,
   incomingFile,
+  hidePicker = false,
 }: {
   units?: number;
   preferredMaterial?: string;
@@ -52,6 +53,7 @@ export default function StlEstimatorPanel({
   onClearEstimate?: () => void;
   onProjectFile?: (file: File | undefined) => void;
   incomingFile?: File;
+  hidePicker?: boolean;
 }) {
   const [buffer, setBuffer] = useState<ArrayBuffer>();
   const [filename, setFilename] = useState('');
@@ -283,9 +285,9 @@ export default function StlEstimatorPanel({
           <h3>
             <Box size={18} aria-hidden="true" /> Projeto em STL ou 3MF · Visualizar 3D e estimar peso/tempo
           </h3>
-          <p>
-            Abra o arquivo <code>.stl</code> ou <code>.3mf</code> para conferir o modelo em 3D e preencher peso, tempo e dimensões
-            automaticamente na calculadora.
+          <p>{hidePicker
+            ? 'Confira a geometria, as dimensões e a estimativa de peso e tempo do projeto.'
+            : <>Abra o arquivo <code>.stl</code> ou <code>.3mf</code> para conferir o modelo em 3D e preencher peso, tempo e dimensões automaticamente na calculadora.</>}
           </p>
         </div>
         {filename && (
@@ -300,7 +302,7 @@ export default function StlEstimatorPanel({
       </p>}
       {archiveError && <p role="status">Histórico do produto: {archiveError}</p>}
       {!filename || !metrics ? (
-        <label className="p3-stl-dropzone">
+        !hidePicker && <label className="p3-stl-dropzone">
           <Box size={22} aria-hidden="true" />
           <div>
             <strong>Selecionar modelo .STL ou .3MF para visualizar e calcular</strong>

@@ -1,13 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { runInNewContext } from 'node:vm';
+import { buildRelief, exportSTL, export3MF, meshColor, crc32 } from '../src/printing/reliefGeometry.js';
 
-const source = await readFile(new URL('../public/ferramentas/imagem-em-relevo.js', import.meta.url), 'utf8');
-const { buildRelief, exportSTL, export3MF, meshColor, crc32 } = runInNewContext(
-  source.replace(/\nstart\(\);\s*$/, '\n({ buildRelief, exportSTL, export3MF, meshColor, crc32 });'),
-  { TextEncoder },
-);
 const nx = 17;
 const ny = 19;
 const pixels = new Uint8Array(nx * ny * 4);

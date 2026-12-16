@@ -1,7 +1,7 @@
 name: Impressão 3D
 on:
   pull_request:
-    paths: ['src/modules/**', 'src/printing/**', 'src/layouts/AdminLayout.tsx', 'src/App.tsx', 'qa/tests/modules/printing3d*.spec.ts', 'src/services/printing3dPublicApi.ts', 'src/pages/store/Home.tsx', 'supabase/functions/**/printing3d*', 'supabase/functions/food-printing3d-public/**', 'supabase/migrations/*printing3d*', 'scripts/printing3d*', 'scripts/printing-office*', '.github/workflows/printing3d.yml']
+    paths: ['src/modules/**', 'src/printing/**', 'ferramentas/**', 'src/layouts/AdminLayout.tsx', 'src/App.tsx', 'qa/tests/modules/printing3d*.spec.ts', 'src/services/printing3dPublicApi.ts', 'src/pages/store/Home.tsx', 'supabase/functions/**/printing3d*', 'supabase/functions/food-printing3d-public/**', 'supabase/migrations/*printing3d*', 'scripts/printing3d*', 'scripts/printing-office*', '.github/workflows/printing3d.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,12 +18,17 @@ jobs:
         run: |
           node --input-type=module <<'JS'
           import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-          const folder = 'public/ferramentas/';
+          import { Script } from 'node:vm';
+          const folder = 'ferramentas/';
           const page = readFileSync(folder + 'imagem-em-relevo.html', 'utf8');
-          const code = readFileSync(folder + 'imagem-em-relevo.js', 'utf8');
-          const external = '<script defer src="./imagem-em-relevo.js"></script>';
+          const mesh = readFileSync('src/printing/reliefGeometry.js', 'utf8').replace(/^export \{[^\n]+\};$/m, '');
+          const ui = readFileSync(folder + 'imagem-em-relevo.js', 'utf8').replace(/^import \{[^\n]+\} from '[^']+';$/m, '');
+          const code = mesh + '\n' + ui;
+          const external = '<script type="module" src="./imagem-em-relevo.js"></script>';
           if (!page.includes(external) || /<\/script/i.test(code)) throw new Error('HTML offline inválido');
-          const inline = '<script>document.addEventListener("DOMContentLoaded", () => {\n' + code + '\n});</script>';
+          const source = 'document.addEventListener("DOMContentLoaded", () => {\n' + code + '\n});';
+          new Script(source);
+          const inline = '<script>' + source + '</script>';
           mkdirSync('relief-download', { recursive: true });
           writeFileSync('relief-download/Imagem_em_Relevo.html', page.replace(external, () => inline));
           JS
