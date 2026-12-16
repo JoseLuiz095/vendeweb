@@ -103,74 +103,6 @@ test('orçamento sem preço e validação de campo em etapa oculta',async({page}
  await dialog.getByRole('button',{name:'4. Conferir e salvar',exact:true}).click();await dialog.getByRole('button',{name:'Salvar orçamento',exact:true}).click();await expect.poll(()=>writes.length).toBe(1);expect(writes[0].p_data.final_cents).toBeNull();
 });
 
-const pictureFile = {
-  name: 'retrato.png',
-  mimeType: 'image/png',
-  buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR4nGNgYGD4DwIM////ZwAAOPwH+ZoO8D8AAAAASUVORK5CYII=', 'base64'),
-};
-
-test('cria uma miniatura de família e usa o STL na calculadora do lojista', async ({ page }) => {
-  await page.route('https://storage.googleapis.com/mediapipe-models/**', route => route.abort());
-  await setup(page);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/admin/impressao-3d/custos');
-  await page.getByText('Importar imagem ou projeto 3D', { exact: true }).click();
-  await page.getByLabel('Selecionar arquivo', { exact: true }).setInputFiles(pictureFile);
-  await page.getByRole('button', { name: 'Miniatura personalizada', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Criar miniaturas 3D' });
-  await expect(dialog.getByRole('alert')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Adicionar pessoa' }).click();
-  await dialog.getByRole('group', { name: 'Pessoa 2' }).getByLabel('Proporção da figura').selectOption('small');
-  await dialog.getByRole('group', { name: 'Pessoa 2' }).getByLabel('Óculos').check();
-  await dialog.getByLabel('Altura total (mm)').fill('30');
-  await expect(dialog.getByRole('button', { name: 'Gerar miniatura 3D' })).toBeDisabled();
-  await dialog.getByLabel('Altura total (mm)').fill('85');
-  await dialog.getByRole('button', { name: 'Gerar miniatura 3D' }).click();
-  const result = dialog.getByRole('region', { name: 'Miniatura gerada' });
-  await expect(result).toBeVisible();
-  const download = page.waitForEvent('download');
-  await result.getByRole('button', { name: 'Baixar STL' }).click();
-  expect((await download).suggestedFilename()).toBe('miniaturas-em-grupo.stl');
-  const previewButton = result.getByRole('button', { name: 'Baixar prévia PNG' });
-  const rendererUnavailable = result.getByText(/Não foi possível abrir a visualização 3D/);
-  await expect(previewButton.or(rendererUnavailable)).toBeVisible();
-  if (await previewButton.isVisible()) {
-    const preview = page.waitForEvent('download');
-    await previewButton.click();
-    const image = await preview;
-    expect(image.suggestedFilename()).toBe('previa-miniatura.png');
-    const png = await readFile((await image.path())!);
-    expect(png.subarray(1, 4).toString()).toBe('PNG');
-    expect(png.length).toBeGreaterThan(2500);
-  }
-  expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
-  await result.getByRole('button', { name: 'Usar na calculadora' }).click();
-  await expect(dialog).toHaveCount(0);
-  const estimator = page.getByRole('region', { name: 'Visualizar e calcular projeto' });
-  await expect(estimator.getByText('miniaturas-em-grupo.stl', { exact: true })).toBeVisible();
-  await expect(estimator.getByText('Peso est. / peça')).toBeVisible();
-  await expect(page.getByLabel('Filamento (g)', { exact: true })).not.toHaveValue('20');
-});
-
-test('lê uma foto de referência com o modelo real no navegador', async ({ page }) => {
-  const photo = process.env.VENDEWEB_MINIATURE_PHOTO;
-  test.skip(!photo, 'Defina uma foto de teste autorizada para executar o detector real.');
-  const localModel = process.env.VENDEWEB_MINIATURE_FACE_MODEL;
-  if (localModel) {
-    await page.route('https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task', (route) =>
-      route.fulfill({ path: localModel, contentType: 'application/octet-stream', headers: { 'Access-Control-Allow-Origin': '*' } }));
-  }
-  await setup(page);
-  await page.goto('/admin/impressao-3d/custos');
-  await page.getByText('Importar imagem ou projeto 3D', { exact: true }).click();
-  await page.getByLabel('Selecionar arquivo', { exact: true }).setInputFiles(photo!);
-  await page.getByRole('button', { name: 'Miniatura personalizada', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Criar miniaturas 3D' });
-  await expect(dialog.getByText('Proporções da foto aplicadas.')).toBeVisible({ timeout: 30_000 });
-  await dialog.getByRole('button', { name: 'Gerar miniatura 3D' }).click();
-  await expect(dialog.getByRole('region', { name: 'Miniatura gerada' })).toBeVisible();
-});
-
 test('a mesma entrada converte um PNG em quadro e importa o STL gerado', async ({ page }) => {
   await setup(page);
   await page.goto('/admin/impressao-3d/custos');
@@ -185,10 +117,10 @@ test('a mesma entrada converte um PNG em quadro e importa o STL gerado', async (
     ctx.fillRect(8, 8, 24, 24);
     return canvas.toDataURL().split(',')[1];
   });
-  await page.getByLabel('Selecionar arquivo',{exact:true}).setInputFiles({ ...pictureFile, buffer: Buffer.from(png,'base64') });
-  await expect(page.getByRole('button',{name:'Miniatura personalizada'})).toBeVisible();
-  await page.getByRole('button',{name:'Quadro em relevo'}).click();
+  await page.getByLabel('Selecionar arquivo',{exact:true}).setInputFiles({ name: 'retrato.png', mimeType: 'image/png', buffer: Buffer.from(png,'base64') });
   const dialog = page.getByRole('dialog',{name:'Criar quadro em relevo'});
+  await expect(dialog).toBeVisible();
+  await expect(page.getByRole('button',{name:/miniatura/i})).toHaveCount(0);
   await dialog.getByLabel('Largura (mm)').fill('100');
   await dialog.getByLabel('Altura do quadro (mm)').fill('120');
   await dialog.getByRole('button',{name:'Gerar quadro 3D'}).click();

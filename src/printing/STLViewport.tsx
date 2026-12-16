@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import {STLLoader} from 'three/examples/jsm/loaders/STLLoader.js';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {validateStlPositions} from './stlInspection';
-export default function STLViewport({buffer,onDimensions,onError,downloadPngAs}:{buffer:ArrayBuffer;onDimensions:(size:number[])=>void;onError:(message:string)=>void;downloadPngAs?:string}){
- const host=useRef<HTMLDivElement>(null),actions=useRef<{reset:()=>void;zoom:(factor:number)=>void;downloadPng:()=>void}|undefined>(undefined),[available,setAvailable]=useState(false);
+export default function STLViewport({buffer,onDimensions,onError}:{buffer:ArrayBuffer;onDimensions:(size:number[])=>void;onError:(message:string)=>void}){
+ const host=useRef<HTMLDivElement>(null),actions=useRef<{reset:()=>void;zoom:(factor:number)=>void}|undefined>(undefined),[available,setAvailable]=useState(false);
  useEffect(()=>{
   const mount=host.current;if(!mount)return;
   let renderer:THREE.WebGLRenderer|undefined,geometry:THREE.BufferGeometry|undefined,material:THREE.Material|undefined,controls:OrbitControls|undefined,observer:ResizeObserver|undefined;
@@ -21,25 +21,12 @@ export default function STLViewport({buffer,onDimensions,onError,downloadPngAs}:
    renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.domElement.setAttribute('aria-label','Modelo STL interativo');renderer.domElement.tabIndex=0;mount.appendChild(renderer.domElement);
    const draw=()=>renderer?.render(scene,camera);
    controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=false;controls.minDistance=.5;controls.maxDistance=12;controls.target.set(0,0,0);controls.update();controls.saveState();controls.addEventListener('change',draw);
-   actions.current={
-    reset:()=>{controls?.reset();draw();},
-    zoom:factor=>{camera.position.sub(controls!.target).multiplyScalar(factor).add(controls!.target);controls?.update();draw();},
-    downloadPng:()=>{
-     if(!downloadPngAs||!renderer)return;
-     draw();
-     renderer.domElement.toBlob(blob=>{
-      if(!blob){onError('Não foi possível guardar a imagem da prévia.');return;}
-      const url=URL.createObjectURL(blob), link=document.createElement('a');
-      link.href=url;link.download=downloadPngAs;link.click();
-      setTimeout(()=>URL.revokeObjectURL(url),1000);
-     });
-    },
-   };
+   actions.current={reset:()=>{controls?.reset();draw();},zoom:factor=>{camera.position.sub(controls!.target).multiplyScalar(factor).add(controls!.target);controls?.update();draw();}};
    const resize=()=>{if(!renderer)return;const width=Math.max(1,mount.clientWidth),height=300;camera.aspect=width/height;camera.updateProjectionMatrix();renderer.setSize(width,height);draw();};
    observer=new ResizeObserver(resize);observer.observe(mount);resize();setAvailable(true);
   }catch(e){onError('Não foi possível abrir a visualização 3D neste dispositivo. '+(e as Error).message);}
   return()=>{actions.current=undefined;observer?.disconnect();controls?.dispose();geometry?.dispose();material?.dispose();renderer?.dispose();renderer?.forceContextLoss();mount.replaceChildren();};
- },[buffer,onDimensions,onError,downloadPngAs]);
- return <><div className="p3-stl-canvas" ref={host}/>{available&&<><div className="p3-stl-controls"><button type="button" onClick={()=>actions.current?.zoom(.8)}>Aproximar</button><button type="button" onClick={()=>actions.current?.zoom(1.25)}>Afastar</button><button type="button" onClick={()=>actions.current?.reset()}>Restaurar vista</button>{downloadPngAs&&<button type="button" onClick={()=>actions.current?.downloadPng()}>Baixar prévia PNG</button>}</div><p>Arraste para girar. Use dois dedos para aproximar ou os botões acima.</p></>}</>;
+ },[buffer,onDimensions,onError]);
+ return <><div className="p3-stl-canvas" ref={host}/>{available&&<><div className="p3-stl-controls"><button type="button" onClick={()=>actions.current?.zoom(.8)}>Aproximar</button><button type="button" onClick={()=>actions.current?.zoom(1.25)}>Afastar</button><button type="button" onClick={()=>actions.current?.reset()}>Restaurar vista</button></div><p>Arraste para girar. Use dois dedos para aproximar ou os botões acima.</p></>}</>;
 }
 

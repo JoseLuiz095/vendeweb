@@ -1,9 +1,8 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { FileBox, Image, UserRound } from 'lucide-react';
+import { FileBox } from 'lucide-react';
 import { importPrintFile, MissingSliceInfoError, type PrintImport } from '../modules/printImport';
 import './unified-print-file.css';
 
-const MiniatureStudio = lazy(() => import('./MiniatureStudio'));
 const ReliefPanel = lazy(() => import('./ReliefPanel'));
 
 export type CalculatorFile =
@@ -12,7 +11,6 @@ export type CalculatorFile =
 
 export default function UnifiedPrintFile({ onReady }: { onReady: (file: CalculatorFile) => void }) {
   const [image, setImage] = useState<File>();
-  const [tool, setTool] = useState<'miniature' | 'relief'>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const attempt = useRef(0);
@@ -54,7 +52,6 @@ export default function UnifiedPrintFile({ onReady }: { onReady: (file: Calculat
 
   function acceptGenerated(file: File) {
     onReady({ kind: 'model', file });
-    setTool(undefined);
     setImage(undefined);
   }
 
@@ -73,27 +70,12 @@ export default function UnifiedPrintFile({ onReady }: { onReady: (file: Calculat
           }}
         />
       </label>
-      <small>STL, 3MF ou G-code para leitura do projeto. PNG, JPG ou WebP para criar uma peça.</small>
+      <small>Importe um projeto STL, 3MF ou G-code. Para criar um quadro em relevo, selecione PNG, JPG ou WebP.</small>
       {busy && <p role="status">Identificando o arquivo…</p>}
       {error && <p role="alert" className="print-alert">{error}</p>}
       {image && (
-        <div className="p3-image-destinations">
-          <p><strong>{image.name}</strong>. O que deseja criar?</p>
-          <div>
-            <button type="button" className="secondary-button" onClick={() => setTool('miniature')}>
-              <UserRound size={17} aria-hidden="true" /> Miniatura personalizada
-            </button>
-            <button type="button" className="secondary-button" onClick={() => setTool('relief')}>
-              <Image size={17} aria-hidden="true" /> Quadro em relevo
-            </button>
-          </div>
-        </div>
-      )}
-      {image && tool && (
-        <Suspense fallback={<p role="status">Abrindo ferramenta…</p>}>
-          {tool === 'miniature'
-            ? <MiniatureStudio initialPhoto={image} close={() => setTool(undefined)} onCalculate={acceptGenerated} />
-            : <ReliefPanel image={image} close={() => setTool(undefined)} onCalculate={acceptGenerated} />}
+        <Suspense fallback={<p role="status">Abrindo quadro em relevo…</p>}>
+          <ReliefPanel image={image} close={() => setImage(undefined)} onCalculate={acceptGenerated} />
         </Suspense>
       )}
     </section>
