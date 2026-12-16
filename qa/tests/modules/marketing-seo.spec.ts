@@ -45,22 +45,25 @@ test.describe('Beleza e Estética na home', () => {
   await demo.getByRole('link', { name: 'Ver planos e preços' }).click();
 
   const pricing = page.getByRole('region', { name: 'Compare os planos para o seu negócio' });
-  await expect(pricing.getByLabel('Ramo de atuação')).toHaveValue('beauty');
+  await expect(pricing.getByRole('radio', { name: /Beleza e Estética/ })).toBeChecked();
   await expect(pricing.getByRole('status')).toContainText('Mensalidades vigentes para este ramo.');
   await expect(pricing.getByText(/24,90/)).toBeVisible();
   await expect(pricing.getByText(/39,90/)).toBeVisible();
   await expect(pricing.getByText(/69,90/)).toBeVisible();
-  await pricing.getByLabel('Ramo de atuação').selectOption('food');
+  await pricing.getByRole('radio', { name: /Alimentação/ }).click();
   await expect(pricing.getByText(/119,90/)).toBeVisible();
   await expect(page.locator('.commercial-hero-v2__visual')).toHaveCSS('animation-name', 'none');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
  });
 
- test('identifica os preços gerais quando o catálogo por ramo está indisponível', async ({ page }) => {
+ test('exibe os preços diferenciados publicados por ramo mesmo quando o catálogo remoto está indisponível', async ({ page }) => {
   await page.route('**/rest/v1/food_segment_plan_prices?*', route => route.fulfill({ status: 404, json: { code: 'PGRST205' } }));
   await page.goto('/#planos');
-  await page.getByLabel('Ramo de atuação').selectOption('beauty');
-  await expect(page.getByRole('status').filter({ hasText: 'Valores gerais vigentes' })).toBeVisible();
-  await expect(page.locator('.sales-plan-price')).toHaveText([/49,90/, /79,90/, /129,90/]);
+  const pricing = page.getByRole('region', { name: 'Compare os planos para o seu negócio' });
+  await pricing.getByRole('radio', { name: /Influenciador digital/ }).click();
+  await expect(pricing.getByRole('status')).toContainText('Influenciador digital');
+  await expect(pricing.locator('.sales-plan-price')).toHaveText([/19,90/, /29,90/, /49,90/]);
+  await pricing.getByRole('radio', { name: /Beleza e Estética/ }).click();
+  await expect(pricing.locator('.sales-plan-price')).toHaveText([/24,90/, /39,90/, /69,90/]);
  });
 });
