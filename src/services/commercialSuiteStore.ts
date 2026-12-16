@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { isDemoMode, isSupabaseConfigured } from '../lib/config';
-import { restFetch } from '../lib/supabaseRest';
+import { restFetch, SupabaseHttpError } from '../lib/supabaseRest';
 import { createId } from '../utils/id';
 
 export type CashMovement = {
@@ -86,13 +86,14 @@ export type CommercialQuote = {
   customerPhone?: string;
   customerAddress?: string;
   validUntil?: string;
-  items: Array<{ name: string; details?: string; quantity: number; unitPrice: number; total: number }>;
+  items: Array<{ productId?: string; name: string; details?: string; quantity: number; unitPrice: number; total: number }>;
   discount: number;
   total: number;
   paymentTerms?: string;
   notes?: string;
   status: 'open' | 'approved' | 'converted';
   convertedOrderId?: string;
+  convertedServiceOrderNumber?: string;
   createdAt: string;
 };
 
@@ -149,7 +150,8 @@ export type NfeImportHistoryEntry = {
   fornecedorCnpj: string;
   importedAt: string;
   undone?: boolean;
-  items: Array<{ productId: string; productName: string; addedUnits: number; unitCost: number }>;
+  partial?: boolean;
+  items: Array<{ nItem?: number; productId: string; productName: string; addedUnits: number; unitCost: number; reversed?: boolean }>;
 };
 
 export type SellerProfile = {
@@ -211,6 +213,7 @@ export type CommercialSuiteData = {
   customers: CustomerExtraProfile[];
   fixedExpenses: FixedExpenseTemplate[];
   notes: StoreNote[];
+  tableClosedAt: Record<string, string>;
 };
 
 const emptySuite = (): CommercialSuiteData => ({
@@ -230,11 +233,113 @@ const emptySuite = (): CommercialSuiteData => ({
   customers: [],
   fixedExpenses: [],
   notes: [],
+  tableClosedAt: {},
 });
 
 const storageKey = (storeId: string) => `vendeweb_commercial_suite_v1:${storeId}`;
+const revKey = (storeId: string) => `vendeweb_commercial_suite_rev_v1:${storeId}`;
+const baseKey = (storeId: string) => `vendeweb_commercial_suite_base_v1:${storeId}`;
 const SUITE_EVENT = 'vendeweb:commercial-suite-updated';
 const syncTimers = new Map<string, number>();
+
+const eqJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+function mergeById<T extends { id: string; updatedAt?: string }>(base: T[], remote: T[], local: T[]): T[] {
+  const baseMap = new Map(base.map((i) => [i.id, i]));
+  const remoteMap = new Map(remote.map((i) => [i.id, i]));
+  const localMap = new Map(local.map((i) => [i.id, i]));
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  for (const item of [...local, ...remote]) {
+    if (!seen.has(item.id)) {
+      seen.add(item.id);
+      ids.push(item.id);
+    }
+  }
+  const result: T[] = [];
+  for (const id of ids) {
+    const b = baseMap.get(id);
+    const r = remoteMap.get(id);
+    const l = localMap.get(id);
+    if (l && r) {
+      if (!b || eqJson(b, r)) result.push(l);
+      else if (eqJson(b, l)) result.push(r);
+      else if (l.updatedAt && r.updatedAt) result.push(l.updatedAt >= r.updatedAt ? l : r);
+      else result.push(l);
+    } else if (l && !r) {
+      if (!b) result.push(l); // criado localmente
+    } else if (r && !l) {
+      if (!b) result.push(r); // criado remotamente
+    }
+  }
+  return result;
+}
+
+function mergeRecord<T>(base: Record<string, T>, remote: Record<string, T>, local: Record<string, T>): Record<string, T> {
+  const out: Record<string, T> = { ...remote };
+  for (const [k, v] of Object.entries(local)) {
+    if (!(k in base) || !eqJson(base[k], v)) out[k] = v;
+  }
+  for (const k of Object.keys(base)) {
+    if (!(k in local) && eqJson(base[k], remote[k])) delete out[k];
+  }
+  return out;
+}
+
+export function mergeCommercialSuites(
+  base: CommercialSuiteData,
+  remote: CommercialSuiteData,
+  local: CommercialSuiteData,
+): CommercialSuiteData {
+  return {
+    tablesCount: local.tablesCount !== base.tablesCount ? local.tablesCount : remote.tablesCount,
+    cashSession: !eqJson(local.cashSession, base.cashSession) ? local.cashSession : remote.cashSession,
+    cashHistory: mergeById(base.cashHistory, remote.cashHistory, local.cashHistory),
+    vouchers: mergeById(base.vouchers, remote.vouchers, local.vouchers),
+    serviceOrders: mergeById(base.serviceOrders, remote.serviceOrders, local.serviceOrders),
+    quotes: mergeById(base.quotes, remote.quotes, local.quotes),
+    creditAccounts: mergeById(base.creditAccounts, remote.creditAccounts, local.creditAccounts),
+    agenda: mergeById(base.agenda, remote.agenda, local.agenda),
+    productMeta: mergeRecord(base.productMeta, remote.productMeta, local.productMeta),
+    nfeSupplierLinks: mergeRecord(base.nfeSupplierLinks, remote.nfeSupplierLinks, local.nfeSupplierLinks),
+    nfeHistory: mergeById(base.nfeHistory, remote.nfeHistory, local.nfeHistory),
+    sellers: mergeById(base.sellers, remote.sellers, local.sellers),
+    sellerSales: mergeById(base.sellerSales, remote.sellerSales, local.sellerSales),
+    customers: mergeById(base.customers, remote.customers, local.customers),
+    fixedExpenses: mergeById(base.fixedExpenses, remote.fixedExpenses, local.fixedExpenses),
+    notes: mergeById(base.notes, remote.notes, local.notes),
+    tableClosedAt: mergeRecord(base.tableClosedAt || {}, remote.tableClosedAt || {}, local.tableClosedAt || {}),
+  };
+}
+
+const getKnownRevision = (storeId: string): number => {
+  try {
+    const raw = window.localStorage.getItem(revKey(storeId));
+    const n = Number(raw);
+    return Number.isFinite(n) && n >= 0 ? Math.trunc(n) : 0;
+  } catch {
+    return 0;
+  }
+};
+
+const loadBaseSuite = (storeId: string): CommercialSuiteData => {
+  try {
+    const raw = window.localStorage.getItem(baseKey(storeId));
+    if (!raw) return emptySuite();
+    return { ...emptySuite(), ...(JSON.parse(raw) as Partial<CommercialSuiteData>) };
+  } catch {
+    return emptySuite();
+  }
+};
+
+const saveSyncMeta = (storeId: string, revision: number, baseData: CommercialSuiteData) => {
+  try {
+    window.localStorage.setItem(revKey(storeId), String(revision));
+    window.localStorage.setItem(baseKey(storeId), JSON.stringify(baseData));
+  } catch {
+    /* storage indisponível */
+  }
+};
 
 const notifySuiteListeners = (storeId: string) => {
   if (typeof window === 'undefined') return;
@@ -281,12 +386,52 @@ const pushCommercialSuiteToServer = (storeId: string, data: CommercialSuiteData)
   if (prev) window.clearTimeout(prev);
   const timer = window.setTimeout(() => {
     syncTimers.delete(storeId);
-    void restFetch('rpc/food_commercial_suite_save_v1', {
+    const expectedRev = getKnownRevision(storeId);
+    void restFetch<{ revision?: number }>('rpc/food_commercial_suite_save_v2', {
       method: 'POST',
-      body: { p_store: storeId, p_payload: data },
-    }).catch(() => {
-      /* Fallback silencioso para cache local caso a migration ainda não tenha sido aplicada no remoto */
-    });
+      body: { p_store: storeId, p_payload: data, p_expected_revision: expectedRev },
+    })
+      .then((res) => {
+        if (res && typeof res === 'object' && !Array.isArray(res) && typeof res.revision === 'number') {
+          saveSyncMeta(storeId, res.revision, data);
+        }
+      })
+      .catch(async (err) => {
+        const isConflict = err instanceof SupabaseHttpError && (err.details === '40001' || /Conflito de revisão/i.test(err.message));
+        if (isConflict) {
+          try {
+            const remoteRes = await restFetch<{ revision?: number; payload?: Partial<CommercialSuiteData> }>(
+              'rpc/food_commercial_suite_get_v1',
+              { method: 'POST', body: { p_store: storeId } },
+            );
+            if (remoteRes && typeof remoteRes === 'object' && !Array.isArray(remoteRes)) {
+              const remoteSuite = { ...emptySuite(), ...(remoteRes.payload || {}) };
+              const remoteRev = typeof remoteRes.revision === 'number' ? remoteRes.revision : 0;
+              const merged = mergeCommercialSuites(loadBaseSuite(storeId), remoteSuite, loadCommercialSuite(storeId));
+              window.localStorage.setItem(storageKey(storeId), JSON.stringify(merged));
+              saveSyncMeta(storeId, remoteRev, remoteSuite);
+              notifySuiteListeners(storeId);
+              const retryRes = await restFetch<{ revision?: number }>('rpc/food_commercial_suite_save_v2', {
+                method: 'POST',
+                body: { p_store: storeId, p_payload: merged, p_expected_revision: remoteRev },
+              });
+              if (retryRes && typeof retryRes === 'object' && typeof retryRes.revision === 'number') {
+                saveSyncMeta(storeId, retryRes.revision, merged);
+              }
+            }
+          } catch {
+            /* mantém cache local */
+          }
+          return;
+        }
+        const missingV2 = err instanceof SupabaseHttpError && (err.status === 404 || err.details === 'PGRST202');
+        if (missingV2) {
+          void restFetch('rpc/food_commercial_suite_save_v1', {
+            method: 'POST',
+            body: { p_store: storeId, p_payload: data },
+          }).catch(() => {});
+        }
+      });
   }, 350);
   syncTimers.set(storeId, timer);
 };
@@ -303,13 +448,20 @@ export async function syncCommercialSuiteFromServer(storeId: string): Promise<Co
     const serverPayload = res.payload && typeof res.payload === 'object' && !Array.isArray(res.payload)
       ? res.payload
       : {};
+    const remoteRev = typeof res.revision === 'number' ? res.revision : 0;
     if (Object.keys(serverPayload).length > 0) {
-      const merged = { ...emptySuite(), ...serverPayload };
+      const remoteSuite = { ...emptySuite(), ...serverPayload };
+      const merged = mergeCommercialSuites(loadBaseSuite(storeId), remoteSuite, local);
       window.localStorage.setItem(storageKey(storeId), JSON.stringify(merged));
+      saveSyncMeta(storeId, remoteRev, remoteSuite);
       notifySuiteListeners(storeId);
+      if (!eqJson(merged, remoteSuite)) {
+        pushCommercialSuiteToServer(storeId, merged);
+      }
       return merged;
     }
-    if ((res.revision ?? 0) === 0 && hasMeaningfulData(local)) {
+    saveSyncMeta(storeId, remoteRev, emptySuite());
+    if (remoteRev === 0 && hasMeaningfulData(local)) {
       pushCommercialSuiteToServer(storeId, local);
     }
   } catch {

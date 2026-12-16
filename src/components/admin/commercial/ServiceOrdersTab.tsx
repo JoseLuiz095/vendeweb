@@ -13,6 +13,8 @@ import {
 import { downloadPdfBlob, generateCommercialPdfBlob } from '../../../utils/commercialDocumentPdf';
 import { currency } from '../../../utils/format';
 import { createId } from '../../../utils/id';
+import QRCode from 'qrcode';
+import { buildPixPayloadWithAmount } from '../../../utils/pix';
 import { buildServiceOrderThermalHtml, openThermalPrintWindow } from '../../../utils/thermalPrintHtml';
 import { getWhatsAppUrl } from '../../../utils/whatsapp';
 
@@ -26,7 +28,7 @@ const OS_STATUS_FLOW: Array<{ id: ServiceOrderStatus; label: string }> = [
 ];
 
 export default function ServiceOrdersTab() {
-  const { settings } = useStore();
+  const { settings, products } = useStore();
   const { showToast } = useToast();
   const [suite, setSuite] = useState(() => loadCommercialSuite(settings.id));
   useEffect(() => {
@@ -39,9 +41,12 @@ export default function ServiceOrdersTab() {
   const [customerDoc, setCustomerDoc] = useState('');
   const [equipment, setEquipment] = useState('');
   const [imeiOrSerial, setImeiOrSerial] = useState('');
+  const [devicePassword, setDevicePassword] = useState('');
+  const [accessoriesLeft, setAccessoriesLeft] = useState('');
   const [defect, setDefect] = useState('');
   const [laborCost, setLaborCost] = useState('120');
   const [warrantyDays, setWarrantyDays] = useState('90');
+  const [partProductIdByOs, setPartProductIdByOs] = useState<Record<string, string>>({});
 
   const filtered = useMemo(() => {
     const q = query.trim().toLocaleLowerCase('pt-BR');
@@ -66,6 +71,8 @@ export default function ServiceOrdersTab() {
       customerDoc: customerDoc.trim() || undefined,
       equipment: equipment.trim(),
       imeiOrSerial: imeiOrSerial.trim() || undefined,
+      devicePassword: devicePassword.trim() || undefined,
+      accessoriesLeft: accessoriesLeft.trim() || undefined,
       defect: defect.trim(),
       items: [],
       laborCost: labor,
@@ -85,8 +92,42 @@ export default function ServiceOrdersTab() {
     setCustomerDoc('');
     setEquipment('');
     setImeiOrSerial('');
+    setDevicePassword('');
+    setAccessoriesLeft('');
     setDefect('');
     showToast(`Ordem de Serviço ${os.number} aberta!`, 'success');
+  };
+
+  const addPartToOs = (osId: string) => {
+    const prodId = partProductIdByOs[osId];
+    const prod = products.find((p) => p.id === prodId && p.storeId === settings.id);
+    if (!prod) return;
+    const price = prod.promotionalPrice ?? prod.price;
+    const updated = updateCommercialSuite(settings.id, (cur) => ({
+      ...cur,
+      serviceOrders: cur.serviceOrders.map((os) => {
+        if (os.id !== osId) return os;
+        const nextItems = [...os.items, { productId: prod.id, name: prod.name, quantity: 1, unitPrice: price }];
+        const itemsTotal = nextItems.reduce((s, it) => s + it.quantity * it.unitPrice, 0);
+        return {
+          ...os,
+          items: nextItems,
+          total: Math.max(0, Math.round((os.laborCost + itemsTotal - os.discount) * 100) / 100),
+          updatedAt: new Date().toISOString(),
+        };
+      }),
+    }));
+    setSuite(updated);
+    setPartProductIdByOs((c) => ({ ...c, [osId]: '' }));
+    showToast(`Peça ${prod.name} adicionada à O.S.`, 'success');
+  };
+
+  const updateDiagnosis = (osId: string, diagnosis: string) => {
+    const updated = updateCommercialSuite(settings.id, (cur) => ({
+      ...cur,
+      serviceOrders: cur.serviceOrders.map((os) => (os.id === osId ? { ...os, diagnosis, updatedAt: new Date().toISOString() } : os)),
+    }));
+    setSuite(updated);
   };
 
   const setStatus = (id: string, status: ServiceOrderStatus) => {
@@ -107,8 +148,25 @@ export default function ServiceOrdersTab() {
     showToast('Status da O.S. atualizado.', 'success');
   };
 
-  const printThermal = (os: ServiceOrder) => {
+  const printThermal = async (os: ServiceOrder) => {
     const label = OS_STATUS_FLOW.find((s) => s.id === os.status)?.label || os.status;
+    let pixQrDataUrl: string | undefined;
+    if (settings.pixEnabled && os.total > 0) {
+      try {
+        const payload = buildPixPayloadWithAmount({
+          receiptMode: settings.pixReceiptMode,
+          copyPaste: settings.pixCopyPaste,
+          key: settings.pixKey,
+          receiver: settings.pixReceiver || settings.name,
+          city: settings.city || 'Brasil',
+          amount: os.total,
+          txid: os.number.replace(/[^A-Za-z0-9]/g, '').slice(0, 20) || 'OS',
+        });
+        pixQrDataUrl = await QRCode.toDataURL(payload, { errorCorrectionLevel: 'M', margin: 1, width: 200 });
+      } catch {
+        /* segue sem QR caso PIX não esteja completo */
+      }
+    }
     const html = buildServiceOrderThermalHtml({
       storeName: settings.name,
       storePhone: settings.whatsapp,
@@ -126,6 +184,7 @@ export default function ServiceOrdersTab() {
       discount: os.discount,
       total: os.total,
       warrantyDays: os.warrantyDays,
+      pixQrDataUrl,
     });
     openThermalPrintWindow(`O.S. ${os.number}`, html, '80mm');
   };
@@ -177,6 +236,8 @@ export default function ServiceOrdersTab() {
           <label>CPF / Documento<input value={customerDoc} onChange={(e) => setCustomerDoc(e.target.value)} /></label>
           <label>Equipamento / Aparelho *<input required value={equipment} onChange={(e) => setEquipment(e.target.value)} placeholder="Ex.: iPhone 13, Notebook Dell" /></label>
           <label>IMEI / Nº de Série<input value={imeiOrSerial} onChange={(e) => setImeiOrSerial(e.target.value)} /></label>
+          <label>Senha / Padrão <span className="optional-label">opcional</span><input value={devicePassword} onChange={(e) => setDevicePassword(e.target.value)} placeholder="Ex.: 1234" /></label>
+          <label>Acessórios deixados <span className="optional-label">opcional</span><input value={accessoriesLeft} onChange={(e) => setAccessoriesLeft(e.target.value)} placeholder="Ex.: Carregador, capa" /></label>
           <label>Mão de obra (R$)<input type="number" step="0.01" min="0" value={laborCost} onChange={(e) => setLaborCost(e.target.value)} /></label>
           <label>Garantia (dias)<input type="number" min="0" value={warrantyDays} onChange={(e) => setWarrantyDays(e.target.value)} /></label>
           <label className="full">Defeito relatado *<textarea required rows={2} value={defect} onChange={(e) => setDefect(e.target.value)} /></label>
@@ -222,8 +283,26 @@ export default function ServiceOrdersTab() {
                       </button>
                     ))}
                   </div>
+                  <div className="form-grid" style={{ margin: '8px 0' }}>
+                    <label>
+                      Laudo técnico
+                      <input value={os.diagnosis || ''} onChange={(e) => updateDiagnosis(os.id, e.target.value)} placeholder="Descreva o diagnóstico técnico..." />
+                    </label>
+                    <label>
+                      Adicionar peça do catálogo
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        <select value={partProductIdByOs[os.id] || ''} onChange={(e) => setPartProductIdByOs((c) => ({ ...c, [os.id]: e.target.value }))}>
+                          <option value="">Selecione...</option>
+                          {products.filter((p) => p.storeId === settings.id && p.active).map((p) => (
+                            <option key={p.id} value={p.id}>{p.name} · {currency.format(p.promotionalPrice ?? p.price)}</option>
+                          ))}
+                        </select>
+                        <button type="button" className="secondary-button compact-button" disabled={!partProductIdByOs[os.id]} onClick={() => addPartToOs(os.id)}>+ Peça</button>
+                      </div>
+                    </label>
+                  </div>
                   <div className="ops-toolbar" style={{ margin: 0 }}>
-                    <button type="button" className="secondary-button compact-button" onClick={() => printThermal(os)}>
+                    <button type="button" className="secondary-button compact-button" onClick={() => void printThermal(os)}>
                       <Printer size={14} />Térmica 80mm
                     </button>
                     <button type="button" className="secondary-button compact-button" onClick={() => void exportPdf(os)}>

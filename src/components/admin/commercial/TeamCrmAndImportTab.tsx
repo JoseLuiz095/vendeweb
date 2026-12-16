@@ -3,13 +3,14 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useStore } from '../../../contexts/StoreContext';
 import { useToast } from '../../../contexts/ToastContext';
 import { loadCommercialSuite, saveCommercialSuite, syncCommercialSuiteFromServer, updateCommercialSuite } from '../../../services/commercialSuiteStore';
+import { financeApi } from '../../../services/financeApi';
 import { currency } from '../../../utils/format';
 import { createId } from '../../../utils/id';
 import { parseSpreadsheetText } from '../../../utils/spreadsheetImport';
 import { getWhatsAppUrl } from '../../../utils/whatsapp';
 
 export default function TeamCrmAndImportTab() {
-  const { settings } = useStore();
+  const { settings, dataMode } = useStore();
   const { showToast } = useToast();
   const [suite, setSuite] = useState(() => loadCommercialSuite(settings.id));
   useEffect(() => {
@@ -24,6 +25,9 @@ export default function TeamCrmAndImportTab() {
   const [custBirth, setCustBirth] = useState('');
   const [csvRaw, setCsvRaw] = useState('');
   const [lastBatchId, setLastBatchId] = useState('');
+  const [expDesc, setExpDesc] = useState('');
+  const [expAmount, setExpAmount] = useState('');
+  const [expDueDay, setExpDueDay] = useState('10');
 
   const currentMonth = new Date().getMonth() + 1;
   const birthdays = useMemo(
@@ -123,12 +127,54 @@ export default function TeamCrmAndImportTab() {
   const importBackupJson = async (file?: File) => {
     if (!file) return;
     try {
-      const parsed = JSON.parse(await file.text());
-      saveCommercialSuite(settings.id, parsed);
+      const parsed = JSON.parse(await file.text()) as unknown;
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('Formato inválido');
+      }
+      saveCommercialSuite(settings.id, parsed as ReturnType<typeof loadCommercialSuite>);
       setSuite(loadCommercialSuite(settings.id));
       showToast('Backup restaurado!', 'success');
     } catch {
       showToast('Arquivo de backup inválido.', 'error');
+    }
+  };
+
+  const addFixedExpense = (e: FormEvent) => {
+    e.preventDefault();
+    const amount = Number(expAmount.replace(',', '.'));
+    const dueDay = Math.max(1, Math.min(31, Math.trunc(Number(expDueDay) || 10)));
+    if (!expDesc.trim() || !Number.isFinite(amount) || amount <= 0) return;
+    const updated = updateCommercialSuite(settings.id, (cur) => ({
+      ...cur,
+      fixedExpenses: [{ id: createId(), description: expDesc.trim(), amount, dueDay, active: true }, ...cur.fixedExpenses],
+    }));
+    setSuite(updated);
+    setExpDesc('');
+    setExpAmount('');
+    showToast('Despesa fixa cadastrada!', 'success');
+  };
+
+  const launchFixedExpenseNow = async (exp: { id: string; description: string; amount: number; dueDay: number }) => {
+    if (dataMode !== 'supabase') {
+      showToast('Conecte ao Supabase para lançar no Financeiro.', 'info');
+      return;
+    }
+    const today = new Date();
+    const dueOn = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(Math.min(28, exp.dueDay)).padStart(2, '0')}`;
+    try {
+      await financeApi.saveEntry({
+        storeId: settings.id,
+        direction: 'expense',
+        description: exp.description,
+        amount: exp.amount,
+        occurredOn: today.toISOString().slice(0, 10),
+        dueOn,
+        status: 'pending',
+        documentType: 'other',
+      });
+      showToast(`Despesa "${exp.description}" lançada no Financeiro!`, 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Erro ao lançar despesa.', 'error');
     }
   };
 
@@ -203,6 +249,31 @@ export default function TeamCrmAndImportTab() {
             Restaurar Backup
             <input type="file" accept=".json" hidden onChange={(e) => void importBackupJson(e.target.files?.[0])} />
           </label>
+        </div>
+      </section>
+
+      <section className="admin-card">
+        <div className="admin-card__header">
+          <div>
+            <h2>Despesas Fixas Mensais ({suite.fixedExpenses.length})</h2>
+            <p>Cadastre aluguel, internet e contas fixas para lançar no Financeiro com 1 clique.</p>
+          </div>
+        </div>
+        <form className="form-grid" onSubmit={addFixedExpense}>
+          <label>Descrição *<input required value={expDesc} onChange={(e) => setExpDesc(e.target.value)} placeholder="Ex.: Aluguel da loja" /></label>
+          <label>Valor (R$) *<input required type="number" step="0.01" min="0.01" value={expAmount} onChange={(e) => setExpAmount(e.target.value)} /></label>
+          <label>Dia vencimento<input type="number" min={1} max={31} value={expDueDay} onChange={(e) => setExpDueDay(e.target.value)} /></label>
+          <div><button type="submit" className="secondary-button"><Plus size={16} />Cadastrar despesa fixa</button></div>
+        </form>
+        <div className="ops-stack" style={{ marginTop: 8 }}>
+          {suite.fixedExpenses.map((exp) => (
+            <div key={exp.id} className="ops-alert-row">
+              <span><strong>{exp.description}</strong> · Dia {exp.dueDay} · {currency.format(exp.amount)}</span>
+              <button type="button" className="secondary-button compact-button" onClick={() => void launchFixedExpenseNow(exp)}>
+                Lançar este mês no Financeiro
+              </button>
+            </div>
+          ))}
         </div>
       </section>
 

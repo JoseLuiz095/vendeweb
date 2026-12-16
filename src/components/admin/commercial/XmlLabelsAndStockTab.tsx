@@ -98,13 +98,47 @@ export default function XmlLabelsAndStockTab() {
   const commitXmlEntry = async () => {
     if (!parsedNfe || xmlBusy) return;
     setXmlBusy(true);
-    try {
-      const appliedItems: Array<{ productId: string; productName: string; addedUnits: number; unitCost: number }> = [];
-      const newLinks: Record<string, string> = { ...suite.nfeSupplierLinks };
+    const invoiceKey = (parsedNfe.chaveAcesso || `${parsedNfe.fornecedorCnpj}-${parsedNfe.numero}`).trim();
+    const existingCompleted = suite.nfeHistory.find((h) => !h.undone && !h.partial && h.chaveAcesso === invoiceKey);
+    if (existingCompleted) {
+      showToast(`A NF ${parsedNfe.numero} já foi lançada no estoque anteriormente.`, 'error');
+      setXmlBusy(false);
+      return;
+    }
 
+    const existingPartial = suite.nfeHistory.find((h) => !h.undone && h.partial && h.chaveAcesso === invoiceKey);
+    const entryId = existingPartial?.id || createId();
+    const appliedItems = [...(existingPartial?.items || [])];
+    const alreadyDoneNItems = new Set(appliedItems.map((it) => it.nItem).filter((n): n is number => typeof n === 'number'));
+    const newLinks: Record<string, string> = { ...suite.nfeSupplierLinks };
+
+    const persistHistory = (partial: boolean) => {
+      if (!appliedItems.length) return;
+      const entry = {
+        id: entryId,
+        chaveAcesso: invoiceKey,
+        numero: parsedNfe.numero,
+        fornecedorNome: parsedNfe.fornecedorNome,
+        fornecedorCnpj: parsedNfe.fornecedorCnpj,
+        importedAt: new Date().toISOString(),
+        partial,
+        items: appliedItems,
+      };
+      const updated = updateCommercialSuite(settings.id, (cur) => {
+        const has = cur.nfeHistory.some((h) => h.id === entryId);
+        return {
+          ...cur,
+          nfeSupplierLinks: newLinks,
+          nfeHistory: has ? cur.nfeHistory.map((h) => (h.id === entryId ? entry : h)) : [entry, ...cur.nfeHistory],
+        };
+      });
+      setSuite(updated);
+    };
+
+    try {
       for (const item of parsedNfe.items) {
         const targetProductId = itemLinks[item.nItem];
-        if (!targetProductId) continue;
+        if (!targetProductId || alreadyDoneNItems.has(item.nItem)) continue;
         const product = storeProducts.find((p) => p.id === targetProductId);
         if (!product) continue;
 
@@ -117,11 +151,13 @@ export default function XmlLabelsAndStockTab() {
             mode: 'add',
             quantity: roundedUnits,
             reason: `Entrada NF-e ${parsedNfe.numero} (${parsedNfe.fornecedorNome})`,
+            idempotencyKey: `nfe-add:${settings.id}:${invoiceKey}:${item.nItem}:${product.id}`,
           });
         }
 
         newLinks[`${parsedNfe.fornecedorCnpj}:${item.cProd}`] = product.id;
-        appliedItems.push({ productId: product.id, productName: product.name, addedUnits: roundedUnits, unitCost });
+        appliedItems.push({ nItem: item.nItem, productId: product.id, productName: product.name, addedUnits: roundedUnits, unitCost });
+        alreadyDoneNItems.add(item.nItem);
       }
 
       if (!appliedItems.length) {
@@ -130,27 +166,17 @@ export default function XmlLabelsAndStockTab() {
         return;
       }
 
-      const updated = updateCommercialSuite(settings.id, (cur) => ({
-        ...cur,
-        nfeSupplierLinks: newLinks,
-        nfeHistory: [
-          {
-            id: createId(),
-            chaveAcesso: parsedNfe.chaveAcesso,
-            numero: parsedNfe.numero,
-            fornecedorNome: parsedNfe.fornecedorNome,
-            fornecedorCnpj: parsedNfe.fornecedorCnpj,
-            importedAt: new Date().toISOString(),
-            items: appliedItems,
-          },
-          ...cur.nfeHistory,
-        ],
-      }));
-      setSuite(updated);
+      persistHistory(false);
       setParsedNfe(null);
       showToast(`Entrada de ${appliedItems.length} item(ns) confirmada no estoque!`, 'success');
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Erro ao gravar entrada da NF-e.', 'error');
+      persistHistory(true);
+      showToast(
+        err instanceof Error
+          ? `Falha parcial ao gravar NF-e (${err.message}). Os itens já processados foram salvos; tente novamente para concluir o restante.`
+          : 'Falha parcial ao gravar entrada da NF-e. Tente novamente para concluir os itens restantes.',
+        'error',
+      );
     } finally {
       setXmlBusy(false);
     }
@@ -159,22 +185,44 @@ export default function XmlLabelsAndStockTab() {
   const undoXmlEntry = async (entryId: string) => {
     const entry = suite.nfeHistory.find((h) => h.id === entryId);
     if (!entry || entry.undone) return;
-    for (const item of entry.items) {
+
+    const updatedItems = entry.items.map((item) => ({ ...item }));
+    const failedItems: string[] = [];
+
+    for (let idx = 0; idx < updatedItems.length; idx += 1) {
+      const item = updatedItems[idx];
+      if (item.reversed) continue;
       const prod = storeProducts.find((p) => p.id === item.productId);
       if (prod?.trackStock) {
-        await updateProductStock(prod.id, {
-          mode: 'remove',
-          quantity: item.addedUnits,
-          reason: `Estorno NF-e ${entry.numero}`,
-        }).catch(() => {});
+        try {
+          await updateProductStock(prod.id, {
+            mode: 'remove',
+            quantity: item.addedUnits,
+            reason: `Estorno NF-e ${entry.numero}`,
+            idempotencyKey: `nfe-undo:${settings.id}:${entry.id}:${idx}:${item.productId}`,
+          });
+          updatedItems[idx] = { ...item, reversed: true };
+        } catch {
+          failedItems.push(item.productName);
+        }
+      } else {
+        updatedItems[idx] = { ...item, reversed: true };
       }
     }
+
+    const allDone = failedItems.length === 0;
     const updated = updateCommercialSuite(settings.id, (cur) => ({
       ...cur,
-      nfeHistory: cur.nfeHistory.map((h) => (h.id === entryId ? { ...h, undone: true } : h)),
+      nfeHistory: cur.nfeHistory.map((h) =>
+        h.id === entryId ? { ...h, items: updatedItems, undone: allDone, partial: !allDone } : h,
+      ),
     }));
     setSuite(updated);
-    showToast(`Entrada da NF ${entry.numero} estornada.`, 'info');
+    if (allDone) {
+      showToast(`Entrada da NF ${entry.numero} estornada.`, 'info');
+    } else {
+      showToast(`Estorno parcial na NF ${entry.numero}. Não foi possível estornar: ${failedItems.join(', ')}.`, 'error');
+    }
   };
 
   const printSelectedLabels = () => {
@@ -305,10 +353,10 @@ export default function XmlLabelsAndStockTab() {
             <h3>Notas lançadas</h3>
             {suite.nfeHistory.slice(0, 5).map((h) => (
               <div key={h.id} className="ops-alert-row">
-                <span>NF {h.numero} · {h.fornecedorNome} · {h.items.length} item(ns) {h.undone ? '(Estornada)' : ''}</span>
+                <span>NF {h.numero} · {h.fornecedorNome} · {h.items.length} item(ns) {h.undone ? '(Estornada)' : h.partial ? '(Parcial — retomar)' : ''}</span>
                 {!h.undone && (
                   <button type="button" className="secondary-button compact-button" onClick={() => void undoXmlEntry(h.id)}>
-                    <RotateCcw size={14} />Desfazer entrada
+                    <RotateCcw size={14} />{h.partial ? 'Retomar estorno' : 'Desfazer entrada'}
                   </button>
                 )}
               </div>

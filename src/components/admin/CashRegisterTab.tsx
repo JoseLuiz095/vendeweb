@@ -26,9 +26,12 @@ export default function CashRegisterTab() {
   const salesSummary = useMemo(() => {
     if (!session) return { pix: 0, cash: 0, card: 0, confirm: 0, total: 0, count: 0 };
     const startMs = new Date(session.openedAt).getTime();
-    const valid = orders.filter(
-      (o) => o.status !== 'cancelled' && o.paymentStatus === 'paid' && new Date(o.createdAt).getTime() >= startMs,
-    );
+    const closedMs = session.closedAt ? new Date(session.closedAt).getTime() : 0;
+    const valid = orders.filter((o) => {
+      if (o.status === 'cancelled' || o.paymentStatus !== 'paid') return false;
+      const paidMs = new Date(o.paymentReceivedAt || o.createdAt).getTime();
+      return paidMs >= startMs && (!closedMs || paidMs <= closedMs);
+    });
     const byMethod = { pix: 0, cash: 0, card: 0, confirm: 0 };
     for (const o of valid) {
       byMethod[o.paymentMethod] = (byMethod[o.paymentMethod] || 0) + Number(o.total || 0);

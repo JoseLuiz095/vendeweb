@@ -86,4 +86,5 @@ test('thermalPrintHtml não usa inline script nem onclick (conformidade CSP)', a
   const content = readFileSync('src/utils/thermalPrintHtml.ts', 'utf8');
   assert.equal(content.includes('onclick='), false);
   assert.equal(content.includes('<script'), false);
+  assert.ok(content.includes('openTableQrPrintWindow'));
 });
