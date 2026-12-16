@@ -127,7 +127,9 @@ test('cria uma miniatura de família e usa o STL na calculadora do lojista', asy
   expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
   await result.getByRole('button', { name: 'Usar na calculadora' }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByText('miniaturas-em-grupo.stl', { exact: true })).toBeVisible();
+  const estimator = page.getByRole('region', { name: 'Visualizar e calcular projeto' });
+  await expect(estimator.getByText('miniaturas-em-grupo.stl', { exact: true })).toBeVisible();
+  await expect(estimator.getByText('Peso est. / peça')).toBeVisible();
   await expect(page.getByLabel('Filamento (g)', { exact: true })).not.toHaveValue('20');
 });
 
