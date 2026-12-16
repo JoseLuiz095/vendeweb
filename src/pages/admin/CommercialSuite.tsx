@@ -1,3 +1,4 @@
+import { useStore } from '../../contexts/StoreContext';
 import { lazy, Suspense } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { LoadingState } from '../../components/ui/AsyncState';
@@ -21,6 +22,7 @@ const TABS = [
 type TabId = (typeof TABS)[number]['id'];
 
 export default function CommercialSuite() {
+  const { settings } = useStore();
   const [params, setParams] = useSearchParams();
   const rawTab = params.get('aba');
   const activeTab: TabId = TABS.some((t) => t.id === rawTab) ? (rawTab as TabId) : 'orcamentos';
@@ -57,12 +59,12 @@ export default function CommercialSuite() {
       </div>
 
       <Suspense fallback={<LoadingState label="Carregando módulo comercial..." />}>
-        {activeTab === 'orcamentos' && <QuotesAndSimulatorsTab />}
-        {activeTab === 'os' && <ServiceOrdersTab />}
-        {activeTab === 'crediario' && <CreditAndCarneTab />}
-        {activeTab === 'agenda-obras' && <WorkAgendaTab />}
-        {activeTab === 'etiquetas-xml' && <XmlLabelsAndStockTab />}
-        {activeTab === 'equipe-importacao' && <TeamCrmAndImportTab />}
+        {activeTab === 'orcamentos' && <QuotesAndSimulatorsTab key={settings.id} />}
+        {activeTab === 'os' && <ServiceOrdersTab key={settings.id} />}
+        {activeTab === 'crediario' && <CreditAndCarneTab key={settings.id} />}
+        {activeTab === 'agenda-obras' && <WorkAgendaTab key={settings.id} />}
+        {activeTab === 'etiquetas-xml' && <XmlLabelsAndStockTab key={settings.id} />}
+        {activeTab === 'equipe-importacao' && <TeamCrmAndImportTab key={settings.id} />}
       </Suspense>
     </div>
   );

@@ -1,3 +1,4 @@
+import CommercialCustomerLookup from './CommercialCustomerLookup';
 import { CalendarDays, CheckCircle2, MapPin, MessageCircle, Plus } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useStore } from '../../../contexts/StoreContext';
@@ -78,6 +79,7 @@ export default function WorkAgendaTab() {
             </select>
           </label>
           <label>Data e hora *<input type="datetime-local" required value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} /></label>
+          <CommercialCustomerLookup key={settings.id} suite={suite} onSelect={c => { setCustomerName(c.name); setCustomerPhone(c.phone || ""); setAddress(c.address || ""); }} />
           <label>Cliente *<input required value={customerName} onChange={(e) => setCustomerName(e.target.value)} /></label>
           <label>WhatsApp<input value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} /></label>
           <label>Título / Obra<input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex.: Box banheiro suíte" /></label>

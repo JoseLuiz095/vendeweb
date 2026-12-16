@@ -29,3 +29,24 @@ for(const [segment,label] of profiles)test(`menu essencial e completo: ${segment
  await expect(nav.getByRole('link',{name:label,exact:true})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
+
+for (const width of [320, 390, 1366]) test(`central comercial: busca de cliente e fila acionável em ${width}px`, async ({page}, info) => {
+  await page.setViewportSize({width,height:900});
+  await mockBackend(page,{auth:true});
+  await page.route('**/rpc/food_business_status', r=>r.fulfill({json:{profile:{store_id:STORE,primary_segment:'retail'},legacy:false,can_initialize:false,modules:[]}}));
+  await page.route('**/rpc/food_commercial_suite_get_v1',r=>r.fulfill({json:{revision:1,payload:{
+    customers:[{id:'c1',name:'João QA',phone:'27999991234',doc:'1234'}],
+    quotes:[{id:'q1',number:'QA-01',status:'open',segmentKind:'general',customerName:'João QA',total:100,discount:0,items:[],createdAt:'2026-12-16T12:00:00Z'}]
+  }}}));
+  await page.goto('/admin/gestao-comercial?aba=crediario');
+  await page.getByLabel('Buscar cliente existente').fill('joao');
+  await page.getByRole('button',{name:/João QA/}).click();
+  await expect(page.getByLabel('Cliente *',{exact:true})).toHaveValue('João QA');
+  await expect(page.getByLabel('WhatsApp',{exact:true})).toHaveValue('27999991234');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1)).toBe(true);
+  await page.screenshot({path:info.outputPath(`central-comercial-${width}.png`)});
+  await page.goto('/admin');
+  await expect(page.getByRole('link',{name:/Orçamentos em aberto/})).toBeVisible();
+  await page.getByRole('link',{name:/Orçamentos em aberto/}).click();
+  await expect(page).toHaveURL(/aba=orcamentos/);
+});

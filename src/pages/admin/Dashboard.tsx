@@ -1,3 +1,4 @@
+import CommercialPendingActions from '../../components/admin/CommercialPendingActions';
 import FoodProductionPlanner from '../../workbench/FoodProductionPlanner';
 import AdminRoutineActions from '../../components/admin/AdminRoutineActions';
 import FitnessDashboard from '../../components/admin/FitnessDashboard';
@@ -6,7 +7,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import {useBusinessStatus} from '../../platform/useBusinessStatus';
 import { ArrowUpRight, Boxes, CalendarDays, CheckCircle2, ChefHat, ChevronDown, Circle, CircleDollarSign, Eye, MessageCircle, PackageCheck, PackageOpen, PackageX, Rocket, Settings, ShoppingBag, Tags } from 'lucide-react';
 import { Link, useOutletContext } from 'react-router-dom';
-import { type AdminShortcutAccess } from '../../segments/adminShortcutPolicy';
+import { isAdminShortcutAvailable, type AdminShortcutAccess } from '../../segments/adminShortcutPolicy';
 import {planHasFeature} from '../../utils/plan';
 import { useEffect, useState } from 'react';
 import { ErrorState, LoadingState } from '../../components/ui/AsyncState';
@@ -124,6 +125,7 @@ export default function Dashboard(){
     </section>}
 
     </div>
+    {isAdminShortcutAvailable("/admin/gestao-comercial", access) && <CommercialPendingActions key={settings.id} storeId={settings.id} timezone={timezone || "America/Sao_Paulo"} />}
     <div className="dashboard-home__details">
       {['food','confectionery'].includes(segment.id) && !access.limited && (
         <details className="admin-card dashboard-home__disclosure">
