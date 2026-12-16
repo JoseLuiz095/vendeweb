@@ -17,6 +17,7 @@ import { currency } from '../utils/format';
 import { publicStorefrontPath } from '../utils/storefrontRoute';
 import { ImageWithFallback } from '../components/ui/ImageWithFallback';
 import PrintingDialog from './PrintingDialog';
+import PrintingProductOverview from './PrintingProductOverview';
 const ProductProjectDialog = lazy(() => import('./ProductProjectDialog'));
 import ExternalModelDialog from './ExternalModelDialog';
 import { externalModelsApi, type ExternalModel } from './externalModels';
@@ -44,6 +45,7 @@ export default function PrintingCatalog({items=[]}:{items?:InventoryItem[]}) {
   const [category, setCategory] = useState('all');
   const [editing, setEditing] = useState<Product>();
   const [project,setProject]=useState<Product>();
+  const [overview, setOverview] = useState<{productId: string; storeId: string}>();
   const [price, setPrice] = useState('');
   const [published, setPublished] = useState(true);
   const [editMode, setEditMode] = useState<PrintFulfillmentMode>('made_to_order');
@@ -250,6 +252,7 @@ export default function PrintingCatalog({items=[]}:{items?:InventoryItem[]}) {
           const compliance = ext ? evaluateExternalCompliance(ext, p.images.length > 0) : null;
           const mode = resolveFulfillmentMode(p);
           const availableStock = Math.max(0, (p.stockQuantity || 0) - (p.stockReservedQuantity || 0));
+          const stockBreakdown = p.trackStock ? `${p.stockQuantity ?? 0} físicas · ${p.stockReservedQuantity ?? 0} reservadas` : '';
           const badgeLabel = !p.active
             ? 'Oculta'
             : mode === 'hybrid'
@@ -313,12 +316,13 @@ export default function PrintingCatalog({items=[]}:{items?:InventoryItem[]}) {
                 )}
                 <p>
                   {mode === 'hybrid'
-                    ? `${availableStock} pronta(s) · se zerar, ${p.productionDays || 2}d`
+                    ? `${availableStock} disponível(is) · se zerar, ${p.productionDays || 2}d`
                     : mode === 'in_stock'
-                      ? `${availableStock} peça(s) em estoque`
+                      ? `${availableStock} disponível(is)`
                       : `Produção em ${p.productionDays || 2} dia(s)`}
                   {p.optionGroups.length > 0 ? ` · ${p.optionGroups.length} especificação(ões)` : ''}
                 </p>
+                {stockBreakdown && <small>{stockBreakdown}</small>}
                 <strong>{currency.format(p.promotionalPrice ?? p.price)}</strong>
                 <div className="p3-row">
                   <button
@@ -337,6 +341,7 @@ export default function PrintingCatalog({items=[]}:{items?:InventoryItem[]}) {
                     Preço, estoque e publicação
                   </button>
                   <Link className="secondary-button" to={'/admin/produtos/' + p.id}><Pencil size={15} aria-hidden="true"/> Editar ficha e opções</Link>
+                  <button type="button" className="secondary-button" onClick={() => setOverview({productId: p.id, storeId: settings.id})}>Ver produto e estoque</button>
                   <button type="button" className="secondary-button" onClick={()=>setProject(p)}><Calculator size={15}/> Projeto 3D e custos</button>
                   {moduleIsActive(business, 'creator') && (
                     <button
@@ -397,6 +402,7 @@ export default function PrintingCatalog({items=[]}:{items?:InventoryItem[]}) {
           }}
         />
       )}
+      {overview?.storeId === settings.id && <PrintingProductOverview productId={overview.productId} close={() => setOverview(undefined)}/>}
       {project?.storeId===settings.id&&<Suspense fallback={<p role="status">Abrindo projeto…</p>}><ProductProjectDialog key={`${project.storeId}:${project.id}`} product={project} items={items} defaults={defaults} favorites={favorites} legacyCosts={sourceByProduct.get(project.id)?.costs||undefined} close={()=>setProject(undefined)} saved={async()=>{await reloadAdmin({silent:true,force:true});}}/></Suspense>}
       {editing && (
         <PrintingDialog
