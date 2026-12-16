@@ -3,20 +3,22 @@ import QRCode from 'qrcode';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../../contexts/StoreContext';
 import { useToast } from '../../contexts/ToastContext';
-import { loadCommercialSuite, syncCommercialSuiteFromServer, updateCommercialSuite } from '../../services/commercialSuiteStore';
+import { useCommercialSuite } from '../../services/commercialSuiteStore';
 import type { Order, PaymentMethod, Product } from '../../types';
 import { currency } from '../../utils/format';
 import { buildPixPayloadWithAmount } from '../../utils/pix';
 import { publicStorefrontUrl } from '../../utils/storefrontRoute';
-import { buildOrderThermalHtml, openThermalPrintWindow, type ThermalWidth } from '../../utils/thermalPrintHtml';
+import { buildOrderThermalHtml, openTableQrPrintWindow, openThermalPrintWindow, type ThermalWidth } from '../../utils/thermalPrintHtml';
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
 export default function TablesAndWaiter() {
-  const { settings, products, orders, createManualOrder, confirmOrderPayment, reloadOrders } = useStore();
+  const { settings, products, orders, createManualOrder, confirmOrderPayment, updateOrderStatuses, reloadOrders } = useStore();
   const { showToast } = useToast();
+  const [suite, updateSuite] = useCommercialSuite(settings.id);
   const [tab, setTab] = useState<'waiter' | 'qrs'>('waiter');
-  const [tablesCount, setTablesCount] = useState<number>(() => loadCommercialSuite(settings.id).tablesCount || 15);
+  const tablesCount = suite.tablesCount || 15;
+  const tables = useMemo(() => Array.from({ length: Math.max(1, Math.min(60, tablesCount)) }, (_, idx) => pad2(idx + 1)), [tablesCount]);
   const [selectedTable, setSelectedTable] = useState<string>('01');
   const [query, setQuery] = useState('');
   const [quantities, setQuantities] = useState<Record<string, number>>({});
@@ -29,28 +31,22 @@ export default function TablesAndWaiter() {
   const [thermalWidth, setThermalWidth] = useState<ThermalWidth>('80mm');
   const reqRef = useRef<string>(crypto.randomUUID());
 
-  useEffect(() => {
-    setTablesCount(loadCommercialSuite(settings.id).tablesCount || 15);
-    void syncCommercialSuiteFromServer(settings.id).then((synced) => {
-      if (synced.tablesCount) setTablesCount(synced.tablesCount);
-    });
-  }, [settings.id]);
-
-  const tables = useMemo(() => Array.from({ length: Math.max(1, Math.min(60, tablesCount)) }, (_, idx) => pad2(idx + 1)), [tablesCount]);
-
   const activeTableOrders = useMemo(() => {
     const map = new Map<string, Order[]>();
+    const closedMap = suite.tableClosedAt || {};
     for (const order of orders) {
-      if (order.status === 'cancelled' || order.status === 'delivered') continue;
+      if (order.status === 'cancelled' || order.status === 'delivered' || order.status === 'picked_up') continue;
       const match = /\[Mesa\s+([^\]]+)\]/i.exec(order.notes || '') || /Mesa\s+(\d+)/i.exec(order.customerName || '');
       if (!match) continue;
       const code = match[1].trim().padStart(2, '0');
+      const closedAt = closedMap[code];
+      if (closedAt && new Date(order.createdAt).getTime() <= new Date(closedAt).getTime()) continue;
       const list = map.get(code) || [];
       list.push(order);
       map.set(code, list);
     }
     return map;
-  }, [orders]);
+  }, [orders, suite.tableClosedAt]);
 
   const availableProducts = useMemo(() => {
     const term = query.trim().toLocaleLowerCase('pt-BR');
@@ -105,8 +101,7 @@ export default function TablesAndWaiter() {
 
   const updateTablesCount = (next: number) => {
     const safe = Math.max(1, Math.min(60, Math.trunc(next) || 1));
-    setTablesCount(safe);
-    updateCommercialSuite(settings.id, (cur) => ({ ...cur, tablesCount: safe }));
+    updateSuite((cur) => ({ ...cur, tablesCount: safe }));
   };
 
   const submitWaiterOrder = async (paymentMethod: PaymentMethod = 'confirm') => {
@@ -183,18 +178,23 @@ export default function TablesAndWaiter() {
     }
   };
 
-  const confirmAllTablePayments = async () => {
-    const pending = selectedTableOrders.filter((o) => o.paymentStatus !== 'paid');
-    if (!pending.length) return;
+  const closeAndSettleTable = async () => {
+    if (!selectedTableOrders.length) return;
     setBusy(true);
     try {
+      const pending = selectedTableOrders.filter((o) => o.paymentStatus !== 'paid');
       for (const order of pending) {
         await confirmOrderPayment(order.id);
       }
+      await updateOrderStatuses(selectedTableOrders.map((o) => ({ orderId: o.id, status: 'picked_up' as const })));
+      updateSuite((cur) => ({
+        ...cur,
+        tableClosedAt: { ...(cur.tableClosedAt || {}), [selectedTable]: new Date().toISOString() },
+      }));
       setClosingQr(null);
-      showToast(`Recebimento da Mesa ${selectedTable} confirmado!`, 'success');
+      showToast(`Mesa ${selectedTable} fechada, paga e liberada!`, 'success');
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Erro ao confirmar recebimento.', 'error');
+      showToast(err instanceof Error ? err.message : 'Erro ao fechar mesa.', 'error');
     } finally {
       setBusy(false);
     }
@@ -355,7 +355,7 @@ export default function TablesAndWaiter() {
                   <button type="button" className="secondary-button" onClick={() => void generateTablePix()}>
                     <QrCode size={16} />Gerar PIX da mesa
                   </button>
-                  <button type="button" className="primary-button" disabled={busy} onClick={() => void confirmAllTablePayments()}>
+                  <button type="button" className="primary-button" disabled={busy} onClick={() => void closeAndSettleTable()}>
                     <CheckCircle2 size={16} />Fechar e confirmar pago
                   </button>
                 </div>
@@ -377,7 +377,14 @@ export default function TablesAndWaiter() {
               <h2>Plaquinhas QR Code das Mesas</h2>
               <p>O cliente escaneia com a câmera do celular e faz o pedido sem baixar app, já identificado na mesa.</p>
             </div>
-            <button type="button" className="primary-button" onClick={() => window.print()}>
+            <button
+              type="button"
+              className="primary-button"
+              onClick={() => {
+                const list = tables.filter((c) => qrMap[c]).map((c) => ({ code: c, qrDataUrl: qrMap[c] }));
+                if (list.length) openTableQrPrintWindow(settings.name, list);
+              }}
+            >
               <Printer size={16} />Imprimir QR Codes
             </button>
           </div>

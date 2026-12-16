@@ -12,7 +12,7 @@ import { currency } from '../../utils/format';
 import { buildPixPayloadWithAmount } from '../../utils/pix';
 import type { KnownCustomerRef } from '../../utils/whatsappOrderParser';
 import { WhatsAppOrderImportPanel, type WhatsAppOrderImportApplyPayload } from './WhatsAppOrderImportPanel';
-import { loadCommercialSuite, updateCommercialSuite } from '../../services/commercialSuiteStore';
+import { updateCommercialSuite, useCommercialSuite } from '../../services/commercialSuiteStore';
 import { buildOrderThermalHtml, openThermalPrintWindow } from '../../utils/thermalPrintHtml';
 import { downloadPdfBlob, generateCommercialPdfBlob } from '../../utils/commercialDocumentPdf';
 import { createId } from '../../utils/id';
@@ -34,6 +34,9 @@ const defaultOptionsForProduct = (product: Product): ManualOrderItemInput['optio
 type ChargeResult = {
   orderId: string;
   orderNumber: number;
+  grossTotal: number;
+  voucherCredit: number;
+  netTotal: number;
   total: number;
   paymentMethod: PaymentMethod;
   pixPayload: string;
@@ -62,7 +65,7 @@ export default function CounterQuickCharge() {
   const [selectedSellerId, setSelectedSellerId] = useState('');
   const [voucherCode, setVoucherCode] = useState('');
   const [appliedVoucherAmount, setAppliedVoucherAmount] = useState(0);
-  const suite = useMemo(() => loadCommercialSuite(settings.id), [settings.id]);
+  const [suite] = useCommercialSuite(settings.id);
   const requestIdRef = useRef<string>(typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}`);
 
   const knownCustomers = useMemo<KnownCustomerRef[]>(() => {
@@ -115,6 +118,16 @@ export default function CounterQuickCharge() {
     () => selectedItems.reduce((sum, { product, quantity }) => sum + (product.promotionalPrice ?? product.price) * quantity, 0),
     [selectedItems],
   );
+  const activeVoucher = useMemo(() => {
+    const code = voucherCode.trim();
+    if (!code) return null;
+    return suite.vouchers.find((v) => v.code === code && v.status === 'active') || null;
+  }, [suite.vouchers, voucherCode]);
+  const effectiveVoucherCredit = useMemo(() => {
+    if (!activeVoucher || appliedVoucherAmount <= 0) return 0;
+    return Math.max(0, Math.min(total, activeVoucher.remainingAmount, appliedVoucherAmount));
+  }, [activeVoucher, appliedVoucherAmount, total]);
+  const netPayable = Math.max(0, Math.round((total - effectiveVoucherCredit) * 100) / 100);
 
   useEffect(() => {
     if (!result?.pixPayload) {
@@ -200,10 +213,11 @@ export default function CounterQuickCharge() {
     setBusy(true);
     setError('');
     try {
-      const voucherNote = appliedVoucherAmount > 0 && voucherCode.trim()
-        ? `[Vale-troca ${voucherCode.trim()}: -${currency.format(appliedVoucherAmount)}]`
+      const voucherNote = effectiveVoucherCredit > 0 && activeVoucher
+        ? `[Vale-troca ${activeVoucher.code}: -${currency.format(effectiveVoucherCredit)} | A pagar: ${currency.format(netPayable)}]`
         : '';
       const compiledNotes = [orderNotes.trim(), voucherNote].filter(Boolean).join(' ').trim();
+      const settledImmediately = netPayable === 0 || paymentMethod !== 'pix';
       const created = await createManualOrder({
         customerName: customerName.trim() || 'Cliente balcão',
         customerPhone: customerPhone.trim() || undefined,
@@ -211,7 +225,7 @@ export default function CounterQuickCharge() {
         source: orderSource,
         paymentMethod,
         status: 'picked_up',
-        received: paymentMethod !== 'pix',
+        received: settledImmediately,
         notes: compiledNotes || undefined,
         items: selectedItems.map(({ product, quantity }) => ({
           productId: product.id,
@@ -223,7 +237,7 @@ export default function CounterQuickCharge() {
 
       let pixPayload = '';
       let pixError = '';
-      if (paymentMethod === 'pix') {
+      if (paymentMethod === 'pix' && netPayable > 0) {
         try {
           pixPayload = buildPixPayloadWithAmount({
             receiptMode: settings.pixReceiptMode,
@@ -231,7 +245,7 @@ export default function CounterQuickCharge() {
             key: settings.pixKey,
             receiver: settings.pixReceiver,
             city: settings.city || 'Linhares',
-            amount: created.total,
+            amount: netPayable,
             txid: `PED${created.orderNumber}`,
           });
         } catch (cause) {
@@ -242,19 +256,21 @@ export default function CounterQuickCharge() {
       setResult({
         orderId: created.orderId,
         orderNumber: created.orderNumber,
-        total: created.total,
+        grossTotal: created.total,
+        voucherCredit: effectiveVoucherCredit,
+        netTotal: netPayable,
+        total: netPayable,
         paymentMethod,
         pixPayload,
         pixError,
-        confirmed: paymentMethod !== 'pix',
+        confirmed: settledImmediately,
       });
-      if (appliedVoucherAmount > 0 && voucherCode.trim()) {
-        const code = voucherCode.trim();
+      if (effectiveVoucherCredit > 0 && activeVoucher) {
         updateCommercialSuite(settings.id, (cur) => ({
           ...cur,
           vouchers: cur.vouchers.map((v) => {
-            if (v.code !== code || v.status !== 'active') return v;
-            const remaining = Math.max(0, Math.round((v.remainingAmount - created.total) * 100) / 100);
+            if (v.code !== activeVoucher.code || v.status !== 'active') return v;
+            const remaining = Math.max(0, Math.round((v.remainingAmount - effectiveVoucherCredit) * 100) / 100);
             return { ...v, remainingAmount: remaining, status: remaining <= 0 ? 'used' : 'active' };
           }),
         }));
@@ -377,8 +393,9 @@ export default function CounterQuickCharge() {
                   unitPrice: product.promotionalPrice ?? product.price,
                   total: (product.promotionalPrice ?? product.price) * quantity,
                 })),
-                subtotal: result.total,
-                total: result.total,
+                subtotal: result.grossTotal,
+                discount: result.voucherCredit || undefined,
+                total: result.netTotal,
                 pixQrDataUrl: qrImage || undefined,
               });
               openThermalPrintWindow(`Cupom #${result.orderNumber}`, html, '80mm');
@@ -406,8 +423,9 @@ export default function CounterQuickCharge() {
                   unitPrice: product.promotionalPrice ?? product.price,
                   total: (product.promotionalPrice ?? product.price) * quantity,
                 })),
-                subtotal: result.total,
-                total: result.total,
+                subtotal: result.grossTotal,
+                discount: result.voucherCredit || undefined,
+                total: result.netTotal,
                 pixConfig: {
                   enabled: settings.pixEnabled,
                   receiptMode: settings.pixReceiptMode,
@@ -534,8 +552,9 @@ export default function CounterQuickCharge() {
               <strong>{selectedItems.reduce((sum, item) => sum + item.quantity, 0)}</strong>
             </article>
             <article className="ops-kpi-card is-ok">
-              <span>Total</span>
-              <strong>{currency.format(total)}</strong>
+              <span>{effectiveVoucherCredit > 0 ? 'A pagar (líquido)' : 'Total'}</span>
+              <strong>{currency.format(netPayable)}</strong>
+              {effectiveVoucherCredit > 0 && <small>Bruto {currency.format(total)} · Vale -{currency.format(effectiveVoucherCredit)}</small>}
             </article>
           </div>
 
@@ -582,9 +601,9 @@ export default function CounterQuickCharge() {
                   onChange={(e) => setCashReceived(e.target.value)}
                   placeholder="Ex.: 100,00"
                 />
-                {Number(cashReceived) > total && (
+                {Number(cashReceived) > netPayable && (
                   <small style={{ color: '#15803d', fontWeight: 700 }}>
-                    Troco: {currency.format(Number(cashReceived) - total)}
+                    Troco: {currency.format(Number(cashReceived) - netPayable)}
                   </small>
                 )}
               </label>
@@ -630,7 +649,7 @@ export default function CounterQuickCharge() {
             disabled={busy || !selectedItems.length}
             onClick={() => void submit()}
           >
-            {busy ? 'Registrando…' : `Gerar cobrança e registrar venda · ${currency.format(total)}`}
+            {busy ? 'Registrando…' : `Gerar cobrança e registrar venda · ${currency.format(netPayable)}`}
           </button>
 
           <small style={{ display: 'block', marginTop: '8px', color: '#55665c' }}>

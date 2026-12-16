@@ -8,7 +8,9 @@ import {
   syncCommercialSuiteFromServer,
   updateCommercialSuite,
   type CommercialQuote,
+  type ServiceOrder,
 } from '../../../services/commercialSuiteStore';
+import { financeApi } from '../../../services/financeApi';
 import {
   ESQUADRIA_TYPOLOGIES,
   calculateEsquadriaQuote,
@@ -21,7 +23,7 @@ import { createId } from '../../../utils/id';
 import { getWhatsAppUrl } from '../../../utils/whatsapp';
 
 export default function QuotesAndSimulatorsTab() {
-  const { settings, products, createManualOrder } = useStore();
+  const { settings, products, dataMode, createManualOrder } = useStore();
   const { showToast } = useToast();
   const [suite, setSuite] = useState(() => loadCommercialSuite(settings.id));
   useEffect(() => {
@@ -58,6 +60,7 @@ export default function QuotesAndSimulatorsTab() {
 
   // Geral
   const [selectedProdId, setSelectedProdId] = useState('');
+  const [selectedProdQty, setSelectedProdQty] = useState(1);
   const [generalItems, setGeneralItems] = useState<CommercialQuote['items']>([]);
 
   const glassResult = useMemo(
@@ -209,26 +212,95 @@ export default function QuotesAndSimulatorsTab() {
   };
 
   const approveAndConvert = async (q: CommercialQuote) => {
-    const firstProd = products.find((p) => p.storeId === settings.id && p.active);
+    const isPureCatalogQuote =
+      q.discount === 0 &&
+      q.items.length > 0 &&
+      q.items.every((item) => item.productId && products.some((p) => p.id === item.productId && p.storeId === settings.id && p.active));
+
     let createdOrderId = '';
-    if (firstProd) {
-      try {
-        const res = await createManualOrder({
-          customerName: q.customerName,
-          customerPhone: q.customerPhone,
-          fulfillment: 'pickup',
-          source: 'whatsapp',
-          paymentMethod: 'pix',
-          status: 'confirmed',
-          received: false,
-          notes: `Orçamento ${q.number} aprovado (${currency.format(q.total)}): ${q.items.map((i) => i.name).join(', ')}`,
-          items: [{ productId: firstProd.id, quantity: 1, options: [] }],
-        });
-        createdOrderId = res.orderId;
-      } catch {
-        /* fallback para registro local */
+    let createdOsNumber = '';
+
+    if (isPureCatalogQuote) {
+      const res = await createManualOrder({
+        customerName: q.customerName,
+        customerPhone: q.customerPhone,
+        fulfillment: 'pickup',
+        source: 'whatsapp',
+        paymentMethod: 'pix',
+        status: 'confirmed',
+        received: false,
+        notes: `Orçamento ${q.number} aprovado (${currency.format(q.total)}): ${q.items.map((i) => `${i.quantity}x ${i.name}`).join(', ')}`,
+        items: q.items.map((item) => {
+          const prod = products.find((p) => p.id === item.productId)!;
+          const requiredOptions = (prod.optionGroups || [])
+            .filter((g) => g.active && g.minChoices > 0)
+            .flatMap((g) => g.items.filter((opt) => opt.active).slice(0, g.minChoices).map((opt) => ({ groupId: g.id, itemId: opt.id, quantity: 1 })));
+          return { productId: prod.id, quantity: Math.max(1, Math.trunc(item.quantity || 1)), options: requiredOptions };
+        }),
+      });
+      createdOrderId = res.orderId;
+    } else {
+      const now = new Date().toISOString();
+      createdOsNumber = nextSequentialCode('OS-', suite.serviceOrders.length);
+      const os: ServiceOrder = {
+        id: createId(),
+        number: createdOsNumber,
+        status: 'received',
+        customerName: q.customerName,
+        customerPhone: q.customerPhone,
+        equipment: q.segmentKind === 'vidracaria' ? 'Vidraçaria sob medida' : q.segmentKind === 'serralheria' ? 'Esquadria / Serralheria' : `Orçamento ${q.number}`,
+        defect: q.items.map((i) => `${i.quantity}x ${i.name}${i.details ? ` (${i.details})` : ''}`).join(' | '),
+        items: q.items.map((i) => ({ productId: i.productId, name: i.name, quantity: i.quantity, unitPrice: i.unitPrice })),
+        laborCost: 0,
+        discount: q.discount,
+        total: q.total,
+        warrantyDays: 90,
+        createdAt: now,
+        updatedAt: now,
+      };
+      if (dataMode === 'supabase') {
+        void financeApi
+          .saveEntry({
+            storeId: settings.id,
+            direction: 'income',
+            description: `Orçamento ${q.number} (${q.customerName})`,
+            amount: q.total,
+            occurredOn: now.slice(0, 10),
+            dueOn: now.slice(0, 10),
+            status: 'pending',
+            counterparty: q.customerName,
+            documentType: 'other',
+            documentNumber: q.number,
+          })
+          .catch(() => {});
       }
+      const updatedWithOs = updateCommercialSuite(settings.id, (cur) => ({
+        ...cur,
+        serviceOrders: [os, ...cur.serviceOrders],
+        quotes: cur.quotes.map((item) =>
+          item.id === q.id ? { ...item, status: 'converted', convertedServiceOrderNumber: createdOsNumber } : item,
+        ),
+        agenda: q.customerAddress
+          ? [
+              {
+                id: createId(),
+                kind: 'medicao',
+                title: `Medição/Instalação · ${q.number}`,
+                customerName: q.customerName,
+                customerPhone: q.customerPhone,
+                address: q.customerAddress,
+                scheduledAt: new Date(Date.now() + 86_400_000).toISOString().slice(0, 16),
+                status: 'scheduled',
+              },
+              ...cur.agenda,
+            ]
+          : cur.agenda,
+      }));
+      setSuite(updatedWithOs);
+      showToast(`Orçamento ${q.number} aprovado e convertido na ${createdOsNumber}!`, 'success');
+      return;
     }
+
     const updated = updateCommercialSuite(settings.id, (cur) => ({
       ...cur,
       quotes: cur.quotes.map((item) => (item.id === q.id ? { ...item, status: 'converted', convertedOrderId: createdOrderId } : item)),
@@ -249,7 +321,7 @@ export default function QuotesAndSimulatorsTab() {
         : cur.agenda,
     }));
     setSuite(updated);
-    showToast(`Orçamento ${q.number} aprovado e convertido!`, 'success');
+    showToast(`Orçamento ${q.number} aprovado e convertido em pedido!`, 'success');
   };
 
   return (
@@ -341,6 +413,10 @@ export default function QuotesAndSimulatorsTab() {
                   ))}
                 </select>
               </label>
+              <label>
+                Qtd
+                <input type="number" min={1} max={999} value={selectedProdQty} onChange={(e) => setSelectedProdQty(Math.max(1, Number(e.target.value) || 1))} style={{ width: 84 }} />
+              </label>
               <div style={{ display: 'flex', alignItems: 'flex-end' }}>
                 <button
                   type="button"
@@ -350,8 +426,10 @@ export default function QuotesAndSimulatorsTab() {
                     const p = products.find((x) => x.id === selectedProdId);
                     if (!p) return;
                     const price = p.promotionalPrice ?? p.price;
-                    setGeneralItems((cur) => [...cur, { name: p.name, quantity: 1, unitPrice: price, total: price }]);
+                    const qty = Math.max(1, Math.trunc(selectedProdQty || 1));
+                    setGeneralItems((cur) => [...cur, { productId: p.id, name: p.name, quantity: qty, unitPrice: price, total: Math.round(price * qty * 100) / 100 }]);
                     setSelectedProdId('');
+                    setSelectedProdQty(1);
                   }}
                 >
                   Adicionar item
@@ -359,7 +437,10 @@ export default function QuotesAndSimulatorsTab() {
               </div>
             </div>
             {generalItems.map((i, idx) => (
-              <p key={idx}>{i.quantity}x {i.name} · {currency.format(i.total)}</p>
+              <div key={idx} className="ops-alert-row" style={{ marginTop: 6 }}>
+                <span>{i.quantity}x {i.name} · {currency.format(i.total)}</span>
+                <button type="button" className="secondary-button compact-button" onClick={() => setGeneralItems((cur) => cur.filter((_, k) => k !== idx))}>Remover</button>
+              </div>
             ))}
           </div>
         )}
@@ -379,7 +460,7 @@ export default function QuotesAndSimulatorsTab() {
               <article key={q.id} className="ops-alert-row">
                 <div>
                   <strong>{q.number} · {q.customerName} · {currency.format(q.total)}</strong>
-                  <p>{q.items.map((i) => i.name).join(', ')} · Status: {q.status === 'converted' ? 'Aprovado e convertido' : 'Em aberto'}</p>
+                  <p>{q.items.map((i) => i.name).join(', ')} · Status: {q.status === 'converted' ? (q.convertedServiceOrderNumber ? `Convertido na ${q.convertedServiceOrderNumber}` : 'Aprovado e convertido') : 'Em aberto'}</p>
                 </div>
                 <div className="ops-toolbar" style={{ margin: 0 }}>
                   <button type="button" className="secondary-button compact-button" onClick={() => void exportQuotePdf(q)}>

@@ -52,6 +52,7 @@ try {
   `);
 
   await db.exec(readFileSync('supabase/migrations/20261215190000_food_commercial_suite.sql', 'utf8'));
+  await db.exec(readFileSync('supabase/migrations/20261216080000_food_commercial_suite_concurrency.sql', 'utf8'));
 
   await q('insert into auth.users(id) values($1),($2),($3),($4)', [ownerA, ownerB, kitchenA, inactiveA]);
   await q('insert into public.food_stores(id) values($1),($2)', [storeA, storeB]);
@@ -108,6 +109,18 @@ try {
   await db.exec('reset role');
   const auditCount = (await one('select count(*)::int as c from food_commercial_private.audit where store_id = $1', [storeA])).c;
   ok(auditCount === 2, 'trilha de auditoria registrou exatamente 2 revisões');
+
+  // 8. Controle otimista de concorrência (save_v2)
+  await claim(ownerA);
+  const v2ok = (await one('select public.food_commercial_suite_save_v2($1, $2::jsonb, $3) as res', [storeA, JSON.stringify({ ...payload1, tablesCount: 28 }), 2])).res;
+  ok(v2ok.revision === 3, 'save_v2 aceita revisão esperada atual (2 -> 3)');
+
+  await reject(
+    () => one('select public.food_commercial_suite_save_v2($1, $2::jsonb, $3)', [storeA, JSON.stringify({ ...payload1, tablesCount: 99 }), 2]),
+    'save_v2 rejeita revisão obsoleta (stale revision) sem sobrescrever',
+  );
+  const afterConflict = (await one('select public.food_commercial_suite_get_v1($1) as res', [storeA])).res;
+  ok(afterConflict.revision === 3 && afterConflict.payload.tablesCount === 28, 'dados da revisão 3 preservados após conflito');
 
   console.log(`commercial-suite-db-test.mjs: ${checks} verificações aprovadas.`);
 } finally {

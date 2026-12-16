@@ -314,3 +314,58 @@ export function openBarcodeLabelsPrintWindow(labels: BarcodeLabelItem[], columns
   });
   return true;
 }
+
+export function openTableQrPrintWindow(
+  storeName: string,
+  tables: Array<{ code: string; qrDataUrl: string }>,
+): boolean {
+  if (typeof window === 'undefined') return false;
+  const win = window.open('', '_blank', 'width=920,height=740');
+  if (!win) return false;
+
+  const cards = tables
+    .map(
+      (t) => `<article class="qr-card">
+        <div class="store">${esc(storeName)}</div>
+        <div class="table-tag">MESA ${esc(t.code)}</div>
+        <img src="${t.qrDataUrl}" alt="QR Mesa ${esc(t.code)}" />
+        <div class="hint">Aponte a câmera para pedir</div>
+      </article>`,
+    )
+    .join('');
+
+  win.document.open();
+  win.document.write(`<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <title>Plaquinhas QR Code das Mesas</title>
+  <style>
+    @page { margin: 10mm; }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 12px; color: #111; }
+    .toolbar { margin-bottom: 14px; display: flex; gap: 10px; align-items: center; }
+    .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .qr-card { border: 1px dashed #94a3b8; border-radius: 10px; padding: 12px; text-align: center; break-inside: avoid; }
+    .store { font-size: 11px; font-weight: 700; text-transform: uppercase; color: #475569; margin-bottom: 4px; }
+    .table-tag { font-size: 16px; font-weight: 800; margin-bottom: 6px; }
+    .qr-card img { width: 148px; height: 148px; display: block; margin: 0 auto 6px; }
+    .hint { font-size: 11px; color: #475569; }
+    @media print { .toolbar { display: none !important; } }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <button type="button" id="vw-print-btn" style="padding:8px 14px;font-weight:700;cursor:pointer;">Imprimir ${tables.length} plaquinha(s)</button>
+  </div>
+  <div class="grid">${cards}</div>
+</body>
+</html>`);
+  win.document.close();
+  const printBtn = win.document.getElementById('vw-print-btn');
+  printBtn?.addEventListener('click', () => {
+    win.focus();
+    win.print();
+  });
+  return true;
+}
