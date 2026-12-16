@@ -1,0 +1,9 @@
+.p3-miniature-people { display: grid; gap: .9rem; margin-block: 1.1rem; }
+.p3-miniature-people fieldset { min-width: 0; margin: 0; padding: .85rem; border: 1px solid #d5dbea; border-radius: 12px; }
+.p3-miniature-people legend { padding-inline: .4rem; color: #343b4c; font-weight: 700; }
+.p3-miniature-photo label span { display: flex; align-items: center; gap: .4rem; }
+.p3-miniature-options { display: grid; gap: .8rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.p3-miniature-actions { display: flex; flex-wrap: wrap; gap: .65rem; align-items: end; }
+.p3-miniature-actions label:has([type=checkbox]) { min-height: 44px; display: flex; align-items: center; margin: 0; }
+.p3-miniature-result { border-top: 1px solid #d5dbea; margin-top: 1rem; padding-top: 1rem; }
+@media (max-width: 380px) { .p3-miniature-options { grid-template-columns: 1fr; gap: 0; } }

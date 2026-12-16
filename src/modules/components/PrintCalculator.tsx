@@ -142,15 +142,20 @@ const baseGroup = { title: 'Dados da impressão', keys: ['grams', 'cents_per_gra
 
 const inputIcons: Partial<Record<keyof PrintCosts, typeof Weight>> = { grams: Weight, hours: Clock3, cents_per_gram: Disc3, margin_bps: TrendingUp };
 
-function CalculatorDisclosure({ enabled, label, icon, children }: {
+function CalculatorDisclosure({ enabled, label, icon, children, revealFor }: {
   enabled: boolean;
   label: string;
   icon: ReactNode;
   children: ReactNode;
+  revealFor?: File;
 }) {
+  const disclosure = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (revealFor && disclosure.current) disclosure.current.open = true;
+  }, [revealFor]);
   if (!enabled) return children;
   return (
-    <details className="p3-calc-disclosure">
+    <details ref={disclosure} className="p3-calc-disclosure">
       <summary>{icon}<span>{label}</span><ChevronDown size={16} aria-hidden="true" /></summary>
       <div>{children}</div>
     </details>
@@ -185,6 +190,7 @@ export default function PrintCalculator({
   initialUrgent = false,
   initialFinalCents,
   onProjectFile,
+  incomingStl,
   enableBatch,
   simplifiedView = false,
 }: {
@@ -195,6 +201,7 @@ export default function PrintCalculator({
   initialUrgent?: boolean;
   initialFinalCents?: number;
   onProjectFile?: (file: File | undefined) => void;
+  incomingStl?: File;
   enableBatch?: boolean;
   simplifiedView?: boolean;
   applyLabel?: string;
@@ -1405,10 +1412,11 @@ export default function PrintCalculator({
         </div>
       )}
 
-      <CalculatorDisclosure enabled={simplifiedView} label="Importar arquivo 3D" icon={<FileBox size={22} aria-hidden="true" />}>
+      <CalculatorDisclosure enabled={simplifiedView} revealFor={incomingStl} label="Importar arquivo 3D" icon={<FileBox size={22} aria-hidden="true" />}>
       {showStlEstimator && (
         <StlEstimatorPanel
           key={stlResetKey}
+          incomingFile={incomingStl}
           preferredMaterial={selectedFilamentPresetId}
           units={units}
           onUnitsChange={batchQuantity === undefined ? changeUnits : undefined}

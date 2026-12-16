@@ -19,6 +19,14 @@ function buildIdentity() {
 
 export default defineConfig({
   worker: { format: 'es' },
+  optimizeDeps: {
+    // These dependencies are first reached from the lazy studio or its worker.
+    include: [
+      '@mediapipe/tasks-vision',
+      'three/addons/exporters/STLExporter.js',
+      'three/addons/objects/MarchingCubes.js',
+    ],
+  },
   plugins: [react(), buildIdentity()],
   build: {
     // Keep fingerprinted build output separate from public, mutable assets.

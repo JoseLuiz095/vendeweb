@@ -1,3 +1,4 @@
+import {readFile} from 'node:fs/promises';
 import {test,expect,type Page} from '@playwright/test';
 import {mockBackend,STORE,product,snapshot,settings} from './fixtures';
 const defaults={grams:20,hours:2,cents_per_gram:12,watts:200,energy_cents_kwh:100,machine_cents_hour:200,labor_cents:500,finishing_cents:100,margin_bps:3000};
@@ -99,4 +100,61 @@ test('orçamento sem preço e validação de campo em etapa oculta',async({page}
  await expect(dialog.getByRole('heading',{name:'O que vamos imprimir?'})).toBeVisible();expect(writes).toHaveLength(0);
  await dialog.getByLabel('Cliente ou empresa').fill('Ana Teste');await dialog.getByLabel('WhatsApp',{exact:true}).fill('11999999999');await dialog.getByLabel('Tamanho / dimensões').fill('5 cm');await dialog.getByLabel('Material',{exact:true}).fill('PLA');await dialog.getByLabel('Cor',{exact:true}).fill('Azul');
  await dialog.getByRole('button',{name:'4. Conferir e salvar',exact:true}).click();await dialog.getByRole('button',{name:'Salvar orçamento',exact:true}).click();await expect.poll(()=>writes.length).toBe(1);expect(writes[0].p_data.final_cents).toBeNull();
+});
+
+test('cria uma miniatura de família e usa o STL na calculadora do lojista', async ({ page }) => {
+  await setup(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/admin/impressao-3d/custos');
+  await page.getByRole('button', { name: 'Criar miniaturas 3D', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Criar miniaturas 3D' });
+  await dialog.getByRole('button', { name: 'Adicionar pessoa' }).click();
+  await dialog.getByRole('group', { name: 'Pessoa 2' }).getByLabel('Proporção da figura').selectOption('small');
+  await dialog.getByRole('group', { name: 'Pessoa 2' }).getByLabel('Óculos').check();
+  await dialog.getByLabel('Altura total (mm)').fill('30');
+  await expect(dialog.getByRole('button', { name: 'Gerar miniatura 3D' })).toBeDisabled();
+  await dialog.getByLabel('Altura total (mm)').fill('85');
+  await dialog.getByRole('button', { name: 'Gerar miniatura 3D' }).click();
+  const result = dialog.getByRole('region', { name: 'Miniatura gerada' });
+  await expect(result).toBeVisible();
+  const download = page.waitForEvent('download');
+  await result.getByRole('button', { name: 'Baixar STL' }).click();
+  expect((await download).suggestedFilename()).toBe('miniaturas-em-grupo.stl');
+  const previewButton = result.getByRole('button', { name: 'Baixar prévia PNG' });
+  const rendererUnavailable = result.getByText(/Não foi possível abrir a visualização 3D/);
+  await expect(previewButton.or(rendererUnavailable)).toBeVisible();
+  if (await previewButton.isVisible()) {
+    const preview = page.waitForEvent('download');
+    await previewButton.click();
+    const image = await preview;
+    expect(image.suggestedFilename()).toBe('previa-miniatura.png');
+    const png = await readFile((await image.path())!);
+    expect(png.subarray(1, 4).toString()).toBe('PNG');
+    expect(png.length).toBeGreaterThan(2500);
+  }
+  expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+  await result.getByRole('button', { name: 'Usar na calculadora' }).click();
+  await expect(dialog).toHaveCount(0);
+  const estimator = page.getByRole('region', { name: 'Visualizar e calcular projeto' });
+  await expect(estimator.getByText('miniaturas-em-grupo.stl', { exact: true })).toBeVisible();
+  await expect(estimator.getByText('Peso est. / peça')).toBeVisible();
+  await expect(page.getByLabel('Filamento (g)', { exact: true })).not.toHaveValue('20');
+});
+
+test('lê uma foto de referência com o modelo real no navegador', async ({ page }) => {
+  const photo = process.env.VENDEWEB_MINIATURE_PHOTO;
+  test.skip(!photo, 'Defina uma foto de teste autorizada para executar o detector real.');
+  const localModel = process.env.VENDEWEB_MINIATURE_FACE_MODEL;
+  if (localModel) {
+    await page.route('https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task', (route) =>
+      route.fulfill({ path: localModel, contentType: 'application/octet-stream', headers: { 'Access-Control-Allow-Origin': '*' } }));
+  }
+  await setup(page);
+  await page.goto('/admin/impressao-3d/custos');
+  await page.getByRole('button', { name: 'Criar miniaturas 3D', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Criar miniaturas 3D' });
+  await dialog.getByLabel('Foto de referência').setInputFiles(photo!);
+  await expect(dialog.getByText('Proporções da foto aplicadas.')).toBeVisible({ timeout: 30_000 });
+  await dialog.getByRole('button', { name: 'Gerar miniatura 3D' }).click();
+  await expect(dialog.getByRole('region', { name: 'Miniatura gerada' })).toBeVisible();
 });

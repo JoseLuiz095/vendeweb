@@ -20,6 +20,7 @@ import {
   RotateCcw,
   ShieldCheck,
   ShoppingBag,
+  UserRound,
   Users,
   Wallet,
 } from 'lucide-react';
@@ -51,6 +52,7 @@ import '../modules/modules.css';
 import './printing-office.css';
 
 const ExternalModelDialog = lazy(() => import('./ExternalModelDialog'));
+const MiniatureStudio = lazy(() => import('./MiniatureStudio'));
 
 const officeNavItems: Array<{
   section: PrintingSection;
@@ -108,6 +110,8 @@ export default function PrintingOffice({
   const [appliedCosts, setAppliedCosts] = useState<PrintCosts>();
   const [importedInfo, setImportedInfo] = useState<{ filename: string; plateName: string; source: PrintSource }>();
   const [projectFile, setProjectFile] = useState<File>();
+  const [miniatureOpen, setMiniatureOpen] = useState(false);
+  const [miniatureFile, setMiniatureFile] = useState<File>();
   const [stlInfo, setStlInfo] = useState<StlCalculatedPayload>();
   const [makerPrefill, setMakerPrefill] = useState<ExternalModelPrefill>();
 
@@ -121,6 +125,7 @@ export default function PrintingOffice({
     setImportedInfo(undefined);
     setStlInfo(undefined);
     setProjectFile(undefined);
+    setMiniatureFile(undefined);
     setError('');
     if (showFeedback) {
       setNotice('Calculadora limpa. Pronto para começar um novo projeto do zero.');
@@ -210,6 +215,12 @@ export default function PrintingOffice({
               Imagem em relevo (nova aba)
             </a>
           )}
+          {section === 'costs' && enabled && office.snapshot && (
+            <button type="button" className="secondary-button" onClick={() => setMiniatureOpen(true)}>
+              <UserRound size={16} aria-hidden="true" />
+              Criar miniaturas 3D
+            </button>
+          )}
           {section === 'costs' && (
             <button
               type="button"
@@ -238,6 +249,15 @@ export default function PrintingOffice({
           )}
         </div>
       </header>
+
+      {miniatureOpen && enabled && section === 'costs' && (
+        <Suspense fallback={<p role="status">Abrindo o gerador de miniaturas…</p>}>
+          <MiniatureStudio close={() => setMiniatureOpen(false)} onCalculate={(file) => {
+            setMiniatureFile(file);
+            setMiniatureOpen(false);
+          }} />
+        </Suspense>
+      )}
 
       <nav className="p3-section-nav" aria-label="Áreas da oficina 3D" data-tour="office-nav">
         {officeNavItems.map(({ section: navSec, label, icon: Icon }) => {
@@ -579,6 +599,7 @@ export default function PrintingOffice({
                     onImportedSource={setImportedInfo}
                     onStlEstimate={setStlInfo}
                     onProjectFile={setProjectFile}
+                    incomingStl={miniatureFile}
                     onSnapshotChange={(snapshot) => {
                       setCalcSnapshot(snapshot);
                       if (!snapshot.reviewed || !snapshot.valid) {
@@ -592,6 +613,7 @@ export default function PrintingOffice({
                       setBuilderOpen(false);
                       setImportedInfo(undefined);
                       setStlInfo(undefined);
+                      setMiniatureFile(undefined);
                     }}
                     onApply={(costs, price) => {
                       setAppliedCosts(costs);

@@ -16,5 +16,5 @@ export async function loadPrintableModel(file: File, allowMetricsOnly = false): 
   });
 }
 export function downloadConvertedStl(buffer:ArrayBuffer,filename:string){
-  const url=URL.createObjectURL(new Blob([buffer],{type:'model/stl'}));const a=document.createElement('a');a.href=url;a.download=filename.replace(/(?:\.gcode)?\.3mf$/i,'')+'.stl';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  const url=URL.createObjectURL(new Blob([buffer],{type:'model/stl'}));const a=document.createElement('a');a.href=url;a.download=filename.replace(/(?:\.gcode)?\.3mf$|\.stl$/i,'')+'.stl';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
