@@ -133,7 +133,9 @@ walk(path.join(root,'src'));
 for(const file of sourceFiles){
   const text=fs.readFileSync(file,'utf8');
   for(const match of text.matchAll(/from\s+['"](\.[^'"]+)['"]/g)){
-    const target=path.resolve(path.dirname(file),match[1]);
+    // Vite ?url/?raw are loader directives; validate the actual asset on disk.
+    const importPath=match[1].replace(/\?(?:url|raw|worker|sharedworker)(?:&.*)?$/, '');
+    const target=path.resolve(path.dirname(file),importPath);
     const candidates=[target,`${target}.ts`,`${target}.tsx`,`${target}.js`,path.join(target,'index.ts'),path.join(target,'index.tsx')];
     if(!candidates.some(fs.existsSync))failures.push(`Import relativo inexistente em ${path.relative(root,file)}: ${match[1]}`);
   }
