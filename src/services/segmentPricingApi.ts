@@ -90,8 +90,13 @@ export function useSegmentPrices() {
       .then((result) => {
         if (!active) return;
         const hasRemote = Array.isArray(result) && result.length > 0;
-        setRows(mergePublishedSegmentPrices(result));
-        setUsingFallback(!hasRemote);
+        if (hasRemote) {
+          setRows(mergePublishedSegmentPrices(result));
+          setUsingFallback(false);
+        } else {
+          setRows(PUBLISHED_SEGMENT_PRICES.filter((row) => row.segment !== 'food'));
+          setUsingFallback(true);
+        }
       })
       .catch(() => {
         if (!active) return;
