@@ -488,9 +488,15 @@
   transition: background-color .18s ease, color .18s ease, transform .18s ease;
 }
 
-.sales-segment-pill.is-selected .sales-segment-pill__icon {
+.sales-segment-pill.is-selected .sales-segment-pill__icon,
+.sales-segment-pill.is-selected .sales-segment-pill__icon svg {
   background: var(--pill-primary, #23452e);
-  color: #fff;
+  color: #ffffff;
+}
+
+.sales-segment-pill.is-selected .sales-segment-pill__icon svg {
+  background: transparent;
+  stroke: currentColor;
 }
 
 .sales-segment-pill__body {
@@ -538,8 +544,14 @@
   height: 42px;
   border-radius: 11px;
   background: var(--seg-primary, #23452e);
-  color: #fff;
+  color: #ffffff;
+  box-shadow: 0 6px 14px color-mix(in srgb, var(--seg-primary, #23452e) 28%, transparent);
   flex: 0 0 auto;
+}
+
+.sales-segment-spotlight__icon svg {
+  color: #ffffff;
+  stroke: currentColor;
 }
 
 .sales-segment-spotlight__head > div {
@@ -553,7 +565,7 @@
   color: #213729;
 }
 
-.sales-segment-spotlight__head span {
+.sales-segment-spotlight__head > div > span {
   font-size: 12.5px;
   color: #4f6351;
 }
@@ -688,9 +700,15 @@
   color: var(--op-accent, #23452e);
 }
 
-.commercial-op-suite__tabs button.is-active .commercial-op-suite__tab-icon {
+.commercial-op-suite__tabs button.is-active .commercial-op-suite__tab-icon,
+.commercial-op-suite__tabs button.is-active .commercial-op-suite__tab-icon svg {
   background: var(--op-accent, #23452e);
-  color: #fff;
+  color: #ffffff;
+}
+
+.commercial-op-suite__tabs button.is-active .commercial-op-suite__tab-icon svg {
+  background: transparent;
+  stroke: currentColor;
 }
 
 .commercial-op-suite__panel {
