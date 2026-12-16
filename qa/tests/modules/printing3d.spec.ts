@@ -326,10 +326,9 @@ test('produto gerado pela calculadora conserva arquivo original e parâmetros ap
   await page.route('**/storage/v1/object/food-print-product-files/**',r=>r.fulfill({json:{Key:'project'}}));
   await page.route('**/rpc/food_print_product_file_v1',r=>{const b=r.request().postDataJSON();records.push(b);return r.fulfill({json:{id:b.p_id}});});
   await page.route('**/rpc/food_print_product_cost_v1',r=>{const b=r.request().postDataJSON();records.push(b);return r.fulfill({json:{id:b.p_id,price_cents:b.p_price}});});
-  await page.getByText('Importar arquivo 3D',{exact:true}).click();
-  await page.getByText('1. Preencher pelo arquivo do projeto',{exact:true}).click();
+  await page.getByText('Importar imagem ou projeto 3D',{exact:true}).click();
+  await page.getByLabel('Selecionar arquivo',{exact:true}).setInputFiles({name:'mesa-original.gcode',mimeType:'text/plain',buffer:Buffer.from('; model printing time: 3h\n; total filament weight [g] : 100')});
   await page.getByLabel('Peças produzidas na mesa').fill('5');
-  await page.getByLabel('Arquivo fatiado',{exact:true}).setInputFiles({name:'mesa-original.gcode',mimeType:'text/plain',buffer:Buffer.from('; model printing time: 3h\n; total filament weight [g] : 100')});
   await page.getByRole('button',{name:'Preencher previsão com esta mesa'}).click();
   await openCalcSetting(page,'Filamento');
   await page.getByLabel('Custo do filamento por grama (R$)',{exact:true}).fill('0.12');
@@ -410,7 +409,7 @@ test('calculadora 3D usa filamento a R$ 60/kg, adicionais escolhidos e rateio da
   const hours=page.getByLabel('Tempo de máquina (h)',{exact:true});
   await expect(grams).toHaveValue('');
   await expect(hours).toHaveValue('');
-  const importPanel=page.getByText('Importar arquivo 3D',{exact:true});
+  const importPanel=page.getByText('Importar imagem ou projeto 3D',{exact:true});
   expect(await importPanel.evaluate(el=>el.closest('details')!.compareDocumentPosition(document.querySelector('.p3-production-quantity')!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
   await openCalcSetting(page,'Impressora');
   await page.getByRole('group',{name:'Impressoras disponíveis'}).getByRole('button',{name:'Bambu Lab A1',exact:true}).click();

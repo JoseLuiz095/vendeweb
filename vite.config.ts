@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 // The served artifact identifies its source; a successful CI build alone does
 // not prove which revision is responding on a shop's domain.
@@ -35,6 +36,10 @@ export default defineConfig({
     // across deploys. Route-level React.lazy() splitting still controls when
     // the heavier admin tools are downloaded.
     rollupOptions: {
+      input: {
+        app: fileURLToPath(new URL('./index.html', import.meta.url)),
+        relief: fileURLToPath(new URL('./ferramentas/imagem-em-relevo.html', import.meta.url)),
+      },
       output: {
         manualChunks(id) {
           const moduleId = id.replaceAll('\\', '/');

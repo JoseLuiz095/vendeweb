@@ -29,6 +29,7 @@ import {
   Zap,
 } from 'lucide-react';
 import PrintImportPanel from './PrintImportPanel';
+import UnifiedPrintFile, { type CalculatorFile } from '../../printing/UnifiedPrintFile';
 import StlEstimatorPanel, { type StlCalculatedPayload } from '../../printing/StlEstimatorPanel';
 import { inventoryCostPerGram, missingQuoteInputs, spoolCostPerGram } from '../../printing/quotePreparation';
 import { itemsForPartner, splitUnitProfit } from '../../printing/partnership';
@@ -142,20 +143,15 @@ const baseGroup = { title: 'Dados da impressão', keys: ['grams', 'cents_per_gra
 
 const inputIcons: Partial<Record<keyof PrintCosts, typeof Weight>> = { grams: Weight, hours: Clock3, cents_per_gram: Disc3, margin_bps: TrendingUp };
 
-function CalculatorDisclosure({ enabled, label, icon, children, revealFor }: {
+function CalculatorDisclosure({ enabled, label, icon, children }: {
   enabled: boolean;
   label: string;
   icon: ReactNode;
   children: ReactNode;
-  revealFor?: File;
 }) {
-  const disclosure = useRef<HTMLDetailsElement>(null);
-  useEffect(() => {
-    if (revealFor && disclosure.current) disclosure.current.open = true;
-  }, [revealFor]);
   if (!enabled) return children;
   return (
-    <details ref={disclosure} className="p3-calc-disclosure">
+    <details className="p3-calc-disclosure">
       <summary>{icon}<span>{label}</span><ChevronDown size={16} aria-hidden="true" /></summary>
       <div>{children}</div>
     </details>
@@ -190,7 +186,6 @@ export default function PrintCalculator({
   initialUrgent = false,
   initialFinalCents,
   onProjectFile,
-  incomingStl,
   enableBatch,
   simplifiedView = false,
 }: {
@@ -201,7 +196,6 @@ export default function PrintCalculator({
   initialUrgent?: boolean;
   initialFinalCents?: number;
   onProjectFile?: (file: File | undefined) => void;
-  incomingStl?: File;
   enableBatch?: boolean;
   simplifiedView?: boolean;
   applyLabel?: string;
@@ -227,6 +221,8 @@ export default function PrintCalculator({
 }) {
   const hintId = useId();
   const showStlEstimator = allowStlEstimate ?? allowImport;
+  const unifiedImport = simplifiedView && allowImport && showStlEstimator;
+  const [calculatorFile, setCalculatorFile] = useState<CalculatorFile>();
   const showBatch = enableBatch ?? (showStlEstimator || allowImport || batchQuantity !== undefined);
   const initialMaterial = initialMaterialId
     ? items.find((i) => i.id === initialMaterialId && i.active && inventoryCostPerGram(i) !== null)
@@ -554,6 +550,7 @@ export default function PrintCalculator({
     setInputError('');
     setImported(undefined);
     setStlResetKey((k) => k + 1);
+    setCalculatorFile(undefined);
     setImportResetKey((k) => k + 1);
     setSelectedPrinterId(favorites.printer || '');
     setSelectedFilamentPresetId(initialMaterial ? '' : favorites.filament || '');
@@ -1412,11 +1409,13 @@ export default function PrintCalculator({
         </div>
       )}
 
-      <CalculatorDisclosure enabled={simplifiedView} revealFor={incomingStl} label="Importar arquivo 3D" icon={<FileBox size={22} aria-hidden="true" />}>
-      {showStlEstimator && (
+      <CalculatorDisclosure enabled={simplifiedView} label="Importar imagem ou projeto 3D" icon={<FileBox size={22} aria-hidden="true" />}>
+      {unifiedImport && <UnifiedPrintFile key={`picker-${importResetKey}`} onReady={setCalculatorFile} />}
+      {showStlEstimator && (!unifiedImport || calculatorFile?.kind === 'model') && (
         <StlEstimatorPanel
           key={stlResetKey}
-          incomingFile={incomingStl}
+          incomingFile={calculatorFile?.kind === 'model' ? calculatorFile.file : undefined}
+          hidePicker={unifiedImport}
           preferredMaterial={selectedFilamentPresetId}
           units={units}
           onUnitsChange={batchQuantity === undefined ? changeUnits : undefined}
@@ -1464,12 +1463,12 @@ export default function PrintCalculator({
         />
       )}
 
-      {allowImport && (
-        <details className="print-cost-group p3-calc-accordion">
+      {allowImport && (!unifiedImport || calculatorFile?.kind === 'sliced') && (
+        <details className="print-cost-group p3-calc-accordion" open={unifiedImport || undefined}>
           <summary>
             <span className="p3-calc-accordion__title">
               <Layers3 size={16} aria-hidden="true" />
-              <span>1. Preencher pelo arquivo do projeto</span>
+              <span>{unifiedImport ? 'Mesa fatiada · tempo e material' : '1. Preencher pelo arquivo do projeto'}</span>
             </span>
             <small>
               {imported
@@ -1503,6 +1502,7 @@ export default function PrintCalculator({
             </div>
             <PrintImportPanel
               key={importResetKey}
+              prepared={calculatorFile?.kind === 'sliced' ? calculatorFile : undefined}
               onApply={(_, source, plateName, file) => {
                 if (!Number.isInteger(units) || units < 1 || units > 100000) {
                   setInputError('Informe quantas peças essa mesa produz.');
