@@ -10,7 +10,7 @@ import type { PlatformEventLog } from '../../services/interactionTelemetry';
 import type { PlatformDashboardStats, PlatformSettings, PlatformStoreSummary, SubscriptionPayment } from '../../types';
 import { currency } from '../../utils/format';
 import { daysUntilBillingDate } from '../../utils/billingStatus';
-import { getBusinessSegment, getStoreOnboardingStatus } from '../../segments/businessSegments';
+import { BUSINESS_SEGMENTS, getBusinessSegment, getStoreOnboardingStatus } from '../../segments/businessSegments';
 
 const daysUntil=(value?:string)=>value?Math.ceil((new Date(value).getTime()-Date.now())/86_400_000):Number.POSITIVE_INFINITY;
 const masterTools = [
@@ -30,6 +30,7 @@ const trialExpired=(value?:string)=>Boolean(value)&&new Date(value as string).ge
 
 export default function MasterDashboard(){
   const[toolSearch,setToolSearch]=useState('');
+  const[segmentSearch,setSegmentSearch]=useState('');
   const[stats,setStats]=useState<PlatformDashboardStats|null>(null);
   const[stores,setStores]=useState<PlatformStoreSummary[]>([]);
   const[settings,setSettings]=useState<PlatformSettings>(DEFAULT_PLATFORM_SETTINGS);
@@ -85,6 +86,32 @@ export default function MasterDashboard(){
   return <>
     <div className="admin-page-title"><div><h1>Gestão comercial da {PLATFORM_BRAND}</h1><InfoHint>Acompanhe aquisição, demonstrações, clientes ativos e receita recorrente em uma única visão.</InfoHint></div><div className="master-dashboard-actions"><button type="button" className="secondary-button" onClick={()=>void load()}><RefreshCw size={16}/>Atualizar</button><Link className="primary-button" to="/admin-master/lojas">Gerenciar lojas</Link></div></div>
 
+    <section className="admin-card master-acquisition-overview" aria-labelledby="master-acquisition-title">
+      <div className="admin-card__header"><div><h2 id="master-acquisition-title">Oferta e aquisição de lojas</h2><p>Conferência da oferta pública e acompanhamento das lojas cadastradas.</p></div><Link to="/admin-master/planos" className="secondary-button">Configurar oferta</Link></div>
+      <div className="master-pending-grid-r69">
+        <Link to="/admin-master/planos"><span><Gift size={18}/></span><div><strong>{settings.demoEnabled?`${settings.demoDurationDays} dias grátis`:'Teste desativado'}</strong><small>Oferta configurada {settings.demoEnabled&&settings.demoDurationDays!==30?'· diferente da campanha de 30 dias':''}</small></div></Link>
+        <Link to="/admin-master/lojas"><span><Clock3 size={18}/></span><div><strong>{stores.filter(store=>store.subscriptionStatus==='trial'&&store.accessStatus==='online'&&!trialExpired(store.expiresAt)).length}</strong><small>Testes com acesso online</small></div></Link>
+        <Link to="/admin-master/lojas"><span><UsersRound size={18}/></span><div><strong>{payingStores.length}</strong><small>Clientes pagantes ativos</small></div></Link>
+        <Link to="/admin-master/solicitacoes"><span><Building2 size={18}/></span><div><strong>Cadastros</strong><small>Analisar solicitações de novas lojas</small></div></Link>
+      </div>
+      <p><a href="/" target="_blank" rel="noopener noreferrer">Abrir página comercial</a> · Os números representam o estado atual das lojas; não são uma taxa de conversão de visitantes.</p>
+    </section>
+    <section className="admin-card master-segment-monitor" aria-labelledby="master-segment-monitor-title">
+      <div className="admin-card__header"><div><h2 id="master-segment-monitor-title">Monitoramento por ramo</h2><p>Lojas, assinaturas e implantação por segmento. Selecione uma linha para investigar.</p></div><Link to="/admin-master/indicadores" className="secondary-button">Indicadores</Link></div>
+      <label>Buscar ramo <input type="search" value={segmentSearch} onChange={event=>setSegmentSearch(event.target.value)} placeholder="Ex.: impressão 3D"/></label>
+      <div className="master-segment-monitor__rows">
+        {BUSINESS_SEGMENTS.filter(segment=>normalizeSearch(segment.label).includes(normalizeSearch(segmentSearch))).map(segment=>{
+          const group=stores.filter(store=>getBusinessSegment(store.businessSegment).id===segment.id);
+          const online=group.filter(store=>store.accessStatus==='online');
+          const trial=online.filter(store=>store.subscriptionStatus==='trial'&&!trialExpired(store.expiresAt));
+          const paid=payingStores.filter(store=>getBusinessSegment(store.businessSegment).id===segment.id);
+          const pending=onboardingPending.filter(({store})=>getBusinessSegment(store.businessSegment).id===segment.id);
+          const suspended=group.filter(store=>store.accessStatus==='suspended');
+          return <article key={segment.id} className="master-segment-monitor__row"><div><Link to={`/admin-master/lojas?segment=${segment.id}`}><strong>{segment.label}</strong></Link><small>{group.length} cadastradas · {online.length} online</small></div><div><b>{trial.length}</b><span>Em teste</span></div><div><b>{paid.length}</b><span>Pagantes</span></div><div><b>{pending.length}</b><span>Implantação</span></div><Link to={`/admin-master/lojas?segment=${segment.id}&status=suspended`}><b>{suspended.length}</b><span>Suspensas</span></Link></article>;
+        })}
+        {!BUSINESS_SEGMENTS.some(segment=>normalizeSearch(segment.label).includes(normalizeSearch(segmentSearch)))&&<p role="status">Nenhum ramo encontrado.</p>}
+      </div>
+    </section>
     <section className="admin-card master-pending-center-r69">
       <div className="admin-card__header"><div><span className="eyebrow">CENTRO DE PENDÊNCIAS</span><h2>O que precisa de atenção agora</h2><InfoHint label="Sobre O que precisa de atenção agora">Ações financeiras, vencimentos e falhas recentes reunidos em um só lugar.</InfoHint></div><AlertCircle size={23}/></div>
       {(paymentsUnavailable||eventsUnavailable)&&<div role="alert" className="master-source-warning"><AlertTriangle size={18}/><p>{paymentsUnavailable?'Não foi possível carregar pagamentos. ':''}{eventsUnavailable?'Não foi possível carregar o histórico de falhas. ':''}Os totais dessas fontes estão indisponíveis. <button type="button" className="secondary-button compact-button" onClick={()=>void load()}>Tentar novamente</button></p></div>}

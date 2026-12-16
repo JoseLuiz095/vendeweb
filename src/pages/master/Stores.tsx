@@ -62,7 +62,7 @@ export default function MasterStores(){
   const[query,setQuery]=useState(()=>searchParams.get('q')||'');
   const[filter,setFilter]=useState<StoreFilter>(()=>{const value=searchParams.get('stage');return ['paying','courtesy','trial','onboarding','attention'].includes(value||'')?value as StoreFilter:'all'});
   const[storeTab,setStoreTab]=useState<'online'|'suspended'>(()=>searchParams.get('status')==='suspended'||searchParams.get('stage')==='suspended'?'suspended':'online');
-  const[segmentFilter,setSegmentFilter]=useState<BusinessSegment|'all'>('all');
+  const[segmentFilter,setSegmentFilter]=useState<BusinessSegment|'all'>(()=>BUSINESS_SEGMENTS.find(segment=>segment.id===searchParams.get('segment'))?.id||'all');
   const[page,setPage]=useState(1);
   const[expandedStoreId,setExpandedStoreId]=useState('');
   const[editing,setEditing]=useState<PlatformStoreSummary|null>(null);
@@ -112,8 +112,9 @@ export default function MasterStores(){
     if(query.trim())next.set('q',query);else next.delete('q');
     if(filter!=='all'&&storeTab==='online')next.set('stage',filter);else next.delete('stage');
     if(storeTab==='suspended')next.set('status','suspended');else next.delete('status');
+    if(segmentFilter!=='all')next.set('segment',segmentFilter);else next.delete('segment');
     if(next.toString()!==searchParams.toString())setSearchParams(next,{replace:true});
-  },[query,filter,storeTab,searchParams,setSearchParams]);
+  },[query,filter,storeTab,segmentFilter,searchParams,setSearchParams]);
 
   const checkCreateFunction=async()=>{
     try{

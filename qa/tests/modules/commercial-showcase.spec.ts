@@ -125,3 +125,36 @@ test('falha na landing não apresenta preços fictícios e permite tentar novame
   await page.getByRole('button', { name: 'Tentar novamente' }).click();
   await expect(page.locator('.sales-plan-price')).toContainText('23,00');
 });
+
+for (const width of [320, 390, 1366]) {
+  test(`oferta grátis vigente e navegação para cadastro em ${width}px`, async ({page}, testInfo) => {
+    await page.setViewportSize({width,height:900});
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await mockBackend(page);
+    await page.route('**/rest/v1/rpc/food_get_public_landing_v1', route=>route.fulfill({json:{
+      stores:[], plans:[{id:'starter',code:'STARTER',name:'Profissional',monthly_price:79,feature_codes:[]}],demo_enabled:true,demo_duration_days:30
+    }}));
+    await page.goto('/');
+    const hero=page.locator('.commercial-hero');
+    await expect(hero.getByRole('link',{name:'Comece grátis',exact:true})).toBeVisible();
+    await expect(hero).toContainText('30 dias grátis');
+    await expect(hero).toContainText('após a aprovação');
+    await expect(page.locator('.sales-mobile-trial')).toHaveCount(1);
+    if(width<680) await expect(page.locator('.sales-mobile-trial')).toBeVisible();
+    else await expect(page.locator('.sales-mobile-trial')).toBeHidden();
+    await expect(page.locator('.sales-plan-card').getByRole('link',{name:'Escolher Profissional'})).toHaveAttribute('href','/cadastro?plan=STARTER&segment=food');
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
+    await page.screenshot({path:testInfo.outputPath(`oferta-${width}.png`),fullPage:true});
+    await hero.getByRole('link',{name:'Comece grátis',exact:true}).click();
+    await expect(page).toHaveURL(/\/cadastro\?plan=DEMO/);
+  });
+}
+
+test('oferta desativada não anuncia teste nem encaminha ao plano DEMO', async ({page})=>{
+  await mockBackend(page);
+  await page.route('**/rest/v1/rpc/food_get_public_landing_v1', route=>route.fulfill({json:{stores:[],plans:[],demo_enabled:false,demo_duration_days:30}}));
+  await page.goto('/');
+  await expect(page.locator('.commercial-hero').getByRole('link',{name:'Conheça os planos'})).toBeVisible();
+  await expect(page.locator('.sales-mobile-trial')).toHaveCount(0);
+  await expect(page.locator('a[href*="plan=DEMO"]')).toHaveCount(0);
+});

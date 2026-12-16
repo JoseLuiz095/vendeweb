@@ -21,7 +21,6 @@ import {
   Wrench,
 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState, type CSSProperties } from 'react';
-import { ProtectedContactButton } from '../../components/ProtectedContactButton';
 import { LoadingState } from '../../components/ui/AsyncState';
 import { loadPublicLanding, type LandingPlan, type PublicLanding } from '../../services/landingApi';
 import { currency } from '../../utils/format';
@@ -174,7 +173,7 @@ const planFeatures = (plan: LandingPlan, content: PlanMarketingContent) => {
 };
 
 const getPlanContent = (plan: LandingPlan, trialDays: number): PlanMarketingContent => {
-  if (plan.code === 'STARTER') {
+  if (plan.code === 'STARTER' && trialDays > 0) {
     return {
       ...planMarketingContent.STARTER,
       contactLabel: `Quero testar por ${trialDays} dias`,
@@ -264,7 +263,7 @@ export default function Landing() {
 
   const view = data;
   const demoHref = `/${encodeURIComponent(view.demoStoreSlug)}`;
-  const trialDays = view.demoEnabled ? view.demoDurationDays : 14;
+  const trialDays = view.demoEnabled ? view.demoDurationDays : 0;
   const activeSegmentProfile =
     BUSINESS_SEGMENTS.find((segment) => segment.id === priceSegment) ?? BUSINESS_SEGMENTS[0];
   const hasSegmentPrices = segmentPrices.some((row) => row.segment === priceSegment);
@@ -294,8 +293,8 @@ export default function Landing() {
           </nav>
           <div className="sales-nav-actions">
             <a href="/admin/login">Entrar</a>
-            <a className="sales-nav-primary" href="/cadastro?plan=DEMO">
-              Começar agora <ArrowRight size={15} />
+            <a className="sales-nav-primary" href={trialDays ? "/cadastro?plan=DEMO" : "#planos"}>
+              {trialDays ? "Comece grátis" : "Ver planos"} <ArrowRight size={15} />
             </a>
           </div>
         </div>
@@ -319,6 +318,11 @@ export default function Landing() {
           <SegmentShowcase trialDays={trialDays} onViewPlans={setPriceSegment} />
         </Suspense>
 
+        <section className="sales-shell sales-start-journey" aria-labelledby="start-journey-title">
+          <div><h2 id="start-journey-title">Sua loja pronta para o próximo pedido</h2><p>Organize seu negócio em três passos.</p></div>
+          <ol><li><Store aria-hidden="true"/><strong>Personalize sua vitrine</strong><span>Escolha o ramo e publique seus produtos ou serviços.</span></li><li><MessageCircle aria-hidden="true"/><strong>Compartilhe seu link</strong><span>Divulgue pelo WhatsApp, Instagram ou QR Code.</span></li><li><Activity aria-hidden="true"/><strong>Acompanhe a operação</strong><span>Consulte pedidos e organize o atendimento pelo painel.</span></li></ol>
+          <a className="sales-cta-primary" href={trialDays ? `/cadastro?plan=DEMO&segment=${priceSegment}` : "#planos"}>{trialDays ? `Comece grátis · ${trialDays} dias` : "Escolha seu plano"} <ArrowRight size={17}/></a>
+        </section>
         <ExistingValueSection variant="food" />
 
         <CommercialOperationSuite />
@@ -447,7 +451,8 @@ export default function Landing() {
               {BUSINESS_SEGMENTS.map((segment) => {
                 const Icon = SEGMENT_ICONS[segment.id];
                 const selected = priceSegment === segment.id;
-                const startingPrice = segmentPrice(segmentPrices, segment.id, 'ESSENTIAL', 49.9);
+                const essential = view.plans.find(plan => plan.code === "ESSENTIAL");
+                const startingPrice = essential ? segmentPrice(segmentPrices, segment.id, "ESSENTIAL", essential.monthlyPrice) : null;
                 return (
                   <button
                     key={segment.id}
@@ -468,7 +473,7 @@ export default function Landing() {
                     </span>
                     <span className="sales-segment-pill__body">
                       <strong>{segment.label}</strong>
-                      <small>a partir de {currency.format(startingPrice)}</small>
+                      <small>{startingPrice === null ? "Consultar planos" : `a partir de ${currency.format(startingPrice)}`}</small>
                     </span>
                   </button>
                 );
@@ -492,9 +497,9 @@ export default function Landing() {
                 </div>
                 <a
                   className="sales-segment-spotlight__cta"
-                  href={`/cadastro?plan=DEMO&segment=${priceSegment}`}
+                  href={trialDays ? `/cadastro?plan=DEMO&segment=${priceSegment}` : "#planos"}
                 >
-                  Testar {activeSegmentProfile.label} <ArrowRight size={14} />
+                  {trialDays ? "Testar" : "Planos para"} {activeSegmentProfile.label} <ArrowRight size={14} />
                 </a>
               </div>
               <div className="sales-segment-spotlight__chips">
@@ -524,8 +529,8 @@ export default function Landing() {
                       key={plan.id}
                       className={`sales-plan-card ${recommended ? 'recommended' : ''}`}
                     >
-                      {recommended && (
-                        <span className="sales-plan-badge">Teste por {trialDays} dias</span>
+                      {recommended && trialDays > 0 && (
+                        <span className="sales-plan-badge">{trialDays} dias grátis</span>
                       )}
                       <div className="sales-plan-header-v59">
                         <small>{content.eyebrow}</small>
@@ -550,13 +555,10 @@ export default function Landing() {
                           </li>
                         ))}
                       </ul>
-                      <ProtectedContactButton
-                        className={`sales-plan-contact-v59 ${recommended ? 'sales-plan-contact-v59--featured' : ''}`}
-                        intent={content.intent}
-                      >
-                        <MessageCircle size={16} />
-                        {content.contactLabel}
-                      </ProtectedContactButton>
+                      <a className={`sales-plan-contact-v59 ${recommended ? "sales-plan-contact-v59--featured" : ""}`} href={`/cadastro?plan=${encodeURIComponent(plan.code)}&segment=${priceSegment}`}>
+                        {`Escolher ${plan.name}`} <ArrowRight size={16}/>
+                      </a>
+                      {recommended && trialDays > 0 && <a className="sales-trial-secondary" href={`/cadastro?plan=DEMO&segment=${priceSegment}`}>Comece grátis por {trialDays} dias</a>}
                     </article>
                   );
                 })}
@@ -573,6 +575,7 @@ export default function Landing() {
         </section>
 
         <CommercialFinal trialDays={trialDays} />
+        {trialDays > 0 && <aside className="sales-mobile-trial" aria-label="Começar avaliação gratuita"><div><strong>Comece grátis</strong><small>{trialDays} dias após aprovação</small></div><a className="sales-cta-primary" href={`/cadastro?plan=DEMO&segment=${priceSegment}`}>Criar minha loja <ArrowRight size={16}/></a></aside>}
       </main>
 
       <footer className="sales-footer">

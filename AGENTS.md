@@ -40,3 +40,12 @@ Apenas telemetria comercial anônima. Não registrar nome, telefone, e-mail, end
 ## Impeccable
 
 Impeccable é exclusivo para refinamento visual/UX. Pode alterar TSX/CSS/responsividade/acessibilidade/microcopy/assets. Não pode alterar `supabase/**`, `src/services/**`, Auth/MFA, payloads, preços, planos, analytics de coleta, Turnstile, variáveis ou infraestrutura.
+
+## Padrão obrigatório de entrega: produto, comercial e Admin Master
+
+Toda alteração funcional ou visual deve avaliar as três superfícies, independentemente do ramo:
+1. **Operação da loja**: fluxos reais, responsividade, acessibilidade, permissões e dados preservados.
+2. **Página comercial (/) e cadastro (/cadastro)**: benefícios e demonstrações interativas atualizados para recursos publicamente disponíveis; preços, disponibilidade, limites e período gratuito devem refletir a configuração real. Não anunciar recursos pilotos ou dependentes de liberação como universais. CTA prioritário “Comece grátis” quando Demo estiver ativa; campanha padrão de 30 dias, com prazo e condições visíveis. Se não houver impacto comercial, justificar na PR.
+3. **Admin Master**: visibilidade administrativa por loja/ramo, métricas confiáveis, estado de ativação, permissões, falhas e atalhos de suporte apropriados. Nunca expor segredos, dados privados de clientes ou métricas inventadas. Se não houver impacto administrativo, justificar na PR.
+
+Cada PR deve listar impactos nas três superfícies, testes de regressão funcionais, rotas/redirects, acessibilidade, captura visual desktop/mobile (incluindo 320px e movimento reduzido), segurança/isolamento quando aplicável e evidência de resultado. A revisão do usuário só é solicitada como aprovada após os checks relevantes passarem; se não for possível executar, manter o PR em rascunho e declarar o impedimento. Não substituir revisão do diff por atualização automática de snapshots. Não confundir merge, deploy e teste de produção.
