@@ -740,7 +740,7 @@ test('pedido agendado de impressão com saldo zero envia a escala obrigatória',
 
   await page.goto('/admin/pedidos');
   await page.getByRole('button', {name: 'Registrar pedido', exact: true}).click();
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('dialog', {name: 'Registrar pedido de peças do catálogo'});
   await dialog.getByLabel('Nome do cliente').fill('Cliente de teste');
   await dialog.getByLabel('Peça 1').selectOption(piece.id);
   await dialog.getByLabel('Quantidade').fill('5');
@@ -757,6 +757,9 @@ test('pedido agendado de impressão com saldo zero envia a escala obrigatória',
   await dialog.getByLabel('Prazo combinado').fill('2099-01-02T18:00');
   await submit.click();
   await expect(dialog).toHaveCount(0);
+  const pix = page.getByRole('dialog', {name: 'Pix do pedido #100'});
+  await expect(pix.getByRole('img', {name: /QR Code Pix de R\$\s*50,00/})).toBeVisible();
+  await expect(pix.getByRole('button', {name: 'Copiar código Pix'})).toBeVisible();
   expect(submitted).toMatchObject({
     received: false,
     status: 'received',
