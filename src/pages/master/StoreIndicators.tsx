@@ -1,3 +1,4 @@
+import './master-insights.css';
 import { useEffect, useMemo, useState } from 'react';
 import { platformApi } from '../../services/platformApi';
 import { loadAnalyticsReport } from '../../services/analyticsApi';
@@ -129,6 +130,7 @@ export default function StoreIndicators() {
         <article className={`ops-kpi-card ${overview.onboardingPending > 0 ? 'is-warn' : 'is-ok'}`}><span>Configuração pendente</span><strong>{overview.onboardingPending}</strong></article>
       </div>
 
+      <section aria-labelledby="segment-chart-title" className="vw-business-bars"><h3 id="segment-chart-title">Onde acompanhar cada ramo</h3><p className="vw-insights-note">Comparação de contagens atuais, não um histórico de conversão. Ramos sem lojas aparecem com zero.</p>{BUSINESS_SEGMENTS.map(segment=>{const row=overview.bySegment.find(item=>item.segment===segment.id);const max=Math.max(1,...overview.bySegment.map(item=>item.totalStores));return <article key={segment.id}><div><strong>{segment.label}</strong><small>{row?.totalStores||0} lojas · {currency.format(row?.mrr||0)} MRR estimado</small></div><div className="vw-insights-bars">{[{label:'Pagantes',value:row?.payingStores||0,tone:''},{label:'Em demo',value:row?.trialStores||0,tone:'is-trial'},{label:'Pendências',value:row?.onboardingPending||0,tone:'is-pending'}].map(item=><div key={item.label} className={item.tone}><span>{item.label}</span><i aria-hidden="true"><b style={{width:`${item.value/max*100}%`}}/></i><strong>{item.value}</strong></div>)}</div></article>})}</section>
       <details className="ops-disclosure" open>
         <summary>Comparativo por ramo ({overview.bySegment.length} segmentos)</summary>
         {overview.bySegment.length ? <div className="ops-table-responsive">
@@ -231,7 +233,7 @@ export default function StoreIndicators() {
         <div className="master-funnel">
           {funnel.map(([label, value]) => <div key={label}><span>{label}</span><div className="master-funnel-track"><div style={{ width: `${value / max * 100}%` }} /></div><strong>{value}</strong></div>)}
         </div>
-        <p>Abandono no checkout: {report.checkoutAbandonmentRate}%</p>
+        <div className="vw-insights-kpis"><article><small>Abandono do carrinho</small><strong>{report.addToCartSessions?`${report.cartAbandonmentRate}%`:'—'}</strong></article><article><small>Abandono do checkout</small><strong>{report.checkoutSessions?`${report.checkoutAbandonmentRate}%`:'—'}</strong></article><article><small>Visitas com pedido</small><strong>{report.storefrontSessions?`${report.conversionRate}%`:'—'}</strong></article><article><small>Cliques WhatsApp</small><strong>{report.whatsappClicks}</strong></article></div><p className="vw-insights-note">Use os recortes com sessões suficientes para investigar atritos. Estes indicadores são de clientes das lojas, não do funil de assinaturas do VendeWeb.</p>
       </section>
       <section className="admin-card">
         <h2>Produtos com mais interesse</h2>

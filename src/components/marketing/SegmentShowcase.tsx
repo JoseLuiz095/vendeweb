@@ -1,64 +1,82 @@
-import { ArrowRight, ArrowUpRight, CalendarDays, Check, CheckCircle2, Clock3, Dumbbell, Flower2, HeartPulse, LayoutDashboard, Link2, Megaphone, Minus, Monitor, Package, Plus, Scissors, ShoppingBag, Smartphone, Store, Users, Utensils, X } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, CalendarDays, CakeSlice, Check, CheckCircle2, Clock3, Dumbbell, Flower2, HeartPulse, LayoutDashboard, Link2, Megaphone, Minus, Monitor, Package, Plus, Printer, Scissors, ShoppingBag, Smartphone, Store, Users, Utensils, Wrench, X } from 'lucide-react';
 import { useState, type CSSProperties, type FormEvent } from 'react';
-import type { BusinessSegment } from '../../segments/businessSegments';
+import { BUSINESS_SEGMENTS, normalizeBusinessSegment, type BusinessSegment } from '../../segments/businessSegments';
 import './segment-showcase.css';
 
-type DemoId = 'food' | 'florist' | 'retail' | 'rentals' | 'personal' | 'nutrition' | 'creator' | 'beauty';
+type DemoId = BusinessSegment;
 type DemoItem = { id: string; name: string; category: string; description: string; price: number; stock?: number; duration?: string };
 type DemoProfile = { id: DemoId; label: string; company: string; tagline: string; headline: string; description: string; color: string; pale: string; icon: typeof Store; items: DemoItem[]; mode: 'cart' | 'booking' | 'creator'; features: string[] };
 
-const profiles: DemoProfile[] = [
-  { id: 'food', label: 'Alimentação', company: 'Sabor da Vila', tagline: 'Comida de verdade, pertinho de você.', headline: 'Do primeiro desejo ao próximo pedido.', description: 'Um cardápio que organiza sabores, adicionais e pedidos. Experimente montar uma compra e acompanhar o que chega ao painel.', color: '#A94726', pale: '#FFF0E5', icon: Utensils, mode: 'cart', features: ['Cardápio e adicionais', 'Carrinho e pedido', 'Entrega ou retirada'], items: [
+const profiles: Record<BusinessSegment, DemoProfile> = {
+
+  food: { id: 'food', label: 'Alimentação', company: 'Sabor da Vila', tagline: 'Comida de verdade, pertinho de você.', headline: 'Do primeiro desejo ao próximo pedido.', description: 'Um cardápio que organiza sabores, adicionais e pedidos. Experimente montar uma compra e acompanhar o que chega ao painel.', color: '#A94726', pale: '#FFF0E5', icon: Utensils, mode: 'cart', features: ['Cardápio e adicionais', 'Carrinho e pedido', 'Entrega ou retirada'], items: [
     { id: 'prato', name: 'Prato da casa', category: 'Da cozinha', description: 'Arroz, legumes e frango grelhado.', price: 32 },
     { id: 'burger', name: 'Burger da Vila', category: 'Lanches', description: 'Pão artesanal, queijo e molho da casa.', price: 26 },
     { id: 'suco', name: 'Limonada fresca', category: 'Bebidas', description: 'Limão, hortelã e um dia mais leve.', price: 9 },
   ] },
-  { id: 'beauty', label: 'Beleza e Estética', company: 'Studio Aurora', tagline: 'Beleza e cuidado com hora marcada.', headline: 'Do catálogo de serviços à agenda.', description: 'Veja como apresentar seus serviços, receber solicitações de horário e acompanhar os atendimentos no painel.', color: '#824162', pale: '#FAEAF0', icon: Scissors, mode: 'booking', features: ['Preço e duração por tamanho de cabelo', 'Agenda de profissionais', 'Sinal de reserva'], items: [
+  beauty: { id: 'beauty', label: 'Beleza e Estética', company: 'Studio Aurora', tagline: 'Beleza e cuidado com hora marcada.', headline: 'Do catálogo de serviços à agenda.', description: 'Veja como apresentar seus serviços, receber solicitações de horário e acompanhar os atendimentos no painel.', color: '#824162', pale: '#FAEAF0', icon: Scissors, mode: 'booking', features: ['Preço e duração por tamanho de cabelo', 'Agenda de profissionais', 'Sinal de reserva'], items: [
     { id: 'escova-curta', name: 'Escova · Cabelo curto', category: 'Cabelo', description: 'Escova para cabelo curto.', price: 50, duration: '30 minutos' },
     { id: 'escova-longa', name: 'Escova · Cabelo longo', category: 'Cabelo', description: 'Escova para cabelo longo.', price: 80, duration: '60 minutos' },
     { id: 'barba', name: 'Barba e acabamento', category: 'Barbearia', description: 'Modelagem e acabamento com toalha quente.', price: 45, duration: '30 minutos' },
     { id: 'manicure', name: 'Manicure', category: 'Unhas', description: 'Cuidados e esmaltação.', price: 40, duration: '40 minutos' },
   ] },
-  { id: 'florist', label: 'Floricultura', company: 'Jardim Encantado', tagline: 'Flores para dizer o que importa.', headline: 'Seu cuidado, em cada entrega.', description: 'Buquês, mensagens de presente e encomendas com contexto. Monte um presente fictício com cartão e data desejada.', color: '#85455F', pale: '#F8EAF0', icon: Flower2, mode: 'cart', features: ['Buquês e arranjos', 'Mensagem para presente', 'Data de entrega'], items: [
+  florist: { id: 'florist', label: 'Floricultura', company: 'Jardim Encantado', tagline: 'Flores para dizer o que importa.', headline: 'Seu cuidado, em cada entrega.', description: 'Buquês, mensagens de presente e encomendas com contexto. Monte um presente fictício com cartão e data desejada.', color: '#85455F', pale: '#F8EAF0', icon: Flower2, mode: 'cart', features: ['Buquês e arranjos', 'Mensagem para presente', 'Data de entrega'], items: [
     { id: 'buque', name: 'Buquê Afeto', category: 'Buquês', description: 'Flores da estação em tons delicados.', price: 89 },
     { id: 'arranjo', name: 'Jardim de mesa', category: 'Arranjos', description: 'Um pequeno jardim para presentear.', price: 119 },
     { id: 'presente', name: 'Flores & chocolate', category: 'Presentes', description: 'Dois jeitos de demonstrar carinho.', price: 139 },
   ] },
-  { id: 'retail', label: 'Comércio geral', company: 'Loja Horizonte', tagline: 'Pequenas escolhas, novas possibilidades.', headline: 'Sua marca abre as portas online.', description: 'Organize categorias, mostre o estoque disponível e acompanhe pedidos. Da coleção à compra, sem perder a identidade da loja.', color: '#285887', pale: '#EAF1F8', icon: Package, mode: 'cart', features: ['Catálogo e categorias', 'Estoque por produto', 'Compras organizadas'], items: [
+  retail: { id: 'retail', label: 'Comércio geral', company: 'Loja Horizonte', tagline: 'Pequenas escolhas, novas possibilidades.', headline: 'Sua marca abre as portas online.', description: 'Organize categorias, mostre o estoque disponível e acompanhe pedidos. Da coleção à compra, sem perder a identidade da loja.', color: '#285887', pale: '#EAF1F8', icon: Package, mode: 'cart', features: ['Catálogo e categorias', 'Estoque por produto', 'Compras organizadas'], items: [
     { id: 'caderno', name: 'Caderno Horizonte', category: 'Papelaria', description: 'Capa de linho e páginas para suas ideias.', price: 39, stock: 4 },
     { id: 'caneca', name: 'Caneca do dia', category: 'Casa', description: 'Cerâmica artesanal para o seu ritual.', price: 49, stock: 3 },
     { id: 'bolsa', name: 'Bolsa Essencial', category: 'Acessórios', description: 'Leve, prática e feita para acompanhar.', price: 79, stock: 2 },
   ] },
-  { id: 'rentals', label: 'Serviços e locações', company: 'Festa Nuvem', tagline: 'Uma boa festa começa com tranquilidade.', headline: 'Disponibilidade clara. Combinados organizados.', description: 'Apresente serviços e equipamentos, selecione uma data e organize reservas. Uma demonstração que respeita horários já ocupados.', color: '#80601C', pale: '#F8F0DA', icon: CalendarDays, mode: 'booking', features: ['Serviços e equipamentos', 'Data e disponibilidade', 'Reservas sem conflito'], items: [
+  rentals: { id: 'rentals', label: 'Serviços e locações', company: 'Festa Nuvem', tagline: 'Uma boa festa começa com tranquilidade.', headline: 'Disponibilidade clara. Combinados organizados.', description: 'Apresente serviços e equipamentos, selecione uma data e organize reservas. Uma demonstração que respeita horários já ocupados.', color: '#80601C', pale: '#F8F0DA', icon: CalendarDays, mode: 'booking', features: ['Serviços e equipamentos', 'Data e disponibilidade', 'Reservas sem conflito'], items: [
     { id: 'pula', name: 'Pula-pula para festa', category: 'Brinquedos', description: 'Montagem e retirada combinadas com a equipe.', price: 280, duration: '4 horas' },
     { id: 'decoracao', name: 'Decoração de mesa', category: 'Serviços', description: 'Detalhes para deixar o encontro especial.', price: 180, duration: '2 horas' },
   ] },
-  { id: 'personal', label: 'Personal trainer', company: 'Movimento Ativo', tagline: 'Consistência para uma rotina possível.', headline: 'Mais tempo para acompanhar pessoas.', description: 'Apresente suas consultorias, organize clientes e marque sessões. No painel de exemplo, adicione um aluno e salve uma rotina demonstrativa.', color: '#2E6855', pale: '#E8F3EB', icon: Dumbbell, mode: 'booking', features: ['Consultorias e sessões', 'Alunos e acompanhamento', 'Agenda administrativa'], items: [
+  personal: { id: 'personal', label: 'Personal trainer', company: 'Movimento Ativo', tagline: 'Consistência para uma rotina possível.', headline: 'Mais tempo para acompanhar pessoas.', description: 'Apresente suas consultorias, organize clientes e marque sessões. No painel de exemplo, adicione um aluno e salve uma rotina demonstrativa.', color: '#2E6855', pale: '#E8F3EB', icon: Dumbbell, mode: 'booking', features: ['Consultorias e sessões', 'Alunos e acompanhamento', 'Agenda administrativa'], items: [
     { id: 'consultoria', name: 'Consultoria individual', category: 'Acompanhamento', description: 'Conversa inicial e organização da rotina.', price: 120, duration: '60 minutos' },
     { id: 'avaliacao', name: 'Sessão de avaliação', category: 'Sessões', description: 'Um encontro para entender seus objetivos.', price: 90, duration: '45 minutos' },
   ] },
-  { id: 'nutrition', label: 'Nutricionista', company: 'Equilíbrio Nutri', tagline: 'Cuidado próximo, com organização.', headline: 'Do primeiro contato ao próximo retorno.', description: 'Divulgue consultas e pacotes e organize agendamentos. A prévia é administrativa: não usa prontuários ou dados clínicos.', color: '#536D36', pale: '#EEF3E5', icon: HeartPulse, mode: 'booking', features: ['Consultas e pacotes', 'Clientes e retornos', 'Agenda administrativa'], items: [
+  nutrition: { id: 'nutrition', label: 'Nutricionista', company: 'Equilíbrio Nutri', tagline: 'Cuidado próximo, com organização.', headline: 'Do primeiro contato ao próximo retorno.', description: 'Divulgue consultas e pacotes e organize agendamentos. A prévia é administrativa: não usa prontuários ou dados clínicos.', color: '#536D36', pale: '#EEF3E5', icon: HeartPulse, mode: 'booking', features: ['Consultas e pacotes', 'Clientes e retornos', 'Agenda administrativa'], items: [
     { id: 'consulta', name: 'Consulta inicial', category: 'Consultas', description: 'Atendimento individual com horário reservado.', price: 180, duration: '60 minutos' },
     { id: 'retorno', name: 'Consulta de retorno', category: 'Acompanhamento', description: 'Um novo encontro para acompanhar a rotina.', price: 120, duration: '45 minutos' },
   ] },
-  { id: 'creator', label: 'Influenciador digital', company: 'Studio Prisma', tagline: 'Conteúdo com propósito. Negócio com direção.', headline: 'Sua audiência encontra o seu negócio.', description: 'Produtos digitais, links e campanhas em uma página própria. Teste um link e crie uma campanha no painel, sem publicar em redes sociais.', color: '#66509A', pale: '#F0EAF8', icon: Megaphone, mode: 'creator', features: ['Produtos digitais e serviços', 'Links comerciais', 'Campanhas e conteúdo'], items: [
+  creator: { id: 'creator', label: 'Influenciador digital', company: 'Studio Prisma', tagline: 'Conteúdo com propósito. Negócio com direção.', headline: 'Sua audiência encontra o seu negócio.', description: 'Produtos digitais, links e campanhas em uma página própria. Teste um link e crie uma campanha no painel, sem publicar em redes sociais.', color: '#66509A', pale: '#F0EAF8', icon: Megaphone, mode: 'creator', features: ['Produtos digitais e serviços', 'Links comerciais', 'Campanhas e conteúdo'], items: [
     { id: 'guia', name: 'Guia de conteúdo criativo', category: 'Digitais', description: 'Um material de exemplo para organizar ideias.', price: 49 },
     { id: 'mentoria', name: 'Mentoria de conteúdo', category: 'Serviços', description: 'Uma conversa sobre seus próximos projetos.', price: 150, duration: '60 minutos' },
   ] },
-];
+  confectionery: { id:'confectionery', label:'Doces e confeitaria', company:'Ateliê Açúcar', tagline:'Feito com carinho.', headline:'Doce encomenda, pedido organizado.', description:'Apresente sabores, caixas e lembranças e organize os pedidos do seu negócio.', color:'#803E57', pale:'#FAEAF0', icon:CakeSlice, mode:'cart', features:['Catálogo de sabores','Pedidos e encomendas','Organização de produtos'], items:[
+    {id:'brigadeiro',name:'Caixa de brigadeiros',category:'Doces',description:'Seleção de brigadeiros para presente.',price:35},
+    {id:'pipoca',name:'Pipoca gourmet',category:'Pipocas',description:'Porção de exemplo.',price:10},
+  ]},
+  printing3d: { id:'printing3d', label:'Impressão 3D e personalizados', company:'Forma Criativa', tagline:'Ideias que ganham forma.', headline:'Do arquivo à peça personalizada.', description:'Conheça como expor peças, receber pedidos e acompanhar a produção. Orçamentos sob medida dependem da análise do projeto.', color:'#3C4B9D', pale:'#EDEFFC', icon:Printer, mode:'cart', features:['Catálogo de peças','Pedidos personalizados','Orçamentos e produção conforme liberação'], items:[
+    {id:'chaveiro',name:'Chaveiro personalizado',category:'Brindes',description:'Peça pronta de exemplo.',price:12},
+    {id:'suporte',name:'Suporte funcional',category:'Peças',description:'Modelo pronto para o dia a dia.',price:25},
+  ]},
+  services: { id:'services', label:'Serviços e outros negócios', company:'Oficina Ponto Certo', tagline:'Atendimento com organização.', headline:'Da solicitação ao atendimento.', description:'Apresente serviços, organize solicitações de horário e acompanhe o atendimento.', color:'#246565', pale:'#E7F2F2', icon:Wrench, mode:'booking', features:['Catálogo de serviços','Solicitação de atendimento','Organização de serviços e orçamento'], items:[
+    {id:'avaliacao',name:'Avaliação técnica',category:'Atendimento',description:'Análise inicial do serviço.',price:60,duration:'30 minutos'},
+    {id:'manutencao',name:'Manutenção programada',category:'Serviços',description:'Atendimento sob agendamento.',price:120,duration:'60 minutos'},
+  ]},
+  fitness: { id:'fitness', label:'Fitness/Academia', company:'Academia Horizonte', tagline:'Treino e acompanhamento.', headline:'Organize o início da jornada do aluno.', description:'Conheça planos e serviços de uma academia fictícia e simule uma solicitação de avaliação.', color:'#245B48', pale:'#E8F3EB', icon:Dumbbell, mode:'booking', features:['Apresentação de planos e serviços','Solicitação de avaliação','Rotinas de alunos conforme liberação'], items:[
+    {id:'avaliacao',name:'Avaliação física inicial',category:'Avaliações',description:'Solicitação de horário fictícia.',price:65,duration:'45 minutos'},
+    {id:'orientacao',name:'Sessão de orientação',category:'Treinos',description:'Acompanhamento de exemplo.',price:90,duration:'60 minutos'},
+  ]},
+};
 
+const availableProfiles = BUSINESS_SEGMENTS.map(segment => profiles[segment.id]);
 const money = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const days = ['Hoje', 'Amanhã', 'Próxima semana'];
 const slots = ['09:00', '11:00', '14:00', '16:00'];
 type LocalOrder = { id: number; title: string; value: number; status: string; detail: string };
 
 export function SegmentShowcase({ trialDays, onViewPlans }: { trialDays: number; onViewPlans: (segment: BusinessSegment) => void }) {
-  const [segment, setSegment] = useState<DemoId>('food');
-  const profile = profiles.find(item => item.id === segment)!;
+  const [segment, setSegment] = useState<DemoId>(() => normalizeBusinessSegment(typeof window === 'undefined' ? undefined : new URLSearchParams(window.location.search).get('segment')));
+  const profile = profiles[segment];
   return <section id="demonstracao" className="segment-lab" aria-labelledby="segment-lab-title">
     <div className="sales-shell">
       <div className="segment-lab__heading"><div><span className="commercial-eyebrow">SEU NEGÓCIO. SUA EXPERIÊNCIA.</span><h2 id="segment-lab-title">Veja como o VendeWeb funciona<br />para o <em>seu negócio.</em></h2></div><p>Escolha um segmento. Explore a vitrine, faça uma simulação e veja o reflexo no painel.</p></div>
-      <div id="ramos" className="segment-lab__segments" role="group" aria-label="Escolha o segmento da demonstração">{profiles.map(item => { const Icon = item.icon; return <button type="button" key={item.id} aria-pressed={segment === item.id} onClick={() => setSegment(item.id)}><Icon size={20} aria-hidden="true" /><span>{item.label}</span></button>; })}</div>
+      <div id="ramos" className="segment-lab__segments" role="group" aria-label="Escolha o segmento da demonstração">{availableProfiles.map(item => { const Icon = item.icon; return <button type="button" key={item.id} aria-pressed={segment === item.id} onClick={() => setSegment(item.id)}><Icon size={20} aria-hidden="true" /><span>{item.label}</span></button>; })}</div>
       <DemoExperience key={profile.id} profile={profile} trialDays={trialDays} onViewPlans={onViewPlans} />
       <p className="segment-lab__disclaimer"><CheckCircle2 size={16} aria-hidden="true" />Demonstração com dados fictícios. Nenhuma conta, reserva, compra, cobrança ou publicação real é criada. Recursos da sua loja dependem do plano e dos módulos liberados.</p>
     </div>

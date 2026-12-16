@@ -25,7 +25,7 @@ const navSections: Array<{ label: string; items: MasterNavItem[] }> = [
     { to: '/admin-master/lojas', label: 'Lojas', icon: Building2 },
     { to: '/admin-master/solicitacoes', label: 'Solicitações', icon: UserPlus },
     { to: '/admin-master/demonstracao', label: 'Demonstração', icon: Building2 },
-    { to: '/admin-master/expansao', label: 'Expansão e modelos', icon: Rocket },
+    { to: '/admin-master/expansao', label: 'Divulgação e expansão', icon: Rocket },
   ] },
   { label: 'Financeiro SaaS', items: [
     { to: '/admin-master/pagamentos', label: 'Pagamentos', icon: WalletCards },
@@ -37,7 +37,7 @@ const navSections: Array<{ label: string; items: MasterNavItem[] }> = [
     { to: '/admin-master/modulos', label: 'Módulos opcionais', icon: Building2 },
   ] },
   { label: 'Tecnologia e IA', items: [
-    { to: '/admin-master/diagnostico', label: 'Diagnóstico', icon: Activity },
+    { to: '/admin-master/diagnostico', label: 'Incidentes e diagnóstico', icon: Activity },
     { to: '/admin-master/ia', label: 'Central de IA', icon: Sparkles },
   ] },
 ];

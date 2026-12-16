@@ -17,7 +17,8 @@ const masterTools = [
   { label: 'Encontrar uma loja', description: 'Consulte dados, acesso e assinatura.', to: '/admin-master/lojas', keywords: 'buscar loja cliente suporte cadastro' },
   { label: 'Analisar solicitações', description: 'Revise os pedidos de cadastro.', to: '/admin-master/solicitacoes', keywords: 'cadastro aprovação novos clientes' },
   { label: 'Conferir pagamentos', description: 'Revise comprovantes e alterações de plano.', to: '/admin-master/pagamentos', keywords: 'financeiro pix cobrança assinatura mensalidade' },
-  { label: 'Diagnóstico da plataforma', description: 'Consulte o histórico de eventos e falhas.', to: '/admin-master/diagnostico', keywords: 'erro falha suporte evento' },
+  { label: 'Incidentes e prompt de correção', description: 'Agrupe falhas, consulte gráficos e copie um prompt técnico.', to: '/admin-master/diagnostico', keywords: 'erro falha suporte evento' },
+  { label: 'Divulgação por ramo', description: 'Monte textos, roteiros e links para atrair lojistas.', to: '/admin-master/expansao', keywords: 'marketing campanha divulgação instagram whatsapp vendas' },
   { label: 'Indicadores das lojas', description: 'Acompanhe a atividade dos negócios.', to: '/admin-master/indicadores', keywords: 'estatística relatório métricas' },
   { label: 'Gerenciar planos', description: 'Consulte e configure os planos.', to: '/admin-master/planos', keywords: 'preço assinatura comercial' },
   { label: 'Segmentos e permissões', description: 'Revise recursos autorizados por loja.', to: '/admin-master/segmentos', keywords: 'módulos liberar recurso acesso segmento' },
@@ -100,9 +101,9 @@ export default function MasterDashboard(){
       <div><h2 id="master-tools-title">Encontre uma ferramenta</h2><p>Busque pelo que precisa fazer ou use um atalho.</p></div>
       <label htmlFor="master-tool-search">Buscar ferramenta</label>
       <input id="master-tool-search" type="search" value={toolSearch} onChange={event=>setToolSearch(event.target.value)} placeholder="Ex.: loja, pagamento ou suporte" />
-      <div className="master-tool-links">{masterTools.filter(tool=>!toolSearch.trim() ? ['/admin-master/lojas','/admin-master/solicitacoes','/admin-master/pagamentos'].includes(tool.to) : normalizeSearch(`${tool.label} ${tool.description} ${tool.keywords}`).includes(normalizeSearch(toolSearch))).map(tool=><Link key={tool.to} to={tool.to}><strong>{tool.label}</strong><span>{tool.description}</span></Link>)}</div>
+      <div className="master-tool-links">{masterTools.filter(tool=>!toolSearch.trim() ? ['/admin-master/lojas','/admin-master/solicitacoes','/admin-master/pagamentos','/admin-master/diagnostico','/admin-master/indicadores','/admin-master/expansao'].includes(tool.to) : normalizeSearch(`${tool.label} ${tool.description} ${tool.keywords}`).includes(normalizeSearch(toolSearch))).map(tool=><Link key={tool.to} to={tool.to}><strong>{tool.label}</strong><span>{tool.description}</span></Link>)}</div>
       {toolSearch.trim() && !masterTools.some(tool=>normalizeSearch(`${tool.label} ${tool.description} ${tool.keywords}`).includes(normalizeSearch(toolSearch))) && <p role="status">Nenhuma ferramenta encontrada. Tente outro termo.</p>}
-      {!toolSearch.trim() && <details className="master-tool-more"><summary>Ver todas as ferramentas</summary><div className="master-tool-links">{masterTools.filter(tool=>!['/admin-master/lojas','/admin-master/solicitacoes','/admin-master/pagamentos'].includes(tool.to)).map(tool=><Link key={tool.to} to={tool.to}><strong>{tool.label}</strong><span>{tool.description}</span></Link>)}</div></details>}
+      {!toolSearch.trim() && <details className="master-tool-more"><summary>Ver todas as ferramentas</summary><div className="master-tool-links">{masterTools.filter(tool=>!['/admin-master/lojas','/admin-master/solicitacoes','/admin-master/pagamentos','/admin-master/diagnostico','/admin-master/indicadores','/admin-master/expansao'].includes(tool.to)).map(tool=><Link key={tool.to} to={tool.to}><strong>{tool.label}</strong><span>{tool.description}</span></Link>)}</div></details>}
     </section>
 
     <details className="operational-details master-report-details"><summary>Indicadores e relatórios comerciais</summary>

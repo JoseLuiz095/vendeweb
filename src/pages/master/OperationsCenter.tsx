@@ -192,7 +192,7 @@ export default function OperationsCenter() {
       <summary>
         <span><Wrench size={16} aria-hidden="true" /> Controle de funcionalidades e adoção por segmento ({overview.bySegment.length} ramos ativos)</span>
       </summary>
-      <p>Distribuição atual dos 11 segmentos para liberar módulos piloto com segurança antes da abertura geral.</p>
+      <p>Distribuição atual dos segmentos cadastrados para liberar módulos piloto com segurança antes da abertura geral.</p>
       <div className="ops-table-responsive">
         <table className="master-indicators-table">
           <thead>
