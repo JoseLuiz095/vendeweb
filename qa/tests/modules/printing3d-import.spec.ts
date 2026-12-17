@@ -11,6 +11,62 @@ async function setup(page:Page){
  await page.route('**/rpc/food_print_external_model_v1',r=>{const body=r.request().postDataJSON();writes.push(body);return r.fulfill({json:{id:body.p_product}});});
  return writes;
 }
+for (const width of [320, 1366]) test(`prévia e consumo por cor no 3MF em ${width}px`, async ({ page }) => {
+  await setup(page);
+  await page.setViewportSize({ width, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/admin/impressao-3d/custos');
+  await page.getByText('Importar imagem ou projeto 3D', { exact: true }).click();
+  const picker = page.getByLabel('Selecionar arquivo', { exact: true });
+  const model = '<model unit="millimeter"><resources><object id="1"><mesh><vertices><vertex x="0" y="0" z="0"/><vertex x="10" y="0" z="0"/><vertex x="0" y="10" z="0"/><vertex x="0" y="0" z="10"/></vertices><triangles><triangle v1="0" v2="2" v3="1" paint_color="4"/><triangle v1="0" v2="1" v3="3" paint_color="8"/><triangle v1="0" v2="3" v3="2" paint_color="0C"/><triangle v1="1" v2="2" v3="3" paint_color="1C"/></triangles></mesh></object></resources><build><item objectid="1"/></build></model>';
+  const rel = '<Relationships><Relationship Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel" Target="/3D/3dmodel.model"/></Relationships>';
+  const originalPng = Buffer.from(await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 32; canvas.height = 32;
+    const ctx = canvas.getContext('2d')!;
+    ['#C52C18', '#FFFFFF', '#000000', '#D5B6A4'].forEach((color, index) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(index * 8, 0, 8, 32);
+    });
+    return canvas.toDataURL().split(',')[1];
+  }), 'base64');
+  if (process.env.VENDEWEB_COLOR_3MF_FIXTURE) {
+    await picker.setInputFiles(process.env.VENDEWEB_COLOR_3MF_FIXTURE);
+  } else {
+    await picker.setInputFiles({ name: 'quatro-cores.3mf', mimeType: 'model/3mf', buffer: Buffer.from(zipSync({
+      '3D/3dmodel.model': strToU8(model),
+      '_rels/.rels': strToU8(rel),
+      'Metadata/project_settings.config': strToU8(JSON.stringify({
+        filament_colour: ['#C52C18', '#FFFFFF', '#000000', '#D5B6A4'],
+        filament_type: ['PLA', 'PLA', 'PLA', 'PLA'],
+      })),
+      'Metadata/plate_1.png': originalPng,
+    })) });
+  }
+  const preview = page.getByRole('region', { name: 'Visualizar e calcular projeto em STL' });
+  await expect(preview.getByRole('img', { name: /Prévia original da mesa/ })).toBeVisible();
+  await expect(preview.getByRole('img', { name: /Prévia original da mesa/ })).toHaveJSProperty('complete', true);
+  await expect(preview.getByRole('listitem')).toHaveCount(4);
+  await expect(preview.getByText('Peso est. / peça')).toHaveCount(0);
+  await expect(page.getByLabel('Filamento (g)', { exact: true })).toHaveValue('');
+  await page.getByLabel('Informar peso e custo por cor').check();
+  for (const [index, weight] of [22, 46, 4, 10].entries()) {
+    await page.getByLabel(`Peso do filamento ${index + 1} (g)`, { exact: true }).fill(String(weight));
+    await page.getByLabel(`Preço do filamento ${index + 1} (R$/kg)`, { exact: true }).fill(index === 0 ? '80' : '60');
+  }
+  await expect(page.getByText('82 g', { exact: true })).toBeVisible();
+  await expect(page.getByText(/R\$\s*5,36/, { exact: false }).filter({ hasNot: page.locator('strong') }).first()).toBeVisible();
+  await page.getByLabel('Tempo total da mesa (h)', { exact: true }).fill('6.8');
+  await page.getByRole('button', { name: 'Aplicar os totais da mesa' }).click();
+  await expect(page.getByLabel('Filamento (g)', { exact: true })).toHaveValue('82');
+  await expect(page.getByLabel('Tempo de máquina (h)', { exact: true })).toHaveValue('6.8');
+  await page.getByText('Ver detalhes do cálculo', { exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Total do lote' })).toContainText(/82 g · 6h\s*48/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  await preview.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `qa/test-results/3mf-quatro-cores-${width}.png` });
+});
+
 for(const width of [320,390,768,1366])test(`importação assistida com rascunho oculto em ${width}px`,async({page})=>{
  await page.setViewportSize({width,height:900});const writes=await setup(page);await page.goto('/admin/produtos');
  await page.getByRole('button',{name:'Trazer do MakerWorld',exact:true}).click();const dialog=page.getByRole('dialog');
@@ -184,60 +240,4 @@ test('3MF com slice_info vazio ou apenas cabeçalho abre modelo original para es
   // Rejeita XML inseguro, em vez de o classificar como projeto sem fatiamento.
   await picker.setInputFiles({name:'metadados-invalidos.3mf',mimeType:'model/3mf',buffer:Buffer.from(zipSync({'3D/3dmodel.model':strToU8(model),'_rels/.rels':strToU8(rel),'Metadata/slice_info.config':strToU8('<!DOCTYPE config><config/>')}))});
   await expect(page.getByRole('alert').filter({hasText:'Metadados XML inválidos.'})).toBeVisible();
-});
-
-for (const width of [320, 1366]) test(`prévia e consumo por cor no 3MF em ${width}px`, async ({ page }) => {
-  await setup(page);
-  await page.setViewportSize({ width, height: 900 });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/admin/impressao-3d/custos');
-  await page.getByText('Importar imagem ou projeto 3D', { exact: true }).click();
-  const picker = page.getByLabel('Selecionar arquivo', { exact: true });
-  const model = '<model unit="millimeter"><resources><object id="1"><mesh><vertices><vertex x="0" y="0" z="0"/><vertex x="10" y="0" z="0"/><vertex x="0" y="10" z="0"/><vertex x="0" y="0" z="10"/></vertices><triangles><triangle v1="0" v2="2" v3="1" paint_color="4"/><triangle v1="0" v2="1" v3="3" paint_color="8"/><triangle v1="0" v2="3" v3="2" paint_color="0C"/><triangle v1="1" v2="2" v3="3" paint_color="1C"/></triangles></mesh></object></resources><build><item objectid="1"/></build></model>';
-  const rel = '<Relationships><Relationship Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel" Target="/3D/3dmodel.model"/></Relationships>';
-  const originalPng = Buffer.from(await page.evaluate(() => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 32; canvas.height = 32;
-    const ctx = canvas.getContext('2d')!;
-    ['#C52C18', '#FFFFFF', '#000000', '#D5B6A4'].forEach((color, index) => {
-      ctx.fillStyle = color;
-      ctx.fillRect(index * 8, 0, 8, 32);
-    });
-    return canvas.toDataURL().split(',')[1];
-  }), 'base64');
-  if (process.env.VENDEWEB_COLOR_3MF_FIXTURE) {
-    await picker.setInputFiles(process.env.VENDEWEB_COLOR_3MF_FIXTURE);
-  } else {
-    await picker.setInputFiles({ name: 'quatro-cores.3mf', mimeType: 'model/3mf', buffer: Buffer.from(zipSync({
-      '3D/3dmodel.model': strToU8(model),
-      '_rels/.rels': strToU8(rel),
-      'Metadata/project_settings.config': strToU8(JSON.stringify({
-        filament_colour: ['#C52C18', '#FFFFFF', '#000000', '#D5B6A4'],
-        filament_type: ['PLA', 'PLA', 'PLA', 'PLA'],
-      })),
-      'Metadata/plate_1.png': originalPng,
-    })) });
-  }
-  const preview = page.getByRole('region', { name: 'Visualizar e calcular projeto em STL' });
-  await expect(preview.getByRole('img', { name: /Prévia original da mesa/ })).toBeVisible();
-  await expect(preview.getByRole('img', { name: /Prévia original da mesa/ })).toHaveJSProperty('complete', true);
-  await expect(preview.getByRole('listitem')).toHaveCount(4);
-  await expect(preview.getByText('Peso est. / peça')).toHaveCount(0);
-  await expect(page.getByLabel('Filamento (g)', { exact: true })).toHaveValue('');
-  await page.getByLabel('Informar peso e custo por cor').check();
-  for (const [index, weight] of [22, 46, 4, 10].entries()) {
-    await page.getByLabel(`Peso do filamento ${index + 1} (g)`, { exact: true }).fill(String(weight));
-    await page.getByLabel(`Preço do filamento ${index + 1} (R$/kg)`, { exact: true }).fill(index === 0 ? '80' : '60');
-  }
-  await expect(page.getByText('82 g', { exact: true })).toBeVisible();
-  await expect(page.getByText(/R\$\s*5,36/, { exact: false }).filter({ hasNot: page.locator('strong') }).first()).toBeVisible();
-  await page.getByLabel('Tempo total da mesa (h)', { exact: true }).fill('6.8');
-  await page.getByRole('button', { name: 'Aplicar os totais da mesa' }).click();
-  await expect(page.getByLabel('Filamento (g)', { exact: true })).toHaveValue('82');
-  await expect(page.getByLabel('Tempo de máquina (h)', { exact: true })).toHaveValue('6.8');
-  await page.getByText('Ver detalhes do cálculo', { exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Total do lote' })).toContainText(/82 g · 6h\s*48/);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-  await preview.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: `qa/test-results/3mf-quatro-cores-${width}.png` });
 });
