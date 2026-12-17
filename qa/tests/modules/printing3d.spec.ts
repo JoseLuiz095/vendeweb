@@ -326,9 +326,10 @@ test('produto gerado pela calculadora conserva arquivo original e parâmetros ap
   await page.route('**/storage/v1/object/food-print-product-files/**',r=>r.fulfill({json:{Key:'project'}}));
   await page.route('**/rpc/food_print_product_file_v1',r=>{const b=r.request().postDataJSON();records.push(b);return r.fulfill({json:{id:b.p_id}});});
   await page.route('**/rpc/food_print_product_cost_v1',r=>{const b=r.request().postDataJSON();records.push(b);return r.fulfill({json:{id:b.p_id,price_cents:b.p_price}});});
-  await page.getByText('Importar imagem ou projeto 3D',{exact:true}).click();
-  await page.getByLabel('Selecionar arquivo',{exact:true}).setInputFiles({name:'mesa-original.gcode',mimeType:'text/plain',buffer:Buffer.from('; model printing time: 3h\n; total filament weight [g] : 100')});
+  await page.getByText('Importar arquivo 3D',{exact:true}).click();
+  await page.getByText('1. Preencher pelo arquivo do projeto',{exact:true}).click();
   await page.getByLabel('Peças produzidas na mesa').fill('5');
+  await page.getByLabel('Arquivo fatiado',{exact:true}).setInputFiles({name:'mesa-original.gcode',mimeType:'text/plain',buffer:Buffer.from('; model printing time: 3h\n; total filament weight [g] : 100')});
   await page.getByRole('button',{name:'Preencher previsão com esta mesa'}).click();
   await openCalcSetting(page,'Filamento');
   await page.getByLabel('Custo do filamento por grama (R$)',{exact:true}).fill('0.12');
@@ -409,7 +410,7 @@ test('calculadora 3D usa filamento a R$ 60/kg, adicionais escolhidos e rateio da
   const hours=page.getByLabel('Tempo de máquina (h)',{exact:true});
   await expect(grams).toHaveValue('');
   await expect(hours).toHaveValue('');
-  const importPanel=page.getByText('Importar imagem ou projeto 3D',{exact:true});
+  const importPanel=page.getByText('Importar arquivo 3D',{exact:true});
   expect(await importPanel.evaluate(el=>el.closest('details')!.compareDocumentPosition(document.querySelector('.p3-production-quantity')!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
   await openCalcSetting(page,'Impressora');
   await page.getByRole('group',{name:'Impressoras disponíveis'}).getByRole('button',{name:'Bambu Lab A1',exact:true}).click();
@@ -713,7 +714,11 @@ test('desativar uma peça move o produto das listas ativas para Inativas', async
   await expect(piece).toBeVisible();
 });
 
-test('pedido agendado de impressão com saldo zero envia a escala obrigatória', async ({page}) => {
+for (const scheduled of [false, true]) test(`pedido de impressão sem saldo ${scheduled ? 'aceita horário futuro no mesmo dia' : 'pode ficar com prazo a combinar em 320 px'}`, async ({page}) => {
+  if (!scheduled) {
+    await page.setViewportSize({width: 320, height: 740});
+    await page.emulateMedia({reducedMotion: 'reduce'});
+  }
   await page.clock.setFixedTime(new Date('2026-12-16T16:42:00Z'));
   await mockBackend(page, {auth: true, enabled: true});
   await page.route('**/rpc/food_business_status', route => route.fulfill({
@@ -733,6 +738,8 @@ test('pedido agendado de impressão com saldo zero envia a escala obrigatória',
     json: [{id: choiceId, store_id: STORE, group_id: groupId, name: 'Mini', price_delta: 0, active: true, sort_order: 1}],
   }));
   let submitted: unknown;
+  await page.route('**/rest/v1/food_stock_locations?**', route => route.fulfill({json: [{id, store_id: STORE, name: 'Principal', active: true, is_default: true}]}));
+  await page.route('**/rest/v1/food_product_location_stock?**', route => route.fulfill({json: []}));
   await page.route('**/rpc/food_create_admin_order_v1', route => {
     submitted = route.request().postDataJSON().payload;
     return route.fulfill({json: [{order_id: id, order_number: 100, order_total: 50}]});
@@ -750,16 +757,17 @@ test('pedido agendado de impressão com saldo zero envia a escala obrigatória',
   expect(submitted).toBeUndefined();
 
   await dialog.getByLabel('Tamanho / escala (obrigatório)').selectOption(choiceId);
-  await submit.click();
-  await expect(dialog.getByRole('alert')).toContainText('prazo combinado');
-  expect(submitted).toBeUndefined();
-
-  await dialog.getByLabel('Prazo combinado').fill('2026-12-16T12:00');
-  await submit.click();
-  await expect(dialog.getByRole('alert')).toContainText('horário futuro');
-  expect(submitted).toBeUndefined();
-
-  await dialog.getByLabel('Prazo combinado').fill('2026-12-16T18:00');
+  await expect(dialog.getByRole('status')).toContainText('faltam 5 un.');
+  await expect(dialog.getByText('Total estimado')).toBeVisible();
+  if (scheduled) {
+    await dialog.getByLabel('Prazo combinado').fill('2026-12-16T12:00');
+    await submit.click();
+    await expect(dialog.getByRole('alert')).toContainText('horário futuro');
+    expect(submitted).toBeUndefined();
+    await dialog.getByLabel('Prazo combinado').fill('2026-12-16T18:00');
+  } else {
+    await expect(dialog.getByLabel('Prazo combinado')).toHaveValue('');
+  }
   await submit.click();
   await expect(dialog).toHaveCount(0);
   const pix = page.getByRole('dialog', {name: 'Pix do pedido #100'});
@@ -768,7 +776,8 @@ test('pedido agendado de impressão com saldo zero envia a escala obrigatória',
   expect(submitted).toMatchObject({
     received: false,
     status: 'received',
-    scheduled_for: expect.any(String),
+    allow_backorder: true,
+    scheduled_for: scheduled ? expect.any(String) : null,
     items: [{product_id: piece.id, quantity: 5, options: [{group_id: groupId, item_id: choiceId, quantity: 1}]}],
   });
 });

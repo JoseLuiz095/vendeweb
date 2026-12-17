@@ -950,11 +950,17 @@ export const storeApi = {
       let subtotal = 0;
       const now = new Date().toISOString();
       let requiresRestock = false;
+      const demand = new Map<string, number>();
+      const orderItems: NonNullable<Order['items']> = [];
+      const id = createId();
+      if (input.allowBackorder && !['received','confirmed','preparing'].includes(input.status)) {
+        throw new Error('Registre a encomenda como pedido aberto e conclua após repor o estoque.');
+      }
       const scheduledAt = input.scheduledFor ? new Date(input.scheduledFor) : null;
       if (scheduledAt && (!Number.isFinite(scheduledAt.getTime()) || scheduledAt.getTime() <= Date.now())) {
         throw new Error('Escolha um horário futuro para agendar o pedido.');
       }
-      if (input.fulfillment === 'delivery' && store.deliveryStartTime) {
+      if (input.fulfillment === 'delivery' && store.deliveryStartTime && (scheduledAt || !input.allowBackorder)) {
         const [startHour, startMinute] = store.deliveryStartTime.split(':').map(Number);
         const reference = scheduledAt || new Date();
         if (reference.getHours() * 60 + reference.getMinutes() < startHour * 60 + startMinute) {
@@ -964,22 +970,27 @@ export const storeApi = {
 
       for (const item of input.items) {
         const product = products.find((current) => current.id === item.productId);
-        const productUnavailable = !product || !product.active || product.availabilityStatus !== 'available' || product.stockStatus === 'unavailable';
-        if (productUnavailable && !scheduledAt) {
-          throw new Error('Um dos produtos selecionados não está disponível.');
-        }
         if (!Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 99) throw new Error('Quantidade inválida.');
         if (!product) throw new Error('Um dos produtos selecionados não foi encontrado.');
+        const paused = product.availabilityStatus === 'unavailable' || product.stockStatus === 'unavailable';
+        const productUnavailable = product.availabilityStatus !== 'available' || paused;
+        if (!product.active || (input.allowBackorder ? paused : productUnavailable && !scheduledAt)) {
+          throw new Error('Um dos produtos selecionados não está disponível.');
+        }
         const availableStock = product.trackStock
           ? Math.max(0, Number(product.stockQuantity || 0) - Number(product.stockReservedQuantity || 0))
           : Number.POSITIVE_INFINITY;
-        if (product.trackStock && item.quantity > availableStock) {
-          if (!scheduledAt) throw new Error('Estoque insuficiente.');
+        const totalRequested = (demand.get(item.productId) ?? 0) + item.quantity;
+        demand.set(item.productId, totalRequested);
+        if (totalRequested > availableStock) {
+          if (!scheduledAt && !input.allowBackorder) throw new Error('Estoque insuficiente.');
           requiresRestock = true;
         }
-        if (productUnavailable) requiresRestock = true;
+        if (productUnavailable && !input.allowBackorder) requiresRestock = true;
 
         let unitPrice = product.promotionalPrice ?? product.price;
+        const orderItemId = createId();
+        const chosenOptions: NonNullable<Order['items']>[number]['options'] = [];
         for (const group of product.optionGroups.filter((current) => current.active)) {
           const selections = item.options.filter((option) => option.groupId === group.id);
           const distinctSelections = new Set(selections.map((option) => option.itemId));
@@ -998,13 +1009,15 @@ export const storeApi = {
           if (group.kind !== 'addon' && option.quantity !== 1) throw new Error(`Quantidade inválida para uma opção de ${product.name}.`);
           selectedOptionIds.add(option.itemId);
           unitPrice += choice.priceDelta * option.quantity;
+          chosenOptions.push({ id: createId(), orderItemId, groupName: group.name, optionName: choice.name, optionKind: group.kind, priceDelta: choice.priceDelta, quantity: option.quantity });
         }
-        subtotal += roundMoney(unitPrice * item.quantity);
+        const itemTotal = roundMoney(unitPrice * item.quantity);
+        subtotal += itemTotal;
+        orderItems.push({ id: orderItemId, orderId: id, productId: product.id, productName: product.name, quantity: item.quantity, unitPrice: roundMoney(unitPrice), itemTotal, variantPriceDelta: 0, options: chosenOptions });
       }
 
       if (input.status === 'cancelled' && input.received) throw new Error('Um pedido cancelado não pode ser marcado como recebido.');
       const db = readDemo();
-      const id = createId();
       const orderNumber = Math.max(28623, ...db.orders.map((order) => order.orderNumber || 0)) + 1;
       db.orders.unshift({
         id,
@@ -1020,6 +1033,7 @@ export const storeApi = {
         status: input.status,
         paymentStatus: input.received ? 'paid' : 'pending',
         inventoryStatus: requiresRestock ? 'awaiting_restock' : undefined,
+        items: orderItems,
         paymentReceivedAt: input.received ? now : undefined,
         paymentConfirmedBy: input.received ? 'demo-admin' : undefined,
         notes: input.notes?.trim() || undefined,
@@ -1046,6 +1060,7 @@ export const storeApi = {
             payment_method: input.paymentMethod,
             status: input.status,
             received: input.received,
+            ...(input.allowBackorder ? { allow_backorder: true } : {}),
             scheduled_for: serializeScheduledDateTime(input.scheduledFor),
             notes: input.notes?.trim() || null,
             items: input.items.map((item) => ({
