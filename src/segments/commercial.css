@@ -1036,3 +1036,20 @@
     gap: 4px;
   }
 }
+
+/* Conversão comercial: interação leve, sem dependência de JavaScript adicional. */
+.sales-trial-terms{font-size:12px!important;margin:12px 0!important;line-height:1.5!important}
+.sales-start-journey{padding-block:42px;display:grid;gap:18px;text-align:left}
+.sales-start-journey h2{margin:0;color:#243e2c;font-size:clamp(24px,3vw,36px);line-height:1.15}
+.sales-start-journey p{margin:8px 0 0;color:#52624f}
+.sales-start-journey ol{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));list-style:none;gap:12px;margin:0;padding:0}
+.sales-start-journey li{background:#fffdf9;border:1px solid #dce3d4;border-radius:16px;padding:20px;display:grid;gap:10px;transition:transform .2s,box-shadow .2s}
+.sales-start-journey li svg{color:#327145}
+.sales-start-journey li strong{color:#243e2c;font-size:16px}
+.sales-start-journey li span{color:#52624f;font-size:14px;line-height:1.5}
+.sales-start-journey>a{justify-self:start}
+.sales-trial-secondary{display:block;text-align:center;margin-top:12px;color:#23452e;text-decoration:underline;font-weight:700}
+.sales-mobile-trial{display:none}
+@media (hover:hover){.sales-start-journey li:hover{transform:translateY(-4px);box-shadow:0 10px 24px #243e2c15}}
+@media(max-width:680px){.sales-start-journey ol{grid-template-columns:1fr}.sales-start-journey{padding-block:26px}.sales-mobile-trial{position:fixed;display:flex;align-items:center;justify-content:space-between;gap:8px;bottom:0;left:0;right:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#fffdf9;border-top:1px solid #dce3d4;z-index:30;box-shadow:0 -4px 18px #243e2c15}.sales-mobile-trial div{display:grid;gap:3px;color:#243e2c}.sales-mobile-trial small{font-size:11px}.sales-mobile-trial .sales-cta-primary{min-height:44px;font-size:12px;white-space:normal;text-align:center}.food-sales-page:has(.sales-mobile-trial){padding-bottom:calc(90px + env(safe-area-inset-bottom))}}
+@media(prefers-reduced-motion:reduce){.sales-start-journey li{transition:none}.sales-start-journey li:hover{transform:none}}

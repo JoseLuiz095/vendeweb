@@ -141,7 +141,7 @@ const OPERATION_PILLARS: OperationPillar[] = [
   },
 ];
 
-export function CommercialOperationSuite() {
+export function CommercialOperationSuite({ trialDays = 0 }: { trialDays?: number }) {
   const [activeId, setActiveId] = useState<OperationPillarId>('pdv');
   const active = OPERATION_PILLARS.find((item) => item.id === activeId) ?? OPERATION_PILLARS[0];
   const ActiveIcon = active.icon;
@@ -221,8 +221,8 @@ export function CommercialOperationSuite() {
               ))}
             </ul>
             <div className="commercial-op-suite__actions">
-              <a className="sales-cta-primary" href="/cadastro?plan=DEMO">
-                Testar no meu negócio <ArrowRight size={16} />
+              <a className="sales-cta-primary" href={trialDays ? "/cadastro?plan=DEMO" : "#planos"}>
+                {trialDays ? `Comece grátis · ${trialDays} dias` : "Ver planos"} <ArrowRight size={16} />
               </a>
               <a className="commercial-hero-pricing-link" href="#planos">
                 Ver planos por ramo
