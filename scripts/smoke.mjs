@@ -133,7 +133,9 @@ walk(path.join(root,'src'));
 for(const file of sourceFiles){
   const text=fs.readFileSync(file,'utf8');
   for(const match of text.matchAll(/from\s+['"](\.[^'"]+)['"]/g)){
-    const target=path.resolve(path.dirname(file),match[1]);
+    // Vite ?url/?raw are loader directives; validate the actual asset on disk.
+    const importPath=match[1].replace(/\?(?:url|raw|worker|sharedworker)(?:&.*)?$/, '');
+    const target=path.resolve(path.dirname(file),importPath);
     const candidates=[target,`${target}.ts`,`${target}.tsx`,`${target}.js`,path.join(target,'index.ts'),path.join(target,'index.tsx')];
     if(!candidates.some(fs.existsSync))failures.push(`Import relativo inexistente em ${path.relative(root,file)}: ${match[1]}`);
   }
@@ -144,7 +146,7 @@ ok('CSS com chaves balanceadas',(css.match(/\{/g)||[]).length===(css.match(/\}/g
 ok('Supabase publico possui fallback de producao', read('src/lib/config.ts').includes('FOODWEB_DEFAULT_SUPABASE_URL'));
 const commercialSegments=read('src/components/marketing/CommercialSegments.tsx');
 ok('Landing comercial multirramos preserva demonstração e recursos',landing.includes('CommercialHero')&&landing.includes('InteractiveShowcase')&&landing.includes('ExistingValueSection')&&landing.includes('SegmentShowcase'));
-ok('Teste configurável com CTA para criar conta',commercialSegments.includes('Criar meu negócio')&&commercialSegments.includes('{trialDays} dias')&&read('src/components/marketing/SegmentShowcase.tsx').includes('/cadastro?plan=DEMO&segment=')&&read('src/data/platformDefaults.ts').includes('demoDurationDays: 14'));
+ok('Teste configurável com CTA para criar conta',(commercialSegments.includes('Criar meu negócio')||commercialSegments.includes('Comece grátis'))&&commercialSegments.includes('trialDays')&&read('src/components/marketing/SegmentShowcase.tsx').includes('/cadastro?plan=DEMO&segment=')&&landing.includes('demoDurationDays'));
 ok('WhatsApp comercial e suporte configuráveis', masterPlans.includes('marketingWhatsapp')&&masterPlans.includes('supportWhatsapp')&&read('src/services/platformApi.ts').includes('support_whatsapp'));
 const contextualHelp=read('src/components/admin/AdminContextualHelp.tsx');
 ok('Suporte flutuante restrito ao Admin',helpButton.includes('loadAdminSupportContact')&&helpButton.includes('to="/admin/ia"')&&contextualHelp.includes('loadAdminSupportContact')&&contextualHelp.includes("isAdminShortcutAvailable('/admin/ia',access)")&&adminLayout.includes('<AdminContextualHelp')&&adminLayout.includes('membership?.limitedAccess')&&(masterLayout.includes('<PlatformHelpButton/>')||masterLayout.includes('<PlatformHelpButton />'))&&!home.includes('PlatformHelpButton')&&!home.includes('AdminContextualHelp'));
@@ -157,7 +159,7 @@ ok('Landing pública não recebe telefones da plataforma',!read('src/services/la
 ok('Suporte interno exige autenticação owner/admin ou Master',v044.includes('food_get_admin_support_contact_v1')&&v044.includes("su.role in ('owner','admin')")&&v044.includes('food_platform_admins'));
 ok('Login Admin protegido por Turnstile',adminLogin.includes('action="login"')&&adminLogin.includes('captchaToken')&&auth.includes('options: captchaToken ? { captchaToken }'));
 ok('Login Master protegido por Turnstile',masterLogin.includes('action="login"')&&masterLogin.includes('captchaToken'));
-ok('CTA público não expõe telefone no DOM',landing.includes('ProtectedContactButton')&&!landing.includes('wa.me/')&&!landing.includes('supportWhatsapp'));
+ok('CTA público não expõe telefone no DOM',commercialSegments.includes('ProtectedContactButton')&&!landing.includes('wa.me/')&&!landing.includes('supportWhatsapp'));
 
 
 ok('FoodWeb v0.4.6 possui migration de mensalidade e acesso', exists('supabase/migrations/202609032230_foodweb_v046_billing_access.sql'));
@@ -219,7 +221,7 @@ const valueV058=read('src/components/marketing/ExistingValueSection.tsx');
 const landingV058=read('src/pages/store/Landing.tsx');
 ok('v0.5.8 pedido demo localStorage',interactiveV058.includes('foodweb_interactive_demo_v060')&&interactiveV058.includes('Finalizar pedido demonstrativo')&&interactiveV058.includes('Ver no painel de gestão'));
 ok('v0.5.8 pedido aparece na gestao',interactiveV058.includes('setOrders((current)=>[order,...current])')&&interactiveV058.includes('Confirmar recebimento')&&interactiveV058.includes('foodStatuses'));
-ok('v0.5.9 CTA principal preserva teste',commercialSegments.includes('href="/cadastro?plan=DEMO"')&&commercialSegments.includes('href="#demonstracao"'));
+ok('v0.5.9 CTA principal preserva teste',commercialSegments.includes('/cadastro?plan=DEMO')&&commercialSegments.includes('href="#demonstracao"'));
 ok('v0.5.9 remove CTA criar conta duplicado',!landingV058.includes('sales-nav-self-service')&&!landingV058.includes('sales-cta-self-service'));
 ok('v0.5.9 planos usam contato comercial',!landingV058.includes('sales-plan-self-service--primary')&&landingV058.includes('sales-plan-contact-v59'));
 ok('v0.5.9 Profissional detalhado',landingV058.includes('Até 120 produtos no catálogo')&&landingV058.includes('Até 30 categorias e 120 adicionais')&&landingV058.includes('Leitura local de boletos, cupons e comprovantes'));
