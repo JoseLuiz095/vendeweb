@@ -19,6 +19,7 @@ import { ImageWithFallback } from '../components/ui/ImageWithFallback';
 import PrintingDialog from './PrintingDialog';
 import PrintingProductOverview from './PrintingProductOverview';
 const ProductProjectDialog = lazy(() => import('./ProductProjectDialog'));
+const CatalogCostReview = lazy(() => import('./CatalogCostReview'));
 import ExternalModelDialog from './ExternalModelDialog';
 import { externalModelsApi, type ExternalModel } from './externalModels';
 import { evaluateExternalCompliance } from './licenseCompliance';
@@ -45,6 +46,7 @@ export default function PrintingCatalog({items=[]}:{items?:InventoryItem[]}) {
   const [category, setCategory] = useState('all');
   const [editing, setEditing] = useState<Product>();
   const [project,setProject]=useState<Product>();
+  const [costReview,setCostReview]=useState<string>();
   const [overview, setOverview] = useState<{productId: string; storeId: string}>();
   const [price, setPrice] = useState('');
   const [published, setPublished] = useState(true);
@@ -169,6 +171,7 @@ export default function PrintingCatalog({items=[]}:{items?:InventoryItem[]}) {
           <Calculator size={16} aria-hidden="true" />
           Calcular e criar peça
         </Link>
+        <button type="button" className="secondary-button" onClick={()=>setCostReview(settings.id)}>Revisar custos dos projetos</button>
         <button
           type="button"
           className="secondary-button"
@@ -403,6 +406,7 @@ export default function PrintingCatalog({items=[]}:{items?:InventoryItem[]}) {
         />
       )}
       {overview?.storeId === settings.id && <PrintingProductOverview productId={overview.productId} close={() => setOverview(undefined)}/>}
+      {costReview===settings.id&&<Suspense fallback={<p role="status">Abrindo revisão de custos…</p>}><CatalogCostReview key={settings.id} products={products.filter(product=>product.storeId===settings.id)} close={()=>setCostReview(undefined)} saved={()=>reloadAdmin({silent:true,force:true})}/></Suspense>}
       {project?.storeId===settings.id&&<Suspense fallback={<p role="status">Abrindo projeto…</p>}><ProductProjectDialog key={`${project.storeId}:${project.id}`} product={project} items={items} defaults={defaults} favorites={favorites} legacyCosts={sourceByProduct.get(project.id)?.costs||undefined} close={()=>setProject(undefined)} saved={async()=>{await reloadAdmin({silent:true,force:true});}}/></Suspense>}
       {editing && (
         <PrintingDialog

@@ -46,7 +46,7 @@ export default function UnifiedPrintFile({ onReady }: { onReady: (file: Calculat
     } catch (issue) {
       if (current !== attempt.current) return;
       if (issue instanceof MissingSliceInfoError) {
-        setNotice('Projeto sem dados de fatiamento. O cálculo usa a estimativa da geometria 3D; confira peso e tempo antes de aplicar. Para valores do fatiador, importe o G-code ou 3MF fatiado.');
+        setNotice('Este projeto não inclui peso e tempo do fatiador. Informe os totais da mesa do perfil de impressão ou importe o G-code ou 3MF fatiado.');
         onReady({ kind: 'model', file });
       }
       else setError(issue instanceof Error ? issue.message : 'Não foi possível ler o arquivo.');

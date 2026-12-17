@@ -6,6 +6,18 @@ import { zipSync, strToU8 } from 'three/examples/jsm/libs/fflate.module.js';
 const compile=async(file)=>{const source=readFileSync(file,'utf8').replace("'three/examples/jsm/libs/fflate.module.js'",JSON.stringify(new URL('../node_modules/three/examples/jsm/libs/fflate.module.js',import.meta.url).href));return import('data:text/javascript;base64,'+Buffer.from(ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText).toString('base64'));};
 const parser=await compile('src/modules/printImport.ts');
 const {calculatePrintPrice,printProfit,defaultPrintCosts}=await compile('src/modules/calculator.ts');
+test('3MF counts all four filament slots when plate weight is absent', () => {
+  const [plate] = parser.parseSliceInfo('<config><plate><metadata key="prediction" value="24480"/><filament id="1" used_g="22"/><filament id="2" used_g="46"/><filament id="3" used_g="4"/><filament id="4" used_g="10"/></plate></config>');
+  assert.equal(plate.grams, 82);
+  assert.equal(plate.hours, 6.8);
+  assert.equal(parser.parseSliceInfo('<plate><filament used_g="22"/><filament/></plate>')[0].grams, null);
+});
+test('3MF reads embedded plate G-code when the slice summary is missing', async () => {
+  const plate = '; total estimated time = 6h 48m\n; filament used [g] = 22,46,4,10\n; filament_type = PLA;PLA;PLA;PLA';
+  const bytes = zipSync({'Metadata/plate_2.gcode': strToU8(plate), 'Metadata/plate_1.gcode': strToU8('; TIME:120\n; filament used [g] = 7')});
+  const result = await parser.importPrintFile(new File([bytes], 'santa-fixture.3mf'));
+  assert.deepEqual(result.plates.map(({id, grams, hours}) => [id, grams, hours]), [['1',7,120/3600],['2',82,6.8]]);
+});
 const xml='<config><plate><metadata key="index" value="1"/><metadata key="prediction" value="7200"/><metadata key="weight" value="30"/><metadata key="printer_model_id" value="A1"/><object name="Peça &amp; suporte"/><filament id="1" type="PLA" color="#FFFFFF" used_g="20"/><filament id="2" type="PETG" color="#112233" used_g="10"/></plate><plate><metadata key="index" value="2"/><metadata key="prediction" value="1800"/></plate></config>';
 test('sliced 3MF preserves separate plates, material colors and estimates',async()=>{
   const bytes=zipSync({'Metadata/slice_info.config':strToU8(xml),'Metadata/plate_1.gcode':strToU8('M112 DO NOT EXECUTE')});

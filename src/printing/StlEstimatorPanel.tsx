@@ -175,6 +175,8 @@ export default function StlEstimatorPanel({
       setMetrics(parsed);
       setUnit(autoUnit);
 
+      if (loaded.converted) return;
+
       const initialEst = estimatePrintFromStlMetrics(parsed, {
         unit: autoUnit,
         infillPercent: infill,
@@ -212,7 +214,7 @@ export default function StlEstimatorPanel({
       isFirstRenderRef.current = false;
       return;
     }
-    if (!filename || !geometricEstimate || slicedOverride) return;
+    if (!filename || !geometricEstimate || slicedOverride || converted) return;
     emitEstimate(
       filename,
       geometricEstimate.grams,

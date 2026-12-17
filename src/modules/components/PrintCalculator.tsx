@@ -223,6 +223,8 @@ export default function PrintCalculator({
   const showStlEstimator = allowStlEstimate ?? allowImport;
   const unifiedImport = simplifiedView && allowImport && showStlEstimator;
   const [calculatorFile, setCalculatorFile] = useState<CalculatorFile>();
+  const [profileGrams,setProfileGrams] = useState('');
+  const [profileHours,setProfileHours] = useState('');
   const showBatch = enableBatch ?? (showStlEstimator || allowImport || batchQuantity !== undefined);
   const initialMaterial = initialMaterialId
     ? items.find((i) => i.id === initialMaterialId && i.active && inventoryCostPerGram(i) !== null)
@@ -1410,7 +1412,16 @@ export default function PrintCalculator({
       )}
 
       <CalculatorDisclosure enabled={simplifiedView} label="Importar imagem ou projeto 3D" icon={<FileBox size={22} aria-hidden="true" />}>
-      {unifiedImport && <UnifiedPrintFile key={`picker-${importResetKey}`} onReady={setCalculatorFile} />}
+      {unifiedImport && <UnifiedPrintFile key={`picker-${importResetKey}`} onReady={file => {
+        setProfileGrams('');
+        setProfileHours('');
+        setImported(undefined);
+        applyImport(null,null,file.file.name);
+        setInputError('');
+        onStlEstimate?.(undefined);
+        onProjectFile?.(undefined);
+        setCalculatorFile(file);
+      }} />}
       {showStlEstimator && (!unifiedImport || calculatorFile?.kind === 'model') && (
         <StlEstimatorPanel
           key={stlResetKey}
@@ -1461,6 +1472,26 @@ export default function PrintCalculator({
             onStlEstimate?.(undefined);
           }}
         />
+      )}
+      {calculatorFile?.kind === 'model' && /\.3mf$/i.test(calculatorFile.file.name) && (
+        <fieldset className="print-cost-group">
+          <legend>Totais do perfil de impressão</legend>
+          <p>Use o peso total da mesa, incluindo todas as cores, purga e suportes, e o tempo do mesmo perfil.</p>
+          <div className="p3-import-plate-row">
+            <label>Peso total da mesa (g)<input type="number" min="0.01" max="1000000" step="any" value={profileGrams} onChange={event=>setProfileGrams(event.target.value)}/></label>
+            <label>Tempo total da mesa (h)<input type="number" min="0.001" max="1000000" step="any" value={profileHours} onChange={event=>setProfileHours(event.target.value)}/></label>
+            <label>Peças vendáveis produzidas na mesa<input type="number" min="1" max="100000" value={units} readOnly={batchQuantity!==undefined} onChange={event=>changeUnits(Number(event.target.value))}/></label>
+          </div>
+          <small>Partes e cores de uma única peça montada contam como uma unidade. Confira também o filamento e o preço por kg.</small>
+          <button type="button" className="secondary-button" disabled={!(Number(profileGrams)>0&&Number(profileGrams)<=1000000&&Number(profileHours)>0&&Number(profileHours)<=1000000&&Number.isInteger(units)&&units>=1&&units<=100000)} onClick={()=>{
+            const next={grams:Number(profileGrams),hours:Number(profileHours),label:`${calculatorFile.file.name} · totais informados do perfil`};
+            setImported(next);
+            applyImport(next.grams,next.hours,next.label);
+            onStlEstimate?.(undefined);
+            onProjectFile?.(calculatorFile.file);
+            setInputError('');
+          }}>Aplicar os totais da mesa</button>
+        </fieldset>
       )}
 
       {allowImport && (!unifiedImport || calculatorFile?.kind === 'sliced') && (
