@@ -49,3 +49,8 @@ Toda alteração funcional ou visual deve avaliar as três superfícies, indepen
 3. **Admin Master**: visibilidade administrativa por loja/ramo, métricas confiáveis, estado de ativação, permissões, falhas e atalhos de suporte apropriados. Nunca expor segredos, dados privados de clientes ou métricas inventadas. Se não houver impacto administrativo, justificar na PR.
 
 Cada PR deve listar impactos nas três superfícies, testes de regressão funcionais, rotas/redirects, acessibilidade, captura visual desktop/mobile (incluindo 320px e movimento reduzido), segurança/isolamento quando aplicável e evidência de resultado. A revisão do usuário só é solicitada como aprovada após os checks relevantes passarem; se não for possível executar, manter o PR em rascunho e declarar o impedimento. Não substituir revisão do diff por atualização automática de snapshots. Não confundir merge, deploy e teste de produção.
+
+
+## Cadastro relacionado sem sair do fluxo (core)
+
+Nos formulários de criação/edição, avalie cada seletor de entidade cadastrável do lojista (categoria, insumo, cliente, serviço, fornecedor e outros). Quando permitido, disponibilize **Novo/Nova** no próprio contexto com campos mínimos, cancelamento independente e seleção automática após confirmação da gravação. Preserve rascunho, arquivos, cálculo, etapa e rota. Reutilize serviços e componentes; não aninhe formulários HTML e não envie o formulário principal por engano. Valide duplicidade, registros inativos, falhas, operações concorrentes, isolamento por loja e permissões. Cadastros complexos ou que exigem confirmação de estoque/pagamento não devem ser simplificados de forma insegura. Cubra o fluxo com testes responsivos e funcionais.

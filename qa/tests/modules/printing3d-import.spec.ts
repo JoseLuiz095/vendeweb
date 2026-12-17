@@ -161,3 +161,22 @@ test('o tipo de 3MF é identificado pelo conteúdo do arquivo', async ({ page })
   await page.getByRole('button',{name:'Preencher previsão com esta mesa'}).click();
   await expect(page.getByLabel('Filamento (g)',{exact:true})).toHaveValue('21');
 });
+
+test('3MF com slice_info vazio ou apenas cabeçalho abre modelo original para estimativa', async ({page}) => {
+  await setup(page);
+  await page.goto('/admin/impressao-3d/custos');
+  await page.getByText('Importar imagem ou projeto 3D',{exact:true}).click();
+  const picker = page.getByLabel('Selecionar arquivo',{exact:true});
+  const model = '<model unit="millimeter"><resources><object id="1"><mesh><vertices><vertex x="0" y="0" z="0"/><vertex x="10" y="0" z="0"/><vertex x="0" y="10" z="0"/><vertex x="0" y="0" z="10"/></vertices><triangles><triangle v1="0" v2="2" v3="1"/><triangle v1="0" v2="1" v3="3"/><triangle v1="0" v2="3" v3="2"/><triangle v1="1" v2="2" v3="3"/></triangles></mesh></object></resources><build><item objectid="1"/></build></model>';
+  const rel = '<Relationships><Relationship Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel" Target="/3D/3dmodel.model"/></Relationships>';
+  for (const [index, metadata] of ['', '<?xml version="1.0"?><config><header><header_item key="version" value="1"/></header></config>', '<config><plate index="1"/></config>'].entries()) {
+    const name = 'projeto-sem-fatiamento-' + index + '.3mf';
+    await picker.setInputFiles({name, mimeType:'model/3mf',buffer:Buffer.from(zipSync({'3D/3dmodel.model':strToU8(model),'_rels/.rels':strToU8(rel),'Metadata/slice_info.config':strToU8(metadata)}))});
+    await expect(page.getByText(/Projeto sem dados de fatiamento/)).toBeVisible();
+    await expect(page.getByRole('region',{name:'Visualizar e calcular projeto em STL'})).toContainText(name);
+    await expect(page.getByText('Não foi possível identificar as mesas fatiadas.',{exact:false})).toHaveCount(0);
+  }
+  // Rejeita XML inseguro, em vez de o classificar como projeto sem fatiamento.
+  await picker.setInputFiles({name:'metadados-invalidos.3mf',mimeType:'model/3mf',buffer:Buffer.from(zipSync({'3D/3dmodel.model':strToU8(model),'_rels/.rels':strToU8(rel),'Metadata/slice_info.config':strToU8('<!DOCTYPE config><config/>')}))});
+  await expect(page.getByRole('alert').filter({hasText:'Metadados XML inválidos.'})).toBeVisible();
+});

@@ -29,7 +29,7 @@ type StoreContextValue = {
   updateProductCommercial: (productId: string, input: ProductCommercialUpdate) => Promise<void>;
   updateProductStock: (productId: string, input: { mode: 'set' | 'add' | 'remove'; quantity: number; reason: string; idempotencyKey?: string }) => Promise<void>;
   deleteProduct: (id: string) => Promise<void>;
-  saveCategory: (category: Category) => Promise<void>;
+  saveCategory: (category: Category, options?: { preserveDraft?: boolean }) => Promise<void>;
   deleteCategory: (id: string) => Promise<void>;
   saveAddon: (addon: Addon) => Promise<void>;
   deleteAddon: (id: string) => Promise<void>;
@@ -300,7 +300,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setProducts((current) => current.map((product) => product.id === productId ? { ...product, ...updated } : product));
     },
     deleteProduct: async (id) => { await runAdminMutation(() => storeApi.deleteProduct(id)); },
-    saveCategory: async (category) => { assertAdminScope(category.storeId); await runAdminMutation(() => storeApi.saveCategory(category)); },
+    saveCategory: async (category, options) => {
+      assertAdminScope(category.storeId);
+      if (!options?.preserveDraft) { await runAdminMutation(() => storeApi.saveCategory(category)); return; }
+      const saved = await runAdminMutation(() => storeApi.saveCategory(category), 'none');
+      if (activeScopeRef.current !== adminScope) throw new Error('A loja selecionada mudou. A categoria foi cadastrada na loja anterior.');
+      setCategories(current => [...current.filter(item => item.id !== saved.id), saved].sort((a,b) => a.sortOrder - b.sortOrder));
+    },
     deleteCategory: async (id) => { await runAdminMutation(() => storeApi.deleteCategory(id)); },
     saveAddon: async (addon) => { assertAdminScope(addon.storeId); await runAdminMutation(() => storeApi.saveAddon(addon)); },
     deleteAddon: async (id) => { await runAdminMutation(() => storeApi.deleteAddon(id)); },

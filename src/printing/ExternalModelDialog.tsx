@@ -16,6 +16,7 @@ import PrintingDialog from './PrintingDialog';
 import MakerWorldExplorer from './MakerWorldExplorer';
 import { emptyExternalModel, externalModelsApi, makerWorldModelUrl, type ExternalModel } from './externalModels';
 import { assessModelLicense, buildAttributionText, evaluateExternalCompliance } from './licenseCompliance';
+import { QuickCategorySelect } from '../components/admin/QuickCategorySelect';
 import { useStore } from '../contexts/StoreContext';
 import PrintCalculator from '../modules/components/PrintCalculator';
 import PrintImportPanel from '../modules/components/PrintImportPanel';
@@ -55,7 +56,7 @@ export default function ExternalModelDialog({
   close: () => void;
   saved: () => Promise<void>;
 }) {
-  const { settings, categories, products, uploadProductImages, updateProductCommercial, reloadAdmin } = useStore();
+  const { settings, products, uploadProductImages, updateProductCommercial, reloadAdmin } = useStore();
   const [source, setSource] = useState(() =>
     model
       ? { ...model }
@@ -727,23 +728,7 @@ export default function ExternalModelDialog({
                     Nome próprio do produto
                     <input maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
                   </label>
-                  <label>
-                    Categoria
-                    <select
-                      aria-label="Categoria do produto importado"
-                      value={category}
-                      onChange={(e) => setCategory(e.target.value)}
-                    >
-                      <option value="">Selecione</option>
-                      {categories
-                        .filter((c) => c.active)
-                        .map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                    </select>
-                  </label>
+                  <QuickCategorySelect label="Categoria do produto importado" value={category} onChange={setCategory} disabled={busy}/>
                 </div>
                 <label>
                   Sua descrição

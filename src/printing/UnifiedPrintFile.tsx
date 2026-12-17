@@ -13,6 +13,7 @@ export default function UnifiedPrintFile({ onReady }: { onReady: (file: Calculat
   const [image, setImage] = useState<File>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const attempt = useRef(0);
 
   useEffect(() => () => { attempt.current++; }, []);
@@ -20,6 +21,7 @@ export default function UnifiedPrintFile({ onReady }: { onReady: (file: Calculat
   async function open(file: File) {
     const current = ++attempt.current;
     setError('');
+    setNotice('');
     setImage(undefined);
     if (/\.(png|jpe?g|webp)$/i.test(file.name)) {
       if (!file.size || file.size > 12 * 1024 * 1024) {
@@ -43,7 +45,10 @@ export default function UnifiedPrintFile({ onReady }: { onReady: (file: Calculat
       if (current === attempt.current) onReady({ kind: 'sliced', file, data });
     } catch (issue) {
       if (current !== attempt.current) return;
-      if (issue instanceof MissingSliceInfoError) onReady({ kind: 'model', file });
+      if (issue instanceof MissingSliceInfoError) {
+        setNotice('Projeto sem dados de fatiamento. O cálculo usa a estimativa da geometria 3D; confira peso e tempo antes de aplicar. Para valores do fatiador, importe o G-code ou 3MF fatiado.');
+        onReady({ kind: 'model', file });
+      }
       else setError(issue instanceof Error ? issue.message : 'Não foi possível ler o arquivo.');
     } finally {
       if (current === attempt.current) setBusy(false);
@@ -72,6 +77,7 @@ export default function UnifiedPrintFile({ onReady }: { onReady: (file: Calculat
       </label>
       <small>Importe um projeto STL, 3MF ou G-code. Para criar um quadro em relevo, selecione PNG, JPG ou WebP.</small>
       {busy && <p role="status">Identificando o arquivo…</p>}
+      {notice && <p role="status" className="print-alert">{notice}</p>}
       {error && <p role="alert" className="print-alert">{error}</p>}
       {image && (
         <Suspense fallback={<p role="status">Abrindo quadro em relevo…</p>}>

@@ -261,3 +261,43 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     expect(backend.writes).toEqual([]);
   });
 }
+
+for(const width of [320,1366]) test(`categoria rápida preserva o rascunho em ${width}px`,async({page},testInfo)=>{
+  await catalogBackend(page);
+  const writes:any[]=[];
+  const rows=[{id:product.category_id,store_id:STORE,name:'Doces',slug:'doces',active:true,sort_order:1}];
+  let reject=true;
+  await page.route('**/rest/v1/food_categories?**',async route=>{
+    if(route.request().method()==='GET')return route.fulfill({json:rows});
+    if(reject)return route.fulfill({status:403,json:{message:'Cadastro não autorizado'}});
+    const body=route.request().postDataJSON();writes.push(body);rows.push(body);await route.fulfill({json:[body]});
+  });
+  await page.setViewportSize({width,height:844});
+  if(width===320)await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/admin/produtos/novo');
+  await page.getByLabel('Nome do produto',{exact:true}).fill('Produto em edição');
+  await page.getByRole('combobox',{name:'Categoria',exact:true}).selectOption(product.category_id);
+  await page.getByRole('button',{name:'Nova categoria',exact:true}).click();
+  await page.getByLabel('Nome da nova categoria').fill('Presentes');
+  await page.getByRole('button',{name:'Cadastrar e selecionar'}).click();
+  await expect(page.getByRole('group',{name:'Nova categoria'}).getByRole('alert')).toBeVisible();
+  await expect(page.getByLabel('Nome do produto',{exact:true})).toHaveValue('Produto em edição');
+  await expect(page.getByLabel('Nome da nova categoria')).toHaveValue('Presentes');
+  reject=false;
+  await page.screenshot({path:testInfo.outputPath('cadastro-rapido-categoria.png'),fullPage:true});
+  await page.getByRole('button',{name:'Cadastrar e selecionar'}).click();
+  await expect(page.getByRole('combobox',{name:'Categoria',exact:true}).locator('option:checked')).toHaveText('Presentes');
+  await expect(page.getByLabel('Nome do produto',{exact:true})).toHaveValue('Produto em edição');
+  expect(writes).toHaveLength(1);
+  expect(writes[0]).toMatchObject({store_id:STORE,name:'Presentes',slug:'presentes',active:true});
+  await expect(page).toHaveURL(/\/admin\/produtos\/novo$/);
+  await page.getByRole('button',{name:'Nova categoria',exact:true}).click();
+  await page.getByLabel('Nome da nova categoria').fill('Descartar');
+  await page.getByRole('group',{name:'Nova categoria'}).getByRole('button',{name:'Cancelar'}).click();
+  await page.getByRole('button',{name:'Nova categoria',exact:true}).click();
+  await page.getByLabel('Nome da nova categoria').fill(' PRESENTES ');
+  await page.getByRole('button',{name:'Cadastrar e selecionar'}).click();
+  await expect(page.getByRole('group',{name:'Nova categoria'})).toHaveCount(0);
+  expect(writes).toHaveLength(1);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
