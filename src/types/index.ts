@@ -470,6 +470,8 @@ export type ManualOrderInput = {
   received: boolean;
   /** Quando informado, o pedido fica programado para um horário futuro. */
   scheduledFor?: string;
+  /** Permite registrar um pedido em aberto com reposição pendente, com ou sem prazo. */
+  allowBackorder?: boolean;
   notes?: string;
   items: ManualOrderItemInput[];
   stockLocationId?: string;
