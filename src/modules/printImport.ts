@@ -51,7 +51,17 @@ export function parseSliceInfo(xml: string): ImportedPlate[] {
     return { id: meta.index || String(index + 1), name: object ? attrs(object[1]).name || `Mesa ${index+1}` : `Mesa ${index+1}`,
       hours: seconds === null ? null : seconds / 3600, grams: positive(meta.weight), printer: meta.printer_model_id || '', filaments };
   });
-  if (!plates.length || plates.length > 100 || new Set(plates.map(p=>p.id)).size !== plates.length) throw new Error('Não foi possível identificar as mesas fatiadas. Exporte o arquivo depois de fatiar.');
+  if (!plates.length) {
+    // A saved slicer project can include an empty slice_info.config, comments
+    // or a header-only config even though it has valid printable geometry.
+    const uncommented = xml.replace(/<!--[\s\S]*?-->/g, '').replace(/<\?xml[^?]*\?>/gi, '').trim();
+    if (!uncommented || /^<config\b[^>]*\/\s*>$/i.test(uncommented) ||
+        (/^<config\b[^>]*>[\s\S]*<\/config\s*>$/i.test(uncommented) && !/<plate\b(?![^>]*\/\s*>)/i.test(uncommented))) {
+      throw new MissingSliceInfoError('O 3MF ainda não contém mesas fatiadas. Abra o projeto para calcular uma estimativa ou exporte o fatiamento.');
+    }
+    throw new Error('Metadados de mesas fatiadas inválidos. Exporte o arquivo novamente.');
+  }
+  if (plates.length > 100 || new Set(plates.map(p=>p.id)).size !== plates.length) throw new Error('Metadados de mesas fatiadas inválidos ou duplicados.');
   return plates;
 }
 
@@ -104,7 +114,7 @@ function crc32(bytes: Uint8Array) {
   let crc = -1; for (const b of bytes) { crc ^= b; for (let i=0;i<8;i++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1)); } return (crc ^ -1) >>> 0;
 }
 
-type ZipTargetSpec = { maxSize: number; optional?: boolean };
+type ZipTargetSpec = { maxSize: number; optional?: boolean; allowEmpty?: boolean };
 
 export function readZipEntries(bytes: Uint8Array, matchTarget: (name: string) => ZipTargetSpec | null, maxTotal = Infinity): Map<string, Uint8Array> {
   if(bytes.length<22 || bytes.length>MAX_FILE)throw new Error('Arquivo ZIP/3MF inválido.');
@@ -127,7 +137,7 @@ export function readZipEntries(bytes: Uint8Array, matchTarget: (name: string) =>
     if (!spec) continue;
     totalSize += size;
     if (totalSize > maxTotal) throw new Error('Arquivo 3MF excede o limite total de leitura segura.');
-    if (entries.has(name) || flags & 1 || ![0,8].includes(method) || size>spec.maxSize || compressed>spec.maxSize || !size || size>Math.max(1024,compressed*200)) {
+    if (entries.has(name) || flags & 1 || ![0,8].includes(method) || size>spec.maxSize || compressed>spec.maxSize || (!size && !spec.allowEmpty) || size>Math.max(1024,compressed*200)) {
       if (spec.optional) continue;
       throw new Error('Metadados 3MF excedem os limites de leitura segura.');
     }
@@ -161,8 +171,8 @@ export class MissingSliceInfoError extends Error {}
 
 // Read just slice_info.config. Bounded output prevents ZIP bombs, including forged sizes.
 export function sliceInfoFromZip(bytes: Uint8Array): string {
-  const entries = readZipEntries(bytes, name => name === 'Metadata/slice_info.config' ? { maxSize: MAX_META, optional: false } : null);
-  const found = entries.get('Metadata/slice_info.config');
+  const entries = readZipEntries(bytes, name => name.toLowerCase() === 'metadata/slice_info.config' ? { maxSize: MAX_META, optional: false, allowEmpty: true } : null);
+  const found = [...entries.values()][0];
   if (!found) throw new MissingSliceInfoError('Este 3MF não contém estimativas de fatiamento. No Bambu Studio, fatie e exporte o arquivo fatiado (.gcode.3mf).');
   return decoder.decode(found);
 }
@@ -245,7 +255,7 @@ export async function inspect3mfProject(file: File): Promise<Inspected3mfProject
   let hasModelEntry = false;
   const entries = readZipEntries(bytes, (name) => {
     const lower = name.toLowerCase();
-    if (lower === 'metadata/slice_info.config') return { maxSize: MAX_META, optional: true };
+    if (lower === 'metadata/slice_info.config') return { maxSize: MAX_META, optional: true, allowEmpty: true };
     if (lower === '_rels/.rels') return { maxSize: MAX_META, optional: true };
     if (lower === modelPath) {
       hasModelEntry = true;
@@ -272,9 +282,13 @@ export async function inspect3mfProject(file: File): Promise<Inspected3mfProject
 
   const sliceBytes = getEntry('metadata/slice_info.config');
   const sliceXml = sliceBytes ? decoder.decode(sliceBytes) : '';
-  const plates = sliceBytes && (!hasProject || /<plate\b|<!DOCTYPE|<!ENTITY/i.test(sliceXml))
-    ? parseSliceInfo(sliceXml)
-    : [];
+  let plates: ImportedPlate[] = [];
+  if (sliceBytes) {
+    try { plates = parseSliceInfo(sliceXml); }
+    catch (issue) {
+      if (!(issue instanceof MissingSliceInfoError) || !hasProject) throw issue;
+    }
+  }
   const sliced = plates.length > 0;
   if (!sliced && !hasProject) {
     throw new Error('O arquivo não contém um modelo 3MF reconhecível nem estimativas de fatiamento.');

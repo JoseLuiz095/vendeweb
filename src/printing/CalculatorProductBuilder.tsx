@@ -18,6 +18,7 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
+import { QuickCategorySelect } from '../components/admin/QuickCategorySelect';
 import { useStore } from '../contexts/StoreContext';
 import { useToast } from '../contexts/ToastContext';
 import type { PrintCalculatorSnapshot } from '../modules/components/PrintCalculator';
@@ -761,8 +762,7 @@ export default function CalculatorProductBuilder({
                 <div className="p3-builder-form">
                   {!activeCategories.length && (
                     <p className="p3-inline-warning" role="alert">
-                      Cadastre ao menos uma categoria ativa antes de criar produtos.{' '}
-                      <Link to="/admin/categorias">Criar categoria</Link>
+                      Crie a primeira categoria abaixo, sem sair da calculadora.
                     </p>
                   )}
 
@@ -777,17 +777,7 @@ export default function CalculatorProductBuilder({
                   </label>
 
                   <div className="p3-form-grid">
-                    <label>
-                      Categoria
-                      <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-                        <option value="">Selecione</option>
-                        {activeCategories.map((cat) => (
-                          <option key={cat.id} value={cat.id}>
-                            {cat.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                    <QuickCategorySelect value={categoryId} onChange={setCategoryId} disabled={busy}/>
 
                     <label>
                       Preço declarado (R$)

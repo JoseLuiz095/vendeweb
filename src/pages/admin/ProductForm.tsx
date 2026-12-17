@@ -8,6 +8,7 @@ import { LoadingState } from '../../components/ui/AsyncState';
 import { FloatingSaveBar } from '../../components/admin/FloatingSaveBar';
 import { inventoryApi } from '../../services/inventoryApi';
 import type { InventoryItem } from '../../types';
+import { QuickCategorySelect } from '../../components/admin/QuickCategorySelect';
 import { useStore } from '../../contexts/StoreContext';
 import { useToast } from '../../contexts/ToastContext';
 import type { OptionGroup, OptionGroupKind, OptionItem, PartyOrderConfig, Product, ProductImage } from '../../types';
@@ -139,7 +140,7 @@ export default function ProductForm() {
     ? (location.state as CalculatorPrefillState)?.fromCalculator
     : undefined;
   const duplicateId = id ? null : searchParams.get('duplicar');
-  const { products, categories, settings, saveProduct, uploadProductImages, deleteProductImage, setPrimaryImage, reloadAdmin, planUsage, loading } = useStore();
+  const { products, settings, saveProduct, uploadProductImages, deleteProductImage, setPrimaryImage, reloadAdmin, planUsage, loading } = useStore();
   const businessProfile = getBusinessSegment(settings.visualTheme);
   const foodPresentation = businessProfile.id === 'food' || businessProfile.id === 'confectionery';
   const emojiChoices = foodPresentation ? productEmojiOptions : ['📦','🎁','🧩','🔧','🎨','🏷️','🛍️','🎪','🎈','🪑','💡','⭐'];
@@ -260,7 +261,6 @@ export default function ProductForm() {
 
   const imageLimit = planUsage.plan.imageLimitPerProduct;
   const totalImages = product.images.length + files.length;
-  const activeCategories = useMemo(() => categories.filter((category) => category.active || category.id === product.categoryId), [categories, product.categoryId]);
   const pristineProduct = useMemo(() => existing ? productForEditor(existing) : null, [existing]);
   const hasProductChanges = existing ? JSON.stringify(product) !== JSON.stringify(pristineProduct) : Boolean(product.name.trim() || product.description.trim() || product.categoryId || product.price || product.optionGroups.length || product.images.length || partyConfig.enabled);
   const hasUnsavedChanges = files.length > 0 || hasProductChanges || JSON.stringify(partyConfig) !== JSON.stringify(existing?.partyOrderConfig || (existing ? readPartyConfig(existing.optionGroups) : defaultPartyConfig()));
@@ -445,7 +445,7 @@ export default function ProductForm() {
         <div className="admin-card__header"><div><span className="eyebrow">INFORMAÇÕES</span><h2>Dados principais</h2><p>Comece pelo nome, categoria e preço. Os detalhes opcionais ficam abaixo.</p></div></div>
         <div className="form-grid">
           <label className="full">Nome do produto<input required value={product.name} onChange={(event) => update('name', event.target.value)} placeholder={`Ex.: ${businessProfile.examples[0]}`}/></label>
-          <label>Categoria<select required value={product.categoryId} onChange={(event) => update('categoryId', event.target.value)}><option value="">Selecione</option>{activeCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
+          <QuickCategorySelect required value={product.categoryId} onChange={id => update('categoryId', id)} disabled={saving}/>
           <label>Preço da venda normal<input required type="number" inputMode="decimal" min="0" step="0.01" value={product.price} onChange={(event) => update('price', Number(event.target.value))}/></label>
           <label>Status<select value={product.availabilityStatus} onChange={(event) => update('availabilityStatus', event.target.value as Product['availabilityStatus'])}><option value="available">Disponível</option><option value="unavailable">Indisponível temporariamente</option><option value="sold_out">Esgotado</option></select></label>
           {businessProfile.id === 'printing3d' ? (

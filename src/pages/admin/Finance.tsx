@@ -1,6 +1,7 @@
 import './ux-task-clarity.css';
 import './admin-clarity.css';
 import WorkspaceList from '../../workbench/WorkspaceList';
+import { QuickInventoryCreate } from '../../components/admin/QuickInventoryCreate';
 import { InfoHint } from '../../components/ui/InfoHint';
 import { ArrowDownRight, ArrowUpRight, Camera, ChevronDown, Download, FileSearch2, Loader2, Pencil, Plus, ReceiptText, Save, ShoppingCart, TrendingUp, Upload, WalletCards, X } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
@@ -34,6 +35,7 @@ const monthKey=(date:Date)=>`${date.getFullYear()}-${String(date.getMonth()+1).p
 
 export default function Finance(){
   const {settings,planUsage}=useStore();
+  const currentStoreId=useRef(settings.id); currentStoreId.current=settings.id;
   const {showToast}=useToast();
   const enabled=planHasFeature(planUsage.plan,'finance');
   const[categories,setCategories]=useState<FinancialCategory[]>([]);
@@ -392,8 +394,12 @@ export default function Finance(){
 
     {purchaseOpen&&<section className="admin-card finance-purchase-panel vw-action-reveal" aria-labelledby="finance-purchase-title">
       <div className="finance-quick-expense__heading"><div><span className="eyebrow">UMA AÇÃO, DOIS REGISTROS</span><h2 id="finance-purchase-title">Compra recebida</h2><InfoHint>Confirme o item e o custo real. O saldo de insumos e a despesa são salvos juntos.</InfoHint></div><button type="button" className="icon-button" aria-label="Fechar compra" onClick={()=>setPurchaseOpen(false)}><X size={18}/></button></div>
-      {purchaseLoading?<p role="status">Carregando insumos…</p>:purchaseItems.length===0?<p>Nenhum insumo ativo. <a href="/admin/estoque">Cadastre o primeiro em Estoque.</a></p>:<form className="finance-purchase-form" onSubmit={submitPurchase}>
-        <label>Insumo<select value={purchaseDraft.itemId} onChange={event=>setPurchaseDraft(current=>({...current,itemId:event.target.value}))} required><option value="">Selecione</option>{purchaseItems.map(item=><option key={item.id} value={item.id}>{item.name} · {inventoryUnitLabels[item.unit]}</option>)}</select></label>
+      {purchaseLoading?<p role="status">Carregando insumos…</p>:<form className="finance-purchase-form" onSubmit={submitPurchase}>
+        <div className="vw-related-select"><label>Insumo<select value={purchaseDraft.itemId} onChange={event=>setPurchaseDraft(current=>({...current,itemId:event.target.value}))} required><option value="">Selecione</option>{purchaseItems.map(item=><option key={item.id} value={item.id}>{item.name} · {inventoryUnitLabels[item.unit]}</option>)}</select></label><QuickInventoryCreate storeId={settings.id} disabled={purchaseSaving} onCreated={item=>{
+          if(item.storeId!==currentStoreId.current)return;
+          setPurchaseItems(current=>[item,...current.filter(entry=>entry.id!==item.id)]);
+          setPurchaseDraft(current=>({...current,itemId:item.id}));
+        }}/></div>
         <label>Quantidade recebida<input type="number" min="0.001" step="0.001" inputMode="decimal" value={purchaseDraft.quantity} onChange={event=>setPurchaseDraft(current=>({...current,quantity:event.target.value}))} required/></label>
         <label>Custo total (R$)<input type="number" min="0.01" step="0.01" inputMode="decimal" value={purchaseDraft.total} onChange={event=>setPurchaseDraft(current=>({...current,total:event.target.value}))} required/></label>
         <label>Pagamento<select value={purchaseDraft.status} onChange={event=>setPurchaseDraft(current=>({...current,status:event.target.value as 'paid'|'pending'}))}><option value="paid">Já paguei</option><option value="pending">Vou pagar depois</option></select></label>
