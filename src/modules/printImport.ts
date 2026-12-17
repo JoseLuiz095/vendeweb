@@ -45,11 +45,15 @@ export function parseSliceInfo(xml: string): ImportedPlate[] {
       const a = attrs(m[1]); return { slot: a.id || '', type: a.type || '', color: a.color || '', grams: positive(a.used_g) };
     });
     if (filaments.length > 30) throw new Error('A mesa excede 30 filamentos.');
-    if (filaments.reduce((sum, filament) => sum + (filament.grams ?? 0), 0) > MAX_GRAMS) throw new Error('Peso total fora dos limites.');
+    const filamentSum = filaments.reduce((sum, filament) => sum + (filament.grams ?? 0), 0);
+    if (filamentSum > MAX_GRAMS) throw new Error('Peso total fora dos limites.');
+    const completeFilamentSum = filaments.length && filaments.every(filament => filament.grams !== null)
+      ? filamentSum : null;
     const object = /<object\b([^>]*?)\/?\s*>/.exec(match[2]);
     const seconds = positive(meta.prediction, 3_600_000_000);
     return { id: meta.index || String(index + 1), name: object ? attrs(object[1]).name || `Mesa ${index+1}` : `Mesa ${index+1}`,
-      hours: seconds === null ? null : seconds / 3600, grams: positive(meta.weight), printer: meta.printer_model_id || '', filaments };
+      hours: seconds === null ? null : seconds / 3600,
+      grams: positive(meta.weight, MAX_GRAMS) ?? completeFilamentSum, printer: meta.printer_model_id || '', filaments };
   });
   if (!plates.length) {
     // A saved slicer project can include an empty slice_info.config, comments
@@ -209,12 +213,37 @@ export function parseGcode(text: string): ImportedPlate {
   return {id:'1',name:'Impressão do G-code',hours,grams,printer:comment('printer_model') || '',filaments};
 }
 
+function parseGcodeBytes(bytes: Uint8Array) {
+  return parseGcode(decoder.decode(bytes.subarray(0, MAX_META / 2)) + '\n' +
+    decoder.decode(bytes.subarray(Math.max(MAX_META / 2, bytes.length - MAX_META / 2))));
+}
+
+function readSlicedPlates(bytes: Uint8Array): ImportedPlate[] {
+  try {
+    const plates = parseSliceInfo(sliceInfoFromZip(bytes));
+    if (plates.some(plate => plate.grams !== null || plate.hours !== null)) return plates;
+  } catch (issue) {
+    if (!(issue instanceof MissingSliceInfoError)) throw issue;
+  }
+  const embedded = readZipEntries(bytes, name => /^metadata\/plate_\d{1,3}\.gcode$/i.test(name)
+    ? { maxSize: MAX_FILE } : null, MAX_FILE);
+  if (!embedded.size) throw new MissingSliceInfoError('O projeto não contém estimativas de fatiamento.');
+  const plates = [...embedded].map(([name, data]) => {
+    const id = String(Number(/plate_(\d+)/i.exec(name)![1]));
+    return { ...parseGcodeBytes(data), id, name: `Mesa ${id}` };
+  }).sort((a, b) => Number(a.id) - Number(b.id));
+  if (plates.length > 100 || new Set(plates.map(plate => plate.id)).size !== plates.length) {
+    throw new Error('Metadados de mesas fatiadas inválidos ou duplicados.');
+  }
+  return plates;
+}
+
 export async function importPrintFile(file: File): Promise<PrintImport> {
   if (!file.size || file.size>MAX_FILE || !/\.(3mf|gcode)$/i.test(file.name)) throw new Error('Use 3MF fatiado ou G-code de até 25 MiB.');
   const buffer=await file.arrayBuffer(), bytes=new Uint8Array(buffer);
   const sha256=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buffer)),b=>b.toString(16).padStart(2,'0')).join('');
   const format=/\.3mf$/i.test(file.name)?'3mf':'gcode';
-  const plates=format==='3mf' ? parseSliceInfo(sliceInfoFromZip(bytes)) : [parseGcode(decoder.decode(bytes.subarray(0,MAX_META/2))+'\n'+decoder.decode(bytes.subarray(Math.max(MAX_META/2,bytes.length-MAX_META/2))))];
+  const plates=format==='3mf' ? readSlicedPlates(bytes) : [parseGcodeBytes(bytes)];
   return {filename:file.name.slice(0,200),sha256,format,plates};
 }
 

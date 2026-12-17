@@ -172,10 +172,15 @@ test('3MF com slice_info vazio ou apenas cabeçalho abre modelo original para es
   for (const [index, metadata] of ['', '<?xml version="1.0"?><config><header><header_item key="version" value="1"/></header></config>', '<config><plate index="1"/></config>'].entries()) {
     const name = 'projeto-sem-fatiamento-' + index + '.3mf';
     await picker.setInputFiles({name, mimeType:'model/3mf',buffer:Buffer.from(zipSync({'3D/3dmodel.model':strToU8(model),'_rels/.rels':strToU8(rel),'Metadata/slice_info.config':strToU8(metadata)}))});
-    await expect(page.getByText(/Projeto sem dados de fatiamento/)).toBeVisible();
+    await expect(page.getByText(/Este projeto não inclui peso e tempo do fatiador/)).toBeVisible();
     await expect(page.getByRole('region',{name:'Visualizar e calcular projeto em STL'})).toContainText(name);
     await expect(page.getByText('Não foi possível identificar as mesas fatiadas.',{exact:false})).toHaveCount(0);
   }
+  await expect(page.getByLabel('Filamento (g)',{exact:true})).toHaveValue('');
+  await page.getByLabel('Peso total da mesa (g)',{exact:true}).fill('82');
+  await page.getByLabel('Tempo total da mesa (h)',{exact:true}).fill('6.8');
+  await page.getByRole('button',{name:'Aplicar os totais da mesa'}).click();
+  await expect(page.getByLabel('Filamento (g)',{exact:true})).toHaveValue('82');
   // Rejeita XML inseguro, em vez de o classificar como projeto sem fatiamento.
   await picker.setInputFiles({name:'metadados-invalidos.3mf',mimeType:'model/3mf',buffer:Buffer.from(zipSync({'3D/3dmodel.model':strToU8(model),'_rels/.rels':strToU8(rel),'Metadata/slice_info.config':strToU8('<!DOCTYPE config><config/>')}))});
   await expect(page.getByRole('alert').filter({hasText:'Metadados XML inválidos.'})).toBeVisible();
