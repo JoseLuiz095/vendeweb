@@ -1,5 +1,18 @@
 import type { PrintCosts } from './types';
 
+export type PrintCalibration = { filament_bps: number; time_bps: number };
+
+export const noPrintCalibration: Readonly<PrintCalibration> = { filament_bps: 0, time_bps: 0 };
+
+export function applyPrintCalibration(costs: PrintCosts, calibration: PrintCalibration): PrintCosts {
+  if (calibration.filament_bps === 0 && calibration.time_bps === 0) return costs;
+  return {
+    ...costs,
+    grams: costs.grams * (1 + calibration.filament_bps / 10_000),
+    hours: costs.hours * (1 + calibration.time_bps / 10_000),
+  };
+}
+
 export function machineHourlyCosts(costs: Pick<PrintCosts, 'watts' | 'energy_cents_kwh' | 'machine_cents_hour'>) {
   const energyCents = costs.watts / 1000 * costs.energy_cents_kwh;
   return { energyCents, machineCents: costs.machine_cents_hour, totalCents: energyCents + costs.machine_cents_hour };
@@ -108,6 +121,7 @@ export function averagePrintBatch(batch: ReturnType<typeof calculatePrintBatch>)
     baseCents: batch.costTotalCents / batch.quantity,
     feesCents: batch.feesTotalCents / batch.quantity,
     profitCents: batch.profitTotalCents / batch.quantity,
+    markupBps: batch.costTotalCents ? batch.profitTotalCents / batch.costTotalCents * 10_000 : null,
     marginBps: batch.revenueTotalCents ? batch.profitTotalCents / batch.revenueTotalCents * 10_000 : null,
   };
 }
