@@ -253,6 +253,38 @@ const isPngBytes = (bytes: Uint8Array | undefined): bytes is Uint8Array => {
   return magic.every((byte, idx) => bytes[idx] === byte);
 };
 
+export type ProjectFilament = { slot: number; type: string; color: string };
+export type ProjectAppearance = { filaments: ProjectFilament[]; previewPng?: Uint8Array; painted: boolean };
+
+export function projectAppearanceEntry(path: string) {
+  return /^(metadata\/project_settings\.config|metadata\/plate_\d+(?:_small)?\.png)$/i.test(path)
+    ? { maxSize: MAX_META, optional: true } : null;
+}
+
+export function readProjectAppearance(entries: Map<string, Uint8Array>, painted: boolean): ProjectAppearance {
+  const settings = [...entries].find(([name]) => name.toLowerCase() === 'metadata/project_settings.config')?.[1];
+  let filaments: ProjectFilament[] = [];
+  if (settings) {
+    try {
+      const config = JSON.parse(decoder.decode(settings));
+      const colors: unknown[] = Array.isArray(config?.filament_colour) ? config.filament_colour : [];
+      const types: unknown[] = Array.isArray(config?.filament_type) ? config.filament_type : [];
+      filaments = Array.from({ length: Math.min(30, Math.max(colors.length, types.length)) }, (_, index) => {
+        const color = colors[index], type = types[index];
+        return {
+          slot: index + 1,
+          color: typeof color === 'string' && /^#[\da-f]{6}$/i.test(color) ? color : '',
+          type: typeof type === 'string' ? type.slice(0, 40) : '',
+        };
+      }).filter(filament => filament.color || filament.type);
+    } catch { /* Older project settings may use a different format. */ }
+  }
+  const previews = [...entries].filter(([name]) => /^metadata\/plate_\d+(?:_small)?\.png$/i.test(name));
+  const previewPng = previews.find(([name, bytes]) => name.toLowerCase() === 'metadata/plate_1.png' && isPngBytes(bytes))?.[1]
+    ?? previews.find(([, bytes]) => isPngBytes(bytes))?.[1];
+  return { filaments, previewPng, painted };
+}
+
 export async function inspect3mfProject(file: File): Promise<Inspected3mfProject> {
   if (!file.size || file.size > MAX_FILE || !/\.(3mf|gcode)$/i.test(file.name)) {
     throw new Error('Use arquivo .3mf ou .gcode de até 25 MiB.');

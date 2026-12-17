@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Calculator, Download, FileBox, History } from 'lucide-react';
 import type { Product, InventoryItem } from '../types';
 import type { PrintCosts } from '../modules/types';
@@ -7,7 +7,8 @@ import { currency } from '../utils/format';
 import { createId } from '../utils/id';
 import PrintingDialog from './PrintingDialog';
 import { loadPrintableModel, downloadConvertedStl } from './loadPrintableModel';
-const STLViewport=lazy(()=>import('./STLViewport'));
+import PrintModelPreview from './PrintModelPreview';
+import type { ProjectAppearance } from '../modules/printImport';
 import { PROJECT_ACCEPT, projectFileExtension, productProjectsApi, type ProductCostRevision, type ProductProjectFile } from './productProjects';
 
 export default function ProductProjectDialog({product, defaults, favorites, legacyCosts, items, close, saved}: {
@@ -18,7 +19,7 @@ export default function ProductProjectDialog({product, defaults, favorites, lega
   const [history,setHistory]=useState<ProductCostRevision[]>([]);
   const [selected,setSelected]=useState<ProductCostRevision>();
   const [pending,setPending]=useState<File>();
-  const [preview,setPreview]=useState<{filename:string;buffer:ArrayBuffer;converted:boolean}>();
+  const [preview,setPreview]=useState<{filename:string;buffer:ArrayBuffer;converted:boolean;appearance?:ProjectAppearance}>();
   const [previewDimensions,setPreviewDimensions]=useState<number[]>();
   const fileId=useRef(createId());
   const revision=useRef<{id:string;key:string} | undefined>(undefined);
@@ -101,11 +102,11 @@ export default function ProductProjectDialog({product, defaults, favorites, lega
         {/\.(stl|3mf)$/i.test(f.filename)&&<button type="button" className="secondary-button" disabled={busy} onClick={()=>void run(async()=>{
           setPreview(undefined);setPreviewDimensions(undefined);
           const file=await productProjectsApi.getFile(f);const loaded=await loadPrintableModel(file);
-          setPreview({filename:f.filename,buffer:loaded.buffer,converted:loaded.converted});
+          setPreview({filename:f.filename,buffer:loaded.buffer,converted:loaded.converted,appearance:loaded.appearance});
         })}>Visualizar modelo 3D</button>}
       </article>)}
       {preview&&<section aria-label="Prévia do arquivo salvo"><h4>Prévia · {preview.filename}</h4>
-        <Suspense fallback={<p role="status">Abrindo modelo…</p>}><STLViewport buffer={preview.buffer} onDimensions={setPreviewDimensions} onError={setError}/></Suspense>
+        <PrintModelPreview buffer={preview.buffer} appearance={preview.appearance} onDimensions={setPreviewDimensions} onError={setError}/>
         {previewDimensions&&<p>Dimensões da montagem: {previewDimensions.map(v=>v.toLocaleString('pt-BR',{maximumFractionDigits:2})).join(' × ')} {preview.converted?'mm':'unidades do STL'}.</p>}
         {preview.converted&&<><p>A prévia reúne todas as peças imprimíveis da montagem. O STL contém a geometria e não preserva cores nem configurações. O 3MF original continua salvo.</p><button type="button" className="secondary-button" onClick={()=>downloadConvertedStl(preview.buffer,preview.filename)}>Baixar STL convertido</button></>}
         <button type="button" className="secondary-button" onClick={()=>setPreview(undefined)}>Fechar prévia</button>

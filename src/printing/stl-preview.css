@@ -300,3 +300,12 @@
     justify-content: center;
   }
 }
+
+.p3-original-plate { margin: .5rem 0; text-align: center; }
+.p3-original-plate img { display: block; width: 100%; height: 280px; object-fit: contain; background: #f3f5fb; border-radius: 8px; }
+.p3-original-plate figcaption { font-size: .82rem; margin-top: .25rem; }
+.p3-profile-filaments { display: flex; flex-wrap: wrap; gap: .4rem .7rem; list-style: none; margin: .5rem 0; padding: 0; }
+.p3-profile-filaments li { display: flex; align-items: center; gap: .35rem; font-size: .8rem; }
+.p3-profile-filaments li span { width: 14px; height: 14px; border: 1px solid #657284; border-radius: 50%; }
+.p3-profile-color { min-width: 0; border: 1px solid #dbe2ee; border-radius: 8px; margin-block: .55rem; }
+.p3-profile-color legend span { display: inline-block; width: 13px; height: 13px; border-radius: 50%; border: 1px solid #657284; vertical-align: middle; }
