@@ -39,7 +39,8 @@ try {
     create table public.food_orders(id uuid primary key default gen_random_uuid(),store_id uuid not null,status text not null default 'received',
       payment_status text not null default 'pending',payment_received_at timestamptz,total numeric(12,2) not null default 0,
       created_at timestamptz not null default now(),scheduled_for timestamptz,inventory_status text default 'not_tracked',updated_at timestamptz default now());
-    create table public.food_order_items(id uuid primary key default gen_random_uuid(),order_id uuid,product_id uuid,quantity integer);
+    create table public.food_order_items(id uuid primary key default gen_random_uuid(),order_id uuid,product_id uuid,quantity integer,inventory_reserved_quantity integer default 0);
+    create table public.food_order_stock_movements(order_item_id uuid,event_type text);
     create table public.food_inventory_order_consumptions(id uuid primary key default gen_random_uuid(),store_id uuid,order_id uuid,order_item_id uuid,
       recipe_id uuid,recipe_item_id uuid references public.food_product_recipe_items(id) on delete restrict,inventory_item_id uuid,
       target_quantity numeric(14,3) default 0,consumed_quantity numeric(14,3) default 0,updated_at timestamptz default now(),unique(order_item_id,recipe_item_id));
@@ -58,6 +59,7 @@ try {
   await db.exec(original.slice(original.indexOf('-- The key identifies'), original.indexOf('-- The existing converter')));
   await db.exec(original.slice(original.indexOf('-- Full-table aggregate'), original.lastIndexOf('commit;')));
   await db.exec(readFileSync('supabase/migrations/20261110194017_food_inventory_recipe_reconcile.sql', 'utf8'));
+  await db.exec(readFileSync('supabase/migrations/20261217112000_food_keep_product_restock_pending.sql', 'utf8'));
   await db.exec(`create trigger test_inventory_archive_guard before update of active on public.food_inventory_items
     for each row execute function public.food_inventory_guard_archive_in_use();
     create function public.test_false_reconcile() returns trigger language plpgsql as $$begin
@@ -174,6 +176,14 @@ try {
   await session(null,'anon');
   await rejects(()=>one('select public.food_update_inventory_item_v1($1,$2,$3)',[storeA,item,{name:'Oops'}]),'anonymous inventory update denied');
   await db.exec('reset role');
+  const waitingOrder = randomUUID(), waitingLine = randomUUID();
+  await q("insert into public.food_orders(id,store_id,status,payment_status,inventory_status) values($1,$2,'received','paid','awaiting_restock')",[waitingOrder,storeA]);
+  await q('insert into public.food_order_items(id,order_id,product_id,quantity,inventory_reserved_quantity) values($1,$2,$3,2,1)',[waitingLine,waitingOrder,product]);
+  await q('select public.food_reconcile_order_recipe_consumption($1,true)',[waitingOrder]);
+  check((await one('select inventory_status from public.food_orders where id=$1',[waitingOrder])).inventory_status==='awaiting_restock','recipe reconciliation keeps a physical stock shortfall pending');
+  await q("insert into public.food_order_stock_movements values($1,'sale')",[waitingLine]);
+  await q('select public.food_reconcile_order_recipe_consumption($1,true)',[waitingOrder]);
+  check((await one('select inventory_status from public.food_orders where id=$1',[waitingOrder])).inventory_status==='committed','a recorded physical debit does not reproduce a replenishment warning');
   if (afterTests) await afterTests({ db, q, one, check, rejects, owner, outsider, storeA, storeB, product, item, recipe, session });
   console.log(`Inventory transactional DB test: ${checks} checks passed.`);
 } finally { await db.close(); }

@@ -328,5 +328,46 @@ try {
   equal((await one('select count(*) n from food_orders where id=$1',[failedCash])).n,0,'falha da retirada reverte criação do pedido');
   equal((await one('select count(*) n from food_order_receipt_sources where order_id=$1',[failedCash])).n,0,'falha reverte origem');
   assert.deepEqual(await one('select stock_quantity,stock_reserved_quantity from food_product_location_stock where product_id=$1 and location_id=$2',[cashProduct,pointB]),beforeFailure);checks++;
+
+  const migration = (name) => readFileSync(`supabase/migrations/${name}.sql`, 'utf8');
+  const adminDefinition = migration('20261102183415_food_full_future_reservation_balance');
+  await db.exec(adminDefinition.slice(adminDefinition.indexOf('CREATE OR REPLACE FUNCTION public.food_create_admin_order_v1')));
+  await db.exec(migration('20261216174500_food_manual_order_same_day'));
+  await db.exec(migration('20261217110000_food_admin_orders_awaiting_stock'));
+  await db.exec(migration('20261217110000_food_admin_orders_awaiting_stock'));
+  await db.exec(migration('20261030002410_food_fulfillment_reserve_location'));
+  await db.exec('alter table food_orders alter column inventory_status set default \'not_tracked\'');
+
+  const mini = randomUUID(), emptyLocation = randomUUID(), neverStocked = randomUUID();
+  await query('insert into food_stock_locations(id,store_id,is_default,active) values($1,$2,false,true)',[emptyLocation,store]);
+  await query("insert into food_products(id,store_id,name,track_stock,stock_quantity,stock_reserved_quantity,stock_status,availability_status,category_id,price) values($1,$3,'Mini Jesus',true,2,0,'available','available',$4,8),($2,$3,'Peça nova',true,0,0,'low_stock','sold_out',$4,8)",[mini,neverStocked,store,category]);
+  await query('insert into food_product_location_stock(store_id,product_id,location_id,stock_quantity,stock_reserved_quantity) values($1,$2,$3,2,0)',[store,mini,pointB]);
+  const lines = [{product_id:mini,quantity:1,options:[]},{product_id:mini,quantity:3,options:[]}];
+  const manualBackorder = {...payload('received'),allow_backorder:true,items:lines};
+  const backlog = await create(manualBackorder);
+  equal(backlog.order_total,32,'preço considera as quatro peças pedidas, incluindo as duas pendentes');
+  assert.equal((await create(manualBackorder)).order_id,backlog.order_id);checks++;
+  assert.deepEqual(await one('select inventory_status,scheduled_for,payment_status from food_orders where id=$1',[backlog.order_id]),{inventory_status:'awaiting_restock',scheduled_for:null,payment_status:'pending'});checks++;
+  assert.deepEqual(await one('select stock_quantity,stock_reserved_quantity from food_product_location_stock where product_id=$1 and location_id=$2',[mini,pointB]),{stock_quantity:2,stock_reserved_quantity:2});checks++;
+  await assert.rejects(()=>create({...manualBackorder,admin_request_id:randomUUID(),status:'delivered'}),/pedido aberto/);checks++;
+  await assert.rejects(()=>create({...manualBackorder,admin_request_id:randomUUID(),store_id:randomUUID()}),/Acesso negado/);checks++;
+  await assert.rejects(()=>query("update food_orders set status='delivered' where id=$1",[backlog.order_id]),/Estoque insuficiente/);checks++;
+  await query('select food_confirm_order_payment_v1($1)',[backlog.order_id]);
+  assert.deepEqual(await one('select inventory_status,status,payment_status from food_orders where id=$1',[backlog.order_id]),{inventory_status:'awaiting_restock',status:'received',payment_status:'paid'});checks++;
+  equal((await one('select count(*) n from food_order_stock_movements where order_id=$1',[backlog.order_id])).n,0,'receber pagamento não movimenta estoque da encomenda');
+  await db.transaction(async (tx) => {
+    await tx.query("select set_config('food.order_stock_location',$1,true)",[pointB]);
+    await tx.query('update food_products set stock_quantity=stock_quantity+2 where id=$1',[mini]);
+  });
+  await query("update food_orders set status='delivered' where id=$1",[backlog.order_id]);
+  equal((await one('select sum(quantity) n from food_order_stock_movements where order_id=$1',[backlog.order_id])).n,4,'reposição permite entregar somente as unidades pedidas');
+  assert.deepEqual(await one('select stock_quantity,stock_reserved_quantity from food_product_location_stock where product_id=$1 and location_id=$2',[mini,pointB]),{stock_quantity:0,stock_reserved_quantity:0});checks++;
+  const noRow = await create({...payload('received'),stock_location_id:emptyLocation,allow_backorder:true,items:[{product_id:neverStocked,quantity:1,options:[]}]});
+  assert.equal((await one('select inventory_status from food_orders where id=$1',[noRow.order_id])).inventory_status,'awaiting_restock');checks++;
+  equal((await one('select count(*) n from food_product_location_stock where product_id=$1',[neverStocked])).n,0,'pedido sem saldo não cria estoque físico');
+  await assert.rejects(()=>create({...payload('received'),stock_location_id:emptyLocation,items:[{product_id:neverStocked,quantity:1,options:[]}]}),/não está disponível/);checks++;
+  await query("update food_products set availability_status='unavailable' where id=$1",[neverStocked]);
+  await assert.rejects(()=>create({...payload('received'),allow_backorder:true,items:[{product_id:neverStocked,quantity:1,options:[]}]}),/não está disponível/);checks++;
+
   console.log(`OK: ${checks} verificações de reserva, pagamento, entrega, idempotência e local.`);
 } finally { await db.close(); }
