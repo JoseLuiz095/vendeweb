@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Box, CheckCircle2, Layers3, RotateCcw, Sparkles, Trash2 } from 'lucide-react';
 import {
   computeStlMeshMetrics,
@@ -8,9 +8,10 @@ import {
 import { formatDurationHuman } from './printPresets';
 import { loadPrintableModel, downloadConvertedStl } from './loadPrintableModel';
 import { projectFileExtension } from './productProjects';
-import './stl-preview.css';
+import PrintModelPreview from './PrintModelPreview';
+import type { ProjectAppearance } from '../modules/printImport';
 
-const STLViewport = lazy(() => import('./STLViewport'));
+const ignorePreviewDimensions = () => {};
 
 const DENSITY_PRESETS = [
   { id: 'pla', label: 'PLA', density: 1.24 },
@@ -43,6 +44,7 @@ export default function StlEstimatorPanel({
   onApplyEstimate,
   onClearEstimate,
   onProjectFile,
+  onAppearance,
   incomingFile,
   hidePicker = false,
 }: {
@@ -52,12 +54,15 @@ export default function StlEstimatorPanel({
   onApplyEstimate: (payload: StlCalculatedPayload) => void;
   onClearEstimate?: () => void;
   onProjectFile?: (file: File | undefined) => void;
+  onAppearance?: (appearance: ProjectAppearance | undefined, file?: File) => void;
   incomingFile?: File;
   hidePicker?: boolean;
 }) {
   const [buffer, setBuffer] = useState<ArrayBuffer>();
   const [filename, setFilename] = useState('');
   const [converted, setConverted] = useState(false);
+  const [appearance, setAppearance] = useState<ProjectAppearance>();
+  const multicolor = Boolean(appearance && (appearance.painted || appearance.filaments.length > 1));
   const [metrics, setMetrics] = useState<StlMeshMetrics>();
   const [unit, setUnit] = useState<'mm' | 'cm'>('mm');
   const materialDensity = preferredMaterial === 'abs-asa' ? 'abs' : preferredMaterial?.startsWith('pla') ? 'pla' : preferredMaterial === 'resin-std' ? 'resin' : preferredMaterial;
@@ -116,6 +121,8 @@ export default function StlEstimatorPanel({
     setBuffer(undefined);
     setFilename('');
     setConverted(false);
+    setAppearance(undefined);
+    onAppearance?.(undefined);
     setMetrics(undefined);
     setSlicedOverride(undefined);
     setSliceBusy(false);
@@ -171,6 +178,8 @@ export default function StlEstimatorPanel({
 
       const autoUnit: 'mm' | 'cm' = !loaded.converted && Math.max(...parsed.sizeRaw) > 0 && Math.max(...parsed.sizeRaw) < 4 ? 'cm' : 'mm';
       setConverted(loaded.converted);
+      setAppearance(loaded.appearance);
+      onAppearance?.(loaded.appearance, loaded.converted ? file : undefined);
       setBuffer(data);
       setMetrics(parsed);
       setUnit(autoUnit);
@@ -326,13 +335,16 @@ export default function StlEstimatorPanel({
               <span>{metrics?.triangles.toLocaleString('pt-BR')} triângulos</span>
             </div>
             {converted && buffer && <div><p>Prévia da montagem completa: contém todas as peças imprimíveis encontradas. Confirme a quantidade e revise o peso e o tempo no Bambu Studio. O 3MF original será mantido; o STL não conserva cores, configurações ou separação das peças.</p><button type="button" className="secondary-button" onClick={()=>downloadConvertedStl(buffer,filename)}>Baixar STL da geometria</button></div>}
-            {buffer ? <Suspense fallback={<p role="status">Carregando prévia 3D interativa…</p>}>
-              <STLViewport buffer={buffer} onDimensions={() => {}} onError={setPreviewError} />
-            </Suspense> : <p role="status">Modelo detalhado. As medidas e a estimativa estão disponíveis.</p>}
-            {previewError && <p role="status">{previewError} As medidas e a estimativa continuam disponíveis.</p>}
+            <PrintModelPreview buffer={buffer} appearance={appearance} onDimensions={ignorePreviewDimensions} onError={setPreviewError} />
+            {!buffer && <p role="status">Modelo detalhado. As dimensões estão disponíveis.</p>}
+            {previewError && <p role="status">{previewError}</p>}
           </div>
 
-          {geometricEstimate && activeGrams !== null && activeHours !== null && (
+          {multicolor && geometricEstimate && <div className="p3-stl-controls-col">
+            <p><strong>Dimensões</strong> {geometricEstimate.dimensionsLabel}</p>
+            <p className="print-alert">O projeto contém cores. Para precificar a mesa, use o peso por cor e o tempo do fatiador, incluindo purga e suportes.</p>
+          </div>}
+          {!multicolor && geometricEstimate && activeGrams !== null && activeHours !== null && (
             <div className="p3-stl-controls-col">
               <div className="p3-stl-metrics-strip" role="status">
                 <div>

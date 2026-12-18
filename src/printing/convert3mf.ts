@@ -1,4 +1,4 @@
-import { readZipEntries } from '../modules/printImport';
+import { projectAppearanceEntry, readProjectAppearance, readZipEntries, type ProjectAppearance } from '../modules/printImport';
 import { createStlMetricsAccumulator, MAX_STL_TRIANGLES, type StlMeshMetrics } from './stlInspection';
 
 type Matrix = number[];
@@ -31,7 +31,7 @@ export function convert3mfToStl(buffer: ArrayBuffer): {stl: ArrayBuffer; triangl
   return {...result, stl: result.stl};
 }
 
-export function read3mfGeometry(buffer: ArrayBuffer, allowMetricsOnly = false): {stl?: ArrayBuffer; metrics?: StlMeshMetrics; triangles: number; objects: number} {
+export function read3mfGeometry(buffer: ArrayBuffer, allowMetricsOnly = false): {stl?: ArrayBuffer; metrics?: StlMeshMetrics; triangles: number; objects: number; appearance: ProjectAppearance} {
   const maxTriangles = allowMetricsOnly ? 2 * MAX_STL_TRIANGLES : MAX_STL_TRIANGLES;
   if(!buffer.byteLength||buffer.byteLength>25*1024*1024)throw new Error('Escolha um 3MF de até 25 MiB.');
   const maxModelBytes = 125 * 1024 * 1024;
@@ -39,7 +39,7 @@ export function read3mfGeometry(buffer: ArrayBuffer, allowMetricsOnly = false): 
   const entries=readZipEntries(new Uint8Array(buffer),name=>{
     if(name==='_rels/.rels')return {maxSize:512*1024};
     if(/^3D\/.*\.model$/i.test(name))return {maxSize:maxModelBytes};
-    return null;
+    return projectAppearanceEntry(name);
   },maxModelBytes);
   for(const b of entries.values()) inflated+=b.length;
   if(inflated>maxModelBytes||entries.size>60)throw new Error('Projeto excede o limite de leitura segura.');
@@ -117,5 +117,6 @@ export function read3mfGeometry(buffer: ArrayBuffer, allowMetricsOnly = false): 
       }
     }
   }
-  return {stl: out, metrics: metrics?.finish({format: 'binary', triangles: count}), triangles: count, objects: meshes.length};
+  const appearance = readProjectAppearance(entries, meshes.some(mesh => /\b(?:paint_color|mmu_segmentation)\s*=/.test(mesh.body)));
+  return {appearance, stl: out, metrics: metrics?.finish({format: 'binary', triangles: count}), triangles: count, objects: meshes.length};
 }

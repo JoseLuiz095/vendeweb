@@ -1,3 +1,5 @@
+import PrintProfileTotals from '../../printing/PrintProfileTotals';
+import type { ProjectAppearance } from '../printImport';
 import '../../discovery/catalog-discovery.css';
 import { InfoHint } from '../../components/ui/InfoHint';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -223,8 +225,11 @@ export default function PrintCalculator({
   const showStlEstimator = allowStlEstimate ?? allowImport;
   const unifiedImport = simplifiedView && allowImport && showStlEstimator;
   const [calculatorFile, setCalculatorFile] = useState<CalculatorFile>();
-  const [profileGrams,setProfileGrams] = useState('');
-  const [profileHours,setProfileHours] = useState('');
+  const [profileAppearance, setProfileAppearance] = useState<ProjectAppearance>();
+  const [appearanceFile, setAppearanceFile] = useState<File>();
+  const profileFile = unifiedImport
+    ? calculatorFile?.kind === 'model' && /\.3mf$/i.test(calculatorFile.file.name) ? calculatorFile.file : undefined
+    : appearanceFile;
   const showBatch = enableBatch ?? (showStlEstimator || allowImport || batchQuantity !== undefined);
   const initialMaterial = initialMaterialId
     ? items.find((i) => i.id === initialMaterialId && i.active && inventoryCostPerGram(i) !== null)
@@ -553,6 +558,8 @@ export default function PrintCalculator({
     setImported(undefined);
     setStlResetKey((k) => k + 1);
     setCalculatorFile(undefined);
+    setAppearanceFile(undefined);
+    setProfileAppearance(undefined);
     setImportResetKey((k) => k + 1);
     setSelectedPrinterId(favorites.printer || '');
     setSelectedFilamentPresetId(initialMaterial ? '' : favorites.filament || '');
@@ -1413,8 +1420,7 @@ export default function PrintCalculator({
 
       <CalculatorDisclosure enabled={simplifiedView} label="Importar imagem ou projeto 3D" icon={<FileBox size={22} aria-hidden="true" />}>
       {unifiedImport && <UnifiedPrintFile key={`picker-${importResetKey}`} onReady={file => {
-        setProfileGrams('');
-        setProfileHours('');
+        setProfileAppearance(undefined);
         setImported(undefined);
         applyImport(null,null,file.file.name);
         setInputError('');
@@ -1427,6 +1433,10 @@ export default function PrintCalculator({
           key={stlResetKey}
           incomingFile={calculatorFile?.kind === 'model' ? calculatorFile.file : undefined}
           hidePicker={unifiedImport}
+          onAppearance={(appearance, file) => {
+            setProfileAppearance(appearance);
+            if (!unifiedImport) setAppearanceFile(file);
+          }}
           preferredMaterial={selectedFilamentPresetId}
           units={units}
           onUnitsChange={batchQuantity === undefined ? changeUnits : undefined}
@@ -1473,25 +1483,32 @@ export default function PrintCalculator({
           }}
         />
       )}
-      {calculatorFile?.kind === 'model' && /\.3mf$/i.test(calculatorFile.file.name) && (
-        <fieldset className="print-cost-group">
-          <legend>Totais do perfil de impressão</legend>
-          <p>Use o peso total da mesa, incluindo todas as cores, purga e suportes, e o tempo do mesmo perfil.</p>
-          <div className="p3-import-plate-row">
-            <label>Peso total da mesa (g)<input type="number" min="0.01" max="1000000" step="any" value={profileGrams} onChange={event=>setProfileGrams(event.target.value)}/></label>
-            <label>Tempo total da mesa (h)<input type="number" min="0.001" max="1000000" step="any" value={profileHours} onChange={event=>setProfileHours(event.target.value)}/></label>
-            <label>Peças vendáveis produzidas na mesa<input type="number" min="1" max="100000" value={units} readOnly={batchQuantity!==undefined} onChange={event=>changeUnits(Number(event.target.value))}/></label>
-          </div>
-          <small>Partes e cores de uma única peça montada contam como uma unidade. Confira também o filamento e o preço por kg.</small>
-          <button type="button" className="secondary-button" disabled={!(Number(profileGrams)>0&&Number(profileGrams)<=1000000&&Number(profileHours)>0&&Number(profileHours)<=1000000&&Number.isInteger(units)&&units>=1&&units<=100000)} onClick={()=>{
-            const next={grams:Number(profileGrams),hours:Number(profileHours),label:`${calculatorFile.file.name} · totais informados do perfil`};
-            setImported(next);
-            applyImport(next.grams,next.hours,next.label);
+      {profileFile && (
+        <PrintProfileTotals key={`${profileFile.name}-${profileFile.lastModified}`}
+          filaments={profileAppearance?.filaments ?? []}
+          units={units}
+          fixedUnits={batchQuantity !== undefined}
+          changeUnits={changeUnits}
+          defaultCentsPerGram={known.has('cents_per_gram') ? costs.cents_per_gram : undefined}
+          onApply={({ grams, hours, centsPerGram }) => {
+            const label = `${profileFile.name} · totais informados do perfil`;
+            const types = new Set(profileAppearance?.filaments.map(filament => powerMaterialFor(filament.type)));
+            if (types.size === 1) {
+              const [material] = types;
+              if (material !== 'unknown') applyPowerMaterial(material);
+            }
+            if (centsPerGram !== undefined) {
+              setSelectedStockItemId('');
+              setSelectedFilamentPresetId('');
+              change('cents_per_gram', centsPerGram, 'Custo médio ponderado das cores da mesa');
+            }
+            setImported({ grams, hours, label });
+            applyImport(grams, hours, label);
             onStlEstimate?.(undefined);
-            onProjectFile?.(calculatorFile.file);
+            onProjectFile?.(profileFile);
             setInputError('');
-          }}>Aplicar os totais da mesa</button>
-        </fieldset>
+          }}
+        />
       )}
 
       {allowImport && (!unifiedImport || calculatorFile?.kind === 'sliced') && (

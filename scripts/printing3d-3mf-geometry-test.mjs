@@ -29,3 +29,18 @@ test('modelos acima do limite da prévia ainda fornecem dimensões sem alocar ST
   assert.deepEqual(result.metrics?.sizeRaw, [10, 20, 0]);
   assert.ok(result.metrics?.surfaceAreaRaw2 > 0);
 });
+
+test('3MF preserves the configured slots and reads paint independently of sliced weights', () => {
+  const result = read3mfGeometry(archive({
+    '3D/Objects/part.model': part.replace('v3="2"', 'v3="2" paint_color="1C"'),
+    'Metadata/project_settings.config': JSON.stringify({
+      filament_colour: ['#C52C18', '#FFFFFF', '#000000', '#D5B6A4'],
+      filament_type: ['PLA', 'PLA', 'PLA', 'PLA'],
+    }),
+  }));
+  assert.equal(result.appearance.painted, true);
+  assert.deepEqual(result.appearance.filaments.map(item => [item.slot, item.type, item.color]), [
+    [1, 'PLA', '#C52C18'], [2, 'PLA', '#FFFFFF'], [3, 'PLA', '#000000'], [4, 'PLA', '#D5B6A4'],
+  ]);
+  assert.equal(result.triangles, 2);
+});
