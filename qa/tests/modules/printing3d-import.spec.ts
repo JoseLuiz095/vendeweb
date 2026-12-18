@@ -293,11 +293,11 @@ for (const width of [320, 1366]) test(`calibração da Kobra X e margem sobre a 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 });
 
-for (const width of [320,1366]) test(`compara mesas de 1 e 12 ao mesmo preço em ${width}px`, async ({page}) => {
+for (const width of [320,1366]) test(`planeja produção por demanda, estoque e horas em ${width}px`, async ({page}) => {
   await setup(page);
   await page.route('**/rest/v1/food_module_settings?**', route => route.fulfill({ json: [{
     ...settings, custom_enabled: true, print_cost_defaults: {
-      ...defaults, cents_per_gram:6, watts:0, energy_cents_kwh:0, machine_cents_hour:77,
+      ...defaults, cents_per_gram:4, watts:0, energy_cents_kwh:0, machine_cents_hour:0,
     },
   }] }));
   await page.setViewportSize({width,height:900});
@@ -305,7 +305,7 @@ for (const width of [320,1366]) test(`compara mesas de 1 e 12 ao mesmo preço em
   await page.goto('/admin/impressao-3d/custos');
   await page.getByText('Comparar quantidades por mesa',{exact:true}).click();
   const comparison=page.getByRole('region',{name:'Comparar quantidades por mesa'});
-  await comparison.getByLabel('Preço de venda para comparar (R$)').fill('8');
+  await comparison.getByLabel('Preço de venda para comparar (R$)').fill('5');
   await comparison.getByText('Informar outra mesa',{exact:true}).click();
   const add=async(quantity:number, grams:number, hours:number, minutes:number)=>{
     await comparison.getByLabel('Peças da mesa',{exact:true}).fill(String(quantity));
@@ -314,24 +314,35 @@ for (const width of [320,1366]) test(`compara mesas de 1 e 12 ao mesmo preço em
     await comparison.getByLabel('Minutos da previsão').fill(String(minutes));
     await comparison.getByRole('button',{name:'Adicionar mesa à comparação'}).click();
   };
-  await add(1,82,6,48);
-  await expect(comparison.getByText(/Prejuízo R\$\s*2,16/)).toBeVisible();
-  await add(12,114.48,9,14);
-  await expect(comparison.getByText('Recomendação entre as mesas registradas')).toBeVisible();
-  await expect(comparison.getByText(/12 peça\(s\) por mesa · R\$\s*1,17 de custo por peça · 85,44%/)).toBeVisible();
-  await expect(comparison.getByText(/9h\s*14min/).first()).toBeVisible();
-  const target=comparison.getByLabel('Peças a produzir para o pedido');
-  await target.fill('10');
-  await expect(comparison.getByText(/Prejuízo estimado R\$\s*21,60/)).toBeVisible();
-  await expect(comparison.getByText(/ficam 2 em estoque/)).toBeVisible();
-  await target.fill('24');
-  await expect(comparison.getByText('2 × mesa de 12',{exact:true})).toBeVisible();
+  await add(1,87.5,1,0);
+  await add(4,250,5,0);
+  await add(6,275,7,0);
+  await expect(comparison.getByText('Informe a demanda prevista para receber um plano de produção.')).toBeVisible();
+  const target=comparison.getByLabel('Demanda prevista (peças)');
+  await target.fill('8');
+  await expect(comparison.getByText('Plano com maior lucro para esta demanda')).toBeVisible();
+  await expect(comparison.getByText(/Custo total R\$\s*18,00 · Lucro estimado R\$\s*22,00/)).toBeVisible();
+  await expect(comparison.getByText(/Alternativa mais rápida em 8h/)).toBeVisible();
+  const time=comparison.getByLabel('Horas de máquina disponíveis');
+  await time.fill('8.5');
+  await expect(comparison.getByText(/Custo total R\$\s*28,00 · Lucro estimado R\$\s*12,00/)).toBeVisible();
+  await time.fill('7');
+  await expect(comparison.getByText('As mesas registradas não cobrem a demanda com esses limites.')).toBeVisible();
+  await time.fill('');
+  await target.fill('5');
+  await comparison.getByLabel('Sobras que aceita produzir').fill('1');
+  await expect(comparison.getByText(/1 sobra\(m\) sem receita/)).toBeVisible();
+  await comparison.getByLabel('Estoque livre (peças)').fill('5');
+  await expect(comparison.getByText('O estoque cobre toda a demanda.')).toBeVisible();
+  await comparison.getByLabel('Estoque livre (peças)').fill('2');
+  await target.fill('8');
+  await expect(comparison.getByText(/6 peça\(s\) novas para a demanda/)).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
-  await comparison.getByRole('button', { name: 'Usar mesa de 12 peça(s) no cálculo' }).click();
-  await expect(page.getByLabel('Filamento (g)',{exact:true})).toHaveValue('114.48');
+  await comparison.getByRole('button', { name: 'Usar mesa de 6 peça(s) no cálculo' }).click();
+  await expect(page.getByLabel('Filamento (g)',{exact:true})).toHaveValue('275');
   await expect(page.getByRole('button',{name:'Conferir preço sugerido'})).toBeDisabled();
-  await comparison.getByText('Recomendação entre as mesas registradas').scrollIntoViewIfNeeded();
-  await page.screenshot({path:`qa/test-results/mesas-papai-noel-${width}.png`});
+  await comparison.getByText('Plano com maior lucro para esta demanda').scrollIntoViewIfNeeded();
+  await page.screenshot({path:`qa/test-results/planejamento-de-producao-${width}.png`});
 });
 
 test('catálogo salva, reabre e recomenda mesas sem gravar preço', async ({page}) => {
@@ -371,6 +382,6 @@ test('catálogo salva, reabre e recomenda mesas sem gravar preço', async ({page
   await expect(dialog.getByText(/Comparação de mesas salva/)).toBeVisible();
   await dialog.getByRole('button',{name:'Fechar painel',exact:true}).click();
   await open.click();
-  await expect(dialog.getByText('Mesa recomendada · 12 peças')).toBeVisible();
+  await expect(dialog.getByText('Maior margem com a mesa toda vendida · 12 peças')).toBeVisible();
   expect(priceWrites).toHaveLength(0);
 });

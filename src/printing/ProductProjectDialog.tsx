@@ -39,7 +39,7 @@ export default function ProductProjectDialog({product, defaults, favorites, lega
   const [savedBatchScenarios, setSavedBatchScenarios] = useState<PrintBatchScenario[]>([]);
   const [batchRevision, setBatchRevision] = useState<number>();
   const [batchError, setBatchError] = useState('');
-  const { recommended } = compareBatchScenarios(savedBatchScenarios, price);
+  const { bestUnitMargin } = compareBatchScenarios(savedBatchScenarios, price);
   useEffect(() => {
     let active = true;
     setBatchRevision(undefined);
@@ -112,10 +112,10 @@ export default function ProductProjectDialog({product, defaults, favorites, lega
   });
   return <PrintingDialog title={`Projeto 3D · ${product.name}`} busy={busy} close={close}>
     <p>Preço atual do catálogo: <strong>{currency.format(price/100)}</strong>. Arquivos e custos são privados da loja.</p>
-    {savedBatchScenarios.length > 1 && recommended && <p className="p3-batch-result">
-      <strong>{recommended.profitTotalCents > 0 ? `Mesa recomendada · ${recommended.quantity} peças` : 'Nenhuma mesa registrada dá lucro a esse preço'}</strong>
-      {recommended.profitTotalCents > 0 && <span>
-        Custo de {currency.format(recommended.costPerUnit / 100)} por peça · {recommended.margin?.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}% sobre a venda.
+    {savedBatchScenarios.length > 1 && bestUnitMargin && <p className="p3-batch-result">
+      <strong>{bestUnitMargin.profitTotalCents > 0 ? `Maior margem com a mesa toda vendida · ${bestUnitMargin.quantity} peças` : 'Nenhuma mesa registrada dá lucro a esse preço'}</strong>
+      {bestUnitMargin.profitTotalCents > 0 && <span>
+        Custo de {currency.format(bestUnitMargin.costPerUnit / 100)} por peça · {bestUnitMargin.margin?.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}% sobre a venda.
       </span>}
     </p>}
     <div className="p3-row" role="group" aria-label="Projeto de catálogo">
@@ -159,6 +159,9 @@ export default function ProductProjectDialog({product, defaults, favorites, lega
           initialCosts={selected?.inputs||legacyCosts||defaults}
           productionComparison={{
             catalogPrice: price,
+            availableStock: product.trackStock
+              ? Math.max(0, Math.floor((product.stockQuantity ?? 0) - (product.stockReservedQuantity ?? 0)))
+              : undefined,
             scenarios: batchScenarios,
             onChange: setBatchScenarios,
             onSave: batchRevision !== undefined ? saveScenarios : undefined,

@@ -1,7 +1,7 @@
-import { useId, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import {
-  moduleMoney, compareBatchScenarios, MAX_PRINT_SCENARIOS, MAX_SCENARIO_QUANTITY, simulateBatchSales,
-  type PrintBatchScenario,
+  moduleMoney, compareBatchScenarios, MAX_PRINT_SCENARIOS, MAX_SCENARIO_QUANTITY, planPrintProduction, validScenarioQuantity,
+  type PrintBatchScenario, type PrintProductionPlan,
 } from '../modules/calculator';
 import { formatDurationHuman } from './printPresets';
 
@@ -9,7 +9,7 @@ const decimal = (value: number) => value.toLocaleString('pt-BR', { maximumFracti
 const marginText = (value: number | null) => value === null ? 'sem margem calculável' : `${decimal(value)}% da venda`;
 
 export default function PrintBatchComparison({
-  scenarios, onChange, capture, canCapture, canEnterTotals, defaultPrice, onSave, onUse, saveBusy, fixedPrice,
+  scenarios, onChange, capture, canCapture, canEnterTotals, defaultPrice, onSave, onUse, saveBusy, fixedPrice, availableStock,
 }: {
   scenarios: PrintBatchScenario[];
   onChange: (scenarios: PrintBatchScenario[]) => void;
@@ -21,10 +21,14 @@ export default function PrintBatchComparison({
   onUse?: (scenario: PrintBatchScenario, unitPrice: number | null) => void;
   saveBusy?: boolean;
   fixedPrice?: boolean;
+  availableStock?: number;
 }) {
   const id = useId();
   const [price, setPrice] = useState('');
-  const [target, setTarget] = useState('1');
+  const [target, setTarget] = useState('');
+  const [timeLimit, setTimeLimit] = useState('');
+  const [stock, setStock] = useState('');
+  const [surplus, setSurplus] = useState('');
   const [manualQty, setManualQty] = useState('');
   const [weight, setWeight] = useState('');
   const [hours, setHours] = useState('');
@@ -33,14 +37,20 @@ export default function PrintBatchComparison({
   const [status, setStatus] = useState('');
   const unitPrice = fixedPrice || price === '' ? defaultPrice : Math.round(Number(price) * 100);
   const validPrice = unitPrice !== null && Number.isSafeInteger(unitPrice) && unitPrice >= 0 && unitPrice <= 100_000_000;
-  const { options, recommended } = compareBatchScenarios(scenarios, validPrice ? unitPrice : 0);
+  const { options } = useMemo(() => compareBatchScenarios(scenarios, validPrice ? unitPrice : 0),
+    [scenarios, unitPrice, validPrice]);
   const targetQuantity = Number(target);
-  const simulation = validPrice ? simulateBatchSales(options, targetQuantity, unitPrice) : undefined;
-  const partialSale = validPrice && recommended && Number.isInteger(targetQuantity) &&
-    targetQuantity > 0 && targetQuantity < recommended.quantity
-    ? targetQuantity * unitPrice - Math.round(targetQuantity * unitPrice * recommended.feesBps / 10_000) - recommended.costTotalCents
-    : undefined;
-  const baseline = options.find(option => option.quantity === 1);
+  const validDemand = validScenarioQuantity(targetQuantity);
+  const stockQuantity = stock === '' ? availableStock ?? 0 : Number(stock);
+  const maxSurplus = Number(surplus);
+  const maxHours = timeLimit === '' ? undefined : Number(timeLimit);
+  const plan = useMemo(() => validPrice && validDemand ? planPrintProduction(options, {
+    demand: targetQuantity, price: unitPrice, availableStock: stockQuantity, surplusLimit: maxSurplus, availableHours: maxHours,
+  }) : undefined, [options, validPrice, validDemand, targetQuantity, unitPrice, stockQuantity, maxSurplus, maxHours]);
+  const otherFees = options.some(option => option.feesBps !== options[0]?.feesBps);
+  const suggestedPlan = plan?.best;
+  const fasterPlan = suggestedPlan && plan.fastest && plan.fastest.hours < suggestedPlan.hours
+    ? plan.fastest : undefined;
   const hoursNumber = Number(hours);
   const minutesNumber = Number(minutes);
   const manualReady = canEnterTotals && manualQty !== '' && weight !== '' && (hours !== '' || minutes !== '') &&
@@ -62,7 +72,7 @@ export default function PrintBatchComparison({
   return <details className="print-cost-group p3-batch-comparison" open={scenarios.length > 0 || undefined}>
     <summary id={id}>Comparar quantidades por mesa</summary>
     <section aria-labelledby={id}>
-      <p>Registre o peso total e o tempo de cada mesa que você fatiou ou imprimiu. Use a mesma peça, configuração e taxas para comparar. Repetir uma quantidade atualiza a mesa correspondente.</p>
+      <p>Registre o peso total e o tempo de cada mesa que você fatiou ou imprimiu. Use a mesma peça, configuração e taxas para comparar. A margem da mesa inteira presume vender todas as peças. O plano abaixo considera a demanda prevista e inclui o custo das sobras.</p>
       {fixedPrice && validPrice ? <p>Preço do catálogo <strong>{moduleMoney(unitPrice)}</strong> por peça</p> :
         <label>Preço de venda para comparar (R$)
           <input type="number" min="0" max="1000000" step=".01" value={price}
@@ -89,13 +99,6 @@ export default function PrintBatchComparison({
       {status && <p role="status">{status}</p>}
       {error && <p role="alert">{error}</p>}
       {options.length > 0 && <>
-        {validPrice && options.length > 1 && recommended && <div className="p3-batch-result">
-          <strong>{recommended.profitTotalCents > 0 ? 'Recomendação entre as mesas registradas' : 'Nenhuma mesa registrada dá lucro a esse preço'}</strong>
-          <p>{recommended.quantity} peça(s) por mesa · {moduleMoney(recommended.costPerUnit)} de custo por peça · {marginText(recommended.margin)}.</p>
-          {baseline && baseline.quantity !== recommended.quantity && baseline.costPerUnit > 0 && baseline.costPerUnit > recommended.costPerUnit &&
-            <p>Economia de {decimal((1 - recommended.costPerUnit / baseline.costPerUnit) * 100)}% por peça em relação à mesa de 1.</p>}
-        </div>}
-        {options.length === 1 && <p>Registre outra quantidade para receber uma recomendação.</p>}
         {!validPrice && <p>Informe o preço por peça para comparar lucro e prejuízo.</p>}
         <ul className="p3-batch-options">
           {options.map(option => <li key={option.quantity}>
@@ -116,21 +119,51 @@ export default function PrintBatchComparison({
               onClick={() => { setStatus(''); onChange(scenarios.filter(item => item.quantity !== option.quantity)); }}>Remover</button>
           </li>)}
         </ul>
-        <label>Peças a produzir para o pedido<input type="number" min="1" max={MAX_SCENARIO_QUANTITY} step="1" value={target} onChange={event => setTarget(event.target.value)} /></label>
-        {validPrice && <div className="p3-batch-result" role="status">
-          {simulation ? <>
-            <strong>{simulation.profit < 0 ? 'Prejuízo estimado' : 'Lucro estimado'} {moduleMoney(Math.abs(simulation.profit))} · {marginText(simulation.margin)}</strong>
-            <p>Custo {moduleMoney(simulation.cost)} · {formatDurationHuman(simulation.hours)} de máquina.</p>
-            <p>{[...simulation.runs].sort(([a], [b]) => b - a)
-              .map(([size, runs]) => `${runs} × mesa de ${size}`).join(' + ')}</p>
-          </> : <p>Sem uma combinação de mesas registradas para essa quantidade. Compare uma mesa menor ou registre uma com essa quantidade.</p>}
+        <div className="p3-batch-comparison-grid">
+          <label>Demanda prevista (peças)<input type="number" min="1" max={MAX_SCENARIO_QUANTITY} step="1" value={target} onChange={event => setTarget(event.target.value)} /></label>
+          <label>Estoque livre (peças)<input type="number" min="0" step="1" value={stock} placeholder={String(availableStock ?? 0)}
+            onChange={event => setStock(event.target.value)} /></label>
+          <label>Horas de máquina disponíveis<input type="number" min="0" step="any" value={timeLimit} placeholder="Sem limite"
+            onChange={event => setTimeLimit(event.target.value)} /></label>
+          <label>Sobras que aceita produzir<input type="number" min="0" max={MAX_SCENARIO_QUANTITY} step="1" value={surplus} placeholder="0"
+            onChange={event => setSurplus(event.target.value)} /></label>
+        </div>
+        {otherFees && <small>As taxas variam. O cálculo só combina mesas com a mesma taxa de venda.</small>}
+        {!validDemand && <p>Informe a demanda prevista para receber um plano de produção.</p>}
+        {validPrice && validDemand && !plan && <p role="status">Confira estoque, limite de horas e quantidade de sobras.</p>}
+        {plan && <div className="p3-batch-result" role="status">
+          {plan.stockUsed > 0 && <p>Separe {plan.stockUsed} peça(s) do estoque livre. A previsão considera a receita e o custo das peças novas.</p>}
+          {plan.needed === 0 ? <strong>O estoque cobre toda a demanda.</strong> : suggestedPlan ? <>
+            <strong>{suggestedPlan.profit > 0 ? 'Plano com maior lucro para esta demanda' :
+              suggestedPlan.profit === 0 ? 'Melhor plano cobre os custos, sem lucro' : 'Nenhum plano completo dá lucro neste preço'}</strong>
+            <ProductionResult plan={suggestedPlan} />
+            {fasterPlan && <p>Alternativa mais rápida em {formatDurationHuman(fasterPlan.hours)} ·
+              {fasterPlan.profit >= 0 ? ' lucro' : ' prejuízo'} {moduleMoney(Math.abs(fasterPlan.profit))} · {describeRuns(fasterPlan)}.</p>}
+          </> : <>
+            <strong>As mesas registradas não cobrem a demanda com esses limites.</strong>
+            {plan.partial && <p>Melhor resultado parcial para {plan.partial.sold} de {plan.needed} peça(s) novas ·
+              {plan.partial.profit >= 0 ? ' lucro' : ' prejuízo'} {moduleMoney(Math.abs(plan.partial.profit))} em {formatDurationHuman(plan.partial.hours)}.</p>}
+            <p>Se {plan.needed} peça(s) couberem na mesa, fatie essa quantidade para compará-la. Também vale registrar mesas menores que possam ser combinadas.</p>
+          </>}
         </div>}
-        {recommended && options.length > 1 && partialSale !== undefined && <p>
-          Ao produzir {recommended.quantity} e vender {targetQuantity} agora, ficam {recommended.quantity - targetQuantity} em estoque.
-          Saldo imediato após pagar a mesa {moduleMoney(partialSale)}.
-        </p>}
       </>}
       {onSave && <button type="button" className="primary-button" disabled={saveBusy} onClick={onSave}>Salvar comparação no produto</button>}
     </section>
   </details>;
+}
+
+
+const describeRuns = (plan: PrintProductionPlan) => [...plan.runs].sort(([a], [b]) => b - a)
+  .map(([size, runs]) => `${runs} × mesa de ${size}`).join(' + ');
+
+function ProductionResult({ plan }: { plan: PrintProductionPlan }) {
+  return <>
+    <p>{describeRuns(plan)} · {formatDurationHuman(plan.hours)} de máquina</p>
+    <p>{plan.sold} peça(s) novas para a demanda{plan.surplus > 0 && ` · ${plan.surplus} sobra(m) sem receita nesta previsão`}</p>
+    <p>Custo total {moduleMoney(plan.cost)} · {plan.profit < 0 ? 'Prejuízo estimado' : 'Lucro estimado'} {moduleMoney(Math.abs(plan.profit))} · {marginText(plan.margin)}</p>
+    <p>Resultado por hora {moduleMoney(plan.profitPerHour)} · {plan.breakEvenPrice === null ? 'Preço de equilíbrio fora da faixa' :
+      `Cobre os custos a partir de ${moduleMoney(plan.breakEvenPrice)} por peça vendida`}</p>
+    {plan.surplus > 0 && <p>{plan.breakEvenSales === null ? 'Vender toda a produção a este preço ainda deixa prejuízo.' :
+      `São necessárias ${plan.breakEvenSales} venda(s) dessa produção para pagar a mesa.`}</p>}
+  </>;
 }

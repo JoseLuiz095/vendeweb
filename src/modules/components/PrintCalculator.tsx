@@ -205,6 +205,7 @@ export default function PrintCalculator({
   simplifiedView?: boolean;
   productionComparison?: {
     catalogPrice?: number;
+    availableStock?: number;
     scenarios?: PrintBatchScenario[];
     onChange?: (scenarios: PrintBatchScenario[]) => void;
     onSave?: () => void;
@@ -2008,6 +2009,7 @@ export default function PrintCalculator({
             canEnterTotals={known.has('cents_per_gram') && supportedPower}
             defaultPrice={productionComparison.catalogPrice ?? (validChosen ? chosenCents ?? null : null)}
             fixedPrice={productionComparison.catalogPrice !== undefined}
+            availableStock={productionComparison.availableStock}
             onUse={batchQuantity === undefined ? useBatchScenario : undefined}
             onSave={productionComparison.onSave}
             saveBusy={productionComparison.saveBusy}
