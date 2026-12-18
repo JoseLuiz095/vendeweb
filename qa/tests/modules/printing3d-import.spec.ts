@@ -292,3 +292,85 @@ for (const width of [320, 1366]) test(`calibração da Kobra X e margem sobre a 
   await expect(batch).toContainText(/108 g · 2h\s*30/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 });
+
+for (const width of [320,1366]) test(`compara mesas de 1 e 12 ao mesmo preço em ${width}px`, async ({page}) => {
+  await setup(page);
+  await page.route('**/rest/v1/food_module_settings?**', route => route.fulfill({ json: [{
+    ...settings, custom_enabled: true, print_cost_defaults: {
+      ...defaults, cents_per_gram:6, watts:0, energy_cents_kwh:0, machine_cents_hour:77,
+    },
+  }] }));
+  await page.setViewportSize({width,height:900});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/admin/impressao-3d/custos');
+  await page.getByText('Comparar quantidades por mesa',{exact:true}).click();
+  const comparison=page.getByRole('region',{name:'Comparar quantidades por mesa'});
+  await comparison.getByLabel('Preço de venda para comparar (R$)').fill('8');
+  await comparison.getByText('Informar outra mesa',{exact:true}).click();
+  const add=async(quantity:number, grams:number, hours:number, minutes:number)=>{
+    await comparison.getByLabel('Peças da mesa',{exact:true}).fill(String(quantity));
+    await comparison.getByLabel('Peso total da previsão (g)').fill(String(grams));
+    await comparison.getByLabel('Horas da previsão').fill(String(hours));
+    await comparison.getByLabel('Minutos da previsão').fill(String(minutes));
+    await comparison.getByRole('button',{name:'Adicionar mesa à comparação'}).click();
+  };
+  await add(1,82,6,48);
+  await expect(comparison.getByText(/Prejuízo R\$\s*2,16/)).toBeVisible();
+  await add(12,114.48,9,14);
+  await expect(comparison.getByText('Recomendação entre as mesas registradas')).toBeVisible();
+  await expect(comparison.getByText(/12 peça\(s\) por mesa · R\$\s*1,17 de custo por peça · 85,44%/)).toBeVisible();
+  await expect(comparison.getByText(/9h\s*14min/).first()).toBeVisible();
+  const target=comparison.getByLabel('Peças a produzir para o pedido');
+  await target.fill('10');
+  await expect(comparison.getByText(/Prejuízo estimado R\$\s*21,60/)).toBeVisible();
+  await expect(comparison.getByText(/ficam 2 em estoque/)).toBeVisible();
+  await target.fill('24');
+  await expect(comparison.getByText('2 × mesa de 12',{exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await comparison.getByRole('button', { name: 'Usar mesa de 12 peça(s) no cálculo' }).click();
+  await expect(page.getByLabel('Filamento (g)',{exact:true})).toHaveValue('114.48');
+  await expect(page.getByRole('button',{name:'Conferir preço sugerido'})).toBeDisabled();
+  await comparison.getByText('Recomendação entre as mesas registradas').scrollIntoViewIfNeeded();
+  await page.screenshot({path:`qa/test-results/mesas-papai-noel-${width}.png`});
+});
+
+test('catálogo salva, reabre e recomenda mesas sem gravar preço', async ({page}) => {
+  await setup(page);
+  await page.route('**/rest/v1/food_print_product_files?**',route=>route.fulfill({json:[]}));
+  await page.route('**/rest/v1/food_print_product_cost_revisions?**',route=>route.fulfill({json:[]}));
+  let persisted: { revision:number; scenarios:unknown[] }[]=[];
+  await page.route('**/rest/v1/food_print_product_batch_scenarios?**',route=>route.fulfill({json:persisted}));
+  await page.route('**/rest/v1/rpc/food_save_print_batch_scenarios_v1',route=>{
+    const body=route.request().postDataJSON();
+    expect(body.p_store).toBe(STORE);
+    expect(body.p_product).toBe(product.id);
+    expect(body.p_expected).toBe(0);
+    expect(body.p_scenarios.map((scenario:{quantity:number})=>scenario.quantity)).toEqual([1,12]);
+    persisted=[{revision:1,scenarios:body.p_scenarios}];
+    return route.fulfill({json:1});
+  });
+  const priceWrites: unknown[]=[];
+  await page.route('**/rest/v1/rpc/food_print_product_cost_v1',route=>{
+    priceWrites.push(route.request().postDataJSON());
+    return route.fulfill({json:{}});
+  });
+  await page.goto('/admin/produtos');
+  const open=page.getByRole('button',{name:'Projeto 3D e custos'});
+  await open.click();
+  const dialog=page.getByRole('dialog');
+  await dialog.getByRole('button',{name:'Recalcular preço'}).click();
+  await dialog.getByText('Comparar quantidades por mesa',{exact:true}).click();
+  await dialog.getByText('Informar outra mesa',{exact:true}).click();
+  for (const [quantity, grams, hours] of [[1,82,6],[12,114.48,9]]) {
+    await dialog.getByLabel('Peças da mesa',{exact:true}).fill(String(quantity));
+    await dialog.getByLabel('Peso total da previsão (g)').fill(String(grams));
+    await dialog.getByLabel('Horas da previsão').fill(String(hours));
+    await dialog.getByRole('button',{name:'Adicionar mesa à comparação'}).click();
+  }
+  await dialog.getByRole('button',{name:'Salvar comparação no produto'}).click();
+  await expect(dialog.getByText(/Comparação de mesas salva/)).toBeVisible();
+  await dialog.getByRole('button',{name:'Fechar painel',exact:true}).click();
+  await open.click();
+  await expect(dialog.getByText('Mesa recomendada · 12 peças')).toBeVisible();
+  expect(priceWrites).toHaveLength(0);
+});

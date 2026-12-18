@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyPrintCalibration, allocatePrintCosts, calculatePrintBatch, calculateAllocatedPrintPrice, defaultPrintCosts, machineHourlyCosts, withCombinedMachineRate, depreciationCentsHour, averagePrintBatch, reusablePrintDefaults } from '../src/modules/calculator.ts';
+import { captureBatchScenario, compareBatchScenarios, simulateBatchSales, applyPrintCalibration, allocatePrintCosts, calculatePrintBatch, calculateAllocatedPrintPrice, defaultPrintCosts, machineHourlyCosts, withCombinedMachineRate, depreciationCentsHour, averagePrintBatch, reusablePrintDefaults } from '../src/modules/calculator.ts';
 
 const defaults = Object.freeze({...defaultPrintCosts});
 const calc = (input, quantity, basis={}, cycles=1) => {
@@ -165,4 +165,37 @@ test('machine calibration uses the original estimate once and respects batch and
   assert.equal(raw.grams, 100);
   assert.equal(raw.hours, 2);
   assert.equal(applyPrintCalibration(raw, {filament_bps:0,time_bps:0}), raw);
+});
+
+test('Santa: independently sliced plates support fixed-price comparisons and actual combinations', () => {
+  const rates = {...defaults, cents_per_gram:6, watts:0, energy_cents_kwh:0, machine_cents_hour:77, labor_cents:0, finishing_cents:0};
+  const single = captureBatchScenario({...rates, grams:82, hours:6.8}, 1, {});
+  const twelve = captureBatchScenario({...rates, grams:114.48, hours:9+14/60}, 12, {});
+  const {options, recommended} = compareBatchScenarios([single,twelve], 800);
+  assert.equal(options[0].profitTotalCents, -216);
+  assert.equal(recommended.quantity, 12);
+  assert.equal(recommended.gramsTotal, 114.48);
+  assert.equal(recommended.hoursTotal, 9+14/60);
+  assert.equal(recommended.costTotalCents, 1398);
+  assert.equal(recommended.profitTotalCents, 8202);
+  const ten = simulateBatchSales(options, 10, 800);
+  assert.deepEqual([...ten.runs], [[1,10]]);
+  assert.equal(ten.profit, -2160);
+  const twentyFour = simulateBatchSales(options, 24, 800);
+  assert.deepEqual([...twentyFour.runs], [[12,2]]);
+  assert.equal(twentyFour.cost, 2796);
+  assert.equal(simulateBatchSales([options[1]], 10, 800), undefined);
+  assert.deepEqual([...simulateBatchSales(options, 13, 800).runs].sort(), [[1,1],[12,1]].sort());
+});
+
+test('scenario keeps per-unit packaging and whole-table costs independently of time and material', () => {
+  const costs = {...defaults, grams:100, hours:8, packaging_cents:50, finishing_cents:200, fixed_fee_cents:51, payment_fee_bps:250};
+  const twelve = captureBatchScenario(costs, 12, {finishing_cents:'batch', fixed_fee_cents:'batch'});
+  assert.equal(twelve.totals.grams, 100);
+  assert.equal(twelve.totals.packaging_cents, 600);
+  assert.equal(twelve.totals.finishing_cents, 200);
+  assert.equal(twelve.totals.fixed_fee_cents, 51);
+  const {options} = compareBatchScenarios([twelve], 801);
+  const plan = simulateBatchSales(options, 24, 801);
+  assert.equal(plan.profit, 24 * 801 - Math.round(24 * 801 * .025) - options[0].costTotalCents * 2);
 });

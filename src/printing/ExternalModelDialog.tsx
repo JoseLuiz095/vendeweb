@@ -79,6 +79,7 @@ export default function ExternalModelDialog({
   const [created, setCreated] = useState('');
   const [projectFile,setProjectFile]=useState<File|undefined>(prefill?.projectDraft?.file);
   const [projectCalculation,setProjectCalculation]=useState(prefill?.projectDraft?.calculation);
+  const [batchScenarios, setBatchScenarios] = useState(prefill?.projectDraft?.batchScenarios ?? []);
   const projectSnapshot=useRef<PrintCalculatorSnapshot|undefined>(undefined);
   const projectIds=useRef(projectSaveIds());
 
@@ -314,11 +315,11 @@ export default function ExternalModelDialog({
               stock_quantity: prefill?.stockQuantity,
             },
       );
-      if(projectFile || (!model&&projectCalculation)) {
+      if(projectFile || (!model&&(projectCalculation || batchScenarios.length))) {
         if(model) {
           if(projectFile) await productProjectsApi.upload(settings.id,id.current,projectFile,projectIds.current.fileId);
         } else {
-          await persistProjectDraft(settings.id,id.current,price===''?0:Math.round(Number(price)*100),{file:projectFile,calculation:projectCalculation},projectIds.current);
+          await persistProjectDraft(settings.id,id.current,price===''?0:Math.round(Number(price)*100),{file:projectFile,calculation:projectCalculation,batchScenarios},projectIds.current);
         }
       }
       if (model && publishAfterSave) {
@@ -761,6 +762,7 @@ export default function ExternalModelDialog({
                   key={calcKey}
                   extended
                   enableBatch
+                  productionComparison={model ? undefined : { scenarios: batchScenarios, onChange: setBatchScenarios }}
                   initialBasis={importedPlateCosts ? { grams: 'batch', hours: 'batch' } : prefill?.projectDraft?.calculation?.basis}
                   allowImport={false}
                   initialCosts={(!importedPlateCosts && prefill?.projectDraft?.calculation?.inputs) || costs || defaults}

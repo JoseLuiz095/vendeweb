@@ -2,17 +2,19 @@ import { restFetch } from '../lib/supabaseRest';
 import { getSupabaseClient } from '../lib/supabase';
 import { createId } from '../utils/id';
 import type { PrintCosts } from '../modules/types';
-import type { PrintCostBasis } from '../modules/calculator';
+import type { PrintBatchScenario, PrintCostBasis } from '../modules/calculator';
 
 export type ProductCostInput = { inputs: PrintCosts; basis: PrintCostBasis; quantity: number; cycles: number; urgency_bps?:number };
 export type ProductCostRevision = ProductCostInput & { id: string; base_cents: number; batch_cents: number; suggested_cents: number; price_cents: number; previous_price_cents: number; created_at: string };
 export type ProductProjectFile = { id: string; filename: string; object_path: string; size_bytes: number; created_at: string };
-export type ProjectDraft = { file?: File; calculation?: ProductCostInput };
+export type ProjectDraft = { file?: File; calculation?: ProductCostInput; batchScenarios?: PrintBatchScenario[] };
+export type ProductBatchScenarios = { revision: number; scenarios: PrintBatchScenario[] };
 export type ProjectSaveIds = {fileId:string; revisionId:string};
 export function projectSaveIds():ProjectSaveIds {return {fileId:createId(),revisionId:createId()};}
 export async function persistProjectDraft(store:string,product:string,price:number,draft:ProjectDraft,ids:ProjectSaveIds) {
   if(draft.file) await productProjectsApi.upload(store,product,draft.file,ids.fileId);
   if(draft.calculation) await productProjectsApi.saveCost(store,product,draft.calculation,price,price,false,ids.revisionId);
+  if(draft.batchScenarios?.length) await productProjectsApi.saveBatchScenarios(store,product,draft.batchScenarios,0);
 }
 export const PROJECT_FILE_MAX = 50 * 1024 * 1024;
 export const PROJECT_ACCEPT = '.stl,.3mf,.gcode,.obj';
@@ -28,6 +30,15 @@ async function listAll<T>(path:string){
   const rows:T[]=[];for(let offset=0;;offset+=100){const page=await restFetch<T[]>(`${path}&limit=100&offset=${offset}`);rows.push(...page);if(page.length<100)return rows;}
 }
 export const productProjectsApi = {
+  async batchScenarios(store: string, product: string) {
+    const query = `store_id=eq.${encodeURIComponent(store)}&product_id=eq.${encodeURIComponent(product)}`;
+    const rows = await restFetch<ProductBatchScenarios[]>(`food_print_product_batch_scenarios?select=revision,scenarios&${query}&limit=1`);
+    return rows[0] ?? { revision: 0, scenarios: [] };
+  },
+  saveBatchScenarios: (store: string, product: string, scenarios: PrintBatchScenario[], expected: number) =>
+    restFetch<number>('rpc/food_save_print_batch_scenarios_v1', {
+      method: 'POST', body: { p_store: store, p_product: product, p_expected: expected, p_scenarios: scenarios },
+    }),
   files: (store: string, product: string) => listAll<ProductProjectFile>(`food_print_product_files?select=id,filename,object_path,size_bytes,created_at&${filter(store, product)}`),
   revisions: (store: string, product: string) => listAll<ProductCostRevision>(`food_print_product_cost_revisions?select=id,inputs,basis,quantity,cycles,urgency_bps,base_cents,batch_cents,suggested_cents,price_cents,previous_price_cents,created_at&${filter(store, product)}`),
   saveCost: (store: string, product: string, calculation: ProductCostInput, price: number, expected: number, apply: boolean, id = createId()) =>

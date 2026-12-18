@@ -140,3 +140,82 @@ export function reusablePrintDefaults(input: PrintCosts, initial: Partial<PrintC
   }
   return result;
 }
+
+export const MAX_PRINT_SCENARIOS = 16;
+export const MAX_SCENARIO_QUANTITY = 1000;
+
+export type PrintBatchScenario = { quantity: number; totals: PrintCosts };
+
+const batchBasis: PrintCostBasis = {
+  grams: 'batch', hours: 'batch', labor_cents: 'batch', finishing_cents: 'batch',
+  packaging_cents: 'batch', other_cents: 'batch', fixed_fee_cents: 'batch',
+};
+
+export function captureBatchScenario(
+  costs: PrintCosts, quantity: number, basis: PrintCostBasis,
+): PrintBatchScenario {
+  if (!validScenarioQuantity(quantity) || costs.grams <= 0 || costs.hours <= 0) {
+    throw new Error('Informe peças, peso e tempo válidos para uma mesa.');
+  }
+  const totals = allocatePrintCosts(costs, quantity, { ...basis, grams: 'batch', hours: 'batch' }, 1, 'batch');
+  calculatePrintBatch(totals, quantity, 0, batchBasis);
+  return { quantity, totals };
+}
+
+export function validScenarioQuantity(quantity: number) {
+  return Number.isInteger(quantity) && quantity >= 1 && quantity <= MAX_SCENARIO_QUANTITY;
+}
+
+export function compareBatchScenarios(scenarios: PrintBatchScenario[], price: number) {
+  const options = scenarios.map(({ quantity, totals }) => {
+    const batch = calculatePrintBatch(totals, quantity, price, batchBasis);
+    return {
+      ...batch, costPerUnit: batch.costTotalCents / quantity,
+      feesBps: (totals.payment_fee_bps ?? 0) + (totals.tax_bps ?? 0),
+      margin: batch.revenueTotalCents > 0 ? batch.profitTotalCents / batch.revenueTotalCents * 100 : null,
+    };
+  }).sort((a, b) => a.quantity - b.quantity);
+  const recommended = options.reduce<typeof options[number] | undefined>((best, option) => {
+    if (!best) return option;
+    if (option.profitTotalCents / option.quantity > best.profitTotalCents / best.quantity) return option;
+    return best;
+  }, undefined);
+  return { options, recommended };
+}
+
+export function simulateBatchSales(
+  options: ReturnType<typeof compareBatchScenarios>['options'], quantity: number, price: number,
+) {
+  if (!validScenarioQuantity(quantity)) return undefined;
+  const sameFees = options.every(option => option.feesBps === options[0]?.feesBps);
+  // Prices and payment fee percentages describe a single sale. Use the exact
+  // saved option when fees differ and a mixed plan would lack a single rate.
+  const candidates = sameFees ? options : options.filter(option => option.quantity === quantity);
+  type Plan = { cost: number; hours: number; tables: number; previous?: Plan; size: number };
+  const plans: (Plan | undefined)[] = Array(quantity + 1);
+  plans[0] = { cost: 0, hours: 0, tables: 0, size: 0 };
+  for (let units = 1; units <= quantity; units++) {
+    for (const option of candidates) {
+      const previous = plans[units - option.quantity];
+      if (!previous) continue;
+      const plan: Plan = {
+        cost: previous.cost + option.costTotalCents, hours: previous.hours + option.hoursTotal,
+        tables: previous.tables + 1, previous, size: option.quantity,
+      };
+      if (!Number.isSafeInteger(plan.cost)) continue;
+      const current = plans[units];
+      if (!current || plan.cost < current.cost ||
+          (plan.cost === current.cost && (plan.hours < current.hours ||
+            (plan.hours === current.hours && plan.tables < current.tables)))) plans[units] = plan;
+    }
+  }
+  const plan = plans[quantity];
+  if (!plan) return undefined;
+  const runs = new Map<number, number>();
+  for (let step: Plan | undefined = plan; step?.size; step = step.previous) {
+    runs.set(step.size, (runs.get(step.size) ?? 0) + 1);
+  }
+  const revenue = quantity * price;
+  const profit = revenue - Math.round(revenue * (candidates[0]?.feesBps ?? 0) / 10_000) - plan.cost;
+  return { runs, cost: plan.cost, hours: plan.hours, profit, margin: revenue > 0 ? profit / revenue * 100 : null };
+}
