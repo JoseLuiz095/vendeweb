@@ -1,3 +1,4 @@
+import { compareBatchScenarios, type PrintBatchScenario } from '../modules/calculator';
 import { useEffect, useRef, useState } from 'react';
 import { Calculator, Download, FileBox, History } from 'lucide-react';
 import type { Product, InventoryItem } from '../types';
@@ -34,6 +35,25 @@ export default function ProductProjectDialog({product, defaults, favorites, lega
   const [tab,setTab]=useState<'files'|'costs'>('files');
   const [openedCalculator,setOpenedCalculator]=useState(false);
   const [retry,setRetry]=useState(0);
+  const [batchScenarios, setBatchScenarios] = useState<PrintBatchScenario[]>([]);
+  const [savedBatchScenarios, setSavedBatchScenarios] = useState<PrintBatchScenario[]>([]);
+  const [batchRevision, setBatchRevision] = useState<number>();
+  const [batchError, setBatchError] = useState('');
+  const { bestUnitMargin } = compareBatchScenarios(savedBatchScenarios, price);
+  useEffect(() => {
+    let active = true;
+    setBatchRevision(undefined);
+    setBatchError('');
+    void productProjectsApi.batchScenarios(product.storeId, product.id).then(result => {
+      if (!active) return;
+      setBatchScenarios(result.scenarios);
+      setSavedBatchScenarios(result.scenarios);
+      setBatchRevision(result.revision);
+    }).catch(() => {
+      if (active) setBatchError('Não foi possível carregar as mesas salvas. Recarregue o histórico para tentar novamente.');
+    });
+    return () => { active = false; };
+  }, [product.storeId, product.id, retry]);
   const load=async()=>{
     const [nextFiles,nextHistory]=await Promise.all([productProjectsApi.files(product.storeId,product.id),productProjectsApi.revisions(product.storeId,product.id)]);
     return {nextFiles,nextHistory};
@@ -53,6 +73,13 @@ export default function ProductProjectDialog({product, defaults, favorites, lega
     try{await fn();}catch(e){setError(e instanceof Error?e.message:String((e as {message?:string})?.message||e));}
     finally{lock.current=false;setBusy(false);}
   };
+  const saveScenarios = () => run(async () => {
+    if (batchRevision === undefined) return;
+    const nextRevision = await productProjectsApi.saveBatchScenarios(product.storeId, product.id, batchScenarios, batchRevision);
+    setBatchRevision(nextRevision);
+    setSavedBatchScenarios(batchScenarios);
+    setNotice('Comparação de mesas salva. O preço do catálogo continua o mesmo.');
+  });
   const choose=(file?:File)=>{
     if(!file)return;
     try{projectFileExtension(file);setPending(file);fileId.current=createId();setError('');}
@@ -85,6 +112,12 @@ export default function ProductProjectDialog({product, defaults, favorites, lega
   });
   return <PrintingDialog title={`Projeto 3D · ${product.name}`} busy={busy} close={close}>
     <p>Preço atual do catálogo: <strong>{currency.format(price/100)}</strong>. Arquivos e custos são privados da loja.</p>
+    {savedBatchScenarios.length > 1 && bestUnitMargin && <p className="p3-batch-result">
+      <strong>{bestUnitMargin.profitTotalCents > 0 ? `Maior margem com a mesa toda vendida · ${bestUnitMargin.quantity} peças` : 'Nenhuma mesa registrada dá lucro a esse preço'}</strong>
+      {bestUnitMargin.profitTotalCents > 0 && <span>
+        Custo de {currency.format(bestUnitMargin.costPerUnit / 100)} por peça · {bestUnitMargin.margin?.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}% sobre a venda.
+      </span>}
+    </p>}
     <div className="p3-row" role="group" aria-label="Projeto de catálogo">
       <button type="button" className="secondary-button" aria-pressed={tab==='files'} onClick={()=>setTab('files')}><FileBox size={16}/> Arquivos 3D</button>
       <button type="button" className="secondary-button" aria-pressed={tab==='costs'} onClick={()=>{setOpenedCalculator(true);setTab('costs');}}><Calculator size={16}/> Recalcular preço</button>
@@ -115,6 +148,7 @@ export default function ProductProjectDialog({product, defaults, favorites, lega
     </div>
     <div hidden={tab!=='costs'}>
       <h3><History size={16}/> Histórico de precificação</h3>
+      {batchError && <p role="status">{batchError} <button type="button" className="secondary-button" onClick={() => setRetry(value => value + 1)}>Recarregar mesas</button></p>}
       {!history.length&&!loading&&<p>Nenhum cálculo salvo. {legacyCosts?'Os custos antigos do modelo importado serão usados como referência por peça.':'Informe os parâmetros para registrar a primeira revisão.'}</p>}
       {history.length>0&&<label>Revisão para consultar<select value={selected?.id||''} disabled={busy} onChange={e=>{setSelected(history.find(r=>r.id===e.target.value));setCalculatorKey(k=>k+1);}}>
         {history.map(r=><option key={r.id} value={r.id}>{new Date(r.created_at).toLocaleString('pt-BR')} · {currency.format(r.price_cents/100)} / un.</option>)}
@@ -123,6 +157,16 @@ export default function ProductProjectDialog({product, defaults, favorites, lega
       {!loading&&openedCalculator&&<fieldset disabled={busy} style={{border:0,padding:0,minWidth:0}}>
         <PrintCalculator key={calculatorKey} storeId={product.storeId} extended allowImport items={items}
           initialCosts={selected?.inputs||legacyCosts||defaults}
+          productionComparison={{
+            catalogPrice: price,
+            availableStock: product.trackStock
+              ? Math.max(0, Math.floor((product.stockQuantity ?? 0) - (product.stockReservedQuantity ?? 0)))
+              : undefined,
+            scenarios: batchScenarios,
+            onChange: setBatchScenarios,
+            onSave: batchRevision !== undefined ? saveScenarios : undefined,
+            saveBusy: busy,
+          }}
           initialFavorites={!selected&&!legacyCosts?favorites:undefined}
           initialUnknown={selected||legacyCosts?[]:['grams','hours']}
           initialBasis={selected?.basis} initialUnits={selected?.quantity} initialCycles={selected?.cycles} initialFinalCents={selected?.price_cents??price}

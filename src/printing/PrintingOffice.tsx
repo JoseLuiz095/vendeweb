@@ -553,6 +553,7 @@ export default function PrintingOffice({
                     storeId={settings.id}
                     allowImport
                     simplifiedView
+                    productionComparison={{}}
                     items={office.snapshot.items}
                     initialMaterialId={initialMaterialId}
                     extended

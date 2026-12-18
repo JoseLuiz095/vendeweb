@@ -817,3 +817,15 @@ body:has(.p3-setting-list-docked) .p3-calc-simple :is(input,select,summary,.p3-s
 
 .p3-calibration-measured { display: flex; align-items: flex-start; gap: .4rem; }
 .p3-calibration-measured input[type=checkbox] { width: auto; flex: none; }
+
+.p3-batch-comparison { margin-block: .8rem; min-width: 0; }
+.p3-batch-comparison summary { cursor: pointer; font-weight: 700; }
+.p3-batch-comparison section { display: grid; gap: .65rem; min-width: 0; padding-block: .55rem; }
+.p3-batch-comparison :is(p, ul) { margin: 0; }
+.p3-batch-comparison label { display: grid; gap: .25rem; min-width: 0; }
+.p3-batch-comparison input { min-width: 0; max-width: 100%; }
+.p3-batch-comparison-grid, .p3-batch-options { display: grid; gap: .55rem; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); }
+.p3-batch-manual > :not(summary) { margin-block: .4rem; }
+.p3-batch-options { padding: 0; list-style: none; }
+.p3-batch-options li, .p3-batch-result { display: grid; gap: .25rem; border: 1px solid #cfd9eb; padding: .65rem; border-radius: 8px; background: #f3f7ff; }
+.p3-batch-options button { justify-self: start; }

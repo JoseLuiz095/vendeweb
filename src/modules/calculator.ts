@@ -140,3 +140,170 @@ export function reusablePrintDefaults(input: PrintCosts, initial: Partial<PrintC
   }
   return result;
 }
+
+export const MAX_PRINT_SCENARIOS = 16;
+export const MAX_SCENARIO_QUANTITY = 1000;
+
+export type PrintBatchScenario = { quantity: number; totals: PrintCosts };
+
+const batchBasis: PrintCostBasis = {
+  grams: 'batch', hours: 'batch', labor_cents: 'batch', finishing_cents: 'batch',
+  packaging_cents: 'batch', other_cents: 'batch', fixed_fee_cents: 'batch',
+};
+
+export function captureBatchScenario(
+  costs: PrintCosts, quantity: number, basis: PrintCostBasis,
+): PrintBatchScenario {
+  if (!validScenarioQuantity(quantity) || costs.grams <= 0 || costs.hours <= 0) {
+    throw new Error('Informe peças, peso e tempo válidos para uma mesa.');
+  }
+  const totals = allocatePrintCosts(costs, quantity, { ...basis, grams: 'batch', hours: 'batch' }, 1, 'batch');
+  calculatePrintBatch(totals, quantity, 0, batchBasis);
+  return { quantity, totals };
+}
+
+export function validScenarioQuantity(quantity: number) {
+  return Number.isInteger(quantity) && quantity >= 1 && quantity <= MAX_SCENARIO_QUANTITY;
+}
+
+export function compareBatchScenarios(scenarios: PrintBatchScenario[], price: number) {
+  const options = scenarios.map(({ quantity, totals }) => {
+    const batch = calculatePrintBatch(totals, quantity, price, batchBasis);
+    return {
+      ...batch, costPerUnit: batch.costTotalCents / quantity,
+      feesBps: (totals.payment_fee_bps ?? 0) + (totals.tax_bps ?? 0),
+      margin: batch.revenueTotalCents > 0 ? batch.profitTotalCents / batch.revenueTotalCents * 100 : null,
+    };
+  }).sort((a, b) => a.quantity - b.quantity);
+  const bestUnitMargin = options.reduce<typeof options[number] | undefined>((best, option) => {
+    if (!best) return option;
+    if (option.profitTotalCents / option.quantity > best.profitTotalCents / best.quantity) return option;
+    return best;
+  }, undefined);
+  return { options, bestUnitMargin };
+}
+
+type BatchOption = ReturnType<typeof compareBatchScenarios>['options'][number];
+type ProductionStep = {
+  cost: number; seconds: number; tables: number; previous?: ProductionStep; size: number;
+};
+const initialStep: ProductionStep = { cost: 0, seconds: 0, tables: 0, size: 0 };
+
+function productionFrontiers(options: BatchOption[], maximum: number, secondsAvailable: number) {
+  const frontiers: ProductionStep[][] = [[initialStep]];
+  for (let units = 1; units <= maximum; units++) {
+    const candidates: ProductionStep[] = [];
+    for (const option of options) {
+      const runSeconds = Math.max(1, Math.ceil(option.hoursTotal * 3600 - 1e-8));
+      for (const previous of frontiers[units - option.quantity] ?? []) {
+        const seconds = previous.seconds + runSeconds;
+        const cost = previous.cost + option.costTotalCents;
+        if (seconds <= secondsAvailable && Number.isSafeInteger(cost)) {
+          candidates.push({ cost, seconds, tables: previous.tables + 1, previous, size: option.quantity });
+        }
+      }
+    }
+    candidates.sort((a, b) => a.seconds - b.seconds || a.cost - b.cost || a.tables - b.tables);
+    // Keep the cost/time alternatives that can still improve a larger plan.
+    const frontier: ProductionStep[] = [];
+    let cheapest = Infinity;
+    for (const candidate of candidates) {
+      if (candidate.cost >= cheapest) continue;
+      frontier.push(candidate);
+      cheapest = candidate.cost;
+    }
+    // With unrestricted time only the fastest and cheapest paths can improve either result.
+    frontiers.push(secondsAvailable === Infinity && frontier.length > 2
+      ? [frontier[0], frontier[frontier.length - 1]] : frontier);
+  }
+  return frontiers;
+}
+
+function proceeds(revenue: number, feesBps: number) {
+  return revenue - Math.round(revenue * feesBps / 10_000);
+}
+
+function firstCovering(maximum: number, covers: (value: number) => boolean): number | null {
+  if (!covers(maximum)) return null;
+  let low = 0, high = maximum;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (covers(middle)) high = middle;
+    else low = middle + 1;
+  }
+  return low;
+}
+
+export type PrintProductionPlan = {
+  produced: number; sold: number; surplus: number; cost: number; hours: number;
+  profit: number; margin: number | null; profitPerHour: number; breakEvenPrice: number | null;
+  breakEvenSales: number | null; runs: Map<number, number>;
+};
+
+export function planPrintProduction(options: BatchOption[], input: {
+  demand: number; price: number; availableStock?: number; surplusLimit?: number; availableHours?: number;
+}) {
+  const { demand, price, availableStock = 0, surplusLimit = 0, availableHours } = input;
+  if (!validScenarioQuantity(demand) || !Number.isSafeInteger(price) || price < 0 || price > 100_000_000 ||
+      !Number.isSafeInteger(availableStock) || availableStock < 0 || !Number.isInteger(surplusLimit) ||
+      surplusLimit < 0 || surplusLimit > MAX_SCENARIO_QUANTITY ||
+      (availableHours !== undefined && (!Number.isFinite(availableHours) || availableHours < 0))) return undefined;
+  const stockUsed = Math.min(availableStock, demand);
+  const needed = demand - stockUsed;
+  if (!needed) return { stockUsed, needed, best: undefined, fastest: undefined, partial: undefined };
+  const maximum = needed + surplusLimit;
+  const secondsAvailable = availableHours === undefined ? Infinity : Math.floor(availableHours * 3600 + 1e-8);
+  const groups = new Map<number, BatchOption[]>();
+  for (const option of options) {
+    const current = groups.get(option.feesBps) ?? [];
+    current.push(option);
+    groups.set(option.feesBps, current);
+  }
+
+  type Choice = { step: ProductionStep; produced: number; fees: number; profit: number };
+  let best: Choice | undefined;
+  let fastest: Choice | undefined;
+  let partial: Choice | undefined;
+  for (const [fees, group] of groups) {
+    const frontiers = productionFrontiers(group, maximum, secondsAvailable);
+    for (let produced = 1; produced <= maximum; produced++) {
+      const frontier = frontiers[produced];
+      const cheapest = frontier.at(-1);
+      if (!cheapest) continue;
+      const revenue = Math.min(produced, needed) * price;
+      const net = proceeds(revenue, fees);
+      const choice = { step: cheapest, produced, fees, profit: net - cheapest.cost };
+      if (produced < needed) {
+        if (!partial || choice.profit > partial.profit ||
+            (choice.profit === partial.profit && produced > partial.produced)) partial = choice;
+        continue;
+      }
+      // Surplus has no revenue in this plan. Ties prefer fewer leftover units, then less machine time.
+      if (!best || choice.profit > best.profit || (choice.profit === best.profit &&
+          (produced < best.produced || (produced === best.produced && cheapest.seconds < best.step.seconds)))) best = choice;
+      const quick = frontier[0];
+      const alternative = { step: quick, produced, fees, profit: net - quick.cost };
+      if (!fastest || quick.seconds < fastest.step.seconds || (quick.seconds === fastest.step.seconds &&
+          (alternative.profit > fastest.profit || (alternative.profit === fastest.profit && produced < fastest.produced)))) fastest = alternative;
+    }
+  }
+
+  const result = (choice?: Choice): PrintProductionPlan | undefined => {
+    if (!choice) return undefined;
+    const { step, produced, fees, profit } = choice;
+    const sold = Math.min(produced, needed);
+    const revenue = sold * price;
+    const hours = step.seconds / 3600;
+    const runs = new Map<number, number>();
+    for (let current: ProductionStep | undefined = step; current?.size; current = current.previous) {
+      runs.set(current.size, (runs.get(current.size) ?? 0) + 1);
+    }
+    return {
+      produced, sold, surplus: produced - sold, cost: step.cost, hours, profit, runs,
+      margin: revenue ? profit / revenue * 100 : null, profitPerHour: profit / hours,
+      breakEvenPrice: firstCovering(100_000_000, cents => proceeds(cents * sold, fees) >= step.cost),
+      breakEvenSales: firstCovering(produced, units => proceeds(units * price, fees) >= step.cost),
+    };
+  };
+  return { stockUsed, needed, best: result(best), fastest: result(fastest), partial: result(partial) };
+}

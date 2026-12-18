@@ -207,7 +207,7 @@ export default function CalculatorProductBuilder({
       : null;
 
   const isConfirmedCalculation = appliedPriceCents !== null || Boolean(snapshot?.valid && snapshot?.reviewed);
-  const projectDraft:ProjectDraft = {file:projectFile, calculation: snapshot?.reviewed && snapshot.valid ? {inputs:snapshot.rawCosts,basis:snapshot.basis,quantity:snapshot.units||1,cycles:snapshot.cycles,urgency_bps:snapshot.urgencyBps} : undefined};
+  const projectDraft:ProjectDraft = {file:projectFile, batchScenarios:snapshot?.batchScenarios, calculation: snapshot?.reviewed && snapshot.valid ? {inputs:snapshot.rawCosts,basis:snapshot.basis,quantity:snapshot.units||1,cycles:snapshot.cycles,urgency_bps:snapshot.urgencyBps} : undefined};
   const canSubmitOwn =
     destination === 'catalog' &&
     origin === 'own' &&
@@ -471,7 +471,7 @@ export default function CalculatorProductBuilder({
         specsCount: validatedGroups.length,
       });
       const warnings:string[]=[];
-      if (projectDraft.file || projectDraft.calculation) {
+      if (projectDraft.file || projectDraft.calculation || projectDraft.batchScenarios?.length) {
         pendingProject.current={draft:projectDraft,ids:projectSaveIds(),id:productId,price:declaredCents};
         setProjectPending(true);
         try{
@@ -522,7 +522,7 @@ export default function CalculatorProductBuilder({
           trackStock: fulfillment.trackStock,
           stockQuantity: fulfillment.stockQuantity ?? 0,
           optionGroups: safeGroups,
-          projectToken: projectDraft.file||projectDraft.calculation ? holdProjectDraft(settings.id,projectDraft) : undefined,
+          projectToken: projectDraft.file||projectDraft.calculation||projectDraft.batchScenarios?.length ? holdProjectDraft(settings.id,projectDraft) : undefined,
         },
       },
     });

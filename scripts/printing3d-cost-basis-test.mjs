@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyPrintCalibration, allocatePrintCosts, calculatePrintBatch, calculateAllocatedPrintPrice, defaultPrintCosts, machineHourlyCosts, withCombinedMachineRate, depreciationCentsHour, averagePrintBatch, reusablePrintDefaults } from '../src/modules/calculator.ts';
+import { captureBatchScenario, compareBatchScenarios, planPrintProduction, applyPrintCalibration, allocatePrintCosts, calculatePrintBatch, calculateAllocatedPrintPrice, defaultPrintCosts, machineHourlyCosts, withCombinedMachineRate, depreciationCentsHour, averagePrintBatch, reusablePrintDefaults } from '../src/modules/calculator.ts';
 
 const defaults = Object.freeze({...defaultPrintCosts});
 const calc = (input, quantity, basis={}, cycles=1) => {
@@ -165,4 +165,81 @@ test('machine calibration uses the original estimate once and respects batch and
   assert.equal(raw.grams, 100);
   assert.equal(raw.hours, 2);
   assert.equal(applyPrintCalibration(raw, {filament_bps:0,time_bps:0}), raw);
+});
+
+test('Santa: independently sliced plates support fixed-price comparisons and actual combinations', () => {
+  const rates = {...defaults, cents_per_gram:6, watts:0, energy_cents_kwh:0, machine_cents_hour:77, labor_cents:0, finishing_cents:0};
+  const single = captureBatchScenario({...rates, grams:82, hours:6.8}, 1, {});
+  const twelve = captureBatchScenario({...rates, grams:114.48, hours:9+14/60}, 12, {});
+  const {options, bestUnitMargin} = compareBatchScenarios([single,twelve], 800);
+  assert.equal(options[0].profitTotalCents, -216);
+  assert.equal(bestUnitMargin.quantity, 12);
+  assert.equal(bestUnitMargin.gramsTotal, 114.48);
+  assert.equal(bestUnitMargin.hoursTotal, 9+14/60);
+  assert.equal(bestUnitMargin.costTotalCents, 1398);
+  assert.equal(bestUnitMargin.profitTotalCents, 8202);
+  const ten = planPrintProduction(options, {demand:10,price:800}).best;
+  assert.deepEqual([...ten.runs], [[1,10]]);
+  assert.equal(ten.profit, -2160);
+  const twentyFour = planPrintProduction(options, {demand:24,price:800}).best;
+  assert.deepEqual([...twentyFour.runs], [[12,2]]);
+  assert.equal(twentyFour.cost, 2796);
+  assert.equal(planPrintProduction([options[1]], {demand:10,price:800}).best, undefined);
+  assert.deepEqual([...planPrintProduction(options, {demand:13,price:800}).best.runs].sort(), [[1,1],[12,1]].sort());
+});
+
+test('scenario keeps per-unit packaging and whole-table costs independently of time and material', () => {
+  const costs = {...defaults, grams:100, hours:8, packaging_cents:50, finishing_cents:200, fixed_fee_cents:51, payment_fee_bps:250};
+  const twelve = captureBatchScenario(costs, 12, {finishing_cents:'batch', fixed_fee_cents:'batch'});
+  assert.equal(twelve.totals.grams, 100);
+  assert.equal(twelve.totals.packaging_cents, 600);
+  assert.equal(twelve.totals.finishing_cents, 200);
+  assert.equal(twelve.totals.fixed_fee_cents, 51);
+  const {options} = compareBatchScenarios([twelve], 801);
+  const plan = planPrintProduction(options, {demand:24,price:801}).best;
+  assert.equal(plan.profit, 24 * 801 - Math.round(24 * 801 * .025) - options[0].costTotalCents * 2);
+});
+
+
+test('production plan uses demand, deadline and stock before selecting mesas', () => {
+  const rates = {...defaults, cents_per_gram:1, watts:0, machine_cents_hour:0, labor_cents:0, finishing_cents:0};
+  const options = compareBatchScenarios([
+    captureBatchScenario({...rates, grams:350, hours:1}, 1, {}),
+    captureBatchScenario({...rates, grams:1000, hours:5}, 4, {}),
+    captureBatchScenario({...rates, grams:1100, hours:7}, 6, {}),
+  ], 500).options;
+  const unconstrained = planPrintProduction(options, {demand:8,price:500});
+  assert.equal(unconstrained.best.profit, 2200);
+  assert.equal(unconstrained.best.hours, 9);
+  assert.deepEqual([...unconstrained.best.runs].sort(), [[1,2],[6,1]]);
+  assert.deepEqual([...unconstrained.fastest.runs], [[1,8]]);
+  assert.equal(unconstrained.fastest.profit, 1200);
+  const limited = planPrintProduction(options, {demand:8,price:500,availableHours:8.5});
+  assert.deepEqual([...limited.best.runs], [[1,8]]);
+  assert.equal(planPrintProduction(options, {demand:8,price:500,availableHours:7}).best, undefined);
+  const stock = planPrintProduction(options, {demand:8,price:500,availableStock:2});
+  assert.equal(stock.stockUsed, 2);
+  assert.equal(stock.best.sold, 6);
+  assert.deepEqual([...stock.best.runs], [[6,1]]);
+  assert.equal(planPrintProduction(options, {demand:8,price:500,availableStock:9}).needed, 0);
+});
+
+test('leftovers incur costs without adding revenue; break-even reflects fees and unsold pieces', () => {
+  const rates = {...defaults, cents_per_gram:1, watts:0, machine_cents_hour:0, labor_cents:0, finishing_cents:0, payment_fee_bps:1000};
+  const options = compareBatchScenarios([
+    captureBatchScenario({...rates, grams:350, hours:1}, 1, {}),
+    captureBatchScenario({...rates, grams:1000, hours:5}, 4, {}),
+    captureBatchScenario({...rates, grams:1100, hours:7}, 6, {}),
+  ], 500).options;
+  const exact = planPrintProduction(options, {demand:5,price:500});
+  assert.equal(exact.best.cost, 1350);
+  const surplus = planPrintProduction(options, {demand:5,price:500,surplusLimit:1});
+  assert.equal(surplus.best.produced, 6);
+  assert.equal(surplus.best.sold, 5);
+  assert.equal(surplus.best.profit, 1150);
+  assert.equal(surplus.best.breakEvenPrice, 245);
+  assert.equal(surplus.best.breakEvenSales, 3);
+  const loss = planPrintProduction(options, {demand:5,price:100,surplusLimit:1});
+  assert.equal(loss.best.profit, -650);
+  assert.equal(loss.best.breakEvenSales, null);
 });

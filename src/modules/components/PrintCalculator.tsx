@@ -1,3 +1,4 @@
+import PrintBatchComparison from '../../printing/PrintBatchComparison';
 import PrintProfileTotals from '../../printing/PrintProfileTotals';
 import type { ProjectAppearance } from '../printImport';
 import '../../discovery/catalog-discovery.css';
@@ -49,7 +50,7 @@ import {
   splitHoursAndMinutes,
 } from '../../printing/printPresets';
 import type { InventoryItem } from '../../types';
-import { applyPrintCalibration, noPrintCalibration, type PrintCalibration, allocatePrintCosts, calculateAllocatedPrintPrice, calculatePrintBatch, defaultPrintCosts, moduleMoney, averagePrintBatch, machineHourlyCosts, withCombinedMachineRate, depreciationCentsHour, reusablePrintDefaults, printQuantityFields, type PrintCostBasis, type PrintQuantityField } from '../calculator';
+import { captureBatchScenario, type PrintBatchScenario, applyPrintCalibration, noPrintCalibration, type PrintCalibration, allocatePrintCosts, calculateAllocatedPrintPrice, calculatePrintBatch, defaultPrintCosts, moduleMoney, averagePrintBatch, machineHourlyCosts, withCombinedMachineRate, depreciationCentsHour, reusablePrintDefaults, printQuantityFields, type PrintCostBasis, type PrintQuantityField } from '../calculator';
 import { printingApi, type PrintSource, type PrintFavoriteKind, type PrintFavorites, type PrintFavoritePatch } from '../printing3d';
 import { powerMaterialFor, powerMaterialLabel, printerPowerReference, resolvePrinterPower, type PowerMaterial, type PowerMode } from '../../printing/printerPower';
 import EnergyTariffPicker from '../../printing/EnergyTariffPicker';
@@ -74,6 +75,7 @@ export type PrintCalculatorSnapshot = {
   urgent: boolean;
   units?: number;
   materialLabel?: string;
+  batchScenarios?: PrintBatchScenario[];
 };
 
 const fields: { key: keyof PrintCosts; label: string; factor?: number }[] = [
@@ -190,6 +192,7 @@ export default function PrintCalculator({
   onProjectFile,
   enableBatch,
   simplifiedView = false,
+  productionComparison,
 }: {
   batchQuantity?: number;
   initialBasis?: PrintCostBasis;
@@ -200,6 +203,14 @@ export default function PrintCalculator({
   onProjectFile?: (file: File | undefined) => void;
   enableBatch?: boolean;
   simplifiedView?: boolean;
+  productionComparison?: {
+    catalogPrice?: number;
+    availableStock?: number;
+    scenarios?: PrintBatchScenario[];
+    onChange?: (scenarios: PrintBatchScenario[]) => void;
+    onSave?: () => void;
+    saveBusy?: boolean;
+  };
   applyLabel?: string;
   initialUnknown?: string[];
   items?: InventoryItem[];
@@ -222,6 +233,8 @@ export default function PrintCalculator({
   onReset?: () => void;
 }) {
   const hintId = useId();
+  const [localScenarios, setLocalScenarios] = useState<PrintBatchScenario[]>([]);
+  const batchScenarios = productionComparison?.scenarios ?? localScenarios;
   const showStlEstimator = allowStlEstimate ?? allowImport;
   const unifiedImport = simplifiedView && allowImport && showStlEstimator;
   const [calculatorFile, setCalculatorFile] = useState<CalculatorFile>();
@@ -575,6 +588,7 @@ export default function PrintCalculator({
     setImported(undefined);
     setStlResetKey((k) => k + 1);
     setCalculatorFile(undefined);
+    setLocalScenarios([]);
     setAppearanceFile(undefined);
     setProfileAppearance(undefined);
     setImportResetKey((k) => k + 1);
@@ -756,6 +770,7 @@ export default function PrintCalculator({
       valid,
       urgent,
       units,
+      batchScenarios: productionComparison ? batchScenarios : undefined,
       materialLabel: powerMaterial!=='unknown'&&powerMaterialFor(selectedFilamentPresetId)!==powerMaterial?powerMaterialLabel[powerMaterial]:FILAMENT_PRESETS.find(p=>p.id===selectedFilamentPresetId)?.label,
     });
   }, [
@@ -774,8 +789,42 @@ export default function PrintCalculator({
     units,
     urgencyBps,
     urgent,
-    selectedFilamentPresetId, powerMaterial,
+    selectedFilamentPresetId, powerMaterial, batchScenarios, Boolean(productionComparison),
   ]);
+
+  const currentIsTable = (units === 1 || (calculationBasis.grams === 'batch' && calculationBasis.hours === 'batch')) &&
+    cycles === 1 && ![sources.grams, sources.hours].some(source => /geometria 3D|STL fatiado no navegador/i.test(source || ''));
+  const supportedPower = !missing.includes('potência medida para essa combinação');
+  const captureScenario = (manual?: { quantity: number; grams: number; hours: number }) => {
+    if (manual) {
+      if (!known.has('cents_per_gram') || !supportedPower) throw new Error('Confira os custos da oficina antes de comparar.');
+      const manualCosts = applyPrintCalibration({ ...pricedCosts, grams: manual.grams, hours: manual.hours }, calibration);
+      return captureBatchScenario(manualCosts, manual.quantity, calculationBasis);
+    }
+    if (!currentIsTable || !visualInsights) throw new Error('Use os dados de uma mesa real ou informe os totais do fatiador.');
+    return captureBatchScenario(pricedCosts, units, calculationBasis);
+  };
+
+  const useBatchScenario = ({ quantity, totals }: PrintBatchScenario, unitPrice: number | null) => {
+    lastUnits.current = quantity;
+    setUnits(quantity);
+    setCycleCount(1);
+    setCosts(totals);
+    setBasis(Object.fromEntries(printQuantityFields.map(field => [field, 'batch'])));
+    setKnown(new Set(['grams', 'hours', 'cents_per_gram']));
+    setSources(Object.fromEntries(fields.map(({ key }) => [key, 'Mesa registrada na comparação'])));
+    setIncludedExtras(new Set(Object.keys(optionalCostLabels).filter(field => (totals[field as keyof PrintCosts] ?? 0) > 0) as (keyof PrintCosts)[]));
+    setDetailed(true);
+    setMeasuredInputs(true);
+    setSelectedStockItemId('');
+    setSelectedFilamentPresetId('');
+    setSelectedPrinterId('');
+    setImported(undefined);
+    setReviewed(false);
+    setFinal(unitPrice === null ? '' : (unitPrice / 100).toFixed(2));
+    setResetNotice(`Mesa de ${quantity} peça(s) aplicada. Confira o custo unitário e o preço antes de salvar.`);
+    setSaved('');
+  };
 
   const breakEvenCents =
     breakEvenReais !== '' && Number.isFinite(Number(breakEvenReais)) && Number(breakEvenReais) > 0
@@ -1952,6 +2001,19 @@ export default function PrintCalculator({
         <div className="p3-dashboard-inputs">{calculatorInputs}</div>
         <div className="p3-dashboard-results">
           {simplifiedView && compactSettings}
+          {productionComparison && <PrintBatchComparison
+            scenarios={batchScenarios}
+            onChange={productionComparison.onChange ?? setLocalScenarios}
+            capture={captureScenario}
+            canCapture={Boolean(currentIsTable && visualInsights)}
+            canEnterTotals={known.has('cents_per_gram') && supportedPower}
+            defaultPrice={productionComparison.catalogPrice ?? (validChosen ? chosenCents ?? null : null)}
+            fixedPrice={productionComparison.catalogPrice !== undefined}
+            availableStock={productionComparison.availableStock}
+            onUse={batchQuantity === undefined ? useBatchScenario : undefined}
+            onSave={productionComparison.onSave}
+            saveBusy={productionComparison.saveBusy}
+          />}
           {simplifiedView && activeInspector==='advanced' && <section ref={inspectorRef} className="p3-inspector-card" aria-label="Ferramentas avançadas"><details open><summary>Ferramentas avançadas</summary>{advancedSettings}</details></section>}
           {simplifiedView && hasLoss && <p className="print-loss-warning" role="status">Preço abaixo dos custos e taxas.</p>}
           {showBatch && !simplifiedView && !visualInsights && (

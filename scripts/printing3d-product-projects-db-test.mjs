@@ -22,6 +22,7 @@ try{
  const old=readFileSync('supabase/migrations/20261127184058_food_printing3d_workflow.sql','utf8');
  await db.exec(old.slice(old.indexOf('create function food_modules_private.print_cost('),old.indexOf('-- Preserve the mature stock transaction')));
  await db.exec(readFileSync('supabase/migrations/20261209193000_food_printing3d_product_projects.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20261218020500_food_printing3d_batch_scenarios.sql','utf8'));
  await q("insert into food_business_profiles values($1,'printing3d',$2),($3,'printing3d',$4),($5,'food',$2)",[store,owner,outside,other,food]);
  await q('insert into food_products values($1,$2,20,null,now()),($3,$4,10,null,now()),($5,$6,8,null,now())',[product,store,foreignProduct,outside,foodProduct,food]);
  const file=randomUUID(),path=`${store}/${product}/${file}.3mf`;
@@ -31,7 +32,11 @@ try{
  const basis={grams:'batch',hours:'batch'};
  const id=randomUUID();
  const cost=(r=id,price=1175,expected=2000,apply=true,s=store,p=product,c=inputs,b=basis,n=5,cycles=1,urgency=0)=>q('select food_print_product_cost_v1($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) result',[s,p,r,c,b,n,cycles,urgency,price,expected,apply]);
+ const scenario = { quantity:12, totals:{...inputs, grams:114.48, hours:9+14/60} };
+ const saveTables=(expected=0,entries=[scenario],s=store,p=product)=>
+   q('select food_save_print_batch_scenarios_v1($1,$2,$3,$4) revision',[s,p,expected,JSON.stringify(entries)]);
  await db.exec('set role authenticated');
+ await reject(()=>saveTables());
  await reject(()=>register());await reject(()=>cost());await reject(()=>upload());
  await db.exec('reset role');await q("select set_config('test.user',$1,false)",[owner]);await db.exec('set role authenticated');
  await reject(()=>register());await reject(()=>upload(`${outside}/${foreignProduct}/${file}.3mf`));await reject(()=>upload(`${food}/${foodProduct}/${file}.3mf`));await reject(()=>upload(`${store}/${product}/${file}.exe`));await reject(()=>upload('malformed'));
@@ -44,6 +49,17 @@ try{
  await reject(()=>cost(randomUUID(),1200,2000,true,store,product,{...inputs,grams:-1}));
  await reject(()=>cost(randomUUID(),1200,2000,true,store,product,inputs,{grams:'wrong'}));
  await reject(()=>cost(randomUUID(),1200,2000,true,store,product,inputs,basis,2,3));
+ await reject(()=>saveTables(0,[scenario,scenario]));
+ await reject(()=>saveTables(0,[{...scenario, quantity:0}]));
+ await reject(()=>saveTables(0,[{...scenario, totals:{...scenario.totals,hours:0}}]));
+ await reject(()=>saveTables(0,[scenario],outside,foreignProduct));
+ check((await saveTables())[0].revision===1);
+ check((await saveTables())[0].revision===1);
+ await reject(()=>saveTables(0,[]));
+ check((await saveTables(1,[]))[0].revision===2);
+ check((await saveTables(2))[0].revision===3);
+ check((await q('select scenarios from food_print_product_batch_scenarios'))[0].scenarios[0].totals.grams===114.48);
+ await reject(()=>q('delete from food_print_product_batch_scenarios'));
  await cost();await cost();const rows=await q('select * from food_print_product_cost_revisions');
  check(rows.length===1);check(Number(rows[0].base_cents)===822);check(Number(rows[0].batch_cents)===4110);check(Number(rows[0].suggested_cents)===1175);check(Number(rows[0].previous_price_cents)===2000);
  await reject(()=>cost(randomUUID(),1300,2000)); // stale price
@@ -54,7 +70,9 @@ try{
  await db.exec('reset role');await q("select set_config('test.user',$1,false)",[other]);await db.exec('set role authenticated');
  check((await q('select * from food_print_product_files')).length===0);check((await q('select * from food_print_product_cost_revisions')).length===0);
  check((await q("select * from storage.objects where bucket_id='food-print-product-files'")).length===0);
+ check((await q('select * from food_print_product_batch_scenarios')).length===0);
+ await reject(()=>saveTables());
  await reject(()=>register());await reject(()=>cost());
- await db.exec('reset role');await db.exec('set role anon');await reject(()=>q('select * from food_print_product_files'));await reject(()=>cost());
+ await db.exec('reset role');await db.exec('set role anon');await reject(()=>q('select * from food_print_product_batch_scenarios'));await reject(()=>saveTables());await reject(()=>q('select * from food_print_product_files'));await reject(()=>cost());
  console.log(`Projetos de catálogo 3D: ${count} verificações de histórico, Storage privado, preço atômico, isolamento e idempotência aprovadas.`);
 }finally{await db.close();}
