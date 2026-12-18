@@ -241,3 +241,54 @@ test('3MF com slice_info vazio ou apenas cabeçalho abre modelo original para es
   await picker.setInputFiles({name:'metadados-invalidos.3mf',mimeType:'model/3mf',buffer:Buffer.from(zipSync({'3D/3dmodel.model':strToU8(model),'_rels/.rels':strToU8(rel),'Metadata/slice_info.config':strToU8('<!DOCTYPE config><config/>')}))});
   await expect(page.getByRole('alert').filter({hasText:'Metadados XML inválidos.'})).toBeVisible();
 });
+
+for (const width of [320, 1366]) test(`calibração da Kobra X e margem sobre a venda em ${width}px`, async ({ page }) => {
+  await setup(page);
+  await page.setViewportSize({ width, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  let favorite = { printer: 'kobra-x', printer_calibration: { filament_bps: 0, time_bps: 0 } };
+  await page.route('**/rest/v1/food_module_settings?**', route => route.fulfill({ json: [{
+    ...settings, custom_enabled: true, print_cost_defaults: defaults, print_calculator_favorites: favorite,
+  }] }));
+  await page.route('**/rpc/food_set_print_calculator_favorite_v1', route => {
+    const body = route.request().postDataJSON();
+    expect(body.p_store).toBe(STORE);
+    expect(body.p_id).toBe('kobra-x');
+    expect(body.p_costs.printer_calibration).toEqual({ time_bps: 2500, filament_bps: 800 });
+    favorite = { ...favorite, printer_calibration: body.p_costs.printer_calibration };
+    return route.fulfill({ json: { favorites: favorite, costs: defaults } });
+  });
+  const settingsButton = page.locator('.p3-setting-row').filter({ hasText: 'Anycubic Kobra X' });
+  const loadPlate = async () => {
+    await page.getByText('Importar imagem ou projeto 3D', { exact: true }).click();
+    await page.getByLabel('Selecionar arquivo', { exact: true }).setInputFiles({
+      name: 'teste.gcode', mimeType: 'text/plain',
+      buffer: Buffer.from('; model printing time: 2h\n; total filament weight [g] : 100'),
+    });
+    await page.getByRole('button', { name: 'Preencher previsão com esta mesa' }).click();
+  };
+  await page.goto('/admin/impressao-3d/custos');
+  await settingsButton.click();
+  await page.getByText('Ajustes de tempo e filamento', { exact: true }).click();
+  await page.getByLabel('Tempo extra (%)', { exact: true }).fill('25');
+  await page.getByLabel('Filamento extra (%)', { exact: true }).fill('8');
+  await page.getByRole('button', { name: 'Definir como padrão: Anycubic Kobra X' }).click();
+  await expect(page.getByText('Padrão da loja salvo.')).toBeVisible();
+  await page.reload();
+  await loadPlate();
+  await expect(page.getByLabel('Filamento (g)', { exact: true })).toHaveValue('100');
+  await expect(page.getByLabel('Tempo de máquina (h)', { exact: true })).toHaveValue('2');
+  await page.getByText('Ver detalhes do cálculo', { exact: true }).click();
+  const batch = page.getByRole('region', { name: 'Total do lote' });
+  await expect(batch).toContainText(/108 g · 2h\s*30/);
+  const profitCard = page.locator('.p3-live-summary').first().getByText('Lucro estimado', { exact: true }).locator('../..');
+  await expect(profitCard).toContainText(/30% da venda/);
+  await settingsButton.click();
+  await page.getByText(/^Ajustes de tempo e filamento/).click();
+  await page.screenshot({ path: `qa/test-results/calibracao-kobra-x-${width}.png` });
+  await page.getByLabel('Peso e tempo já medidos neste cálculo').check();
+  await expect(batch).toContainText('100 g · 2h');
+  await page.getByLabel('Peso e tempo já medidos neste cálculo').uncheck();
+  await expect(batch).toContainText(/108 g · 2h\s*30/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+});

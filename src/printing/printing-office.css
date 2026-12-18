@@ -814,3 +814,6 @@
 }
 body:has(.p3-setting-list-docked) .p3-calc-simple :is(input,select,summary,.p3-setting-row) { scroll-margin-top:230px; }
 @media(max-width:600px){body:has(.p3-setting-list-docked) .p3-calc-simple :is(input,select,summary,.p3-setting-row) { scroll-margin-top:175px; }}
+
+.p3-calibration-measured { display: flex; align-items: flex-start; gap: .4rem; }
+.p3-calibration-measured input[type=checkbox] { width: auto; flex: none; }

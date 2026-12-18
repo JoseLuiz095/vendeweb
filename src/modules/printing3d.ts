@@ -1,3 +1,4 @@
+import type { PrintCalibration } from './calculator';
 import { restFetch } from '../lib/supabaseRest';
 import { inventoryApi } from '../services/inventoryApi';
 import type { InventoryUnit } from '../types';
@@ -26,8 +27,8 @@ export const convertPrintQuantity = (q: number, from: InventoryUnit, to: Invento
   return factor[`${from}:${to}`] ? q * factor[`${from}:${to}`] : null;
 };
 export type PrintFavoriteKind = 'printer' | 'filament' | 'energy' | 'margin';
-export type PrintFavorites = Partial<Record<PrintFavoriteKind, string>> & { printer_power?: { material: import('../printing/printerPower').PowerMaterial; mode: import('../printing/printerPower').PowerMode; watts: number } };
-export type PrintFavoritePatch = Partial<import('./types').PrintCosts> & { power_material?: import('../printing/printerPower').PowerMaterial; power_mode?: import('../printing/printerPower').PowerMode };
+export type PrintFavorites = Partial<Record<PrintFavoriteKind, string>> & { printer_calibration?: PrintCalibration; printer_power?: { material: import('../printing/printerPower').PowerMaterial; mode: import('../printing/printerPower').PowerMode; watts: number } };
+export type PrintFavoritePatch = Partial<import('./types').PrintCosts> & { printer_calibration?: PrintCalibration; power_material?: import('../printing/printerPower').PowerMaterial; power_mode?: import('../printing/printerPower').PowerMode };
 export const printingApi = {
   saveFavorite: (store: string, kind: PrintFavoriteKind, id: string | null, costs: PrintFavoritePatch) =>
     restFetch<{favorites: PrintFavorites; costs: Partial<import('./types').PrintCosts>}>('rpc/food_set_print_calculator_favorite_v1', { method: 'POST', body: {p_store: store,p_kind: kind,p_id: id,p_costs: costs} }),

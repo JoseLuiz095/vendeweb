@@ -49,7 +49,7 @@ import {
   splitHoursAndMinutes,
 } from '../../printing/printPresets';
 import type { InventoryItem } from '../../types';
-import { allocatePrintCosts, calculateAllocatedPrintPrice, calculatePrintBatch, defaultPrintCosts, moduleMoney, averagePrintBatch, machineHourlyCosts, withCombinedMachineRate, depreciationCentsHour, reusablePrintDefaults, printQuantityFields, type PrintCostBasis, type PrintQuantityField } from '../calculator';
+import { applyPrintCalibration, noPrintCalibration, type PrintCalibration, allocatePrintCosts, calculateAllocatedPrintPrice, calculatePrintBatch, defaultPrintCosts, moduleMoney, averagePrintBatch, machineHourlyCosts, withCombinedMachineRate, depreciationCentsHour, reusablePrintDefaults, printQuantityFields, type PrintCostBasis, type PrintQuantityField } from '../calculator';
 import { printingApi, type PrintSource, type PrintFavoriteKind, type PrintFavorites, type PrintFavoritePatch } from '../printing3d';
 import { powerMaterialFor, powerMaterialLabel, printerPowerReference, resolvePrinterPower, type PowerMaterial, type PowerMode } from '../../printing/printerPower';
 import EnergyTariffPicker from '../../printing/EnergyTariffPicker';
@@ -253,7 +253,7 @@ export default function PrintCalculator({
       if(rect.top<top||rect.top>window.innerHeight-100){editor.style.scrollMarginTop=`${top}px`;editor.scrollIntoView({block:'start'});editor.style.scrollMarginTop='';}
     }else if(window.matchMedia('(max-width:600px)').matches)editor?.scrollIntoView({block:'nearest'});
   },[activeInspector]);
-  const printerDrafts = useRef<Record<string,{machine_cents_hour:number;value:string;hours:string;maintenance:string}>>({});
+  const printerDrafts = useRef<Record<string,{machine_cents_hour:number;value:string;hours:string;maintenance:string;calibration:PrintCalibration}>>({});
   const filamentDrafts = useRef<Record<string,number>>({});
 
   const manualPowerByPair=useRef<Record<string,number|null>>({});
@@ -306,11 +306,16 @@ export default function PrintCalculator({
   const [basis, setBasis] = useState<PrintCostBasis>(() => initialBasis || {});
   const [detailed, setDetailed] = useState(false);
   const [includedExtras, setIncludedExtras] = useState<Set<keyof PrintCosts>>(() => new Set());
+  const [calibration, setCalibration] = useState<PrintCalibration>(() => initialFavorites?.printer
+    ? initialFavorites.printer_calibration ?? noPrintCalibration : noPrintCalibration);
+  const [measuredInputs, setMeasuredInputs] = useState(false);
+  const calibratedCosts = useMemo(() => measuredInputs ? costs : applyPrintCalibration(costs, calibration),
+    [costs, calibration, measuredInputs]);
   const pricedCosts = useMemo<PrintCosts>(() => {
-    if (!simplifiedView) return costs;
+    if (!simplifiedView) return calibratedCosts;
     const inactive = Object.keys(optionalCostLabels).filter(key => !detailed || !includedExtras.has(key as keyof PrintCosts));
-    return { ...costs, ...Object.fromEntries(inactive.map(key => [key, 0])) };
-  }, [costs, detailed, includedExtras, simplifiedView]);
+    return { ...calibratedCosts, ...Object.fromEntries(inactive.map(key => [key, 0])) };
+  }, [calibratedCosts, detailed, includedExtras, simplifiedView]);
   const calculationBasis = useMemo<PrintCostBasis>(() => {
     if (!simplifiedView) return basis;
     return Object.fromEntries(Object.entries(basis).filter(([key]) =>
@@ -470,7 +475,11 @@ export default function PrintCalculator({
     const same = favorites[kind] === id;
     const valuesMatch = Object.entries(patch).every(([k,v]) => (kind==='printer'&&k==='watts'&&favorites.printer_power?.mode==='auto'&&powerMode==='auto') || (favoriteDefaults[k as keyof PrintCosts] ?? initialCosts?.[k as keyof PrintCosts]) === v);
     const powerMatch=kind!=='printer'||(favorites.printer_power?.mode===powerMode&&(powerMode==='auto'||(favorites.printer_power?.material===powerMaterial&&favorites.printer_power.watts===costs.watts)));
-    const active = same && valuesMatch && powerMatch;
+    const savedCalibration = favorites.printer_calibration ?? noPrintCalibration;
+    const calibrationMatch = kind !== 'printer' || (
+      calibration.filament_bps === savedCalibration.filament_bps && calibration.time_bps === savedCalibration.time_bps
+    );
+    const active = same && valuesMatch && powerMatch && calibrationMatch;
     return <button type="button" className="p3-favorite-star" aria-label={active ? `Remover favorito: ${label}` : `Definir como padrão: ${label}`}
       title={active ? 'Remover estrela (mantém os valores salvos)' : same ? 'Atualizar valores deste favorito' : 'Salvar seleção e valor atual para novos cálculos'}
       aria-pressed={same} disabled={!storeId || initialFavorites===undefined || favoriteBusy || !id || (kind==='filament' && !known.has('cents_per_gram')) || (kind==='printer'&&powerMaterial!=='unknown'&&currentPowerReference.watts===null&&powerMode!=='manual')}
@@ -479,7 +488,13 @@ export default function PrintCalculator({
         setFavoriteBusy(true);
         setFavoriteMessage('');
         try {
-          const payload:PrintFavoritePatch=kind==='printer'?{...patch,power_material:powerMaterial,power_mode:powerMode}:patch;
+          const saveCalibration = same ? !calibrationMatch : calibration.filament_bps !== 0 || calibration.time_bps !== 0;
+          const payload: PrintFavoritePatch = kind === 'printer' ? {
+            ...patch,
+            power_material: powerMaterial,
+            power_mode: powerMode,
+            ...(saveCalibration ? { printer_calibration: calibration } : {}),
+          } : patch;
           const response = await printingApi.saveFavorite(storeId,kind,active?null:id,active?{}:payload);
           setFavorites(response.favorites);
           setFavoriteDefaults(response.costs);
@@ -521,6 +536,8 @@ export default function PrintCalculator({
     if(nextPower&&!(cleanCosts.watts===0&&cleanCosts.energy_cents_kwh===0))cleanCosts.watts=nextPower.watts;
     setPowerMaterial(nextMaterial);setPowerMode(nextPower?.mode||'auto');
     setCosts(cleanCosts);
+    setCalibration(favorites.printer ? favorites.printer_calibration ?? noPrintCalibration : noPrintCalibration);
+    setMeasuredInputs(false);
     setActiveInspector(null); setActiveExtra(undefined); printerDrafts.current={}; filamentDrafts.current={};
     setPrinterValue(PRINTER_PRESETS.find(p=>p.id===favorites.printer)?.purchaseReais?.toString() || '');
     setUsefulHours(PRINTER_PRESETS.find(p=>p.id===favorites.printer)?.usefulHours?.toString() || '');
@@ -586,11 +603,12 @@ export default function PrintCalculator({
   const applyPrinterPreset = (presetId: string) => {
     const preset = PRINTER_PRESETS.find((p) => p.id === presetId);
     if (!preset || (simplifiedView && presetId===selectedPrinterId)) return;
-    if (simplifiedView && selectedPrinterId) printerDrafts.current[selectedPrinterId]={machine_cents_hour:costs.machine_cents_hour,value:printerValue,hours:usefulHours,maintenance:maintenanceValue};
+    if (simplifiedView && selectedPrinterId) printerDrafts.current[selectedPrinterId]={machine_cents_hour:costs.machine_cents_hour,value:printerValue,hours:usefulHours,maintenance:maintenanceValue,calibration};
     const draft=simplifiedView?printerDrafts.current[presetId]:undefined;
     const nextPower=resolvePower(presetId,powerMaterial);
     setPowerMode(nextPower?.mode||'auto');
     setSelectedPrinterId(preset.id);
+    setCalibration(draft?.calibration ?? (favorites.printer === presetId ? favorites.printer_calibration : undefined) ?? noPrintCalibration);
     if (simplifiedView) {
       setPrinterValue(draft?.value ?? preset.purchaseReais?.toString() ?? '');
       setUsefulHours(draft?.hours ?? preset.usefulHours?.toString() ?? '');
@@ -646,6 +664,7 @@ export default function PrintCalculator({
   const missing = [...missingQuoteInputs(costs, known),...(selectedPrinterId&&powerMaterial!=='unknown'&&!combinedRate&&currentPowerReference.watts===null&&powerMode!=='manual'?['potência medida para essa combinação']:[])];
   const applyImport = (grams: number | null, hours: number | null, label: string) => {
     setCosts((c) => ({ ...c, grams: grams ?? 0, hours: hours ?? 0 }));
+    setMeasuredInputs(false);
     setBasis(b => ({ ...b, grams: 'batch', hours: 'batch' }));
     setKnown((k) => {
       const next = new Set(k);
@@ -779,6 +798,7 @@ export default function PrintCalculator({
   const hasLoss = (estimate?.profit.profitCents ?? 0) < 0;
   const ProfitIcon = hasLoss ? TrendingDown : TrendingUp;
   const margin = estimate?.profit.marginBps;
+  const marginOfSale = margin == null ? '—' : `${formatPercent(margin / 100)} da venda`;
   const chartSlices = estimate?.slices.filter(slice => slice.cents > 0) ?? [];
   const chartTotal = chartSlices.reduce((total, slice) => total + slice.cents, 0);
   let start = 0;
@@ -942,6 +962,39 @@ export default function PrintCalculator({
         </div>
   );
 
+  const hasCalibration = calibration.filament_bps !== 0 || calibration.time_bps !== 0;
+  const invalidateCalibrationReview = () => {
+    setReviewed(false);
+    setFinal('');
+    setSaved('');
+  };
+  const changeCalibration = (field: keyof PrintCalibration, value: string) => {
+    const percent = Number(value);
+    if (!Number.isFinite(percent) || percent < 0 || percent > 100) return;
+    setCalibration(current => ({ ...current, [field]: Math.round(percent * 100) }));
+    invalidateCalibrationReview();
+  };
+  const calibrationControls = (
+    <details className="p3-inspector-detail">
+      <summary>Ajustes de tempo e filamento{hasCalibration && !measuredInputs
+        ? ` · +${formatPercent(calibration.time_bps / 100)} tempo · +${formatPercent(calibration.filament_bps / 100)} filamento`
+        : ''}</summary>
+      <div className="p3-inspector-grid">
+        <label>Tempo extra (%)<input type="number" min="0" max="100" step=".01" value={calibration.time_bps / 100}
+          onChange={event => changeCalibration('time_bps', event.target.value)} /></label>
+        <label>Filamento extra (%)<input type="number" min="0" max="100" step=".01" value={calibration.filament_bps / 100}
+          onChange={event => changeCalibration('filament_bps', event.target.value)} /></label>
+      </div>
+      {hasCalibration && <label className="p3-calibration-measured">
+        <input type="checkbox" checked={measuredInputs} onChange={event => {
+          setMeasuredInputs(event.target.checked);
+          invalidateCalibrationReview();
+        }} /> Peso e tempo já medidos neste cálculo
+      </label>}
+      <small>Compare o total medido com o total do fatiador. Se 100 g previstos consumirem 108 g, informe 8% de filamento extra.</small>
+      {simplifiedView && (selectedPrinterId && storeId && initialFavorites !== undefined) && <small>Use a estrela da impressora para guardar os ajustes como padrão da loja.</small>}
+    </details>
+  );
   const printerPreset=PRINTER_PRESETS.find(p=>p.id===selectedPrinterId);
   const filamentPreset=FILAMENT_PRESETS.find(p=>p.id===selectedFilamentPresetId);
   const inspectorRows=[
@@ -980,6 +1033,7 @@ export default function PrintCalculator({
               {currentPowerReference.watts!==null&&<details className="p3-inspector-detail"><summary>Base da potência</summary><small>{currentPowerReference.note} {currentPowerReference.source&&<a href={currentPowerReference.source} target="_blank" rel="noreferrer">Fonte</a>}. Temperatura e ambiente alteram o consumo.</small></details>}
             </div>}
             <small>Energia {moduleMoney(hourly.energyCents)}/h · Reserva {moduleMoney(hourly.machineCents)}/h · Total <strong>{moduleMoney(hourly.totalCents)}/h</strong></small>
+            {calibrationControls}
             <details className="p3-inspector-detail"><summary>Calcular reposição e manutenção</summary>
               <div className="p3-inspector-grid">
                 <label>Valor da impressora (R$)<input type="number" min="0" step=".01" value={printerValue} onChange={e=>setPrinterValue(e.target.value)}/></label>
@@ -1051,6 +1105,7 @@ export default function PrintCalculator({
                 aria-pressed={selectedPartnerId === p.id}
                 onClick={() => {
                   setSelectedPartnerId(p.id);
+                  setCalibration(noPrintCalibration);
                   if (simplifiedView) {
                     setSelectedPrinterId('');
                     setPrinterValue('');
@@ -1331,11 +1386,12 @@ export default function PrintCalculator({
             {estimatedDepreciation !== null && Number.isFinite(estimatedDepreciation) ? 'Usar ' + moduleMoney(estimatedDepreciation) + '/h de reserva da máquina' : 'Calcular depreciação'}
           </button>
         </details>}
+        {!simplifiedView && calibrationControls}
         <div className="p3-calc-kpis" aria-live="polite">
           {!combinedRate && <article><span>Energia / hora</span><strong>{moduleMoney(hourly.energyCents)}</strong></article>}
           {!combinedRate && <article><span>Desgaste / hora</span><strong>{moduleMoney(hourly.machineCents)}</strong></article>}
           <article><span>Custo completo / hora</span><strong>{moduleMoney(hourly.totalCents)}</strong></article>
-          {known.has('hours') && validUnits && <article><span>Máquina no lote (sem perdas)</span><strong>{moduleMoney(allocatePrintCosts(costs, units, basis, cycles, 'batch').hours * hourly.totalCents)}</strong></article>}
+          {known.has('hours') && validUnits && <article><span>Máquina no lote (sem perdas)</span><strong>{moduleMoney(allocatePrintCosts(calibratedCosts, units, basis, cycles, 'batch').hours * hourly.totalCents)}</strong></article>}
         </div>
       </fieldset>
 
@@ -1872,7 +1928,7 @@ export default function PrintCalculator({
           <article className={estimate ? (hasLoss ? 'is-loss' : 'is-profit') : undefined}>
             <span><ProfitIcon size={16} aria-hidden="true" /> {hasLoss ? 'Prejuízo' : 'Lucro líquido'} por peça</span>
             <strong key={estimate?.profit.profitCents}>{estimate ? moduleMoney(estimate.profit.profitCents) : '—'}</strong>
-            <small>Margem {margin == null ? '—' : formatPercent(margin / 100)}</small>
+            <small>{marginOfSale}</small>
           </article>
           <article className="p3-dashboard-revenue">
             <span><ShoppingBag size={16} aria-hidden="true" /> Venda total do lote</span>
@@ -1890,7 +1946,7 @@ export default function PrintCalculator({
       {simplifiedView && <PrintLiveSummary>
         <div><span><Tag size={14} aria-hidden="true"/> Venda / peça</span><strong>{estimate?moduleMoney(estimate.sale):'—'}</strong>{estimate&&<small>Venda do lote {moduleMoney(estimate.selectedBatch.revenueTotalCents)}</small>}</div>
         <div><dl><dt><Coins size={14} aria-hidden="true"/> Custo por peça</dt><dd>{estimate?moduleMoney(estimate.profit.baseCents):'—'}</dd></dl></div>
-        <div className={hasLoss?'is-loss':'is-profit'}><dl><dt><ProfitIcon size={14} aria-hidden="true"/> {hasLoss?'Prejuízo':'Lucro estimado'}</dt><dd>{estimate?moduleMoney(estimate.profit.profitCents):'—'}</dd></dl></div>
+        <div className={hasLoss?'is-loss':'is-profit'}><dl><dt><ProfitIcon size={14} aria-hidden="true"/> {hasLoss?'Prejuízo':'Lucro estimado'}</dt><dd>{estimate?moduleMoney(estimate.profit.profitCents):'—'}</dd></dl>{estimate && <small>{marginOfSale}</small>}</div>
       </PrintLiveSummary>}
       <div className="p3-dashboard-layout">
         <div className="p3-dashboard-inputs">{calculatorInputs}</div>
@@ -1921,6 +1977,8 @@ export default function PrintCalculator({
                 <article className={visualInsights.profit.profitCents < 0 ? 'is-loss' : 'is-profit'}>
                   <span>Lucro / un.</span>
                   <strong>{moduleMoney(visualInsights.profit.profitCents)}</strong>
+                  <small>{marginOfSale}{visualInsights.profit.markupBps !== null
+                    ? ` · ${formatPercent(visualInsights.profit.markupBps / 100)} sobre o custo` : ''}</small>
                 </article>
                 <article>
                   <span>Retorno / hora</span>

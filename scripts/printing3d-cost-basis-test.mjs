@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { allocatePrintCosts, calculatePrintBatch, calculateAllocatedPrintPrice, defaultPrintCosts, machineHourlyCosts, withCombinedMachineRate, depreciationCentsHour, averagePrintBatch, reusablePrintDefaults } from '../src/modules/calculator.ts';
+import { applyPrintCalibration, allocatePrintCosts, calculatePrintBatch, calculateAllocatedPrintPrice, defaultPrintCosts, machineHourlyCosts, withCombinedMachineRate, depreciationCentsHour, averagePrintBatch, reusablePrintDefaults } from '../src/modules/calculator.ts';
 
 const defaults = Object.freeze({...defaultPrintCosts});
 const calc = (input, quantity, basis={}, cycles=1) => {
@@ -148,4 +148,21 @@ test('power follows material, legacy reference migrates safely, measured power o
   assert.equal(resolvePrinterPower({...base,saved,material:'pla'}).watts,95);
   assert.equal(resolvePrinterPower({...base,saved,sessionWatts:null}).watts,140);
   assert.equal(resolvePrinterPower({...base,saved:{...saved,mode:'auto'},material:'pla'}).watts,95);
+});
+
+test('machine calibration uses the original estimate once and respects batch and cycle bases', () => {
+  const raw = Object.freeze({...defaults, grams:100, hours:2});
+  const adjustment = {filament_bps:800, time_bps:2500};
+  const basis = {grams:'batch', hours:'cycle'};
+  const calibrated = applyPrintCalibration(raw, adjustment);
+  const batch = calculatePrintBatch(calibrated, 4, 1500, basis, 2);
+  assert.equal(batch.gramsTotal, 108);
+  assert.equal(batch.hoursTotal, 5);
+  assert.equal(batch.costTotalCents, 4796);
+  assert.equal(averagePrintBatch(batch).marginBps, 1204 / 6000 * 10_000);
+  assert.equal(averagePrintBatch(batch).markupBps, 1204 / 4796 * 10_000);
+  assert.deepEqual(applyPrintCalibration(raw, adjustment), calibrated);
+  assert.equal(raw.grams, 100);
+  assert.equal(raw.hours, 2);
+  assert.equal(applyPrintCalibration(raw, {filament_bps:0,time_bps:0}), raw);
 });

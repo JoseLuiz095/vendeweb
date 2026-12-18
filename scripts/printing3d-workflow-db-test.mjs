@@ -8,6 +8,7 @@ await runPrinting3dTests(new PGlite(),async({db,q,one,check,rejects,cmd,user,sto
   await db.exec(readFileSync('supabase/migrations/20261127184058_food_printing3d_workflow.sql','utf8'));
   await db.exec(readFileSync('supabase/migrations/20261213140000_food_print_calculator_favorites.sql','utf8'));
   await db.exec(readFileSync('supabase/migrations/20261213180000_food_print_favorite_power_material.sql','utf8'));
+  await db.exec(readFileSync('supabase/migrations/20261218002000_food_printing3d_favorite_calibration.sql','utf8'));
   await q("update food_business_profiles set primary_segment='printing3d' where store_id=$1",[store]);
   const product=randomUUID(),outside=randomUUID(),outsideProduct=randomUUID();
   await q("insert into food_stores(id,name) values($1,'Outside')",[outside]);
@@ -62,7 +63,20 @@ await runPrinting3dTests(new PGlite(),async({db,q,one,check,rejects,cmd,user,sto
   await rejects(()=>star('printer','bambu-a1',{watts:165,machine_cents_hour:58,power_mode:'manual'}),'incomplete power metadata rejected');
   await rejects(()=>star('filament','petg',{cents_per_gram:6,power_material:'petg',power_mode:'manual'}),'power metadata only allowed for printer');
   check((await star('printer','bambu-a1',{watts:140,machine_cents_hour:58,power_material:'petg',power_mode:'auto'})).result.favorites.printer_power.mode==='auto','automatic reference can replace manual');
-  check(!(await star('printer',null,{})).result.favorites.printer_power,'clearing printer also clears power metadata');
+  const printerCosts={watts:121,machine_cents_hour:62};
+  const calibration={filament_bps:800,time_bps:2500};
+  const calibrated=(await star('printer','kobra-x',{...printerCosts,printer_calibration:calibration})).result;
+  check(calibrated.favorites.printer_calibration.time_bps===2500 && calibrated.favorites.printer_calibration.filament_bps===800
+    && !Object.hasOwn(calibrated.costs,'printer_calibration'),'printer calibration is separate from monetary defaults');
+  check((await star('printer','kobra-x',printerCosts)).result.favorites.printer_calibration.time_bps===2500,'legacy client keeps calibration of the same printer');
+  await rejects(()=>star('printer','kobra-x',{...printerCosts,printer_calibration:{...calibration,filament_bps:-1}}),'negative calibration rejected');
+  await rejects(()=>star('printer','kobra-x',{...printerCosts,printer_calibration:{...calibration,time_bps:1.5}}),'fractional basis points rejected');
+  await rejects(()=>star('printer','kobra-x',{...printerCosts,printer_calibration:{...calibration,grams:500}}),'unexpected calibration fields rejected');
+  await rejects(()=>star('filament','petg',{cents_per_gram:6,printer_calibration:calibration}),'only the printer can supply calibration');
+  check(!(await star('printer','bambu-a1',printerCosts)).result.favorites.printer_calibration,'another printer never inherits calibration');
+  await star('printer','kobra-x',{...printerCosts,printer_calibration:calibration,power_material:'petg',power_mode:'auto'});
+  const removedPrinter=(await star('printer',null,{})).result;
+  check(!removedPrinter.favorites.printer_power && !removedPrinter.favorites.printer_calibration,'clearing printer also clears associated metadata');
   await rejects(()=>star('filament','petg',{grams:7,cents_per_gram:6}),'favorite cannot persist project weights');
   await rejects(()=>star('filament','petg',{cents_per_gram:6},outside),'favorite cannot target another store');
   await rejects(()=>star('margin','manual',{margin_bps:10000}),'invalid margin rejected');
