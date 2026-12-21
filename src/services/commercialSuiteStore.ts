@@ -73,6 +73,10 @@ export type ServiceOrder = {
   discount: number;
   total: number;
   warrantyDays: number;
+  acceptedQuoteId?: string;
+  responsible?: string;
+  serviceDueDate?: string;
+  checklist?: Record<'scope' | 'execution' | 'delivery', boolean>;
   deliveredAt?: string;
   createdAt: string;
   updatedAt: string;
@@ -86,6 +90,9 @@ export type CommercialQuote = {
   customerPhone?: string;
   customerAddress?: string;
   validUntil?: string;
+  serviceDueDate?: string;
+  serviceAcceptedAt?: string;
+  revisesQuoteId?: string;
   items: Array<{ productId?: string; name: string; details?: string; quantity: number; unitPrice: number; total: number }>;
   discount: number;
   total: number;
@@ -299,8 +306,12 @@ export function mergeCommercialSuites(
     cashSession: !eqJson(local.cashSession, base.cashSession) ? local.cashSession : remote.cashSession,
     cashHistory: mergeById(base.cashHistory, remote.cashHistory, local.cashHistory),
     vouchers: mergeById(base.vouchers, remote.vouchers, local.vouchers),
-    serviceOrders: mergeById(base.serviceOrders, remote.serviceOrders, local.serviceOrders),
-    quotes: mergeById(base.quotes, remote.quotes, local.quotes),
+    serviceOrders: mergeById(base.serviceOrders, remote.serviceOrders, local.serviceOrders).map((order) => {
+      const accepted = remote.serviceOrders.find((entry) => entry.id === order.id && entry.acceptedQuoteId);
+      return accepted && accepted.acceptedQuoteId !== order.acceptedQuoteId ? accepted : order;
+    }),
+    quotes: mergeById(base.quotes, remote.quotes, local.quotes).map((quote) =>
+      remote.quotes.find((entry) => entry.id === quote.id && entry.serviceAcceptedAt) ?? quote),
     creditAccounts: mergeById(base.creditAccounts, remote.creditAccounts, local.creditAccounts),
     agenda: mergeById(base.agenda, remote.agenda, local.agenda),
     productMeta: mergeRecord(base.productMeta, remote.productMeta, local.productMeta),
@@ -442,7 +453,7 @@ const pushCommercialSuiteToServer = (storeId: string, data: CommercialSuiteData)
 };
 
 export async function syncCommercialSuiteFromServer(storeId: string): Promise<CommercialSuiteData> {
-  const local = loadCommercialSuite(storeId);
+  let local = loadCommercialSuite(storeId);
   if (!storeId || typeof window === 'undefined' || isDemoMode || !isSupabaseConfigured) return local;
   try {
     const res = await restFetch<{ revision?: number; payload?: Partial<CommercialSuiteData> }>(
@@ -450,6 +461,8 @@ export async function syncCommercialSuiteFromServer(storeId: string): Promise<Co
       { method: 'POST', body: { p_store: storeId } },
     );
     if (!res || typeof res !== 'object' || Array.isArray(res)) return local;
+    local = loadCommercialSuite(storeId);
+    if ((res.revision ?? 0) < getKnownRevision(storeId)) return local;
     const serverPayload = res.payload && typeof res.payload === 'object' && !Array.isArray(res.payload)
       ? res.payload
       : {};
@@ -473,6 +486,28 @@ export async function syncCommercialSuiteFromServer(storeId: string): Promise<Co
     /* Mantém cache local se RPC ainda não estiver disponível no ambiente */
   }
   return local;
+}
+
+export async function acceptServiceQuote(storeId: string, quote: CommercialQuote, responsible: string) {
+  const result = await restFetch<{ number: string; payload: Partial<CommercialSuiteData>; revision: number }>(
+    'rpc/food_service_accept_quote_v1', {
+      method: 'POST',
+      body: { p_store: storeId, p_quote: quote, p_responsible: responsible },
+    },
+  );
+  if (!result || Array.isArray(result) || !result.payload || !result.number) {
+    throw new Error('Não foi possível conferir o aceite. Tente novamente.');
+  }
+  const server = { ...emptySuite(), ...result.payload };
+  const merged = mergeCommercialSuites(loadBaseSuite(storeId), server, loadCommercialSuite(storeId));
+  saveSyncMeta(storeId, result.revision, server);
+  const pending = syncTimers.get(storeId);
+  if (pending) window.clearTimeout(pending);
+  syncTimers.delete(storeId);
+  window.localStorage.setItem(storageKey(storeId), JSON.stringify(merged));
+  notifySuiteListeners(storeId);
+  if (!eqJson(merged, server)) pushCommercialSuiteToServer(storeId, merged);
+  return result.number;
 }
 
 export function saveCommercialSuite(storeId: string, data: CommercialSuiteData): void {

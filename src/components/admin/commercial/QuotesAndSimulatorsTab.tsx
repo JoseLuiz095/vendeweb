@@ -1,13 +1,14 @@
+import { Link, useSearchParams } from 'react-router-dom';
+import { getBusinessSegment } from '../../../segments/businessSegments';
 import CommercialCustomerLookup from './CommercialCustomerLookup';
 import { Calculator, CheckCircle2, FileText, MessageCircle, Plus, Ruler } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useStore } from '../../../contexts/StoreContext';
 import { useToast } from '../../../contexts/ToastContext';
 import {
-  loadCommercialSuite,
+  acceptServiceQuote,
+  useCommercialSuite,
   nextSequentialCode,
-  syncCommercialSuiteFromServer,
-  updateCommercialSuite,
   type CommercialQuote,
   type ServiceOrder,
 } from '../../../services/commercialSuiteStore';
@@ -26,11 +27,18 @@ import { getWhatsAppUrl } from '../../../utils/whatsapp';
 export default function QuotesAndSimulatorsTab() {
   const { settings, products, dataMode, createManualOrder } = useStore();
   const { showToast } = useToast();
-  const [suite, setSuite] = useState(() => loadCommercialSuite(settings.id));
-  useEffect(() => {
-    void syncCommercialSuiteFromServer(settings.id).then(setSuite);
-  }, [settings.id]);
-  const [mode, setMode] = useState<'vidracaria' | 'serralheria' | 'geral'>('vidracaria');
+  const [suite, updateSuite] = useCommercialSuite(settings.id);
+  const [params, setParams] = useSearchParams();
+  const isServices = getBusinessSegment(settings.visualTheme).id === 'services';
+  const revisionId = isServices ? params.get('revisao') : null;
+  const original = suite.quotes.find((quote) => quote.id === revisionId && quote.serviceAcceptedAt);
+  const [dueDate, setDueDate] = useState('');
+  const [scope, setScope] = useState('');
+  const [servicePrice, setServicePrice] = useState('');
+  const [accepting, setAccepting] = useState<string>();
+  const [acceptId, setAcceptId] = useState<string>();
+  const [responsible, setResponsible] = useState('');
+  const [mode, setMode] = useState<'vidracaria' | 'serralheria' | 'geral'>(isServices ? 'geral' : 'vidracaria');
 
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
@@ -63,6 +71,17 @@ export default function QuotesAndSimulatorsTab() {
   const [selectedProdId, setSelectedProdId] = useState('');
   const [selectedProdQty, setSelectedProdQty] = useState(1);
   const [generalItems, setGeneralItems] = useState<CommercialQuote['items']>([]);
+
+  useEffect(() => {
+    if (!original) return;
+    setMode('geral');
+    setCustomerName(original.customerName);
+    setCustomerPhone(original.customerPhone ?? '');
+    setCustomerAddress(original.customerAddress ?? '');
+    setDueDate(original.serviceDueDate ?? '');
+    setScope(original.items.map((item) => item.details || item.name).join('\n'));
+    setServicePrice(String(original.total));
+  }, [original]);
 
   const glassResult = useMemo(
     () =>
@@ -126,6 +145,13 @@ export default function QuotesAndSimulatorsTab() {
           total: esqResult.finalPrice,
         },
       ];
+    } else if (isServices) {
+      const price = Math.round(Number(servicePrice) * 100) / 100;
+      if (!scope.trim() || !Number.isFinite(price) || price < 0 || !dueDate || (revisionId && !original)) {
+        showToast('Confira o escopo, o valor e o prazo do orçamento.', 'error');
+        return;
+      }
+      items = [{ name: 'Execução do serviço', details: scope.trim(), quantity: 1, unitPrice: price, total: price }];
     } else {
       if (!generalItems.length) {
         showToast('Adicione pelo menos 1 item ao orçamento.', 'error');
@@ -143,18 +169,20 @@ export default function QuotesAndSimulatorsTab() {
       customerPhone: customerPhone.trim() || undefined,
       customerAddress: customerAddress.trim() || undefined,
       items,
+      serviceDueDate: isServices ? dueDate : undefined,
+      revisesQuoteId: original?.id,
       discount: 0,
       total,
       status: 'open',
       createdAt: new Date().toISOString(),
     };
 
-    const updated = updateCommercialSuite(settings.id, (cur) => ({
+    updateSuite((cur) => ({
       ...cur,
       quotes: [quote, ...cur.quotes],
     }));
-    setSuite(updated);
     setGeneralItems([]);
+    if (original) setParams({ aba: 'orcamentos' }, { replace: true });
     showToast(`Orçamento ${quote.number} salvo!`, 'success');
   };
 
@@ -174,6 +202,7 @@ export default function QuotesAndSimulatorsTab() {
       subtotal: q.total,
       discount: q.discount,
       total: q.total,
+      notes: q.serviceDueDate ? `Prazo de execução: ${q.serviceDueDate.split('-').reverse().join('/')}` : q.notes,
       pixConfig: {
         enabled: settings.pixEnabled,
         receiptMode: settings.pixReceiptMode,
@@ -213,6 +242,20 @@ export default function QuotesAndSimulatorsTab() {
   };
 
   const approveAndConvert = async (q: CommercialQuote) => {
+    if (isServices) {
+      if (accepting) return;
+      setAccepting(q.id);
+      try {
+        const number = await acceptServiceQuote(settings.id, q, responsible);
+        setAcceptId(undefined);
+        showToast(`Aceite registrado na ${number}.`, 'success');
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : 'Falha ao registrar o aceite. Tente novamente.', 'error');
+      } finally {
+        setAccepting(undefined);
+      }
+      return;
+    }
     const isPureCatalogQuote =
       q.discount === 0 &&
       q.items.length > 0 &&
@@ -275,7 +318,7 @@ export default function QuotesAndSimulatorsTab() {
           })
           .catch(() => {});
       }
-      const updatedWithOs = updateCommercialSuite(settings.id, (cur) => ({
+      updateSuite((cur) => ({
         ...cur,
         serviceOrders: [os, ...cur.serviceOrders],
         quotes: cur.quotes.map((item) =>
@@ -297,12 +340,11 @@ export default function QuotesAndSimulatorsTab() {
             ]
           : cur.agenda,
       }));
-      setSuite(updatedWithOs);
       showToast(`Orçamento ${q.number} aprovado e convertido na ${createdOsNumber}!`, 'success');
       return;
     }
 
-    const updated = updateCommercialSuite(settings.id, (cur) => ({
+    updateSuite((cur) => ({
       ...cur,
       quotes: cur.quotes.map((item) => (item.id === q.id ? { ...item, status: 'converted', convertedOrderId: createdOrderId } : item)),
       agenda: q.customerAddress
@@ -321,13 +363,12 @@ export default function QuotesAndSimulatorsTab() {
           ]
         : cur.agenda,
     }));
-    setSuite(updated);
     showToast(`Orçamento ${q.number} aprovado e convertido em pedido!`, 'success');
   };
 
   return (
     <div className="ops-stack">
-      <div className="ops-toolbar">
+      {!revisionId && <div className="ops-toolbar">
         <button type="button" className={mode === 'vidracaria' ? 'primary-button' : 'secondary-button'} onClick={() => setMode('vidracaria')}>
           <Ruler size={16} />Vidraçaria (m²)
         </button>
@@ -337,10 +378,10 @@ export default function QuotesAndSimulatorsTab() {
         <button type="button" className={mode === 'geral' ? 'primary-button' : 'secondary-button'} onClick={() => setMode('geral')}>
           <Plus size={16} />Orçamento Geral
         </button>
-      </div>
+      </div>}
 
       <form className="admin-card" onSubmit={saveQuote}>
-        <h2>{mode === 'vidracaria' ? 'Orçamento por m² (Vidraçaria)' : mode === 'serralheria' ? 'Simulador de Esquadrias e Plano de Corte' : 'Novo Orçamento Comercial'}</h2>
+        <h2>{revisionId ? 'Aditivo de escopo' : mode === 'vidracaria' ? 'Orçamento por m² (Vidraçaria)' : mode === 'serralheria' ? 'Simulador de Esquadrias e Plano de Corte' : 'Novo Orçamento Comercial'}</h2>
         <div className="form-grid">
           <CommercialCustomerLookup key={settings.id} suite={suite} onSelect={c => { setCustomerName(c.name); setCustomerPhone(c.phone || ""); setCustomerAddress(c.address || ""); }} />
           <label>Cliente *<input required value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Nome do cliente" /></label>
@@ -403,7 +444,7 @@ export default function QuotesAndSimulatorsTab() {
           </div>
         )}
 
-        {mode === 'geral' && (
+        {mode === 'geral' && !isServices && (
           <div style={{ marginTop: 12 }}>
             <div className="form-grid">
               <label>
@@ -447,6 +488,14 @@ export default function QuotesAndSimulatorsTab() {
           </div>
         )}
 
+        {isServices && <div className="form-grid">
+          {mode === 'geral' && <>
+            <label className="full">Escopo do serviço<textarea required value={scope} onChange={(event) => setScope(event.target.value)} /></label>
+            <label>Valor total (R$)<input required type="number" min="0" step="0.01" value={servicePrice} onChange={(event) => setServicePrice(event.target.value)} /></label>
+          </>}
+          <label>Prazo de execução<input required type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} /></label>
+        </div>}
+        {revisionId && <Link to="?aba=orcamentos">Cancelar aditivo</Link>}
         <button type="submit" className="primary-button" style={{ marginTop: 12 }}>
           <Plus size={16} />Salvar Orçamento
         </button>
@@ -478,12 +527,35 @@ export default function QuotesAndSimulatorsTab() {
                       <MessageCircle size={14} />WhatsApp
                     </a>
                   )}
-                  {q.status === 'open' && (
+                  {isServices && q.serviceAcceptedAt && (
+                    <Link className="secondary-button compact-button" to={`?aba=os&ordem=${encodeURIComponent(q.convertedServiceOrderNumber ?? '')}`}>Abrir execução</Link>
+                  )}
+                  {isServices && q.status === 'open' && acceptId !== q.id && (
+                    <button type="button" className="primary-button compact-button" disabled={dataMode !== 'supabase'} onClick={() => { setResponsible(''); setAcceptId(q.id); }}>
+                      <CheckCircle2 size={14} />Registrar aceite
+                    </button>
+                  )}
+                  {q.status === 'open' && !isServices && (
                     <button type="button" className="primary-button compact-button" onClick={() => void approveAndConvert(q)}>
                       <CheckCircle2 size={14} />Aprovar e converter
                     </button>
                   )}
                 </div>
+                {isServices && acceptId === q.id && <form className="form-grid" onSubmit={(event) => { event.preventDefault(); void approveAndConvert(q); }}>
+                  <p className="full">{q.items.map((item) => item.details || item.name).join(' · ')} · Prazo {q.serviceDueDate || 'a definir'}</p>
+                  {!q.serviceDueDate && <label>Prazo acordado<input type="date" required onBlur={(event) => {
+                    const value = event.currentTarget.value;
+                    if (value) updateSuite((current) => ({
+                      ...current,
+                      quotes: current.quotes.map((quote) => quote.id === q.id && quote.status === 'open' ? { ...quote, serviceDueDate: value } : quote),
+                    }));
+                  }} /></label>}
+                  <label>Responsável pela execução<input required maxLength={120} value={responsible} onChange={(event) => setResponsible(event.target.value)} /></label>
+                  <div className="ops-toolbar">
+                    <button className="primary-button compact-button" disabled={Boolean(accepting) || !q.serviceDueDate}>Confirmar aceite do cliente</button>
+                    <button type="button" className="secondary-button compact-button" disabled={Boolean(accepting)} onClick={() => setAcceptId(undefined)}>Cancelar</button>
+                  </div>
+                </form>}
               </article>
             ))}
           </div>

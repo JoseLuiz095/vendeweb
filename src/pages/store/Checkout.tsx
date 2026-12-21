@@ -78,7 +78,9 @@ export default function Checkout({ embedded = false }: { embedded?: boolean } = 
   const items = quickId ? allItems.filter((item) => item.id === quickId).map((item) => ({ ...item, quantity: Math.min(item.quantity, quickQuantity) })) : allItems;
   const subtotal = calculateCartSubtotal(items);
   const { settings, products, deliveryZones, registerOrder, loading, storeBasePath } = useStore();
-  const isPrinting3d = getBusinessSegment(settings.visualTheme).id === 'printing3d';
+  const segment = getBusinessSegment(settings.visualTheme).id;
+  const isPrinting3d = segment === 'printing3d';
+  const isFlorist = segment === 'florist';
   const catalogLabels = catalogNavigationLabels(settings.visualTheme);
   const checkoutRequestKey = `${requestKey(settings.id)}:${quickId || 'cart'}`;
   const { showToast } = useToast();
@@ -565,6 +567,16 @@ export default function Checkout({ embedded = false }: { embedded?: boolean } = 
           {(!embedded || fulfillmentChosen) && form.fulfillment === 'pickup' && pickup.selectedPoint && <p className="store-point-stock" role="status">{pickup.availabilityLoading ? 'Consultando estoque deste ponto…' : pickup.availabilityError || (pointInsufficientItems.length ? `Há itens sem saldo suficiente em ${pickup.selectedPoint.name}. Ajuste o carrinho ou escolha outro ponto.` : 'O estoque deste ponto será consultado novamente antes de registrar o pedido.')}</p>}
         </section>
 
+        {(!embedded || fulfillmentChosen) && isFlorist && form.fulfillment === 'delivery' && <details className="checkout-card">
+          <summary>É um presente?</summary>
+          <div className="form-grid">
+            <label>Nome de quem recebe<input maxLength={120} value={form.recipientName ?? ''} onChange={(event) => update('recipientName', event.target.value)} /></label>
+            <label>Telefone de quem recebe<input type="tel" maxLength={30} value={form.recipientPhone ?? ''} onChange={(event) => update('recipientPhone', event.target.value)} /></label>
+            <label className="full">Mensagem do cartão<textarea maxLength={500} value={form.cardMessage ?? ''} onChange={(event) => update('cardMessage', event.target.value)} /></label>
+            {!form.anonymousSender && <label>Assinatura do cartão<input maxLength={120} value={form.cardSignature ?? ''} onChange={(event) => update('cardSignature', event.target.value)} /></label>}
+            <label className="switch-row"><input type="checkbox" checked={Boolean(form.anonymousSender)} onChange={(event) => update('anonymousSender', event.target.checked)} /> Não identificar o remetente no cartão</label>
+          </div>
+        </details>}
         {(!embedded || fulfillmentChosen) && <>
         {scheduleNoticeVisible && <div className="checkout-alert" role="status"><AlertCircle size={19}/><div><strong>{partySchedulingRequired ? 'Agendamento da encomenda de festa' : stockSchedulingRequired ? 'Agendamento necessário para este pedido' : flexibleTimingAvailable ? 'Pedido sem horário fixo' : currentBeforeDeliveryStart ? 'Entregas começam mais tarde' : form.fulfillment === 'pickup' ? 'Retirada fora da janela' : 'Loja fechada agora'}</strong><span>{partySchedulingRequired ? `Este produto é preparado sob encomenda. ${partyLeadTimeDays > 0 ? `Escolha a data com pelo menos ${partyLeadTimeDays} dia${partyLeadTimeDays === 1 ? '' : 's'} de antecedência` : 'Escolha um horário futuro'} e confirme os detalhes da arte pelo Instagram.` : stockSchedulingRequired ? 'Um ou mais itens serão produzidos sob encomenda. Escolha uma data disponível.' : flexibleTimingAvailable ? timingConfirmationLabel : currentBeforeDeliveryStart ? `A janela de entrega começa às ${settings.deliveryStartTime}. Se não quiser aguardar, selecione retirada.` : form.fulfillment === 'pickup' ? `A retirada funciona das ${settings.pickupStartTime || '07:00'} às ${settings.pickupEndTime || '22:00'}.` : `${openStatus.detail}. ${settings.allowScheduledOrders ? 'Você pode continuar sem agendar, confirmando a próxima janela, ou escolher um horário.' : 'Novos pedidos ficam bloqueados fora do horário.'}`}</span>{showScheduleField && <label className="scheduled-order-field">Agendar para <span className="scheduled-order-field__optional">{scheduleRequired ? 'obrigatório para este pedido' : 'opcional'}</span><input type="datetime-local" value={form.scheduledFor} min={localDateTimeInputValue(scheduleMinimum)} onChange={(event)=>{ const value=event.target.value; setForm((current)=>({...current,scheduledFor:value,scheduledForExplicit:Boolean(value),flexibleTimingConfirmed:false})); setSubmitError(''); }}/><small>{partySchedulingRequired ? `Disponível a partir de ${localDateTimeInputValue(scheduleMinimum).replace('T', ', ')}` : stockSchedulingRequired ? `Disponível a partir de ${localDateTimeInputValue(scheduleMinimum).replace('T', ', ')}` : form.fulfillment === 'delivery' && settings.deliveryStartTime ? `Escolha ${settings.deliveryStartTime} ou mais tarde para delivery.` : `Escolha um horário entre ${settings.pickupStartTime || '07:00'} e ${settings.pickupEndTime || '22:00'}.`}</small></label>}{flexibleTimingRequired && <label className="schedule-flexible-confirmation"><input type="checkbox" checked={Boolean(form.flexibleTimingConfirmed)} onChange={(event)=>update('flexibleTimingConfirmed',event.target.checked)}/><span><strong>Confirmo que posso aguardar</strong><small>{timingConfirmationLabel}</small></span></label>}</div></div>}
 
@@ -586,6 +598,10 @@ export default function Checkout({ embedded = false }: { embedded?: boolean } = 
           <p><strong>Cliente:</strong> {form.customerName} · {form.customerPhone}</p>
           <p><strong>{form.fulfillment === 'delivery' ? 'Entrega:' : 'Retirada:'}</strong> {form.fulfillment === 'delivery' ? [form.street, form.addressNumber, form.complement, selectedZone?.name].filter(Boolean).join(', ') : pickup.selectedPoint?.name || 'A combinar com a loja'}</p>
           {form.scheduledFor && <p><strong>Agendamento:</strong> {Number.isNaN(new Date(form.scheduledFor).getTime()) ? form.scheduledFor : new Date(form.scheduledFor).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</p>}
+          {isFlorist && form.fulfillment === 'delivery' && <>
+            {form.recipientName && <p><strong>Destinatário:</strong> {form.recipientName}</p>}
+            {form.cardMessage && <p><strong>Cartão:</strong> {form.cardMessage}{form.anonymousSender ? ' · Sem identificação do remetente' : form.cardSignature ? ` · Assinatura: ${form.cardSignature}` : ''}</p>}
+          </>}
           <p><strong>Pagamento:</strong> {form.paymentMethod === 'pix' ? 'Pix' : form.paymentMethod === 'cash' ? 'Dinheiro' : form.paymentMethod === 'card' ? 'Cartão presencial' : 'Confirmar com a loja'}</p>
           <button type="button" className="secondary-button" onClick={() => changeStep(0)}>Alterar dados ou entrega</button>
         </section>

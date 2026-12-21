@@ -1,3 +1,5 @@
+import { Link, useSearchParams } from 'react-router-dom';
+import { getBusinessSegment } from '../../../segments/businessSegments';
 import CommercialCustomerLookup from './CommercialCustomerLookup';
 import { FileText, MessageCircle, Plus, Printer, Search, Wrench } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
@@ -19,6 +21,13 @@ import { buildPixPayloadWithAmount } from '../../../utils/pix';
 import { buildServiceOrderThermalHtml, openThermalPrintWindow } from '../../../utils/thermalPrintHtml';
 import { getWhatsAppUrl } from '../../../utils/whatsapp';
 
+const SERVICE_STAGES: Array<{ id: ServiceOrderStatus; label: string }> = [
+  { id: 'received', label: 'A iniciar' },
+  { id: 'repairing', label: 'Em execução' },
+  { id: 'ready', label: 'Pronto para entrega' },
+  { id: 'delivered', label: 'Entregue' },
+];
+
 const OS_STATUS_FLOW: Array<{ id: ServiceOrderStatus; label: string }> = [
   { id: 'received', label: 'Recebido' },
   { id: 'analyzing', label: 'Em análise' },
@@ -35,7 +44,9 @@ export default function ServiceOrdersTab() {
   useEffect(() => {
     void syncCommercialSuiteFromServer(settings.id).then(setSuite);
   }, [settings.id]);
-  const [query, setQuery] = useState('');
+  const [params] = useSearchParams();
+  const isServices = getBusinessSegment(settings.visualTheme).id === 'services';
+  const [query, setQuery] = useState(() => params.get('ordem') ?? '');
 
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
@@ -147,6 +158,18 @@ export default function ServiceOrdersTab() {
     }));
     setSuite(updated);
     showToast('Status da O.S. atualizado.', 'success');
+  };
+
+  const toggleChecklist = (id: string, key: keyof NonNullable<ServiceOrder['checklist']>) => {
+    const updated = updateCommercialSuite(settings.id, (current) => ({
+      ...current,
+      serviceOrders: current.serviceOrders.map((order) => order.id === id && order.checklist ? {
+        ...order,
+        checklist: { ...order.checklist, [key]: !order.checklist[key] },
+        updatedAt: new Date().toISOString(),
+      } : order),
+    }));
+    setSuite(updated);
   };
 
   const printThermal = async (os: ServiceOrder) => {
@@ -263,7 +286,9 @@ export default function ServiceOrdersTab() {
         ) : (
           <div className="ops-stack">
             {filtered.map((os) => {
-              const statusLabel = OS_STATUS_FLOW.find((s) => s.id === os.status)?.label || os.status;
+              const accepted = suite.quotes.find((quote) => quote.id === os.acceptedQuoteId);
+              const stages = os.acceptedQuoteId ? SERVICE_STAGES : OS_STATUS_FLOW;
+              const statusLabel = stages.find((s) => s.id === os.status)?.label || os.status;
               return (
                 <article key={os.id} className="admin-card" style={{ margin: 0 }}>
                   <div className="admin-card__header">
@@ -273,8 +298,24 @@ export default function ServiceOrdersTab() {
                     </div>
                     <span className="ops-pill is-info">{statusLabel}</span>
                   </div>
+                  {isServices && accepted && <div className="ops-stack">
+                    <p>Proposta {accepted.number} · Responsável: {os.responsible} · Entrega prevista: {os.serviceDueDate?.split('-').reverse().join('/')}</p>
+                    <ul>{accepted.items.map((item, index) => <li key={index}>{item.quantity} × {item.name}{item.details && ` · ${item.details}`}</li>)}</ul>
+                    {os.checklist && <fieldset className="form-grid">
+                      <legend>Checklist de execução</legend>
+                      {([
+                        ['scope', 'Conferir escopo e materiais'],
+                        ['execution', 'Executar e revisar o serviço'],
+                        ['delivery', 'Conferir entrega com o cliente'],
+                      ] as const).map(([key, label]) => <label key={key}>
+                        <input type="checkbox" checked={os.checklist?.[key] ?? false} onChange={() => toggleChecklist(os.id, key)} />
+                        {label}
+                      </label>)}
+                    </fieldset>}
+                    {os.status !== 'delivered' && <Link to={`?aba=orcamentos&revisao=${encodeURIComponent(accepted.id)}`}>Criar aditivo de escopo</Link>}
+                  </div>}
                   <div className="ops-toolbar" style={{ margin: '8px 0' }}>
-                    {OS_STATUS_FLOW.map((st) => (
+                    {stages.map((st) => (
                       <button
                         key={st.id}
                         type="button"
@@ -290,7 +331,7 @@ export default function ServiceOrdersTab() {
                       Laudo técnico
                       <input value={os.diagnosis || ''} onChange={(e) => updateDiagnosis(os.id, e.target.value)} placeholder="Descreva o diagnóstico técnico..." />
                     </label>
-                    <label>
+                    {!os.acceptedQuoteId && <label>
                       Adicionar peça do catálogo
                       <div style={{ display: 'flex', gap: 6 }}>
                         <select value={partProductIdByOs[os.id] || ''} onChange={(e) => setPartProductIdByOs((c) => ({ ...c, [os.id]: e.target.value }))}>
@@ -301,7 +342,7 @@ export default function ServiceOrdersTab() {
                         </select>
                         <button type="button" className="secondary-button compact-button" disabled={!partProductIdByOs[os.id]} onClick={() => addPartToOs(os.id)}>+ Peça</button>
                       </div>
-                    </label>
+                    </label>}
                   </div>
                   <div className="ops-toolbar" style={{ margin: 0 }}>
                     <button type="button" className="secondary-button compact-button" onClick={() => void printThermal(os)}>

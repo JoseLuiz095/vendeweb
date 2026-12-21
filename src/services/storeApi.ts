@@ -1,3 +1,5 @@
+import { getBusinessSegment } from '../segments/businessSegments';
+import { checkoutCampaign } from '../marketing/campaignVisitsApi';
 import { cleanStoreName, isStoreNameConflict, STORE_NAME_TAKEN, storeNameValidation } from '../utils/storeName';
 import { appConfig, isDemoMode } from '../lib/config';
 import { invokePublicFunction, restFetch, storageDelete, storageUpload, SupabaseHttpError } from '../lib/supabaseRest';
@@ -97,6 +99,7 @@ type OrderRow = {
   delivery_address?: string | null; delivery_zip_code?: string | null; delivery_street?: string | null; delivery_number?: string | null; delivery_complement?: string | null;
   delivery_neighborhood?: string | null; delivery_zone_id?: string | null; delivery_zone_name?: string | null; delivery_fee?: number | string | null;
   delivery_city?: string | null; delivery_state?: string | null; reference_point?: string | null; card_message?: string | null; card_signature?: string | null;
+  florist_delivery_attempts?: Order['floristDeliveryAttempts'];
   anonymous_sender?: boolean | null; notes: string | null; payment_method: string; subtotal: number|string; total: number|string; status: Order['status'];
   payment_status?: 'pending'|'paid' | null; payment_received_at?: string | null; payment_confirmed_by?: string | null;
   needs_change?: boolean | null; change_for?: number | string | null; change_amount?: number | string | null; scheduled_for?: string | null;
@@ -120,7 +123,7 @@ const ADMIN_ORDER_SELECT = [
   'delivery_type', 'desired_date', 'desired_period', 'recipient_name', 'recipient_phone',
   'delivery_address', 'delivery_zip_code', 'delivery_street', 'delivery_number', 'delivery_complement',
   'delivery_neighborhood', 'delivery_zone_id', 'delivery_zone_name', 'delivery_fee', 'delivery_city',
-  'delivery_state', 'reference_point', 'card_message', 'card_signature', 'anonymous_sender', 'notes',
+  'delivery_state', 'reference_point', 'card_message', 'card_signature', 'anonymous_sender', 'florist_delivery_attempts', 'notes',
   'payment_method', 'subtotal', 'total', 'status', 'payment_status', 'payment_received_at', 'payment_reported_by_customer',
   'payment_confirmed_by', 'needs_change', 'change_for', 'change_amount', 'scheduled_for',
   'preparation_estimate_minutes', 'inventory_status', 'source', 'customer_instagram', 'acquisition_source',
@@ -248,6 +251,8 @@ const mapOrder = (row: OrderRow): Order => ({
   deliveryAddress: row.delivery_address || undefined, deliveryZipCode: row.delivery_zip_code || undefined, deliveryStreet: row.delivery_street || undefined, deliveryNumber: row.delivery_number || undefined,
   deliveryComplement: row.delivery_complement || undefined, deliveryNeighborhood: row.delivery_neighborhood || undefined, deliveryZoneId: row.delivery_zone_id || undefined, deliveryZoneName: row.delivery_zone_name || undefined,
   deliveryFee: toNumber(row.delivery_fee), deliveryCity: row.delivery_city || undefined, deliveryState: row.delivery_state || undefined, referencePoint: row.reference_point || undefined,
+  cardMessage: row.card_message || undefined, cardSignature: row.card_signature || undefined, anonymousSender: row.anonymous_sender ?? undefined,
+  floristDeliveryAttempts: row.florist_delivery_attempts,
   notes: row.notes || undefined, paymentMethod: row.payment_method as PaymentMethod, subtotal: toNumber(row.subtotal), total: toNumber(row.total), status: row.status || 'received',
   paymentStatus: row.payment_status === 'paid' ? 'paid' : 'pending', paymentReceivedAt: row.payment_received_at || undefined, paymentConfirmedBy: row.payment_confirmed_by || undefined,
   needsChange: row.needs_change ?? undefined, changeFor: row.change_for == null ? undefined : toNumber(row.change_for), changeAmount: row.change_amount == null ? undefined : toNumber(row.change_amount),
@@ -915,6 +920,14 @@ export const storeApi = {
   async uploadStoreAsset(storeId:string,file:File,kind:'logo'|'cover'):Promise<{url:string;path?:string}>{const maxSize=5*1024*1024;const allowed=new Set(['image/jpeg','image/png','image/webp']);if(!allowed.has(file.type))throw new Error('Use uma imagem JPG, PNG ou WEBP.');if(file.size>maxSize)throw new Error('A imagem excede 5 MB.');const prepared=await optimizeImageForUpload(file,'storeAsset');if(isDemoMode){const url=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(reader.error);reader.readAsDataURL(prepared);});return{url};}const ext=(prepared.name.split('.').pop()||'webp').toLowerCase().replace(/[^a-z0-9]/g,'');const path=`stores/${storeId}/${kind}/${createId()}.${ext}`;return storageUpload('food-store-assets',path,prepared);},
 
   async createOrder(store:StoreSettings,items:CartItem[],form:CheckoutData,subtotal:number,security:CheckoutSecurityContext={}):Promise<CreateOrderResult>{
+    const segment = getBusinessSegment(store.visualTheme).id;
+    const florist = segment === 'florist' && form.fulfillment === 'delivery' ? {
+      recipient_name: form.recipientName?.trim() || null,
+      recipient_phone: form.recipientPhone?.trim() || null,
+      card_message: form.cardMessage?.trim() || null,
+      card_signature: form.anonymousSender ? null : form.cardSignature?.trim() || null,
+      anonymous_sender: Boolean(form.anonymousSender),
+    } : undefined;
     const deliveryAddress=form.fulfillment==='delivery'?[`${form.street}${form.addressNumber?`, ${form.addressNumber}`:''}`,form.complement,`${form.neighborhood}${form.deliveryCity?` - ${form.deliveryCity}`:''}${form.deliveryState?`/${form.deliveryState}`:''}`,form.zipCode?`CEP ${form.zipCode}`:'',form.referencePoint?`Referência: ${form.referencePoint}`:''].filter(Boolean).join(' | '):null;
     const payload={
       store_id:store.id,customer_name:form.customerName,customer_phone:form.customerPhone||null,customer_email:form.customerEmail||null,
@@ -930,6 +943,8 @@ export const storeApi = {
       // com instalações antigas caso as colunas ainda não existam.
       customer_instagram: form.customerInstagram?.trim() || null,
       acquisition_source: form.acquisitionSource || null,
+      campaign_id: appConfig.analyticsEnabled && segment === 'creator' ? checkoutCampaign(store.id) : null,
+      florist_dispatch: florist,
        items:items.map((item)=>({product_id:item.productId,quantity:item.quantity,party_package_weight_grams:item.partyPackageWeightGrams ?? null,options:item.options.map((option)=>({group_id:option.groupId,item_id:option.itemId,quantity:option.quantity}))})),
     };
     if(isDemoMode){
@@ -937,7 +952,7 @@ export const storeApi = {
       const selectedZone=form.fulfillment==='delivery'?db.deliveryZones.find((zone)=>zone.id===form.deliveryZoneId&&zone.active):undefined;if(form.fulfillment==='delivery'&&!selectedZone)throw new Error('Selecione um bairro/área de entrega disponível.');
       if(form.paymentMethod==='cash'&&form.needsChange&&(!form.changeFor||form.changeFor<=subtotal+(selectedZone?.fee??0)))throw new Error('O valor para troco deve ser maior que o total do pedido.');
       const id=createId();const orderNumber=Math.max(28623,...db.orders.map((order)=>order.orderNumber||0))+1;const deliveryFee=selectedZone?.fee??0;const total=roundMoney(subtotal+deliveryFee);const extraPrep=items.reduce((max,item)=>Math.max(max,db.products.find((product)=>product.id===item.productId)?.preparationTimeMinutes||0),0);const prep=Math.max(store.averagePreparationMin,store.averagePreparationMax)+extraPrep;
-      db.orders.unshift({id,orderNumber,storeId:store.id,customerName:form.customerName,customerPhone:form.customerPhone||undefined,customerEmail:form.customerEmail||undefined,deliveryType:form.fulfillment,deliveryAddress:deliveryAddress||undefined,deliveryZipCode:form.zipCode||undefined,deliveryStreet:form.street||undefined,deliveryNumber:form.addressNumber||undefined,deliveryComplement:form.complement||undefined,deliveryNeighborhood:selectedZone?.name||form.neighborhood||undefined,deliveryZoneId:selectedZone?.id,deliveryZoneName:selectedZone?.name,deliveryFee,deliveryCity:form.deliveryCity||undefined,deliveryState:form.deliveryState||undefined,referencePoint:form.referencePoint||undefined,notes:form.notes||undefined,paymentMethod:form.paymentMethod,subtotal:roundMoney(subtotal),total,status:'received',paymentStatus:'pending',needsChange:form.paymentMethod==='cash'&&form.needsChange,changeFor:form.changeFor||undefined,changeAmount:form.changeFor?roundMoney(form.changeFor-total):undefined,scheduledFor:form.scheduledFor||undefined,preparationEstimateMinutes:prep,source:'site',customerInstagram:form.customerInstagram?.trim()||undefined,acquisitionSource:form.acquisitionSource,createdAt:new Date().toISOString()});writeDemo(db);return{orderId:id,orderNumber,total};
+      db.orders.unshift({id,orderNumber,storeId:store.id,customerName:form.customerName,recipientName:florist?.recipient_name||undefined,recipientPhone:florist?.recipient_phone||undefined,cardMessage:florist?.card_message||undefined,cardSignature:florist?.card_signature||undefined,anonymousSender:florist?.anonymous_sender,customerPhone:form.customerPhone||undefined,customerEmail:form.customerEmail||undefined,deliveryType:form.fulfillment,deliveryAddress:deliveryAddress||undefined,deliveryZipCode:form.zipCode||undefined,deliveryStreet:form.street||undefined,deliveryNumber:form.addressNumber||undefined,deliveryComplement:form.complement||undefined,deliveryNeighborhood:selectedZone?.name||form.neighborhood||undefined,deliveryZoneId:selectedZone?.id,deliveryZoneName:selectedZone?.name,deliveryFee,deliveryCity:form.deliveryCity||undefined,deliveryState:form.deliveryState||undefined,referencePoint:form.referencePoint||undefined,notes:form.notes||undefined,paymentMethod:form.paymentMethod,subtotal:roundMoney(subtotal),total,status:'received',paymentStatus:'pending',needsChange:form.paymentMethod==='cash'&&form.needsChange,changeFor:form.changeFor||undefined,changeAmount:form.changeFor?roundMoney(form.changeFor-total):undefined,scheduledFor:form.scheduledFor||undefined,preparationEstimateMinutes:prep,source:'site',customerInstagram:form.customerInstagram?.trim()||undefined,acquisitionSource:form.acquisitionSource,createdAt:new Date().toISOString()});writeDemo(db);return{orderId:id,orderNumber,total};
     }
     const created=await invokePublicFunction<{orderId:string;orderNumber:number|string;total:number|string;receiptPickupLocationId?:string|null;receiptToken?:string}>('food-public-checkout',{payload,turnstileToken:security.turnstileToken||'',analyticsSessionId:security.analyticsSessionId||'',requestId:security.requestId||''});
     if(!created?.orderId)throw new Error('O pedido foi registrado, mas o identificador não foi retornado.');return{orderId:created.orderId,orderNumber:toNumber(created.orderNumber),total:toNumber(created.total),receiptPickupLocationId:created.receiptPickupLocationId,receiptToken:created.receiptToken};

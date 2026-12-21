@@ -204,7 +204,7 @@ Deno.serve(async (req) => {
         return undefined;
       }
     };
-    const rpcResponse = await fetch(`${url}/rest/v1/rpc/food_create_public_order_with_receipt_v1`, {
+    const checkoutRpc = (name: string) => fetch(`${url}/rest/v1/rpc/${name}`, {
       method: 'POST',
       headers: {
         apikey: service,
@@ -217,6 +217,17 @@ Deno.serve(async (req) => {
       body: JSON.stringify({ payload: { ...(body.payload as Record<string, unknown>), public_request_id: requestId } }),
     });
 
+    let rpcResponse = await checkoutRpc('food_create_public_order_with_receipt_v2');
+    if (rpcResponse.status === 404) {
+      const missing = await rpcResponse.clone().json().catch(() => null) as { code?: string } | null;
+      if (missing?.code === 'PGRST202') {
+        const dispatch = payloadRecord.florist_dispatch;
+        if (dispatch && typeof dispatch === 'object' && Object.values(dispatch).some(Boolean)) {
+          throw new Error('A opção de presente está temporariamente indisponível. Tente novamente mais tarde.');
+        }
+        rpcResponse = await checkoutRpc('food_create_public_order_with_receipt_v1');
+      }
+    }
     const rpcPayload = await rpcResponse.json().catch(() => null) as Array<{order_id:string;order_number:number|string;order_total:number|string}> | {message?:string} | null;
     if (!rpcResponse.ok) {
       // Se a primeira tentativa foi gravada, mas a resposta se perdeu, a unique key

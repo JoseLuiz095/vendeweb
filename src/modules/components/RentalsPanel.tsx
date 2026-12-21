@@ -1,3 +1,4 @@
+import { restFetch } from '../../lib/supabaseRest';
 import {CalendarDays,Package,Truck,Wrench,RefreshCw} from 'lucide-react';
 import RentalCalendar from './RentalCalendar';
 import { InfoHint } from '../../components/ui/InfoHint';
@@ -7,12 +8,12 @@ import RentalEventLogistics from './RentalEventLogistics';
 import { modulesApi } from '../api';
 import { rentalInPeriod, rentalSituation, rentalSituationLabels } from '../rentals';
 import type { RentalSituation } from '../rentals';
-import type { ModuleOrder, Offer, RentalAsset, RentalAvailability, RentalEvent, RentalReservation } from '../types';
+import type { ModuleOrder, Offer, RentalAsset, RentalAvailability, RentalEvent, RentalPhysicalUnit, RentalReservation } from '../types';
 import type { ModuleCommand } from './OffersPanel';
 
 const date = (value: string) => new Date(value).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 const templates = { assembly_checklist: ['Local e piso verificados', 'Equipamento fixado', 'Energia e proteção verificadas', 'Responsável orientado'], return_checklist: ['Equipamento desligado', 'Inspeção de danos', 'Limpeza e secagem', 'Retirada confirmada'] };
-const actionLabels: Record<string, string> = { checked_out: 'Saída registrada', returned: 'Devolução registrada', status_changed: 'Situação alterada', reservation_updated: 'Dados e checklists atualizados', maintenance_started: 'Manutenção iniciada', maintenance_finished: 'Manutenção concluída', maintenance_notes: 'Observações de manutenção', followup: 'Acompanhamento registrado' };
+const actionLabels: Record<string, string> = { unit_maintenance: 'Manutenção por unidade', checked_out: 'Saída registrada', returned: 'Devolução registrada', status_changed: 'Situação alterada', reservation_updated: 'Dados e checklists atualizados', maintenance_started: 'Manutenção iniciada', maintenance_finished: 'Manutenção concluída', maintenance_notes: 'Observações de manutenção', followup: 'Acompanhamento registrado' };
 
 function History({ storeId, offerId }: { storeId: string; offerId: string }) {
   const [rows, setRows] = useState<RentalEvent[]>([]);
@@ -40,14 +41,37 @@ function History({ storeId, offerId }: { storeId: string; offerId: string }) {
   </section>;
 }
 
+function usePhysicalUnits(storeId: string, offerId: string, active: boolean) {
+  const [units, setUnits] = useState<RentalPhysicalUnit[]>([]);
+  const [error, setError] = useState('');
+  const refresh = async () => {
+    const rows = await restFetch<RentalPhysicalUnit[]>(
+      `food_rental_physical_units?select=id,code,maintenance&store_id=eq.${encodeURIComponent(storeId)}&offer_id=eq.${encodeURIComponent(offerId)}&order=code`,
+    );
+    return rows;
+  };
+  useEffect(() => {
+    if (!active) return;
+    let alive = true;
+    setError('');
+    void refresh().then((rows) => { if (alive) setUnits(rows); })
+      .catch(() => { if (alive) setError('O cadastro de unidades ainda está indisponível.'); });
+    return () => { alive = false; };
+  }, [storeId, offerId, active]);
+  return { units, error, refresh: () => refresh().then(setUnits) };
+}
+
 function ReservationForm({ reservation: r, command, busy, storeId, onOrder, refresh }: { reservation: RentalReservation; command: ModuleCommand; busy: boolean; storeId: string; onOrder: (orderId:string) => void; refresh: () => Promise<void> }) {
   const [form, setForm] = useState(r);
   const [method, setMethod] = useState('pickup');
   const [notes, setNotes] = useState('');
+  const [unitCode, setUnitCode] = useState('');
+  const [accessories, setAccessories] = useState('');
   const [maintenance, setMaintenance] = useState(false);
   const [followup, setFollowup] = useState('');
   const [event, setEvent] = useState<'checkout' | 'return' | ''>('');
   const [history, setHistory] = useState(false);
+  const physical = usePhysicalUnits(storeId, r.offer_id, event === 'checkout');
   const [denyReason, setDenyReason] = useState('');
   const [deciding, setDeciding] = useState(false);
   const [decideError, setDecideError] = useState('');
@@ -61,6 +85,9 @@ function ReservationForm({ reservation: r, command, busy, storeId, onOrder, refr
       <p className="module-caption">O sinal não é caução nem validação bancária automática. Confira os recebimentos antes de cobrar o saldo; o sistema de cobrança mantém os valores existentes.</p>
       <button type="button" className="button" disabled={!r.order_id} onClick={()=>{if(r.order_id)onOrder(r.order_id);}}>Abrir pedidos e valores · FW-E{r.order_code || '—'}</button>
     </div>
+    {r.physical_unit_code && <p>Unidade: {r.physical_unit_code}</p>}
+    {r.checkout_accessories && <p>Acessórios na saída: {r.checkout_accessories}</p>}
+    {r.return_accessories && <p>Acessórios devolvidos: {r.return_accessories}</p>}
     {r.checked_out_at && <p>Saída: {date(r.checked_out_at)} · {r.handover_method === 'delivery' ? 'Entrega' : 'Retirada'} · Responsável: {r.checked_out_by || 'não informado'}</p>}
     {r.returned_at && <p>Devolução: {date(r.returned_at)} · Responsável: {r.returned_by || 'não informado'}<br />{r.return_notes}</p>}
     {r.status === 'cancelled' && r.checked_out_at && !r.returned_at && <p className="module-message module-error">Pedido cancelado com equipamento fora da loja. A devolução continua pendente.</p>}
@@ -70,10 +97,21 @@ function ReservationForm({ reservation: r, command, busy, storeId, onOrder, refr
       {!r.checked_out_at && r.status === 'reserved' && <button className="button button-primary" disabled={busy} onClick={() => setEvent(event === 'checkout' ? '' : 'checkout')}>Registrar instalação / entrega ou retirada</button>}
       {r.checked_out_at && !r.returned_at && <button className="button button-primary" disabled={busy} onClick={() => setEvent(event === 'return' ? '' : 'return')}>Registrar recolhimento / devolução</button>}
     </div>
-    {event && <form className="module-card" onSubmit={e => { e.preventDefault(); void command(event === 'checkout' ? 'rental_checkout' : 'rental_return', { id: r.id, method, notes, maintenance, [event === 'checkout' ? 'assembly_checklist' : 'return_checklist']: form[event === 'checkout' ? 'assembly_checklist' : 'return_checklist'] }).then(ok => { if (ok) setEvent(''); }); }}>
+    {event && <form className="module-card" onSubmit={e => { e.preventDefault(); void command(event === 'checkout' ? 'rental_checkout' : 'rental_return', { id: r.id, method, notes, maintenance, accessories, unit_code: event === 'checkout' ? unitCode : undefined, [event === 'checkout'? 'assembly_checklist' : 'return_checklist']: form[event === 'checkout' ? 'assembly_checklist' : 'return_checklist'] }).then(ok => { if (ok) setEvent(''); }); }}>
       <h4>{event === 'checkout' ? 'Confirmar saída / instalação realizada' : 'Confirmar recolhimento / devolução realizada'}</h4>
       {event === 'checkout' ? <label>Modalidade<select value={method} onChange={e => setMethod(e.target.value)}><option value="delivery">Instalação / entrega pela loja</option><option value="pickup">Retirada pelo cliente</option></select></label> : <><label>Condições observadas no recolhimento / devolução<textarea required maxLength={2000} value={notes} onChange={e => setNotes(e.target.value)} /></label><label className="module-check"><input type="checkbox" checked={maintenance} onChange={e => setMaintenance(e.target.checked)} />Encaminhar equipamento para manutenção</label></>}
-      <fieldset disabled={busy}><legend>{event==='checkout'?'Checklist de montagem / saída':'Checklist de recolhimento / devolução'}</legend>{(form[event==='checkout'?'assembly_checklist':'return_checklist'].length?form[event==='checkout'?'assembly_checklist':'return_checklist']:templates[event==='checkout'?'assembly_checklist':'return_checklist'].map(label=>({label,checked:false}))).map((entry,index,list)=><label key={`${index}:${entry.label}`} className="module-check"><input type="checkbox" checked={entry.checked} onChange={e=>{const key=event==='checkout'?'assembly_checklist':'return_checklist';setForm({...form,[key]:list.map((item,n)=>n===index?{...item,checked:e.target.checked}:item)});}}/>{entry.label}</label>)}</fieldset><p>Data e responsável serão registrados agora, junto com este checklist. Preço e sinal são preservados.</p>
+      {event === 'checkout' && <>
+        <label>Código da unidade <input list={`unit-codes-${r.id}`} value={unitCode} maxLength={80}
+          onChange={(e) => setUnitCode(e.target.value)} disabled={Boolean(physical.error)} /></label>
+        <datalist id={`unit-codes-${r.id}`}>
+          {physical.units.filter((unit) => !unit.maintenance).map((unit) => <option key={unit.id} value={unit.code} />)}
+        </datalist>
+        {physical.error ? <p role="status">{physical.error}</p> : <p>Digite, leia ou selecione o código. Deixe em branco para equipamentos ainda sem identificação.</p>}
+      </>}
+      <label>{event === 'checkout' ? 'Acessórios na saída' : 'Acessórios devolvidos'}
+        <input maxLength={500} value={accessories} onChange={(e) => setAccessories(e.target.value)} />
+      </label>
+      <fieldset disabled={busy}><legend>{event==='checkout' ?'Checklist de montagem / saída':'Checklist de recolhimento / devolução'}</legend>{(form[event==='checkout'?'assembly_checklist':'return_checklist'].length?form[event==='checkout'?'assembly_checklist':'return_checklist']:templates[event==='checkout'?'assembly_checklist':'return_checklist'].map(label=>({label,checked:false}))).map((entry,index,list)=><label key={`${index}:${entry.label}`} className="module-check"><input type="checkbox" checked={entry.checked} onChange={e=>{const key=event==='checkout'?'assembly_checklist':'return_checklist';setForm({...form,[key]:list.map((item,n)=>n===index?{...item,checked:e.target.checked}:item)});}}/>{entry.label}</label>)}</fieldset><p>Data e responsável serão registrados agora, junto com este checklist. Preço e sinal são preservados.</p>
       <button className="button button-primary" disabled={busy}>Confirmar {event === 'checkout' ? 'instalação / saída' : 'recolhimento / devolução'}</button>
     </form>}
     <details className="rental-secondary-data"><summary>Editar sinal, contrato e outros checklists</summary>    <form onSubmit={e => { e.preventDefault(); void command('rental_update', { id: r.id, deposit_cents: form.deposit_cents, deposit_reference: form.deposit_reference, contract: form.contract, assembly_checklist: form.assembly_checklist, return_checklist: form.return_checklist }); }}>
@@ -108,11 +146,32 @@ function ReservationForm({ reservation: r, command, busy, storeId, onOrder, refr
   </div>;
 }
 
+function PhysicalUnitMaintenance({ storeId, offerId, command, busy }: {
+  storeId: string; offerId: string; command: ModuleCommand; busy: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const { units, error, refresh } = usePhysicalUnits(storeId, offerId, open);
+  const [refreshError, setRefreshError] = useState('');
+  return <details onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <summary>Manutenção por unidade</summary>
+    {(error || refreshError) && <p role="alert">{error || refreshError}</p>}
+    {!error && open && !units.length && <p>Informe o código ao registrar a saída para identificar uma unidade.</p>}
+    <ul>{units.map((unit) => <li key={unit.id}>
+      <strong>{unit.code}</strong> · {unit.maintenance ? 'Em manutenção' : 'Sem bloqueio de manutenção'}
+      <button type="button" className="button" disabled={busy} onClick={async () => {
+        setRefreshError('');
+        const ok = await command('rental_unit_maintenance', { offer_id: offerId, unit_id: unit.id, maintenance: !unit.maintenance });
+        if (ok) await refresh().catch(() => setRefreshError('Salvo. Reabra a lista para conferir a nova situação.'));
+      }}>{unit.maintenance ? 'Concluir manutenção da unidade' : 'Colocar unidade em manutenção'}</button>
+    </li>)}</ul>
+  </details>;
+}
+
 function AssetForm({ asset: a, name, storeId, command, busy }: { asset: RentalAsset; name: string; storeId: string; command: ModuleCommand; busy: boolean }) {
   const [notes, setNotes] = useState(a.maintenance_notes);
   const [units, setUnits] = useState(a.units ?? 1);
   const [history, setHistory] = useState(false);
-  return <details className="rental-asset"><summary>{name} · {a.units ?? 1} un. · {a.maintenance ? 'Em manutenção' : 'Disponível para locação'}</summary>
+  return <details className="rental-asset"><summary>{name} · {a.units ?? 1} un. · {a.maintenance ? 'Em manutenção' : a.maintenance_units ? `${a.maintenance_units} em manutenção` : 'Sem bloqueio de manutenção'}</summary>
     <form onSubmit={e => { e.preventDefault(); void command('rental_asset', { offer_id: a.offer_id, maintenance: !a.maintenance, notes, units }); }}>
       <div className="module-grid">
         <label>Quantidade de unidades iguais<input type="number" min={1} max={1000} step={1} required value={units} onChange={e => setUnits(Math.max(1, Math.min(1000, Math.trunc(Number(e.target.value) || 1))))} /></label>
@@ -120,7 +179,9 @@ function AssetForm({ asset: a, name, storeId, command, busy }: { asset: RentalAs
       </div>
       <p>Concluir manutenção mantém os bloqueios das reservas e os registros de saída. A disponibilidade diária conta quantas unidades estão livres na data.</p><div className="module-actions"><button className="button" disabled={busy}>{a.maintenance ? 'Concluir manutenção' : 'Colocar em manutenção'}</button>
         <button type="button" className="button" disabled={busy} onClick={() => void command('rental_asset', { offer_id: a.offer_id, maintenance: a.maintenance, notes, units })}>Salvar unidades e observações</button></div>
-    </form><button className="button" type="button" aria-expanded={history} onClick={() => setHistory(!history)}>Ver histórico</button>{history && <History storeId={storeId} offerId={a.offer_id} />}
+    </form>
+    <PhysicalUnitMaintenance storeId={storeId} offerId={a.offer_id} command={command} busy={busy} />
+    <button className="button" type="button" aria-expanded={history} onClick={() => setHistory(!history)}>Ver histórico</button>{history && <History storeId={storeId} offerId={a.offer_id} />}
   </details>;
 }
 
@@ -139,8 +200,8 @@ export default function RentalsPanel({ assets, offers, orders, reservations, com
   const name = (id: string) => assets.find(a => a.offer_id === id)?.equipment_name || offers.find(o => o.id === id)?.name || reservations.find(r => r.offer_id === id)?.equipment_name || 'Equipamento';
   const validPeriod = !!period.starts && !!period.ends && Date.parse(period.ends) > Date.parse(period.starts);
   const periodError = (!!period.starts || !!period.ends) && !validPeriod;
-  const filtered = reservations.filter(r => (!equipment || r.offer_id === equipment) && (!situation || (situation === 'maintenance' ? assets.find(a => a.offer_id === r.offer_id)?.maintenance : situation === 'in_use' ? !!r.checked_out_at && !r.returned_at : rentalSituation(r, now) === situation))
-    && (!search || `${name(r.offer_id)} ${r.order_code || ''} ${r.id} ${orders.find(o => o.id === r.order_id)?.customer_name || ''} ${orders.find(o => o.id === r.order_id)?.customer_phone || ''}`.toLocaleLowerCase('pt-BR').includes(search.toLocaleLowerCase('pt-BR')))
+  const filtered = reservations.filter(r => (!equipment || r.offer_id === equipment) && (!situation || (situation === 'maintenance' ? assets.some(a => a.offer_id === r.offer_id && (a.maintenance || a.maintenance_units)) : situation === 'in_use' ? !!r.checked_out_at && !r.returned_at : rentalSituation(r, now) === situation))
+    && (!search || `${name(r.offer_id)} ${r.order_code || ''} ${r.id} ${r.physical_unit_code || ''} ${orders.find(o => o.id === r.order_id)?.customer_name || ''} ${orders.find(o => o.id === r.order_id)?.customer_phone || ''}`.toLocaleLowerCase('pt-BR').includes(search.toLocaleLowerCase('pt-BR')))
     && (!validPeriod || rentalInPeriod(r, Date.parse(period.starts), Date.parse(period.ends), now.getTime())))
     .sort((a, b) => { const rank = (r: RentalReservation) => r.checked_out_at && !r.returned_at ? 0 : r.status === 'reserved' ? 1 : 2; return rank(a) - rank(b) || Date.parse(a.starts_at) - Date.parse(b.starts_at); });
   const current = reservations.find(r => r.id === selected);
@@ -161,7 +222,7 @@ export default function RentalsPanel({ assets, offers, orders, reservations, com
     {pendingReservations.length > 0 && <p className="module-message" role="status"><strong>{pendingReservations.length} reserva(s) aguardando sua confirmação.</strong> A data fica bloqueada até você confirmar o pagamento ou negar.{stalePending > 0 ? ` Atenção: ${stalePending} pendência(s) aguardando decisão há mais de 24h.` : ''}</p>}
     <div className="rental-summary" aria-label="Resumo atual de toda a operação">
       <div><strong>{pendingReservations.length}</strong><span>Aguardando decisão</span></div><div><strong>{upcoming}</strong><span>Saídas nos próximos 7 dias</span></div><div><strong>{reservations.filter(r => ['in_use', 'return_due', 'overdue'].includes(rentalSituation(r, now))).length}</strong><span>Equipamentos em uso</span></div>
-      <div><strong>{reservations.filter(r => rentalSituation(r, now) === 'overdue').length}</strong><span>Devoluções atrasadas</span></div><div><strong>{assets.filter(a => a.maintenance).length}</strong><span>Em manutenção</span></div>
+      <div><strong>{reservations.filter(r => rentalSituation(r, now) === 'overdue').length}</strong><span>Devoluções atrasadas</span></div><div><strong>{assets.filter(a => a.maintenance || a.maintenance_units).length}</strong><span>Em manutenção</span></div>
     </div>
     <div className="rental-workspace__controls"><div className="module-grid"><label>Buscar cliente, equipamento ou reserva<input type="search" value={search} onChange={e => setSearch(e.target.value)} /></label>
       <label>Equipamento<select value={equipment} onChange={e => setEquipment(e.target.value)}><option value="">Todos os equipamentos</option>{assets.map(a => <option key={a.offer_id} value={a.offer_id}>{name(a.offer_id)}</option>)}</select></label>
@@ -176,7 +237,7 @@ export default function RentalsPanel({ assets, offers, orders, reservations, com
     </details></div>
     {error && <p className="module-message module-error" role="alert">{error}</p>}
     {availability && <section aria-label="Disponibilidade consultada"><h3>Disponibilidade de {date(period.starts)} até {date(period.ends)}</h3><p>Consulta em {date(availability.checked_at)}. A reserva será validada novamente ao salvar. Confira a agenda logística antes de aceitar a data.</p>
-      {visibleAvailability.map(a => <article className="module-row" key={a.offer_id}><div><strong className="vw-inline-icon">{a.status==="maintenance"?<Wrench size={18} aria-hidden="true"/>:<Package size={18} aria-hidden="true"/>}{a.equipment_name}</strong><p>{a.status === 'maintenance' ? 'Em manutenção' : a.status === 'reserved' ? 'Indisponível no período' : 'Disponível no período'}{typeof a.free_units==='number'&&typeof a.units==='number'? ` · ${a.free_units} de ${a.units} unidades livres` : ''}{a.in_use ? ' · Em uso agora: devolução ainda não registrada' : ''}</p></div><div className="module-actions">{a.reservation_ids.map(id => <button key={id} className="button" type="button" onClick={() => openReservation(id)}>Abrir reserva {id.slice(0, 8)}</button>)}</div></article>)}
+      {visibleAvailability.map(a => <article className="module-row" key={a.offer_id}><div><strong className="vw-inline-icon">{a.status==="maintenance"?<Wrench size={18} aria-hidden="true"/>:<Package size={18} aria-hidden="true"/>}{a.equipment_name}</strong><p>{a.status === 'maintenance' ? 'Em manutenção' : a.status === 'reserved' ? 'Indisponível no período' : 'Disponível no período'}{typeof a.free_units==='number'&&typeof a.units==='number'? ` · ${a.free_units} de ${a.units} unidades livres` : ''}{a.maintenance_units ? ` · ${a.maintenance_units} em manutenção` : ''}{a.in_use ? ' · Em uso agora: devolução ainda não registrada' : ''}</p></div><div className="module-actions">{a.reservation_ids.map(id => <button key={id} className="button" type="button" onClick={() => openReservation(id)}>Abrir reserva {id.slice(0, 8)}</button>)}</div></article>)}
       {!visibleAvailability.length && <p role="status">{availability.assets.length
         ? 'Nenhum equipamento corresponde à busca ou ao filtro selecionado.'
         : 'Nenhum equipamento ativo cadastrado.'}</p>}
@@ -184,11 +245,13 @@ export default function RentalsPanel({ assets, offers, orders, reservations, com
     <h3>Reservas e pendências <span className="module-caption">({filtered.length})</span></h3>
     {!filtered.length && <p>Nenhuma reserva para estes filtros. Reservas começam pelo catálogo da loja.</p>}
     <div className="rental-reservations">{filtered.map(r => { const state: RentalSituation = rentalSituation(r, now); return <article key={r.id} className={`rental-reservation ${state === 'overdue' ? 'rental-overdue' : ''}`}>
-      <div><span className="rental-status">{rentalSituationLabels[state]}</span><h4>{name(r.offer_id)}</h4><p>Início: {date(r.starts_at)}<br />Término: {date(r.ends_at)}</p><p>Pedido FW-E{r.order_code || '—'} · Reserva {r.id.slice(0, 8)}</p>{orders.find(o => o.id === r.order_id) && <p>Cliente: {orders.find(o => o.id === r.order_id)?.customer_name} · {orders.find(o => o.id === r.order_id)?.customer_phone}</p>}</div>
+      <div><span className="rental-status">{rentalSituationLabels[state]}</span><h4>{name(r.offer_id)}</h4><p>Início: {date(r.starts_at)}<br />Término: {date(r.ends_at)}</p><p>Pedido FW-E{r.order_code || '—'} · Reserva {r.id.slice(0, 8)}{r.physical_unit_code && ` · Unidade ${r.physical_unit_code}`}</p>{orders.find(o => o.id === r.order_id) && <p>Cliente: {orders.find(o => o.id === r.order_id)?.customer_name} · {orders.find(o => o.id === r.order_id)?.customer_phone}</p>}</div>
       <button type="button" className="button" aria-expanded={selected === r.id} aria-controls="rental-reservation-detail" onClick={() => openReservation(r.id)}>Abrir reserva</button>
     </article>; })}</div>
     {current && <div id="rental-reservation-detail" className="module-card" ref={detailRef} tabIndex={-1}><div className="module-row"><div><h3>{name(current.offer_id)} · Reserva {current.id.slice(0, 8)}</h3><p>{date(current.starts_at)} até {date(current.ends_at)} · {rentalSituationLabels[rentalSituation(current, now)]}</p></div><button type="button" className="button" onClick={() => setSelected('')}>Fechar detalhes</button></div>
-      {current.order_id&&<RentalEventLogistics store={storeId} order={current.order_id} equipment={reservations.filter(r=>r.order_id===current.order_id).map(r=>name(r.offer_id))} command={command} busy={busy}/>}
+      {current.order_id&&<RentalEventLogistics store={storeId} order={current.order_id} reservations={reservations.filter(r=>r.order_id===current.order_id).map(r=>({
+        id:r.id, name:[name(r.offer_id),r.physical_unit_code].filter(Boolean).join(' · '), situation:rentalSituationLabels[rentalSituation(r, now)],
+      }))} onOpenReservation={openReservation} command={command} busy={busy}/>}
       <ReservationForm key={JSON.stringify(current)} reservation={current} command={command} busy={busy} storeId={storeId} onOrder={onOrder} refresh={refresh} />
     </div>}
     {active&&<RentalCalendar key={storeId} store={storeId} assets={assets} reservations={reservations} name={name} open={openReservation} selectPeriod={(starts,ends)=>{changePeriod({starts,ends});
