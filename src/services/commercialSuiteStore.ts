@@ -453,7 +453,7 @@ const pushCommercialSuiteToServer = (storeId: string, data: CommercialSuiteData)
 };
 
 export async function syncCommercialSuiteFromServer(storeId: string): Promise<CommercialSuiteData> {
-  const local = loadCommercialSuite(storeId);
+  let local = loadCommercialSuite(storeId);
   if (!storeId || typeof window === 'undefined' || isDemoMode || !isSupabaseConfigured) return local;
   try {
     const res = await restFetch<{ revision?: number; payload?: Partial<CommercialSuiteData> }>(
@@ -461,6 +461,8 @@ export async function syncCommercialSuiteFromServer(storeId: string): Promise<Co
       { method: 'POST', body: { p_store: storeId } },
     );
     if (!res || typeof res !== 'object' || Array.isArray(res)) return local;
+    local = loadCommercialSuite(storeId);
+    if ((res.revision ?? 0) < getKnownRevision(storeId)) return local;
     const serverPayload = res.payload && typeof res.payload === 'object' && !Array.isArray(res.payload)
       ? res.payload
       : {};
