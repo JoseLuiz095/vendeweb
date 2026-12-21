@@ -30,3 +30,12 @@
 .fitness-set-chip{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:6px 12px;border:1px solid #bfd4c3;border-radius:999px;background:#fff;color:#245b41;font:inherit;font-size:.8rem;font-weight:600;cursor:pointer}
 .fitness-set-chip.is-primary{background:#e7f3ec;border-color:#23714b;font-weight:700}
 .fitness-next-exercise-cta{width:100%;min-height:46px}
+
+.fitness-rest-shortcut {
+  position: fixed;
+  z-index: 12;
+  inset-inline-end: 1rem;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  box-shadow: 0 2px 12px #0003;
+}
+.fitness-session-focus h4, .fitness-timer-card h5 { scroll-margin-top: 6rem; }
