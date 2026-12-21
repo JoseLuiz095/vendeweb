@@ -321,13 +321,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     resetDemo: async () => { assertAdminScope(); const next = await storeApi.resetDemo(); if (activeScopeRef.current === adminScope) applySnapshot(next, adminScope); },
     registerOrder: storeApi.createOrder,
     createManualOrder: async (input) => runAdminMutation(() => storeApi.createManualOrder(settings, products, input), 'orders'),
-    updateManualOrder: async (orderId, input) => { await runAdminMutation(() => storeApi.updateManualOrder(orderId, input), 'orders'); },
+    updateManualOrder: async (orderId, input) => { const storeId = assertAdminScope(); await runAdminMutation(() => storeApi.updateManualOrder(orderId, input, storeId), 'orders'); },
     updateOrderDetails: async (orderId, input) => { const storeId = assertAdminScope(); await runAdminMutation(() => storeApi.updateOrderDetails(storeId, orderId, input), 'orders'); },
     markOrderWhatsAppClicked: storeApi.markOrderWhatsAppClicked,
     confirmOrderPayment: async (orderId) => runAdminMutation(() => storeApi.confirmOrderPayment(orderId,orders.find(order=>order.id===orderId)?.paymentReportedByCustomer===true), 'orders'),
     returnReceiptToReceivable: async (orderId) => {assertAdminScope();await runAdminMutation(()=>storeApi.returnReceiptToReceivable(orderId),'orders');},
-    updateOrderStatus: async (orderId, status) => { await runAdminMutation(() => storeApi.updateOrderStatus(orderId, status), 'orders'); },
-    updateOrderStatuses: async (updates) => { await runAdminMutation(() => storeApi.updateOrderStatuses(updates), 'orders'); },
+    updateOrderStatus: async (orderId, status) => { const storeId = assertAdminScope(); await runAdminMutation(() => storeApi.updateOrderStatus(orderId, status, storeId), 'orders'); },
+    updateOrderStatuses: async (updates) => { const storeId = assertAdminScope(); await runAdminMutation(() => storeApi.updateOrderStatuses(updates, storeId), 'orders'); },
   }), [products,categories,addons,deliveryZones,settings,orders,planUsage,loading,error,storeUnavailable,unavailableStoreName,reloadPublic,reloadAdmin,reloadOrders,applySnapshot,storeBasePath,publicStoreSlug,hasCurrentSnapshot,hasCurrentLoad,dataScope,adminScope,assertAdminScope,runAdminMutation]);
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

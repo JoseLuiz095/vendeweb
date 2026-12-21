@@ -11,8 +11,11 @@ const screens = [
   { name: 'master', path: '/admin-master/lojas', selector: '#master-main .vw-workspace-view .admin-page-title', auth: true, master: true },
 ];
 
-for (const width of [390, 1366]) {
+const widths = [320, 390, 1366] as const;
+
+for (const width of widths) {
   for (const screen of screens) {
+    if (width === 320 && !['vitrine', 'checkout'].includes(screen.name)) continue;
     test(`${screen.name} - ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 850 });
       await page.clock.setFixedTime(new Date('2026-12-14T15:00:00.000Z'));
@@ -27,7 +30,7 @@ for (const width of [390, 1366]) {
         }, { store: STORE, product: PRODUCT });
       }
 
-      await page.goto(screen.path);
+      await page.goto(screen.path, { waitUntil: 'networkidle' });
       await expect(page.locator(screen.selector).first()).toBeVisible();
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(2);
       await page.evaluate(() => document.fonts.ready);

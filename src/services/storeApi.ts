@@ -1176,14 +1176,14 @@ export const storeApi = {
     );
     if (!rows.length) throw new Error('Pedido não encontrado ou sem permissão para atualização.');
   },
-  async updateManualOrder(orderId: string, input: Omit<ManualOrderInput, 'items'>): Promise<void> {
+  async updateManualOrder(orderId: string, input: Omit<ManualOrderInput, 'items'>, storeId?: string): Promise<void> {
     const customerName = input.customerName.trim();
     if (customerName.length < 2) throw new Error('Informe o nome do cliente.');
     if (input.status === 'cancelled' && input.received) throw new Error('Um pedido cancelado não pode ser marcado como recebido.');
 
     if (isDemoMode) {
       const db = readDemo();
-      const index = db.orders.findIndex((order) => order.id === orderId && order.source !== 'site');
+      const index = db.orders.findIndex((order) => order.id === orderId && order.source !== 'site' && (!storeId || order.storeId === storeId));
       if (index < 0) throw new Error('Pedido avulso não encontrado.');
       db.orders[index] = {
         ...db.orders[index],
@@ -1200,8 +1200,9 @@ export const storeApi = {
       return;
     }
 
+    const storeFilter = storeId ? `&store_id=eq.${encode(storeId)}` : '';
     const rows = await restFetch<OrderRow[]>(
-      `food_orders?id=eq.${encode(orderId)}&source=neq.site&select=*`,
+      `food_orders?id=eq.${encode(orderId)}${storeFilter}&source=neq.site&select=*`,
       {
         method: 'PATCH',
         body: {
@@ -1220,16 +1221,17 @@ export const storeApi = {
     if (!rows.length) throw new Error('Pedido avulso não encontrado ou sem permissão para atualização.');
   },
 
-  async updateOrderStatus(orderId:string,status:Order['status']):Promise<void>{
+  async updateOrderStatus(orderId:string,status:Order['status'],storeId?:string):Promise<void>{
     if(isDemoMode){
       const db=readDemo();
-      const index=db.orders.findIndex((order)=>order.id===orderId);
+      const index=db.orders.findIndex((order)=>order.id===orderId&&(!storeId||order.storeId===storeId));
       if(index<0)throw new Error('Pedido não encontrado.');
       db.orders[index]={...db.orders[index],status};
       writeDemo(db);
       return;
     }
-    const rows=await restFetch<OrderRow[]>(`food_orders?id=eq.${encode(orderId)}&select=*`,{method:'PATCH',body:{status},prefer:'return=representation'});
+    const storeFilter=storeId?`&store_id=eq.${encode(storeId)}`:'';
+    const rows=await restFetch<OrderRow[]>(`food_orders?id=eq.${encode(orderId)}${storeFilter}&select=*`,{method:'PATCH',body:{status},prefer:'return=representation'});
     if(!rows.length)throw new Error('Pedido não encontrado ou sem permissão para atualização.');
   },
 
@@ -1239,25 +1241,26 @@ export const storeApi = {
    * operador precise esperar um reload entre cada pedido. O StoreContext faz
    * apenas um reload ao final da operação.
    */
-  async updateOrderStatuses(updates: Array<{ orderId: string; status: Order['status'] }>): Promise<void> {
+  async updateOrderStatuses(updates: Array<{ orderId: string; status: Order['status'] }>, storeId?: string): Promise<void> {
     const normalized = updates.filter((item) => item.orderId && item.status);
     if (!normalized.length) return;
 
     if (isDemoMode) {
       const db = readDemo();
       const ids = new Set(normalized.map((item) => item.orderId));
-      const found = new Set(db.orders.filter((order) => ids.has(order.id)).map((order) => order.id));
+      const found = new Set(db.orders.filter((order) => ids.has(order.id) && (!storeId || order.storeId === storeId)).map((order) => order.id));
       if (found.size !== ids.size) throw new Error('Um ou mais pedidos não foram encontrados. Atualize a tela e tente novamente.');
       const nextStatus = new Map(normalized.map((item) => [item.orderId, item.status]));
-      db.orders = db.orders.map((order) => nextStatus.has(order.id) ? { ...order, status: nextStatus.get(order.id)! } : order);
+      db.orders = db.orders.map((order) => nextStatus.has(order.id) && (!storeId || order.storeId === storeId) ? { ...order, status: nextStatus.get(order.id)! } : order);
       writeDemo(db);
       return;
     }
 
+    const storeFilter = storeId ? `&store_id=eq.${encode(storeId)}` : '';
     const uniqueStatuses = new Set(normalized.map((item) => item.status));
     if (uniqueStatuses.size === 1) {
       const rows = await restFetch<OrderRow[]>(
-        `food_orders?id=in.(${normalized.map((item) => encode(item.orderId)).join(',')})&select=*`,
+        `food_orders?id=in.(${normalized.map((item) => encode(item.orderId)).join(',')})${storeFilter}&select=*`,
         { method: 'PATCH', body: { status: normalized[0].status }, prefer: 'return=representation' },
       );
       if (rows.length !== normalized.length) throw new Error('Um ou mais pedidos não puderam ser atualizados. Atualize a tela e tente novamente.');
@@ -1265,7 +1268,7 @@ export const storeApi = {
     }
 
     const results = await Promise.all(normalized.map((item) => restFetch<OrderRow[]>(
-      `food_orders?id=eq.${encode(item.orderId)}&select=*`,
+      `food_orders?id=eq.${encode(item.orderId)}${storeFilter}&select=*`,
       { method: 'PATCH', body: { status: item.status }, prefer: 'return=representation' },
     )));
     if (results.some((rows) => !rows.length)) throw new Error('Um ou mais pedidos não puderam ser atualizados. Atualize a tela e tente novamente.');

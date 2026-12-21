@@ -113,10 +113,13 @@ export default {
 
     const asset = await env.ASSETS.fetch(request);
     if (!asset.ok || !asset.headers.get('content-type')?.includes('text/html')) return asset;
-    return new HTMLRewriter()
+    const transformed = new HTMLRewriter()
       .on('head', { element(element) { element.append(homepageHead, { html: true }); } })
       .on('#root', { element(element) { element.setInnerContent(introduction, { html: true }); } })
       .on('#foodweb-splash-screen', { element(element) { element.remove(); } })
       .transform(asset);
+    const nextHeaders = new Headers(transformed.headers);
+    nextHeaders.set('Cache-Control', 'no-cache, must-revalidate');
+    return new Response(transformed.body, { status: transformed.status, headers: nextHeaders });
   },
 };

@@ -8,6 +8,28 @@ import { saveFulfillmentPreference } from '../../utils/fulfillmentPreference';
 export type PickupPoint = { id: string; name: string; short_code: string; address?: string; instructions?: string };
 export type PointAvailability = { product_id: string; available: number; available_elsewhere: boolean | number };
 
+const PICKUP_POINTS_CACHE_TTL_MS = 30_000;
+const pickupPointsCache = new Map<string, { points: PickupPoint[]; at: number }>();
+const pickupPointsInFlight = new Map<string, Promise<PickupPoint[]>>();
+
+function fetchPublicPickupPoints(storeId: string): Promise<PickupPoint[]> {
+  const cached = pickupPointsCache.get(storeId);
+  if (cached && Date.now() - cached.at < PICKUP_POINTS_CACHE_TTL_MS) return Promise.resolve(cached.points);
+  const pending = pickupPointsInFlight.get(storeId);
+  if (pending) return pending;
+  const req = restFetch<PickupPoint[]>('rpc/food_get_public_pickup_locations_v1', {
+    method: 'POST', body: { p_store_id: storeId },
+  }).then((result) => {
+    const valid = Array.isArray(result) ? result : [];
+    pickupPointsCache.set(storeId, { points: valid, at: Date.now() });
+    return valid;
+  }).finally(() => {
+    if (pickupPointsInFlight.get(storeId) === req) pickupPointsInFlight.delete(storeId);
+  });
+  pickupPointsInFlight.set(storeId, req);
+  return req;
+}
+
 export function usePickupAvailability(enabled = true) {
   const { settings, dataMode } = useStore();
   const { pickupLocationId, setPickupLocationId } = useCart();
@@ -27,11 +49,8 @@ export function usePickupAvailability(enabled = true) {
     let active = true;
     setPointsLoading(true);
     setPointsError('');
-    void restFetch<PickupPoint[]>('rpc/food_get_public_pickup_locations_v1', {
-      method: 'POST', body: { p_store_id: settings.id },
-    }).then((result) => {
+    void fetchPublicPickupPoints(settings.id).then((valid) => {
       if (!active) return;
-      const valid = Array.isArray(result) ? result : [];
       setPoints(valid);
       const qrPoint = pointCode ? valid.find((point) => point.short_code === pointCode) : undefined;
       setInvalidQr(Boolean(pointCode && !qrPoint));
