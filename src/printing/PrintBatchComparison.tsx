@@ -105,7 +105,7 @@ export default function PrintBatchComparison({
             <strong>{option.quantity} peça(s)</strong>
             <span>{decimal(option.gramsTotal)} g · {formatDurationHuman(option.hoursTotal)}</span>
             <span>{moduleMoney(option.costTotalCents)} na mesa · {moduleMoney(option.costPerUnit)} por peça</span>
-            {validPrice && <span>{option.profitTotalCents < 0 ? 'Prejuízo' : 'Lucro estimado'} {moduleMoney(Math.abs(option.profitTotalCents))} · {marginText(option.margin)}</span>}
+            {validPrice && <span>Receita prevista {moduleMoney(option.revenueTotalCents)} · {option.profitTotalCents < 0 ? 'Prejuízo' : 'Lucro estimado'} {moduleMoney(Math.abs(option.profitTotalCents))} · {marginText(option.margin)}</span>}
             {onUse && <button type="button" className="secondary-button" disabled={saveBusy}
               aria-label={`Usar mesa de ${option.quantity} peça(s) no cálculo`}
               onClick={() => {
@@ -160,7 +160,9 @@ function ProductionResult({ plan }: { plan: PrintProductionPlan }) {
   return <>
     <p>{describeRuns(plan)} · {formatDurationHuman(plan.hours)} de máquina</p>
     <p>{plan.sold} peça(s) novas para a demanda{plan.surplus > 0 && ` · ${plan.surplus} sobra(m) sem receita nesta previsão`}</p>
+    <p>Receita prevista das peças novas {moduleMoney(plan.revenue)}</p>
     <p>Custo total {moduleMoney(plan.cost)} · {plan.profit < 0 ? 'Prejuízo estimado' : 'Lucro estimado'} {moduleMoney(Math.abs(plan.profit))} · {marginText(plan.margin)}</p>
+    <p>Custo de produção por peça {moduleMoney(plan.cost / plan.produced)} · Por hora de máquina {moduleMoney(plan.cost / plan.hours)}</p>
     <p>Resultado por hora {moduleMoney(plan.profitPerHour)} · {plan.breakEvenPrice === null ? 'Preço de equilíbrio fora da faixa' :
       `Cobre os custos a partir de ${moduleMoney(plan.breakEvenPrice)} por peça vendida`}</p>
     {plan.surplus > 0 && <p>{plan.breakEvenSales === null ? 'Vender toda a produção a este preço ainda deixa prejuízo.' :

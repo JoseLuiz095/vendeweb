@@ -235,7 +235,7 @@ function firstCovering(maximum: number, covers: (value: number) => boolean): num
 }
 
 export type PrintProductionPlan = {
-  produced: number; sold: number; surplus: number; cost: number; hours: number;
+  produced: number; sold: number; surplus: number; cost: number; hours: number; revenue: number;
   profit: number; margin: number | null; profitPerHour: number; breakEvenPrice: number | null;
   breakEvenSales: number | null; runs: Map<number, number>;
 };
@@ -299,7 +299,7 @@ export function planPrintProduction(options: BatchOption[], input: {
       runs.set(current.size, (runs.get(current.size) ?? 0) + 1);
     }
     return {
-      produced, sold, surplus: produced - sold, cost: step.cost, hours, profit, runs,
+      produced, sold, surplus: produced - sold, cost: step.cost, hours, revenue, profit, runs,
       margin: revenue ? profit / revenue * 100 : null, profitPerHour: profit / hours,
       breakEvenPrice: firstCovering(100_000_000, cents => proceeds(cents * sold, fees) >= step.cost),
       breakEvenSales: firstCovering(produced, units => proceeds(units * price, fees) >= step.cost),

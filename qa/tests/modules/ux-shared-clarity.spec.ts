@@ -149,3 +149,44 @@ test('ficha e contagem de insumos mantêm rascunho ao recolher', async ({ page }
   await recipe.locator(':scope > summary').click();
   await expect(recipe.getByRole('button', { name: 'Salvar ficha', exact: true })).toBeVisible();
 });
+
+for (const width of [320, 1366]) test(`cozinha prioriza atraso e avança uma etapa com retry em ${width}px`, async ({ page }, testInfo) => {
+  await setupOrders(page, true);
+  await page.setViewportSize({ width, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const base = {
+    store_id: STORE, customer_phone: '11999999999', delivery_type: 'pickup', payment_method: 'cash',
+    payment_status: 'pending', status: 'received', subtotal: 20, total: 20, delivery_fee: 0,
+    inventory_status: 'reserved', created_at: new Date().toISOString(),
+  };
+  const orders = [
+    { ...base, id: 'b0000000-0000-4000-8000-000000000002', order_number: 421, customer_name: 'Pedido comum' },
+    { ...base, id: ORDER, order_number: 420, customer_name: 'Pedido com prazo vencido', scheduled_for: new Date(Date.now() - 60_000).toISOString() },
+  ];
+  const attempts: unknown[] = [];
+  await page.route(/\/rest\/v1\/food_orders(?:\?|$)/, async route => {
+    if (route.request().method() === 'PATCH') {
+      attempts.push(route.request().postDataJSON());
+      if (attempts.length === 1) return route.fulfill({ status: 503, json: { message: 'Serviço indisponível' } });
+      orders[1].status = 'confirmed';
+      return route.fulfill({ json: [orders[1]] });
+    }
+    return route.fulfill({ json: orders });
+  });
+  await page.goto('/admin/pedidos');
+  await page.getByRole('button', { name: /^Cozinha/ }).press('Enter');
+  const cards = page.locator('.kds-board-v061 article');
+  await expect(cards.first()).toContainText('Pedido com prazo vencido');
+  await expect(cards.first()).toContainText('Atrasado');
+  const overdue = cards.filter({ hasText: 'Pedido com prazo vencido' });
+  const confirm = overdue.getByRole('button', { name: 'Avançar para Confirmado', exact: true });
+  await expect(overdue.getByRole('button', { name: 'Em preparação', exact: true })).toHaveCount(0);
+  await confirm.press('Enter');
+  await expect(page.getByText('Serviço indisponível', { exact: true })).toBeVisible();
+  await expect(confirm).toBeEnabled();
+  await confirm.press('Enter');
+  await expect(overdue.getByRole('button', { name: 'Avançar para Em preparação', exact: true })).toBeVisible();
+  expect(attempts).toEqual([{ status: 'confirmed' }, { status: 'confirmed' }]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('cozinha-prazo.png') });
+});

@@ -34,6 +34,7 @@ async function rentals(page: import('@playwright/test').Page) {
 
 for (const width of [320, 390, 768, 1366]) test(`operação de aluguel em ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   const state = await rentals(page);
   await page.goto('/admin/modulos?tab=rentals');
   await expect(page.getByRole('heading', { name: 'Operação de aluguel' })).toBeVisible();
@@ -69,6 +70,11 @@ for (const width of [320, 390, 768, 1366]) test(`operação de aluguel em ${widt
   await page.getByRole('button', { name: 'Consultar no servidor' }).click();
   const availability = page.getByRole('region', { name: 'Disponibilidade consultada' });
   await expect(availability).toContainText('Em manutenção');
+  const search = page.getByLabel('Buscar cliente, equipamento ou reserva');
+  await search.fill('equipamento inexistente');
+  await expect(availability.getByRole('status')).toHaveText('Nenhum equipamento corresponde à busca ou ao filtro selecionado.');
+  await search.fill('');
+  await expect(availability).toContainText('Em manutenção');
   await page.getByRole('button', { name: 'Limpar filtros' }).click();
   await page.getByLabel('Buscar cliente, equipamento ou reserva').fill('inexistente');
   await expect(cards).toHaveCount(0);
@@ -88,6 +94,14 @@ test('consulta falha sem afirmar disponibilidade e invalida resultado após edit
   await page.route('**/rpc/food_rental_availability_v1', route => route.fulfill({ status: 403, json: { message: 'Acesso negado.' } }));
   await page.getByRole('button', { name: 'Consultar no servidor' }).click(); await expect(page.getByRole('alert')).toContainText('Acesso negado');
   await expect(page.getByRole('region', { name: 'Disponibilidade consultada' })).toHaveCount(0);
+  await page.getByLabel('Término do período').fill('2026-12-10T10:00');
+  await expect(page.getByRole('button', { name: 'Consultar no servidor' })).toBeDisabled();
+  await expect(page.getByText('Acesso negado.', { exact: true })).toHaveCount(0);
+  await page.getByLabel('Término do período').fill('2026-12-10T10:01');
+  await page.unroute('**/rpc/food_rental_availability_v1');
+  await page.route('**/rpc/food_rental_availability_v1', route => route.fulfill({ json: { checked_at: new Date().toISOString(), assets: [] } }));
+  await page.getByRole('button', { name: 'Consultar no servidor' }).press('Enter');
+  await expect(page.getByRole('region', { name: 'Disponibilidade consultada' })).toContainText('Nenhum equipamento ativo cadastrado.');
 });
 
 test('mostra unidades livres e ignora resposta administrativa de período anterior', async ({ page }) => {
