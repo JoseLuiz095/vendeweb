@@ -321,6 +321,8 @@ for (const width of [320,1366]) test(`planeja produção por demanda, estoque e 
   const target=comparison.getByLabel('Demanda prevista (peças)');
   await target.fill('8');
   await expect(comparison.getByText('Plano com maior lucro para esta demanda')).toBeVisible();
+  await expect(comparison.getByText(/Receita prevista das peças novas R\$\s*40,00/)).toBeVisible();
+  await expect(comparison.getByText(/Custo de produção por peça R\$\s*2,25/)).toBeVisible();
   await expect(comparison.getByText(/Custo total R\$\s*18,00 · Lucro estimado R\$\s*22,00/)).toBeVisible();
   await expect(comparison.getByText(/Alternativa mais rápida em 8h/)).toBeVisible();
   const time=comparison.getByLabel('Horas de máquina disponíveis');
@@ -337,6 +339,7 @@ for (const width of [320,1366]) test(`planeja produção por demanda, estoque e 
   await comparison.getByLabel('Estoque livre (peças)').fill('2');
   await target.fill('8');
   await expect(comparison.getByText(/6 peça\(s\) novas para a demanda/)).toBeVisible();
+  await expect(comparison.getByText(/Receita prevista das peças novas R\$\s*30,00/)).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   await comparison.getByRole('button', { name: 'Usar mesa de 6 peça(s) no cálculo' }).click();
   await expect(page.getByLabel('Filamento (g)',{exact:true})).toHaveValue('275');

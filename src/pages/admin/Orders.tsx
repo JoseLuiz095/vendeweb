@@ -139,7 +139,9 @@ const newManualOrder = (): Omit<ManualOrderInput, 'items'> => ({
 
 export default function OrdersAdmin() {
   const { orders, products, loading, error, reloadAdmin, reloadOrders, updateOrderStatus, updateOrderStatuses, updateOrderDetails, confirmOrderPayment, returnReceiptToReceivable, createManualOrder, settings } = useStore();
-  const isPrinting3d = getBusinessSegment(settings.visualTheme).id === 'printing3d';
+  const segment = getBusinessSegment(settings.visualTheme).id;
+  const isPrinting3d = segment === 'printing3d';
+  const prioritizeKitchen = segment === 'food';
   const kitchenEnabled = !isPrinting3d && settings.kdsEnabled;
   const notifyKitchenStatus = !isPrinting3d && settings.kdsNotifyCustomer;
   const { showToast } = useToast();
@@ -699,6 +701,7 @@ export default function OrdersAdmin() {
     }
   }, [reloadOrders]);
 
+  const kitchenStatusLock = useRef(false);
   const changeStatus = async (orderId: string, status: OrderStatus) => {
     setUpdatingId(orderId);
     try {
@@ -776,6 +779,28 @@ export default function OrdersAdmin() {
   const operationalStatuses = (order: Order) => statusOptions.filter((option) => order.deliveryType === 'delivery'
     ? option.value !== 'picked_up'
     : option.value !== 'out_for_delivery');
+
+  const nextOperationalStatus = (order: Order): OrderStatus | undefined => {
+    switch (order.status) {
+      case 'received': return 'confirmed';
+      case 'confirmed': return 'preparing';
+      case 'preparing': return 'ready';
+      case 'ready': return order.deliveryType === 'delivery' ? 'out_for_delivery' : 'picked_up';
+      case 'out_for_delivery': return order.deliveryType === 'delivery' ? 'delivered' : undefined;
+      default: return undefined;
+    }
+  };
+
+  const changeKitchenStatus = async (order: Order, status: OrderStatus) => {
+    if (prioritizeKitchen && kitchenStatusLock.current) return;
+    if (prioritizeKitchen) kitchenStatusLock.current = true;
+    try {
+      if (status === 'cancelled') await changeStatus(order.id, status);
+      else await changeStatusWithCustomerDraft(order, status);
+    } finally {
+      if (prioritizeKitchen) kitchenStatusLock.current = false;
+    }
+  };
 
   const returnReceipt=async(order:Order)=>{
     if(!window.confirm(`Voltar o pedido #${formatOrderNumber(order.orderNumber)} para A receber? O lançamento financeiro ficará pendente. A entrega e o estoque não serão alterados.`))return;
@@ -1023,7 +1048,14 @@ export default function OrdersAdmin() {
 
   const comeBackCustomers = useMemo(() => customers.filter((customer) => (Date.now() - new Date(customer.lastAt).getTime()) >= (settings.crmComeBackDays ?? 21) * 86_400_000), [customers, settings.crmComeBackDays]);
 
-  const kdsOrders = useMemo(() => orders.filter((order) => kdsStatuses.includes(order.status)), [orders]);
+  const kdsOrders = useMemo(() => {
+    const current = orders.filter(order => kdsStatuses.includes(order.status));
+    if (!prioritizeKitchen) return current;
+    const deadlines = new Map(overdueOrders.map((order, index) => [order.id, index]));
+    const rank = (order: Order) => deadlines.get(order.id) ?? overdueOrders.length;
+    return current.sort((a, b) => rank(a) - rank(b));
+  }, [orders, overdueOrders, prioritizeKitchen]);
+  const overdueIds = new Set(overdueOrders.map(order => order.id));
 
   useEffect(() => {
     if (!highlightedOrderId) return;
@@ -1068,7 +1100,7 @@ export default function OrdersAdmin() {
     const selected = selectedOrderIds.includes(order.id);
     const firstItem = order.items?.[0];
     const firstProduct = firstItem && products.find(product => product.id === firstItem.productId);
-    const nextStatus: OrderStatus | undefined = order.status === "received" ? "confirmed" : order.status === "confirmed" ? "preparing" : order.status === "preparing" ? "ready" : order.status === "ready" ? (order.deliveryType === "delivery" ? "out_for_delivery" : "picked_up") : order.status === "out_for_delivery" && order.deliveryType === "delivery" ? "delivered" : undefined;
+    const nextStatus = nextOperationalStatus(order);
     const next = nextStatus && operationalStatuses(order).find(option => option.value === nextStatus);
     return <article key={`mobile-${order.id}`} className={`orders-mobile-card ${highlighted ? 'order-row-highlighted' : ''}`} ref={(node) => { mobileRowsRef.current[order.id] = node; }}>
       <div className="orders-mobile-card__top"><label className="order-select-checkbox"><input type="checkbox" checked={selected} onChange={() => toggleOrderSelection(order.id)} aria-label={`Selecionar pedido ${order.orderNumber || order.id}`} /><strong>#{order.orderNumber ? formatOrderNumber(order.orderNumber) : order.id.slice(0, 8)}</strong></label><span>{formatDateTimeBR(order.createdAt)}</span></div>
@@ -1161,7 +1193,36 @@ export default function OrdersAdmin() {
       </details>}
     </div>}
 
-    {kitchenEnabled && queue==='kitchen' && <section className="kds-board-v061"><div className="kds-board-v061__heading"><div><span className="eyebrow">COZINHA / KDS</span><h2><ChefHat size={21}/>Fila da cozinha</h2><InfoHint>O quadro é opcional e usa os mesmos pedidos da operação, sem uma nova tela ou permissão.</InfoHint></div><span>{kdsOrders.length} em andamento</span></div><div className="kds-columns-v061">{kdsStatuses.map((status) => <section key={status}><header><strong>{statusLabel[status]}</strong><span>{kdsOrders.filter((order) => order.status === status).length}</span></header><div>{kdsOrders.filter((order) => order.status === status).map((order) => <article key={order.id}><strong>#{formatOrderNumber(order.orderNumber)} · {order.customerName}</strong><span>{currency.format(order.total)} · {order.deliveryType === 'delivery' ? 'Delivery' : 'Retirada'}</span><button type="button" className="secondary-button" onClick={()=>setDetailsOrderId(order.id)}>Ver pedido</button><div className="kds-status-buttons-v062">{operationalStatuses(order).filter((option)=>option.value !== 'cancelled').map((option)=><button type="button" key={option.value} className={order.status===option.value?'active':''} disabled={updatingId===order.id || order.status===option.value} onClick={()=>void changeStatusWithCustomerDraft(order,option.value)}>{option.label}</button>)}</div><button type="button" className="kds-cancel-v062" disabled={updatingId===order.id || order.status==='cancelled'} onClick={()=>void changeStatus(order.id,'cancelled')}>Cancelar</button>{notifyKitchenStatus && whatsappButton(order, 'status')}</article>)}</div></section>)}</div></section>}
+    {kitchenEnabled && queue==='kitchen' && <section className="kds-board-v061">
+      <div className="kds-board-v061__heading">
+        <div><span className="eyebrow">COZINHA / KDS</span><h2><ChefHat size={21}/>Fila da cozinha</h2><InfoHint>O quadro é opcional e usa os mesmos pedidos da operação, sem uma nova tela ou permissão.</InfoHint></div>
+        <span>{kdsOrders.length} em andamento</span>
+      </div>
+      <div className="kds-columns-v061">{kdsStatuses.map((status) => {
+        const stageOrders = kdsOrders.filter(order => order.status === status);
+        return <section key={status}><header><strong>{statusLabel[status]}</strong><span>{stageOrders.length}</span></header>
+          <div>{stageOrders.map(order => {
+            const next = nextOperationalStatus(order);
+            const busy = prioritizeKitchen ? Boolean(updatingId) || batchSaving : updatingId === order.id;
+            const actions = <div className="kds-status-buttons-v062">
+              {operationalStatuses(order).filter(option => option.value !== 'cancelled' && (!prioritizeKitchen || (option.value !== next && option.value !== order.status))).map(option =>
+                <button type="button" key={option.value} className={order.status===option.value?'active':''} disabled={busy || order.status===option.value} onClick={() => void changeKitchenStatus(order, option.value)}>{option.label}</button>
+              )}
+            </div>;
+            const cancel = <button type="button" className="kds-cancel-v062" disabled={busy} onClick={() => void changeKitchenStatus(order, 'cancelled')}>Cancelar</button>;
+            return <article key={order.id}>
+              <strong>#{formatOrderNumber(order.orderNumber)} · {order.customerName}</strong>
+              <span>{currency.format(order.total)} · {order.deliveryType === 'delivery' ? 'Delivery' : 'Retirada'}</span>
+              {prioritizeKitchen && order.scheduledFor && <span>{overdueIds.has(order.id) ? 'Atrasado' : 'Agendado'} · {formatDateTimeBR(order.scheduledFor)}</span>}
+              <button type="button" className="secondary-button" onClick={() => setDetailsOrderId(order.id)}>Ver pedido</button>
+              {prioritizeKitchen && next && <button type="button" className="primary-button" disabled={busy} onClick={() => void changeKitchenStatus(order, next)}>Avançar para {statusLabel[next]}</button>}
+              {prioritizeKitchen ? <details><summary>Outras ações</summary>{actions}{cancel}</details> : <>{actions}{cancel}</>}
+              {notifyKitchenStatus && whatsappButton(order, 'status')}
+            </article>;
+          })}</div>
+        </section>;
+      })}</div>
+    </section>}
 
     {selectedOrderIds.length > 0 && !detailsOrder && <aside className="orders-batch-status-bar" aria-live="polite">
       <div><strong>{selectedOrderIds.length} {selectedOrderIds.length === 1 ? 'pedido selecionado' : 'pedidos selecionados'}</strong><span>{pendingStatusChanges.length ? `${pendingStatusChanges.length} alteração${pendingStatusChanges.length === 1 ? '' : 'ões'} de status pendente${pendingStatusChanges.length === 1 ? '' : 's'}.` : 'Escolha o novo status nos pedidos selecionados.'}</span></div>

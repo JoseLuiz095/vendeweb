@@ -1,0 +1,30 @@
+# Jornadas operacionais dos 12 ramos
+
+Base auditada em 21/12/2026, no commit 9d7803dd da main. Os PRs #410, #411 e #412 já integram calibração, leitura de peso por cor e comparação de mesas. Os cenários usam lojas, clientes, alunos e pedidos fictícios.
+
+| Ramo | Estado observado e atrito | Intervenção e reprodução |
+| --- | --- | --- |
+| Alimentação | O balcão usa chave de fechamento. A cozinha dava o mesmo destaque a todos os status e não indicava o atraso dentro do card. | Em Pedidos → Cozinha, compare dois pedidos na mesma etapa, um vencido. O vencido vem primeiro, a próxima etapa fica em destaque e uma falha permite repetir a operação. Consulte ux-shared-clarity e counter-sales. |
+| Confeitaria | O Doce Lua tem catálogo, retirada e orçamento de evento. Com produtos configurados para festa, o link vinha depois da lista e prazo e mínimo só apareciam na ficha. | Na vitrine de confeitaria ou no tema legado Doce Lua de Alimentação, abra a compra direta, a encomenda e o orçamento. O orçamento tem entrada antes da lista. Prazo e mínimo seguem a configuração e o link conserva o ponto. Consulte doce-lua-review. |
+| Varejo | Catálogo e estoque têm telas próprias. A criação de categoria já ocorre dentro do formulário e a área de saldo preserva busca e local. | Sem alteração. Abra o produto e confira o saldo por ponto e as movimentações. Consulte catalog-productivity, inventory-workspace e pickup-stock-review. Falta confirmar o percurso completo de uma variação entre produto e venda. |
+| Impressão 3D | A oficina mantém arquivo e custo do produto e compara mesas. O plano exibia lucro e custo total, mas não a receita e o custo por peça e hora. | Compare mesas com demanda, estoque e horas, depois reabra um cálculo do catálogo. Confira arquivo, parâmetros e nova categoria no próprio destino. Consulte printing3d e printing3d-import. A previsão cobre peças novas e usa horas de máquina. |
+| Aluguel | A agenda já tem capacidade, montagem, recolhimento e consulta por período. A lista consultada podia ficar em branco quando nenhum equipamento passava pelo filtro, e o erro antigo sobrevivia à troca de período. | Consulte disponibilidade em Módulos → Aluguel, filtre por equipamento inexistente, altere as datas e reconsulte. Consulte rental-operations. A regra de capacidade e o contrato da reserva não mudaram. |
+| Serviços | A agenda mostra início, serviço e situação quando o módulo está ativo. A duração reservada e a ação da equipe não apareciam no cartão. | Em Operação → Agenda, edite um agendamento aberto. A duração vem do intervalo gravado, e o texto acompanha a confirmação. Consulte appointment-edit. Orçamento e acompanhamento permanecem como jornadas para revisão posterior. |
+| Floricultura | A vitrine, o checkout comum e a habilitação de agenda estão disponíveis. O fixture de plataforma cobre a habilitação pelo Master. | Sem alteração. Consulte a vitrine fictícia e a autorização em segment-platform. Falta reproduzir arranjo com personalização, data e observação ao voltar da revisão. |
+| Personal trainer | A agenda e os cadastros são condicionados aos módulos. A oficina Fitness tem ação contextual para uma ficha vinculada. | Sem alteração. Consulte segment-platform e fitness-office. Falta verificar a ação diária em sequência no mesmo aluno e o acesso profissional no piloto. |
+| Fitness/Academia | O portal mantém sequência do treino e o dia selecionado. A gestão de acesso fica na área Fitness. | Sem alteração. Abra um treino, avance e recarregue em fitness-student-portal. A retomada depois de uma renovação real permanece para homologação. |
+| Nutricionista | Agenda, retornos administrativos e editor profissional existem. O escritório Fitness tem entrega de documento com autoria preservada. | Sem alteração. Consulte fitness-professional e fitness-office. Falta homologar o percurso consulta → retorno → documento no piloto, com vínculos dos papéis reais. |
+| Beleza e Estética | O formulário consulta disponibilidade por serviço e profissional. O harness cobre preço, sinal, reserva e comanda. | Sem alteração. Use o harness de Beleza em 320 px e desktop. Falta percorrer a remarcação do cliente com variação de tamanho de cabelo. |
+| Influenciador digital | Campanhas e links têm cadastros próprios. A prévia de oferta consulta a publicação pública existente. | Sem alteração. Consulte segment-platform para campanha, link e rejeição de referência externa à loja. Falta reproduzir o percurso completo de prévia até publicação. |
+
+## Operação, comercial e Master
+
+A operação muda em Alimentação, Confeitaria, Impressão 3D, Aluguel e Serviços. A página comercial e o cadastro continuam anunciando os recursos já ofertados, pois a rodada ajusta etapas de operação e vitrine e não altera oferta, preço ou plano. O Master continua usando os mesmos estados de módulo e autorização, pois os fluxos reutilizam os contratos e permissões existentes.
+
+A evidência local usa Playwright com endpoints simulados e testes de banco descartável. A rodada não fez gravações em lojas reais. O estado de deploy e a execução com os papéis e projetos reais dependem da homologação correspondente.
+
+## Fronteiras para a próxima rodada
+
+- Balcão e estoque. O handler de cozinha em src/pages/admin/Orders.tsx chama updateOrderStatus em src/services/storeApi.ts, que grava apenas o status. A garantia de baixa única na conclusão pertence ao contrato de estoque do Chat 3.
+- Reservas. src/modules/components/RentalsPanel.tsx consulta food_rental_availability_v1 com loja e intervalo. Se a operação precisar antecipar as mesmas regras do salvamento ou da remarcação, o Chat 3 deve validar capacidade, logística e concorrência juntas no contrato transacional.
+- Categorias. src/components/admin/QuickCategorySelect.tsx reutiliza o registro ativo já carregado e impede escolher um homônimo oculto. Se duas sessões criarem simultaneamente ou a resposta for perdida após confirmar a escrita, o servidor preserva a unicidade por loja e slug. A recuperação do registro já confirmado entre sessões é um ponto para o contrato de dados do Chat 3.

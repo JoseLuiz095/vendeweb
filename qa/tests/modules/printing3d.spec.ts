@@ -319,6 +319,15 @@ test('produto gerado pela calculadora conserva arquivo original e parâmetros ap
   await setup(page,'printing3d','costs');
   const records:any[]=[];
   const created:any[]=[];
+  const category = { id: '10000000-0000-4000-8000-000000000012', store_id: STORE, name: 'Peças de teste', slug: 'pecas-de-teste', active: true, sort_order: 10 };
+  let categoryAttempts = 0;
+  await page.route('**/rest/v1/food_categories?**', async route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: categoryAttempts > 1 ? [category] : [] });
+    expect(route.request().postDataJSON()).toMatchObject({ store_id: STORE, name: category.name, slug: category.slug });
+    if (++categoryAttempts === 1) return route.fulfill({ status: 503, json: { message: 'Categoria temporariamente indisponível' } });
+    category.id = route.request().postDataJSON().id;
+    return route.fulfill({ json: [category] });
+  });
   await page.route('**/rest/v1/food_products?**', r=>{
     if(r.request().method()==='POST') created.push(r.request().postDataJSON());
     return r.fulfill({json:[catalogProduct,...created]});
@@ -326,10 +335,9 @@ test('produto gerado pela calculadora conserva arquivo original e parâmetros ap
   await page.route('**/storage/v1/object/food-print-product-files/**',r=>r.fulfill({json:{Key:'project'}}));
   await page.route('**/rpc/food_print_product_file_v1',r=>{const b=r.request().postDataJSON();records.push(b);return r.fulfill({json:{id:b.p_id}});});
   await page.route('**/rpc/food_print_product_cost_v1',r=>{const b=r.request().postDataJSON();records.push(b);return r.fulfill({json:{id:b.p_id,price_cents:b.p_price}});});
-  await page.getByText('Importar arquivo 3D',{exact:true}).click();
-  await page.getByText('1. Preencher pelo arquivo do projeto',{exact:true}).click();
+  await page.getByText('Importar imagem ou projeto 3D',{exact:true}).click();
+  await page.getByLabel('Selecionar arquivo',{exact:true}).setInputFiles({name:'mesa-original.gcode',mimeType:'text/plain',buffer:Buffer.from('; model printing time: 3h\n; total filament weight [g] : 100')});
   await page.getByLabel('Peças produzidas na mesa').fill('5');
-  await page.getByLabel('Arquivo fatiado',{exact:true}).setInputFiles({name:'mesa-original.gcode',mimeType:'text/plain',buffer:Buffer.from('; model printing time: 3h\n; total filament weight [g] : 100')});
   await page.getByRole('button',{name:'Preencher previsão com esta mesa'}).click();
   await openCalcSetting(page,'Filamento');
   await page.getByLabel('Custo do filamento por grama (R$)',{exact:true}).fill('0.12');
@@ -342,11 +350,29 @@ test('produto gerado pela calculadora conserva arquivo original e parâmetros ap
   await page.getByRole('link',{name:'Adicionar ao catálogo',exact:true}).click();
   await page.getByLabel('Nome do produto na vitrine').fill('Projeto arquivado');
   await page.getByLabel('Publicar imediatamente na vitrine').uncheck();
+  await page.getByRole('button', { name: 'Nova categoria', exact: true }).press('Enter');
+  const categoryName = page.getByLabel('Nome da nova categoria');
+  await categoryName.fill(category.name);
+  await categoryName.press('Enter');
+  await expect(page.getByRole('group', { name: 'Nova categoria' }).getByRole('alert')).toBeVisible();
+  await expect(categoryName).toHaveValue(category.name);
+  await expect(page.getByLabel('Nome do produto na vitrine')).toHaveValue('Projeto arquivado');
+  expect(created).toHaveLength(0);
+  expect(records).toHaveLength(0);
+  await categoryName.press('Enter');
+  await expect(page.getByRole('combobox', { name: 'Categoria', exact: true }).locator('option:checked')).toHaveText(category.name);
+  await expect(page.getByLabel('Publicar imediatamente na vitrine')).not.toBeChecked();
+  await page.getByRole('button', { name: 'Nova categoria', exact: true }).click();
+  await categoryName.fill(' PECAS DE TESTE ');
+  await categoryName.press('Enter');
+  await expect(page.getByRole('group', { name: 'Nova categoria' })).toHaveCount(0);
+  expect(categoryAttempts).toBe(2);
   await page.getByRole('button',{name:'Gerar produto no catálogo'}).click();
   await expect.poll(()=>records.length).toBe(2);
   expect(records[0]).toMatchObject({p_filename:'mesa-original.gcode',p_store:STORE});
   expect(records[1]).toMatchObject({p_product:records[0].p_product,p_store:STORE,p_inputs:{grams:100,hours:3,packaging_cents:50,labor_cents:0,finishing_cents:0},p_basis:{grams:'batch',hours:'batch',packaging_cents:'batch'},p_quantity:5,p_apply:false});
   expect(created).toHaveLength(1);
+  expect(created[0]).toMatchObject({ category_id: category.id });
   await expect(page).toHaveURL(/\/admin\/produtos$/);
   // PR #388 intentionally separates the active and inactive catalog views.
   await expect(page.getByText('Projeto arquivado',{exact:true})).toHaveCount(0);
@@ -410,7 +436,7 @@ test('calculadora 3D usa filamento a R$ 60/kg, adicionais escolhidos e rateio da
   const hours=page.getByLabel('Tempo de máquina (h)',{exact:true});
   await expect(grams).toHaveValue('');
   await expect(hours).toHaveValue('');
-  const importPanel=page.getByText('Importar arquivo 3D',{exact:true});
+  const importPanel=page.getByText('Importar imagem ou projeto 3D',{exact:true});
   expect(await importPanel.evaluate(el=>el.closest('details')!.compareDocumentPosition(document.querySelector('.p3-production-quantity')!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
   await openCalcSetting(page,'Impressora');
   await page.getByRole('group',{name:'Impressoras disponíveis'}).getByRole('button',{name:'Bambu Lab A1',exact:true}).click();
@@ -640,17 +666,13 @@ test.use({ launchOptions: { args: ['--enable-unsafe-swiftshader'] } });
 
 test.describe('imagem em relevo', () => {
 
-  test('abre pela oficina, separa o fundo e exporta STL e 3MF no celular', async ({ page }) => {
+  test('abre pela oficina, converte imagem e exporta STL e 3MF no celular', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 850 });
     const { writes } = await setup(page, 'printing3d', 'costs');
-    const [tool] = await Promise.all([
-      page.waitForEvent('popup'),
-      page.getByRole('link', { name: 'Imagem em relevo (nova aba)' }).click(),
-    ]);
     const errors: string[] = [];
-    tool.on('pageerror', error => errors.push(error.message));
-    await expect(tool.getByRole('heading', { name: 'Imagem em relevo' })).toBeVisible();
-    const png = await tool.evaluate(() => {
+    page.on('pageerror', error => errors.push(error.message));
+    await page.getByText('Importar imagem ou projeto 3D', { exact: true }).click();
+    const png = await page.evaluate(() => {
       const canvas = document.createElement('canvas');
       canvas.width = 120;
       canvas.height = 144;
@@ -663,22 +685,27 @@ test.describe('imagem em relevo', () => {
       context.fillRect(46, 37, 25, 65);
       return canvas.toDataURL('image/png').split(',')[1];
     });
-    await tool.getByLabel('Imagem', { exact: true }).setInputFiles({
+    await page.getByLabel('Selecionar arquivo', { exact: true }).setInputFiles({
       name: 'retrato-teste.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64'),
     });
-    await tool.getByLabel('Paleta').selectOption('sepia');
-    await expect(tool.getByText(/Z 1,6 mm/)).toBeVisible();
-    await expect(tool.locator('#viewer')).toBeVisible();
-    await tool.getByRole('button', { name: 'Inclinar' }).click();
-    for (const [format, label] of [['stl', 'Baixar STL'], ['3mf', 'Baixar 3MF colorido']]) {
+    const dialog = page.getByRole('dialog', { name: 'Criar quadro em relevo' });
+    await dialog.getByLabel('Cores do projeto 3MF').selectOption('sepia');
+    await dialog.getByLabel('Relevo (mm)').fill('0.31');
+    const generate = dialog.getByRole('button', { name: 'Gerar quadro 3D' });
+    await expect(generate).toBeDisabled();
+    await dialog.getByLabel('Relevo (mm)').fill('1.6');
+    await generate.press('Enter');
+    const result = dialog.getByRole('region', { name: 'Quadro gerado' });
+    await expect(result).toContainText('Espessura máxima');
+    for (const [format, label] of [['stl', 'Baixar STL'], ['3mf', 'Baixar 3MF com cores']]) {
       const [download] = await Promise.all([
-        tool.waitForEvent('download'),
-        tool.getByRole('button', { name: label }).click(),
+        page.waitForEvent('download'),
+        result.getByRole('button', { name: label, exact: true }).click(),
       ]);
-      expect(download.suggestedFilename()).toBe('Quadro_em_Relevo.' + format);
+      expect(download.suggestedFilename().endsWith('.' + format)).toBe(true);
       expect(await download.failure()).toBeNull();
     }
-    expect(await tool.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     expect(errors).toEqual([]);
     expect(writes).toEqual([]);
   });

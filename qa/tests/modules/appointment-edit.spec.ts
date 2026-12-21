@@ -23,3 +23,34 @@ test('editar agendamento preserva o profissional original e não assume sua agen
   await page.reload();
   await expect(page.locator('.business-record-list')).toContainText('Sessão fictícia');
 });
+
+for (const width of [320, 1366]) test(`serviços mostra duração reservada e ação da equipe em ${width}px`, async ({ page }, testInfo) => {
+  const { state, initialBusiness } = await mockSegmentPlatform(page, { initial: 'personal' });
+  const fixture = state.stores.get(initialBusiness.id)!;
+  fixture.segment = 'services';
+  fixture.grants.delete('training');
+  fixture.lists.clients.push({ id: 'client', name: 'Cliente fictício', active: true });
+  fixture.lists.services.push({ id: 'service', name: 'Visita técnica', duration_minutes: 60, active: true });
+  fixture.lists.appointments.push(
+    { id: 'scheduled', client_id: 'client', service_id: 'service', starts_at: '2027-02-02T13:00:00Z', ends_at: '2027-02-02T13:45:00Z', status: 'scheduled' },
+    { id: 'legacy', client_id: 'client', service_id: 'service', starts_at: '2027-02-03T13:00:00Z', status: 'completed' },
+  );
+  await page.setViewportSize({ width, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/admin/operacao?tab=appointments');
+  const list = page.locator('.business-record-list');
+  const scheduled = list.getByRole('listitem').filter({ hasText: '45 min reservados' });
+  await expect(scheduled).toContainText('Equipe: confirme o horário em Editar.');
+  const legacy = list.getByRole('listitem').filter({ hasText: 'Concluído' });
+  await expect(legacy).toContainText('Visita técnica');
+  await expect(legacy).not.toContainText(/min reservados|Equipe:/);
+  await scheduled.getByRole('button', { name: 'Editar', exact: true }).press('Enter');
+  const form = page.locator('#business-record-form');
+  await expect(form.getByLabel('Término', { exact: true })).toHaveValue('2027-02-02T10:45');
+  await form.getByLabel('Situação').selectOption('confirmed');
+  await form.getByRole('button', { name: 'Salvar registro', exact: true }).press('Enter');
+  await expect(scheduled).toContainText('Equipe: conclua após o atendimento.');
+  expect(state.writes.filter(write => write.action === 'appointments.save')).toHaveLength(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('agenda-servicos.png') });
+});

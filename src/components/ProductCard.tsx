@@ -16,9 +16,9 @@ import { useToast } from '../contexts/ToastContext';
 import { canAddWithoutOptions, cartLineLimit, canScheduleStockShortage, isProductAvailable, purchaseBasePrice } from '../utils/cartAvailability';
 import { trackPublicEvent } from '../services/analyticsApi';
 
-type ProductCardProps = { product: Product; category?: Category; pointAvailable?: number | null; eventMode?: boolean };
+type ProductCardProps = { product: Product; category?: Category; pointAvailable?: number | null; eventMode?: boolean; confectionery?: boolean };
 
-export function ProductCard({product,category,pointAvailable,eventMode=false}:ProductCardProps){
+export function ProductCard({product,category,pointAvailable,eventMode=false,confectionery=false}:ProductCardProps){
   const {storeBasePath,settings}=useStore();
   const {items,addItem,updateQuantity,removeItem}=useCart();
   const {showToast}=useToast();
@@ -34,6 +34,9 @@ export function ProductCard({product,category,pointAvailable,eventMode=false}:Pr
     : Number(product.stockQuantity || 0) - Number(product.stockReservedQuantity || 0) <= 0);
   const eventProduct=eventMode&&Boolean(product.partyOrderConfig?.enabled);
   const scheduled=eventProduct||(!unavailable&&outOfStock&&canScheduleStockShortage(product,0))||(!unavailable&&product.madeToOrder&&!product.trackStock);
+  const eventConfig = eventProduct ? product.partyOrderConfig : undefined;
+  const leadDays = eventConfig?.leadTimeDays ?? (product.trackStock ? Math.max(1, product.productionDays) : product.productionDays);
+  const leadLabel = `${leadDays} ${leadDays === 1 ? 'dia' : 'dias'}`;
   const blocked=unavailable||(outOfStock&&!scheduled);
   const productPath=storefrontPath(storeBasePath,`/produto/${product.slug}`);
   const detailParams=new URLSearchParams();if(pointCode)detailParams.set('ponto',pointCode);if(eventProduct)detailParams.set('eventos','1');
@@ -62,9 +65,16 @@ export function ProductCard({product,category,pointAvailable,eventMode=false}:Pr
       {product.featured&&<span className="product-card__featured">Destaque</span>}
       <span className="product-card__category">{category?.name??profile.catalogLabel}</span>
       <h3 className="store-product-name">{formatProductName(product.name)}</h3>
-      {!blocked&&scheduled&&!eventProduct&&<span className="product-card__made-to-order product-card__made-to-order--stock"><Clock3 size={16} aria-hidden="true"/>Sob encomenda</span>}
+      {!blocked&&scheduled&&!eventProduct&&<span className="product-card__made-to-order product-card__made-to-order--stock"><Clock3 size={16} aria-hidden="true"/>Sob encomenda{confectionery && leadDays > 0 &&
+        (product.trackStock ? ` · ${leadLabel} de antecedência` : ` · Produção estimada em ${leadLabel}`)}</span>}
+      {confectionery && !eventProduct && !scheduled && !blocked && !checkingPointStock &&
+        <span className="product-card__made-to-order">Compra direta</span>}
       <p>{product.description}</p>
       {!blocked&&scheduled&&eventProduct&&<span className="product-card__made-to-order"><Clock3 size={14} aria-hidden="true"/>Para eventos</span>}
+      {!blocked && confectionery && eventConfig && <p>
+        Mínimo de {eventConfig.minimumPackages} {eventConfig.minimumPackages === 1 ? 'pacote' : 'pacotes'}
+        {leadDays > 0 && ` · ${leadLabel} de antecedência`}
+      </p>}
       <div className="product-card__price">{eventProduct&&product.partyOrderConfig?.pricePerGram?<strong>{currency.format(purchaseBasePrice(product,product.partyOrderConfig.packageWeightGrams))} / pacote</strong>:product.promotionalPrice!=null&&!eventProduct?<><strong>{currency.format(product.promotionalPrice)}</strong><del>{currency.format(product.price)}</del></>:<strong>{currency.format(product.price)}</strong>}</div>
     </div>
     <div className="product-card__image-wrap">

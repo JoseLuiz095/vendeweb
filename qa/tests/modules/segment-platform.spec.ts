@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { mockBackend } from './fixtures';
+import { mockBackend, USER } from './fixtures';
 import { mockSegmentPlatform, testBusinesses, createPlatformMockState } from './segment-platform-fixtures';
 
 test('falha de uma lista não oculta alunos e permite recuperar a consulta', async ({ page }) => {
@@ -123,20 +123,38 @@ for (const { segment } of testBusinesses) {
 
 test('personal salva aluno, serviço e agendamento; dados vêm do backend ao recarregar', async ({ page }, testInfo) => {
   const { state, initialBusiness } = await mockSegmentPlatform(page, { initial: 'personal' });
+  const professional = { user_id: USER, name: 'Profissional fictício', kind: 'training', council: 'CREF', registration: 'TESTE-01', professional_active: true };
+  const services = state.stores.get(initialBusiness.id)!.lists.services;
+  await page.route('**/rpc/food_service_professional_staff', route => route.fulfill({ json: [professional] }));
+  await page.route('**/rpc/food_service_professional_assign', route => {
+    const body = route.request().postDataJSON();
+    expect(body).toMatchObject({ p_store: initialBusiness.id, p_user: USER });
+    const service = services.find(item => item.id === body.p_service);
+    expect(service).toBeDefined();
+    service!.professional_user_id = USER;
+    return route.fulfill({ json: {} });
+  });
+  await page.route('**/rpc/food_business_public', route => route.fulfill({
+    json: { services: services.filter(item => item.professional_user_id === USER).map(item => ({ ...item, professional })), links: [] },
+  }));
   await page.goto('/admin/operacao');
+  await page.getByRole('button', { name: 'Cadastrar cliente', exact: true }).click();
   const form = page.locator('#business-record-form');
   await form.getByLabel('Nome', { exact: true }).fill('Aluno inteiramente fictício');
   await form.getByLabel('E-mail', { exact: true }).fill('aluno.qa@example.invalid');
   await form.getByRole('button', { name: 'Salvar registro', exact: true }).click();
   await expect(page.locator('.business-record-list')).toContainText('Aluno inteiramente fictício');
   await page.getByRole('button', { name: 'Serviços e pacotes', exact: true }).click();
+  await page.getByRole('button', { name: 'Novo serviço', exact: true }).click();
   await form.getByLabel('Nome do serviço ou pacote').fill('Consultoria fictícia');
   await form.getByLabel('Valor (R$)', { exact: true }).fill('125.50');
   await form.getByLabel('Duração da sessão (minutos)').fill('60');
   await form.getByRole('combobox', { name: /^Tipo/ }).selectOption('training');
+  await form.getByLabel('Quem presta este serviço').selectOption(USER);
   await form.getByRole('button', { name: 'Salvar registro', exact: true }).click();
   await expect(page.locator('.business-record-list')).toContainText('Consultoria fictícia');
   await page.getByRole('button', { name: 'Agenda', exact: true }).click();
+  await page.getByRole('button', { name: 'Novo atendimento', exact: true }).click();
   await form.getByRole('combobox', { name: /^Aluno/ }).selectOption({ label: 'Aluno inteiramente fictício' });
   await form.getByRole('combobox', { name: /^Serviço/ }).selectOption({ label: 'Consultoria fictícia' });
   await form.getByLabel('Início', { exact: true }).fill('2026-11-12T10:00');
@@ -151,7 +169,7 @@ test('personal salva aluno, serviço e agendamento; dados vêm do backend ao rec
   await page.screenshot({ path: testInfo.outputPath('personal-agenda-persistida.png'), fullPage: true });
   await page.goto(`/${initialBusiness.slug}`);
   await expect(page.getByRole('heading', { name: 'Consultoria fictícia', exact: true })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Serviços e links do negócio' })).toContainText('125,50');
+  await expect(page.getByRole('region', { name: 'Serviços, consultas e conteúdos do negócio' })).toContainText('125,50');
   await page.getByText('Como funciona a contratação', { exact: true }).click();
   await expect(page.getByText('Esta página não reserva um horário', { exact: false })).toBeVisible();
 });
@@ -159,6 +177,7 @@ test('personal salva aluno, serviço e agendamento; dados vêm do backend ao rec
 test('creator salva campanha e link; referência de outro tenant é negada pelo mock', async ({ page }) => {
   const { state, initialBusiness } = await mockSegmentPlatform(page, { initial: 'creator' });
   await page.goto('/admin/operacao');
+  await page.getByRole('button', { name: 'Nova campanha', exact: true }).click();
   const form = page.locator('#business-record-form');
   await form.getByLabel('Nome da campanha').fill('Campanha inteiramente fictícia');
   await form.getByLabel('Início da campanha').fill('2020-01-01T10:00');
@@ -167,6 +186,7 @@ test('creator salva campanha e link; referência de outro tenant é negada pelo 
   await form.getByRole('button', { name: 'Salvar registro', exact: true }).click();
   await expect(page.locator('.business-record-list')).toContainText('Campanha inteiramente fictícia');
   await page.getByRole('button', { name: 'Links comerciais', exact: true }).click();
+  await page.getByRole('button', { name: 'Novo link', exact: true }).click();
   await form.getByLabel('Título do link').fill('Portfólio fictício');
   await form.getByLabel('Endereço HTTPS').fill('https://portfolio.example.invalid');
   await form.getByRole('combobox', { name: /^Campanha/ }).selectOption({ label: 'Campanha inteiramente fictícia' });
