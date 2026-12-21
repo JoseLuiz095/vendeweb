@@ -55,6 +55,7 @@ try{
  const existingPrices=await q('select * from public.food_segment_plan_prices order by segment');
  await db.exec(readFileSync('supabase/migrations/20261209160000_food_beauty_segment.sql','utf8'));
  await db.exec(readFileSync('supabase/migrations/20261209160100_food_beauty_operations.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20261221170000_food_beauty_waitlist_preferences.sql','utf8'));
  await q('insert into auth.users(id) values($1),($2)',[user,other]);
  await q('insert into public.food_stores(id) values($1),($2)',[a,b]);
  await q("insert into public.food_store_users(store_id,user_id,role) values($1,$3,'owner'),($2,$4,'owner')",[a,b,user,other]);
@@ -154,6 +155,34 @@ try{
  await db.exec('reset role');await q("update food_beauty_private.appointments set hold_until=now()-interval '1 minute' where id=$1",[hold.id]);await claim(user);
  ok((await snap(a,day)).appointments.find(x=>x.id===hold.id).status==='expired','reserva sem sinal expira');
  ok((await admin(a,'slots',{variant_ids:[short],staff_id:staffIds[0],day})).slots.includes(remaining.slots[0]),'horário expirado pode ser reservado novamente');
+ // Reuse the released slot from a cancelled appointment and the public booking contract.
+ const cancelled=await admin(a,'booking.create',{...payload,variant_ids:[short],starts_at:remaining.slots[0],
+  request_id:randomUUID(),expected_total_cents:5000,expected_deposit_cents:1500,expected_minutes:30});
+ await admin(a,'booking.status',{id:cancelled.id,status:'cancelled'});
+ await claim(null,'service_role');
+ const publicRequest=async(store,data)=>(await one('select public.food_beauty_request_v1($1,$2) result',[store,JSON.stringify(data)])).result;
+ const wait={...lead,type:'waitlist',description:'Escova curta com Ana',variant_id:short,staff_id:staffIds[0],request_id:randomUUID()};
+ const entry=await publicRequest(a,wait);
+ assert.equal((await publicRequest(a,wait)).id,entry.id);
+ await reject(()=>publicRequest(b,{...wait,request_id:randomUUID()}),'fila recusa serviço de outra loja');
+ await reject(()=>publicRequest(a,{...wait,staff_id:randomUUID(),request_id:randomUUID()}),'fila recusa profissional incompatível');
+ await claim(user);
+ const saved=(await snap(a,day)).leads.find(item=>item.id===entry.id);
+ ok(saved.variant_id===short&&saved.staff_id===staffIds[0],'preferência aparece na fila da loja');
+ const publicQuote=await call(a,[short],staffIds[0],day);
+ ok(publicQuote.slots.includes(remaining.slots[0])&&publicQuote.deposit_cents===1500,'cancelamento devolve horário e mantém sinal da regra vigente');
+ const accepts=['Aluna Modelo','Cliente Modelo'].map((customer_name,index)=>({...p2,customer_name,
+  phone:'2793333333'+index,starts_at:remaining.slots[0],request_id:randomUUID(),expected_deposit_cents:1500}));
+ await claim(null,'service_role');
+ const results=await Promise.allSettled(accepts.map(data=>publicRequest(a,data)));
+ const winner=results.findIndex(result=>result.status==='fulfilled');
+ ok(winner>=0&&results.filter(result=>result.status==='fulfilled').length===1,'dois aceites do mesmo encaixe geram uma reserva');
+ assert.match(results[1-winner].reason.message,/Horário ocupado/);
+ const accepted=results[winner].value;
+ assert.equal(accepted.status,'awaiting_deposit');
+ assert.equal(accepted.deposit_cents,1500);
+ assert.ok(accepted.hold_until);
+ ok((await publicRequest(a,accepts[winner])).id===accepted.id,'reenvio do aceite mantém o protocolo original');
  await db.exec('reset role');
  await reject(()=>q('insert into public.food_business_appointments(store_id,status,ends_at) values($1,\'scheduled\',now()+interval \'1 day\')',[a]),'agenda genérica não pode contornar a de Beleza');
  await claim(other);
