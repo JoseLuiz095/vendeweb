@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import ts from 'typescript';
 const source=fs.readFileSync(new URL('../src/workbench/pilotOperations.ts',import.meta.url),'utf8');
 const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
-const {dayKey,addDays,productionQueue,ingredientForecast,recordedRecipeConsumption,rentalDayRows,logisticsWarnings,printingQueue,summarizeTraining}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
+const {dayKey,addDays,productionQueue,ingredientForecast,productionPurchaseOrders,productionPurchaseRows,recordedRecipeConsumption,rentalDayRows,logisticsWarnings,printingQueue,summarizeTraining}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
 const order=(id,status,quantity,extra={})=>({id,status,createdAt:'2026-12-11T10:00:00Z',items:[{productId:'p',productName:'Pipoca',quantity,options:[]}],...extra});
 test('produção: inclui atrasados, separa recebidos, exclui prontos/cancelados e futuros',()=>{
  const q=productionQueue([order('1','confirmed',5,{inventoryStatus:'awaiting_restock'}),order('2','received',2),order('3','ready',10),order('4','cancelled',20),order('5','preparing',3,{scheduledFor:'2026-12-10T10:00Z'}),order('6','confirmed',5,{scheduledFor:'2026-12-20T10:00Z'})],'2026-12-11','America/Sao_Paulo');
@@ -88,4 +88,40 @@ test('impressão: total por peça e por lote, sem contar concluídos nem duplica
 test('fitness: ausência de registro não é ausência de atividade; pedidos de orientação sem revisão',()=>{
  const s={status:'completed',completed_at:'2026-12-01T10:00Z',results:[{perception:'guidance'}],reviewed_at:null};
  const r=summarizeTraining([s,{...s,status:'active'}],7,Date.parse('2026-12-11T10:00Z'));assert.equal(r.needsContact,true);assert.equal(r.requests,1);assert.equal(r.needsReview,1);assert.equal(summarizeTraining([{...s,reviewed_at:'2026-12-02'}],30,Date.parse('2026-12-11T10:00Z')).requests,0);
+});
+
+test('compras da produção: agrega fichas e usa uma vez o saldo após deduplicar pedidos', () => {
+ const first = order('1', 'confirmed', 3);
+ const second = order('2', 'preparing', 2, {items:[{productId:'p2',productName:'Pipoca especial',quantity:2}]});
+ const selected = productionPurchaseOrders([
+   first, first, second, order('3','received',5), order('4','ready',8), order('5','cancelled',12),
+   order('6','confirmed',10,{scheduledFor:'2026-12-12'}),
+ ], '2026-12-10', '2026-12-11', 'America/Sao_Paulo');
+ const queue = productionQueue(selected, '2026-12-11');
+ const recipes = [
+   {id:'1',productId:'p',active:true,yieldUnit:'un',yieldQuantity:2},
+   {id:'2',productId:'p2',active:true,yieldUnit:'un',yieldQuantity:1},
+ ];
+ const items = [
+   {id:'i',name:'Milho',unit:'g',active:true,currentQuantity:10},
+   {id:'e',name:'Pote',unit:'un',kind:'packaging',active:true,currentQuantity:0},
+ ];
+ const lines = [
+   {recipeId:'1',inventoryItemId:'i',unit:'g',quantity:20,wastePercent:0},
+   {recipeId:'2',inventoryItemId:'i',unit:'g',quantity:10,wastePercent:0},
+   {recipeId:'2',inventoryItemId:'e',unit:'un',quantity:1,wastePercent:0},
+ ];
+ const forecast = ingredientForecast(queue.rows, recipes, lines, items);
+ const rows = productionPurchaseRows(forecast, []);
+ assert.equal(queue.orderCount, 2);
+ assert.deepEqual(rows[0], {item:items[0],quantity:50,remaining:50,stockUsed:10,shortage:40});
+ assert.equal(rows[1].shortage, 2);
+ const withMovements = productionPurchaseRows(forecast, [
+   {inventoryItemId:'i',sourceType:'order_recipe',quantityDelta:-12},
+   {inventoryItemId:'i',sourceType:'order_recipe',quantityDelta:2},
+ ]);
+ assert.equal(withMovements[0].shortage, 30);
+ const incompatible = ingredientForecast(queue.rows, recipes, [{...lines[1],unit:'ml'}], items);
+ assert.equal(incompatible.unresolved, 2);
+ assert.deepEqual(incompatible.rows, []);
 });

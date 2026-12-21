@@ -1,3 +1,4 @@
+import ProductionPurchases from './ProductionPurchases';
 import {ChefHat,ShoppingBag,Package,AlertTriangle} from 'lucide-react';
 import {useState,useEffect} from 'react';
 import {Link} from 'react-router-dom';
@@ -34,6 +35,7 @@ function RecordedConsumption({store,orderKey,items}:{store:string;orderKey:strin
 
 export default function FoodProductionPlanner({store,orders,timezone}:{store:string;orders:Order[];timezone?:string}){
  const [horizon,setHorizon]=useState(0),[expanded,setExpanded]=useState(false),[refresh,setRefresh]=useState(0);
+ const [purchasesOpened, setPurchasesOpened] = useState(false);
  const [wholeBatches, setWholeBatches] = useState(false);
  const [snapshot,setSnapshot]=useState<{store:string;items:InventoryItem[];recipes:ProductRecipe[];lines:ProductRecipeItem[]}|null>(null),[error,setError]=useState('');
  useEffect(()=>{if(!expanded)return;let alive=true;setSnapshot(null);setError('');void Promise.all([inventoryApi.listItems(store,true),inventoryApi.listRecipes(store),inventoryApi.listAllRecipeItems(store)]).then(([items,recipes,lines])=>{if(alive)setSnapshot({store,items,recipes,lines});}).catch(e=>{if(alive)setError(e.message||'Não foi possível consultar as fichas.');});return()=>{alive=false};},[store,expanded,refresh]);
@@ -88,6 +90,10 @@ export default function FoodProductionPlanner({store,orders,timezone}:{store:str
         <Link to="/admin/estoque?visao=produtos" className="text-link">Conferir estoque e fichas →</Link>
       </>}
   </div>}
+  <details onToggle={event => { if (event.currentTarget.open) setPurchasesOpened(true); }}>
+    <summary>Compras da produção</summary>
+    {purchasesOpened && <ProductionPurchases store={store} orders={orders} timezone={timezone} />}
+  </details>
   <p className="pilot-note">Visão agregada dos pedidos carregados no painel, sem separar pontos de estoque; os pedidos de eventos e as movimentações de estoque mantêm seus fluxos próprios.</p>
  </section>;
 }
