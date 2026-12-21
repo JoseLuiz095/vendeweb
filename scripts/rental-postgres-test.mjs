@@ -100,4 +100,4 @@ async function concurrentCases({db,session,cmd,userB,b,rentInput}) {
 }
 const watchdog=setTimeout(()=>{console.error('PostgreSQL de teste não concluiu no prazo.');process.exit(1);},120000);
 const db=new LocalPostgres();
-try { await runModulesDbTests({db,concurrentCases}); } finally { await db.close(); clearTimeout(watchdog); }
+try { await runModulesDbTests({db,concurrentCases,physicalUnits:true}); } finally { await db.close(); clearTimeout(watchdog); }
