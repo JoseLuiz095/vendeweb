@@ -1,3 +1,5 @@
+import FloristDispatch from '../../components/admin/FloristDispatch';
+import { useAuth } from '../../contexts/AuthContext';
 import PartyPreparationPanel from '../../components/admin/PartyPreparationPanel';
 import {getBusinessSegment} from '../../segments/businessSegments';
 import './ux-task-clarity.css';
@@ -139,7 +141,10 @@ const newManualOrder = (): Omit<ManualOrderInput, 'items'> => ({
 
 export default function OrdersAdmin() {
   const { orders, products, loading, error, reloadAdmin, reloadOrders, updateOrderStatus, updateOrderStatuses, updateOrderDetails, confirmOrderPayment, returnReceiptToReceivable, createManualOrder, settings } = useStore();
+  const { membership, mode } = useAuth();
   const segment = getBusinessSegment(settings.visualTheme).id;
+  const floristOperator = segment === 'florist' && membership?.storeId === settings.id &&
+    ['owner', 'admin', 'manager', 'attendant'].includes(membership.role);
   const isPrinting3d = segment === 'printing3d';
   const prioritizeKitchen = segment === 'food';
   const kitchenEnabled = !isPrinting3d && settings.kdsEnabled;
@@ -1132,6 +1137,17 @@ export default function OrdersAdmin() {
     </nav>
 
     {['food','confectionery'].includes(getBusinessSegment(settings.visualTheme).id)&&<PartyPreparationPanel/>}
+    {floristOperator && (!queue || queue === 'fulfillment') && <FloristDispatch
+      key={`florist-dispatch:${settings.id}`}
+      storeId={settings.id}
+      timezone={scheduleZone}
+      now={new Date(nowTick)}
+      orders={orders}
+      canWrite={mode === 'supabase'}
+      onOpenOrder={setDetailsOrderId}
+      onComplete={(id) => changeStatus(id, 'delivered')}
+      onRefresh={() => reloadOrders({ silent: true })}
+    />}
 
     {(!queue||queue==='payment')&&<section id="orders-payment" className="admin-card orders-payment-inbox" aria-labelledby="orders-payment-inbox-title">
       <div className="orders-payment-inbox__heading"><div><span className="eyebrow">FINANCEIRO</span><h2 id="orders-payment-inbox-title">Recebimentos a conferir</h2><InfoHint>Confirme recebimento somente depois de conferir o pagamento. Para uma entrega fiada, use “Entregue · A pagar”: a saída física é registrada e o valor permanece pendente.</InfoHint></div><strong>{awaitingPaymentOrders.length}</strong></div>

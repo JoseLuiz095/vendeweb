@@ -563,6 +563,7 @@ export type Order = {
   cardMessage?: string;
   cardSignature?: string;
   anonymousSender?: boolean;
+  floristDeliveryAttempts?: Array<{ id: string; at: string; reason: string }>;
   notes?: string;
   paymentMethod: PaymentMethod;
   subtotal: number;

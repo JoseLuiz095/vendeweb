@@ -188,7 +188,9 @@ export default function RentalsPanel({ assets, offers, orders, reservations, com
       <button type="button" className="button" aria-expanded={selected === r.id} aria-controls="rental-reservation-detail" onClick={() => openReservation(r.id)}>Abrir reserva</button>
     </article>; })}</div>
     {current && <div id="rental-reservation-detail" className="module-card" ref={detailRef} tabIndex={-1}><div className="module-row"><div><h3>{name(current.offer_id)} · Reserva {current.id.slice(0, 8)}</h3><p>{date(current.starts_at)} até {date(current.ends_at)} · {rentalSituationLabels[rentalSituation(current, now)]}</p></div><button type="button" className="button" onClick={() => setSelected('')}>Fechar detalhes</button></div>
-      {current.order_id&&<RentalEventLogistics store={storeId} order={current.order_id} equipment={reservations.filter(r=>r.order_id===current.order_id).map(r=>name(r.offer_id))} command={command} busy={busy}/>}
+      {current.order_id&&<RentalEventLogistics store={storeId} order={current.order_id} reservations={reservations.filter(r=>r.order_id===current.order_id).map(r=>({
+        id:r.id, name:name(r.offer_id), situation:rentalSituationLabels[rentalSituation(r, now)],
+      }))} onOpenReservation={openReservation} command={command} busy={busy}/>}
       <ReservationForm key={JSON.stringify(current)} reservation={current} command={command} busy={busy} storeId={storeId} onOrder={onOrder} refresh={refresh} />
     </div>}
     {active&&<RentalCalendar key={storeId} store={storeId} assets={assets} reservations={reservations} name={name} open={openReservation} selectPeriod={(starts,ends)=>{changePeriod({starts,ends});

@@ -44,7 +44,10 @@ try {
       select nullif(auth.jwt()->>'sub', '')::uuid
     $$;
     create table auth.users (id uuid primary key);
-    create table public.food_stores (id uuid primary key, active boolean default true);
+    create table public.food_stores (id uuid primary key, active boolean default true, visual_theme jsonb);
+    create table public.food_orders (
+      id uuid primary key, store_id uuid references public.food_stores(id), delivery_type text, status text
+    );
     create table public.food_store_users (store_id uuid, user_id uuid, role text, active bool default true);
     create function public.food_is_platform_admin() returns boolean language sql stable as $$ select false $$;
     grant usage on schema auth to anon, authenticated, service_role;
@@ -122,6 +125,71 @@ try {
   const afterConflict = (await one('select public.food_commercial_suite_get_v1($1) as res', [storeA])).res;
   ok(afterConflict.revision === 3 && afterConflict.payload.tablesCount === 28, 'dados da revisão 3 preservados após conflito');
 
+  await db.exec('reset role');
+  await db.exec(readFileSync('supabase/migrations/20261221130000_food_service_quote_acceptance.sql', 'utf8'));
+  await q("update public.food_stores set visual_theme = $2::jsonb where id=$1", [storeA, JSON.stringify({ businessSegment: "services" })]);
+  await claim(ownerA);
+  const proposal = {
+    id: randomUUID(), number: 'ORC-0002', status: 'open', customerName: 'Cliente fictício',
+    total: 300, discount: 0, serviceDueDate: '2027-01-12', createdAt: '2026-12-20T15:00:00Z',
+    items: [{ name: 'Instalação', quantity: 1, unitPrice: 300, total: 300 }],
+  };
+  const accept = (quote, responsible = 'Ana') => one(
+    'select public.food_service_accept_quote_v1($1, $2::jsonb, $3) as res',
+    [storeA, JSON.stringify(quote), responsible],
+  ).then(({ res }) => res);
+  const save = (payload, revision) => one(
+    'select public.food_commercial_suite_save_v2($1, $2::jsonb, $3) as res',
+    [storeA, JSON.stringify(payload), revision],
+  );
+  await save({ ...afterConflict.payload, quotes: [proposal] }, 3);
+  await reject(() => accept({ ...proposal, total: 200 }), 'recusa versão desatualizada');
+  await reject(() => accept(proposal, ''), 'falha de validação deixa o orçamento em aberto');
+  const accepted = await accept(proposal);
+  const replay = await accept(proposal);
+  ok(accepted.revision === replay.revision && accepted.number === replay.number, 'reenvio recupera a mesma OS');
+  ok(accepted.payload.serviceOrders.length === 2 && accepted.payload.serviceOrders[0].total === 300,
+    'criação preserva OS legada e copia o preço aceito');
+  await reject(() => save(afterConflict.payload, accepted.revision), 'salvamento genérico preserva o aceite');
+  const amendment = {
+    ...proposal, id: randomUUID(), revisesQuoteId: proposal.id, total: 400,
+    createdAt: '2026-12-20T16:00:00Z',
+    items: [{ name: 'Instalação com reforço', quantity: 1, unitPrice: 400, total: 400 }],
+  };
+  const latest = { ...amendment, id: randomUUID(), createdAt: '2026-12-20T17:00:00Z' };
+  await save({ ...accepted.payload, quotes: [...accepted.payload.quotes, amendment, latest] }, accepted.revision);
+  await reject(() => accept(amendment), 'recusa aditivo substituído');
+  const revised = await accept(latest);
+  ok(revised.number === accepted.number && revised.payload.serviceOrders.length === 2 &&
+    revised.payload.serviceOrders[0].total === 400 &&
+    revised.payload.quotes.find((quote) => quote.id === proposal.id).total === 300,
+  'aditivo atualiza a mesma OS e preserva o aceite inicial');
+  await claim(ownerB);
+  await reject(() => accept(latest), 'aceite de outra loja é bloqueado');
+  await db.exec('reset role');
+  await db.exec(readFileSync('supabase/migrations/20261221131000_food_florist_delivery_attempts.sql', 'utf8'));
+  await q("update public.food_stores set visual_theme=jsonb_build_object('businessSegment', 'florist') where id=$1", [storeA]);
+  const delivery = randomUUID();
+  const pickup = randomUUID();
+  await q("insert into public.food_orders values ($1,$3,'delivery','confirmed'), ($2,$3,'pickup','confirmed')",
+    [delivery, pickup, storeA]);
+  const attempt = randomUUID();
+  const record = (id, token = attempt) => q(
+    'select public.food_florist_delivery_attempt_v1($1, $2, $3, $4)',
+    [storeA, id, token, 'Destinatária ausente'],
+  );
+  await claim(ownerB);
+  await reject(() => record(delivery), 'tentativa de entrega de outra loja é bloqueada');
+  await claim(ownerA);
+  await reject(() => record(pickup), 'retirada fica fora das tentativas de entrega');
+  await record(delivery);
+  await record(delivery);
+  await record(delivery, randomUUID());
+  await db.exec('reset role');
+  const { florist_delivery_attempts: attempts } = await one(
+    'select florist_delivery_attempts from public.food_orders where id=$1', [delivery],
+  );
+  ok(attempts.length === 2 && attempts[0].reason === 'Destinatária ausente', 'reenvio deduplicado e nova tentativa preservada');
   console.log(`commercial-suite-db-test.mjs: ${checks} verificações aprovadas.`);
 } finally {
   await db.close();

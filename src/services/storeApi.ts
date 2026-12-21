@@ -1,3 +1,5 @@
+import { getBusinessSegment } from '../segments/businessSegments';
+import { checkoutCampaign } from '../marketing/campaignVisitsApi';
 import { cleanStoreName, isStoreNameConflict, STORE_NAME_TAKEN, storeNameValidation } from '../utils/storeName';
 import { appConfig, isDemoMode } from '../lib/config';
 import { invokePublicFunction, restFetch, storageDelete, storageUpload, SupabaseHttpError } from '../lib/supabaseRest';
@@ -97,6 +99,7 @@ type OrderRow = {
   delivery_address?: string | null; delivery_zip_code?: string | null; delivery_street?: string | null; delivery_number?: string | null; delivery_complement?: string | null;
   delivery_neighborhood?: string | null; delivery_zone_id?: string | null; delivery_zone_name?: string | null; delivery_fee?: number | string | null;
   delivery_city?: string | null; delivery_state?: string | null; reference_point?: string | null; card_message?: string | null; card_signature?: string | null;
+  florist_delivery_attempts?: Order['floristDeliveryAttempts'];
   anonymous_sender?: boolean | null; notes: string | null; payment_method: string; subtotal: number|string; total: number|string; status: Order['status'];
   payment_status?: 'pending'|'paid' | null; payment_received_at?: string | null; payment_confirmed_by?: string | null;
   needs_change?: boolean | null; change_for?: number | string | null; change_amount?: number | string | null; scheduled_for?: string | null;
@@ -120,7 +123,7 @@ const ADMIN_ORDER_SELECT = [
   'delivery_type', 'desired_date', 'desired_period', 'recipient_name', 'recipient_phone',
   'delivery_address', 'delivery_zip_code', 'delivery_street', 'delivery_number', 'delivery_complement',
   'delivery_neighborhood', 'delivery_zone_id', 'delivery_zone_name', 'delivery_fee', 'delivery_city',
-  'delivery_state', 'reference_point', 'card_message', 'card_signature', 'anonymous_sender', 'notes',
+  'delivery_state', 'reference_point', 'card_message', 'card_signature', 'anonymous_sender', 'florist_delivery_attempts', 'notes',
   'payment_method', 'subtotal', 'total', 'status', 'payment_status', 'payment_received_at', 'payment_reported_by_customer',
   'payment_confirmed_by', 'needs_change', 'change_for', 'change_amount', 'scheduled_for',
   'preparation_estimate_minutes', 'inventory_status', 'source', 'customer_instagram', 'acquisition_source',
@@ -248,6 +251,8 @@ const mapOrder = (row: OrderRow): Order => ({
   deliveryAddress: row.delivery_address || undefined, deliveryZipCode: row.delivery_zip_code || undefined, deliveryStreet: row.delivery_street || undefined, deliveryNumber: row.delivery_number || undefined,
   deliveryComplement: row.delivery_complement || undefined, deliveryNeighborhood: row.delivery_neighborhood || undefined, deliveryZoneId: row.delivery_zone_id || undefined, deliveryZoneName: row.delivery_zone_name || undefined,
   deliveryFee: toNumber(row.delivery_fee), deliveryCity: row.delivery_city || undefined, deliveryState: row.delivery_state || undefined, referencePoint: row.reference_point || undefined,
+  cardMessage: row.card_message || undefined, cardSignature: row.card_signature || undefined, anonymousSender: row.anonymous_sender ?? undefined,
+  floristDeliveryAttempts: row.florist_delivery_attempts,
   notes: row.notes || undefined, paymentMethod: row.payment_method as PaymentMethod, subtotal: toNumber(row.subtotal), total: toNumber(row.total), status: row.status || 'received',
   paymentStatus: row.payment_status === 'paid' ? 'paid' : 'pending', paymentReceivedAt: row.payment_received_at || undefined, paymentConfirmedBy: row.payment_confirmed_by || undefined,
   needsChange: row.needs_change ?? undefined, changeFor: row.change_for == null ? undefined : toNumber(row.change_for), changeAmount: row.change_amount == null ? undefined : toNumber(row.change_amount),
@@ -930,6 +935,7 @@ export const storeApi = {
       // com instalações antigas caso as colunas ainda não existam.
       customer_instagram: form.customerInstagram?.trim() || null,
       acquisition_source: form.acquisitionSource || null,
+      campaign_id: appConfig.analyticsEnabled && getBusinessSegment(store.visualTheme).id === 'creator' ? checkoutCampaign(store.id) : null,
        items:items.map((item)=>({product_id:item.productId,quantity:item.quantity,party_package_weight_grams:item.partyPackageWeightGrams ?? null,options:item.options.map((option)=>({group_id:option.groupId,item_id:option.itemId,quantity:option.quantity}))})),
     };
     if(isDemoMode){
