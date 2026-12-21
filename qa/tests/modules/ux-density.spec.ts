@@ -131,6 +131,24 @@ test('ação de logística tem 48 px, abre com teclado e mantém edição ao rec
   await expect(field).toHaveValue('Zona de teste');
 });
 
+test('filtros do catálogo cabem e permanecem utilizáveis em 320 px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 850 });
+  await mockBackend(page, { auth: true });
+  await page.goto('/admin/produtos');
+  const toolbar = page.locator('.catalog-toolbar');
+  const filter = toolbar.getByRole('combobox', { name: 'Filtrar produtos por status' });
+  await expect(filter).toBeInViewport();
+  expect(await toolbar.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+  const filterBox = await filter.boundingBox();
+  const toolbarBox = await toolbar.boundingBox();
+  expect(filterBox!.x + filterBox!.width).toBeLessThanOrEqual(toolbarBox!.x + toolbarBox!.width);
+  await filter.selectOption('hidden');
+  await expect(page.getByRole('heading', { name: 'Nenhum produto encontrado' })).toBeVisible();
+  await page.getByRole('button', { name: 'Limpar busca e filtros' }).click();
+  await expect(filter).toHaveValue('active');
+  await expect(page.locator('.products-mobile-list').getByText('Brigadeiro teste', { exact: true })).toBeVisible();
+});
+
 test('login aproxima os campos e mantém o controle de senha com 48 px', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 850 });
   await mockBackend(page);

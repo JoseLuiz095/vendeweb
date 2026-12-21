@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { mockBackend, PRODUCT } from './fixtures';
+import { mockBackend, PRODUCT, STORE, snapshot } from './fixtures';
 
 for (const width of [320, 390, 820, 1366]) {
   test(`compra progressiva mantém seleção e apresenta finalização em ${width}px`, async ({ page }) => {
@@ -39,3 +39,36 @@ for (const width of [320, 390, 820, 1366]) {
     await expect(page).toHaveURL(/doce-lua\?ponto=trabalho/);
   });
 }
+
+test('checkout móvel confirma a revisão antes do único botão de registro no teclado', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 850 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mockBackend(page);
+  await page.route('**/rpc/food_get_public_storefront_v1', route => route.fulfill({ json: {
+    ...snapshot,
+    store: { ...snapshot.store, name: 'Loja QA', slug: 'loja-qa' },
+  } }));
+  await page.route('https://challenges.cloudflare.com/**', route => route.abort());
+  await page.addInitScript(({ storeId, productId }) => {
+    localStorage.setItem(`foodservice_cart_v1:${storeId}`, JSON.stringify([{
+      id: `${productId}|base`, productId, productName: 'Brigadeiro teste', quantity: 1, options: [], unitPrice: 10,
+    }]));
+  }, { storeId: STORE, productId: PRODUCT });
+
+  await page.goto('/loja-qa/finalizar');
+  await page.getByRole('button', { name: /Retirada Buscar/ }).click();
+  await page.getByLabel('Nome', { exact: true }).fill('Cliente teste');
+  await page.getByLabel(/WhatsApp \/ telefone/).fill('11999999999');
+  await page.getByRole('button', { name: /Continuar/ }).click();
+  const review = page.getByRole('checkbox', { name: /Confirmo que revisei/ });
+  const submit = page.getByRole('button', { name: /Registrar pedido/ });
+  await expect(review).toBeVisible();
+  await expect(submit).toHaveCount(1);
+  await expect(submit).toBeInViewport();
+  await review.focus();
+  await page.keyboard.press('Space');
+  await expect(review).toBeChecked();
+  await page.keyboard.press('Tab');
+  await expect(submit).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+});

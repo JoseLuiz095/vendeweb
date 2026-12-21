@@ -593,7 +593,9 @@ export default function Checkout({ embedded = false }: { embedded?: boolean } = 
         <section className="checkout-card checkout-security-panel-v44"><div className="checkout-card__title"><ShieldCheck size={20}/><div><strong>Verificação de segurança</strong><span>Conclua a verificação para registrar seu pedido.</span></div></div><div className="checkout-security-check">{appConfig.turnstileSiteKey?<TurnstileWidget siteKey={appConfig.turnstileSiteKey} action="checkout" onToken={onTurnstileToken} resetSignal={turnstileReset}/>:<div className="checkout-security-missing"><AlertCircle size={17}/><span>Verificação indisponível. Tente novamente mais tarde ou entre em contato com a loja.</span></div>}</div><details className="checkout-security-help"><summary>Por que essa verificação?</summary><p>Ela ajuda a proteger a loja de pedidos automáticos. O serviço Turnstile devolve uma confirmação de segurança; os dados do pedido não são enviados a ele por este formulário.</p></details></section>
         </>}
         </div>
-        {(!embedded || fulfillmentChosen) && <div className="checkout-step-actions">{step > 0 && <button className="secondary-button" type="button" onClick={() => changeStep(0)}>Voltar</button>}{step === 0 ? <button key="next" className="primary-button" type="button" onClick={() => changeStep(1)}>Continuar <span aria-hidden="true">→</span></button> : <button key="submit" className="primary-button checkout-mobile-final" type="submit" disabled={saving}>{saving ? 'Registrando...' : `Registrar pedido · ${currency.format(total)}`}</button>}</div>}
+        {step === 0 && (!embedded || fulfillmentChosen) && <div className="checkout-step-actions">
+          <button className="primary-button" type="button" onClick={() => changeStep(1)}>Continuar <span aria-hidden="true">→</span></button>
+        </div>}
       </section>
 
       {(!embedded || fulfillmentChosen) && <aside className={`order-summary checkout-summary ${step === 1 ? 'checkout-summary--review' : ''}`}>
@@ -616,8 +618,11 @@ export default function Checkout({ embedded = false }: { embedded?: boolean } = 
         <div hidden={step !== 1} className="checkout-review-actions">
         {!isDoceLuaPilot && <label className="checkout-review-check checkout-review-check-v44"><input type="checkbox" checked={form.reviewConfirmed} onChange={(event) => update('reviewConfirmed', event.target.checked)}/><span><strong>Confirmo que revisei o pedido.</strong><small>Confira itens, telefone, endereço e pagamento antes de registrar.</small></span></label>}
         {isDoceLuaPilot && <div className="checkout-pilot-note"><CheckCircle2 size={17}/><span>O pedido será conferido pela loja no painel após o envio. Guarde o número exibido na confirmação.</span></div>}
-        <button className="primary-button checkout-submit" disabled={saving} type="submit">{saving ? <><LoaderCircle className="spin" size={18}/>Registrando...</> : <><CheckCircle2 size={18}/>Registrar pedido · {currency.format(total)}</>}</button>
-        <small className="checkout-security-note">Confira os itens e o total antes de registrar. Na próxima tela, guarde o número do pedido e veja as orientações da loja.</small>
+        <div className="checkout-step-actions checkout-confirm-actions">
+          <button className="primary-button checkout-submit" disabled={saving} type="submit">
+            {saving ? <><LoaderCircle aria-hidden="true" className="spin" size={18}/>Registrando...</> : <><CheckCircle2 aria-hidden="true" size={18}/>Registrar pedido · {currency.format(total)}</>}
+          </button>
+        </div>
         </div>
       </aside>}
     </form>
