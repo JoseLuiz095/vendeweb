@@ -108,6 +108,7 @@ jobs:
           node scripts/counter-sales-postgres-test.mjs
           node scripts/receipt-payment-postgres-test.mjs
           node scripts/rental-postgres-test.mjs
+          node scripts/admin-orders-postgres-test.mjs
       - name: Galeria com teclado, CPU limitada e movimento reduzido
         run: npm exec --prefix qa -- playwright test --config qa/modules.config.ts catalog-productivity.spec.ts --grep 'respeita movimento'
       - name: Percorrer os fluxos no navegador

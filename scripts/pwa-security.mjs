@@ -164,7 +164,7 @@ test('immutable cache policy is restricted to the Vite build directory', () => {
   const immutable= headers.split(/\r?\n\r?\n/).filter(block=>block.includes('immutable'));
   assert.equal(immutable.length,1);
   assert.match(immutable[0],/^\/assets\/build\/\*/);
-  for(const route of ['/admin','/admin/*','/admin-master/*','/finalizar','/pedido/*','/conversa/*']){
+  for(const route of ['/admin','/admin/*','/admin-master/*','/finalizar','/pedido/*','/conversa/*','/fitness/*','/profissional','/profissional/*']){
     const block=headers.split(/\r?\n\r?\n/).find(x=>x.startsWith(route+'\n')||x.startsWith(route+'\r\n'));
     assert.ok(block,route);assert.match(block,/Cache-Control:.*no-store/);
   }
