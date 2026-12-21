@@ -1,4 +1,4 @@
-import { restFetch } from '../lib/supabaseRest';
+import { restFetch, SupabaseHttpError } from '../lib/supabaseRest';
 
 export type FitnessSlot = {
   starts_at: string;
@@ -19,7 +19,7 @@ export type FitnessTerm = { service_id: string; published_at: string | null; pri
 export type FitnessAppointment = { id: string; service_id: string; professional_id: string; starts_at: string; ends_at: string; status: string; client_id?: string; cancel_policy?:string|null; reschedule_policy?:string|null };
 export type FitnessStatus = { professionals: FitnessProfessional[]; windows: FitnessWindow[]; blocks: FitnessBlock[]; terms: FitnessTerm[]; appointments: FitnessAppointment[] };
 export type FitnessExercise = { id:string; position:number; name:string; sets:number; repetitions:string; rest_seconds:number; load_or_effort:string; instructions:string; alternative:string; day?:string; primary_muscles?:string[]; secondary_muscles?:string[]; objective?:string; equipment?:string; tempo?:string; range_of_motion?:string; common_mistakes?:string; precautions?:string; professional_notes?:string; media_key?:string };
-export type FitnessWorkout = { id:string; title:string; level:'basic'|'medium'|'advanced'; source:'custom'|'pilot'; status:'draft'|'approved'; description:string; approved_at:string|null; professional?:{user_id:string;name:string;council:string;registration:string}; exercises:FitnessExercise[] };
+export type FitnessWorkout = { id:string; title:string; level:'basic'|'medium'|'advanced'; source:'custom'|'pilot'; status:'draft'|'approved'; description:string; approved_at:string|null; is_private_template?:boolean; professional?:{user_id:string;name:string;council:string;registration:string}; exercises:FitnessExercise[] };
 export type FitnessStudent = { client_id:string; name:string; session_active?:boolean };
 export type FitnessStudentAccess = { registered:boolean; store_id:string; client_id?:string; name?:string };
 export type FitnessStudentSession = { authorized:boolean; reason?:'SESSION_LIMIT'|'SESSION_REVOKED'|null; released?:boolean };
@@ -133,16 +133,30 @@ export const fitnessApi = {
   listStudents: (store:string) => restFetch<{students:FitnessStudent[]}>('rpc/food_fitness_list_students', {
     method:'POST',body:{p_store:store},
   }),
+  activeAssignments: async (store:string,client:string) => {
+    const params=new URLSearchParams({select:'workout_id,superseded_at',store_id:`eq.${store}`,client_id:`eq.${client}`,active:'eq.true',order:'assigned_at.desc'});
+    type Assignment = {workout_id:string;superseded_at?:string|null};
+    const read=()=>restFetch<Assignment[]>(`food_fitness_workout_assignments?${params}`);
+    try{return await read();}
+    catch(cause){
+      if(!(cause instanceof SupabaseHttpError)||!cause.message.includes('superseded_at'))throw cause;
+      params.set('select','workout_id');
+      return read();
+    }
+  },
   listStudentSessions: (store:string) => restFetch<{students:FitnessStudent[]}>('rpc/food_fitness_student_session_admin_list_v1', {
     method:'POST',body:{p_store:store},
   }),
   seedWorkouts: (store:string) => restFetch<{created_ids:string[];status:'draft'}>('rpc/food_fitness_seed_workouts', {
     method:'POST',body:{p_store:store},
   }),
-  saveWorkout: (store:string,workout:FitnessWorkout) => restFetch<unknown>('rpc/food_fitness_save_workout', {
+  saveWorkout: (store:string,workout:FitnessWorkout) => restFetch<{id:string}>('rpc/food_fitness_save_workout', {
     method:'POST',body:{p_store:store,p_id:workout.id || null,p_level:workout.level,p_title:workout.title,p_description:workout.description,p_source:workout.source,p_exercises:workout.exercises.map(exercise=>({name:exercise.name,sets:exercise.sets,repetitions:exercise.repetitions,rest_seconds:exercise.rest_seconds,load_or_effort:exercise.load_or_effort,instructions:exercise.instructions,alternative:exercise.alternative,day:exercise.day ?? 'A',primary_muscles:exercise.primary_muscles ?? [],secondary_muscles:exercise.secondary_muscles ?? [],objective:exercise.objective ?? '',equipment:exercise.equipment ?? '',tempo:exercise.tempo ?? '',range_of_motion:exercise.range_of_motion ?? '',common_mistakes:exercise.common_mistakes ?? '',precautions:exercise.precautions ?? '',professional_notes:exercise.professional_notes ?? '',media_key:exercise.media_key ?? ''}))},
   }),
   reviseWorkout: (store:string,workout:string) => restFetch<{id:string}>('rpc/food_fitness_workout_revision_v1',{method:'POST',body:{p_store:store,p_workout:workout}}),
+  saveWorkoutTemplate: (store:string,workout:string,title:string) => restFetch<{id:string}>('rpc/food_fitness_workout_template_save_v1',{
+    method:'POST',body:{p_store:store,p_workout:workout,p_title:title},
+  }),
   approveWorkout: (store:string,workout:string) => restFetch<unknown>('rpc/food_fitness_approve_workout', {
     method:'POST',body:{p_store:store,p_workout:workout},
   }),

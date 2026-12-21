@@ -53,6 +53,7 @@ function SortableExercise({ row, index, count, busy, canDuplicate, complete, mov
 
 export function FitnessWorkoutEditor({ workout, busy, onCancel, onSave }: Props) {
   const [draft, setDraft] = useState(() => ({ ...workout, exercises: workout.exercises.map(row => ({ ...row })) }));
+  const [bulk, setBulk] = useState({ sets: '', rest: '' });
   const [day, setDay] = useState(() => workout.exercises[0]?.day || 'A');
   const [query, setQuery] = useState('');
   const [includeUnreviewed, setIncludeUnreviewed] = useState(false);
@@ -281,6 +282,34 @@ export function FitnessWorkoutEditor({ workout, busy, onCancel, onSave }: Props)
           <DragOverlay dropAnimation={null}>{activeId&&!keyboardDrag ? <div className="fitness-sortable-overlay"><GripVertical size={20} aria-hidden="true"/>{exerciseName(activeId)}</div> : null}</DragOverlay>
         </DndContext>}
         {visible.length > 0 && <div className="fitness-day-tools">
+          <details key={day}>
+            <summary>Editar séries e descanso em lote</summary>
+            <div className="fitness-builder-quick">
+              <label>Séries para o treino {day}<input type="number" min={1} max={20} value={bulk.sets} onChange={e => setBulk(value => ({ ...value, sets: e.target.value }))}/></label>
+              <label>Descanso em segundos para o treino {day}<input type="number" min={0} max={1800} value={bulk.rest} onChange={e => setBulk(value => ({ ...value, rest: e.target.value }))}/></label>
+            </div>
+            {(bulk.sets || bulk.rest) && (() => {
+              const sets = bulk.sets ? Number(bulk.sets) : null;
+              const rest = bulk.rest ? Number(bulk.rest) : null;
+              if ((sets !== null && (!Number.isInteger(sets) || sets < 1 || sets > 20)) ||
+                  (rest !== null && (!Number.isInteger(rest) || rest < 0 || rest > 1800))) {
+                return <p role="status">Use 1 a 20 séries e 0 a 1800 segundos de descanso.</p>;
+              }
+              const changes = visible.filter(row => (sets !== null && row.sets !== sets) || (rest !== null && row.rest_seconds !== rest));
+              const ids = new Set(changes.map(row => row.id));
+              return <>
+                <p>Prévia para o treino {day}</p>
+                <ul>{changes.map(row => <li key={row.id}>{row.name}: {row.sets} → {sets ?? row.sets} séries, {row.rest_seconds} → {rest ?? row.rest_seconds} s</li>)}</ul>
+                <button type="button" className="secondary-button" disabled={busy || !changes.length} onClick={() => {
+                  setDraft(current => ({ ...current, exercises: current.exercises.map(row => ids.has(row.id)
+                    ? { ...row, sets: sets ?? row.sets, rest_seconds: rest ?? row.rest_seconds }
+                    : row) }));
+                  setBulk({ sets: '', rest: '' });
+                  setAddedNotice(`${changes.length} exercício(s) atualizado(s) no rascunho do treino ${day}.`);
+                }}>Aplicar a {changes.length} exercício(s)</button>
+              </>;
+            })()}
+          </details>
           {hasIncompleteInDay && <div className="fitness-day-presets"><span className="fitness-day-tools__label">Preencher vazios em {day}:</span>
             <div className="fitness-chip-row">{FITNESS_EXERCISE_PRESETS.map(preset => <button key={preset.id} type="button" className="fitness-chip" onClick={() => applyPresetToDay(preset)}>{preset.label}</button>)}</div>
           </div>}

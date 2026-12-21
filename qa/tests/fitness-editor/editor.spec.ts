@@ -50,6 +50,24 @@ test('adapta uma cópia sem modificar a ficha aprovada', async ({page}) => {
   await expect(page.getByRole('heading',{name:'Básico · Ficha aprovada'})).toBeVisible();
 });
 
+test('edita séries e descanso do dia com prévia antes de aplicar',async({page})=>{
+  await page.setViewportSize({width:390,height:900});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/qa/fitness-editor-harness.html?approved=1');
+  await page.getByRole('button',{name:'Criar cópia para adaptar'}).click();
+  await page.getByText('Editar séries e descanso em lote',{exact:true}).click();
+  await page.getByLabel('Séries para o treino A').fill('4');
+  await page.getByLabel('Descanso em segundos para o treino A').fill('45');
+  await expect(page.getByText(/→ 4 séries.*→ 45 s/)).toBeVisible();
+  await expect(page.getByLabel('Séries de Exercício existente')).not.toHaveValue('4');
+  const apply=page.getByRole('button',{name:'Aplicar a 1 exercício(s)'});
+  await apply.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Séries de Exercício existente')).toHaveValue('4');
+  await expect(page.getByLabel('Descanso de Exercício existente')).toHaveValue('45');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+});
+
 async function addExercise(page: import('@playwright/test').Page, name: string, reps = '10') {
   await page.getByLabel('Buscar exercício', { exact: true }).fill(name);
   await page.getByRole('button', { name: `Adicionar ${name}`, exact: true }).click();

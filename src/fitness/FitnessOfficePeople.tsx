@@ -27,6 +27,7 @@ export function FitnessOfficePeople({store,clients,authorized,authorizationError
  useEffect(()=>{if(requestedPerson)setRetainedPerson(requestedPerson);},[requestedPerson]);
  const [savedPerson,setSavedPerson]=useState<BusinessRecord|null>(null);
  const saving=useRef(false);
+ const registrationAttempt=useRef<{scope:string;id:string}|null>(null);
  const [forwarding,setForwarding]=useState(false);
  const [forwardedPerson,setForwardedPerson]=useState('');
  const personId=requestedPerson||retainedPerson;
@@ -52,8 +53,12 @@ export function FitnessOfficePeople({store,clients,authorized,authorizationError
   setParams(next,{replace:true});
  },[active,draft,params,requestedAction,setParams]);
  const training=selected&&areas?.training?authorized.find(a=>a.client_id===selected.id&&a.purpose==='training'):undefined;
+ const requestedArea=params.get('area');
+ useEffect(()=>{
+  if(active&&requestedArea==='evolution'&&training&&!draft)setTab('evolution');
+ },[active,requestedArea,training?.client_id,draft]);
  const nutrition=selected&&areas?.nutrition?authorized.find(a=>a.client_id===selected.id&&a.purpose==='nutrition'):undefined;
- const choose=(id:string|null)=>{if(draft&&!window.confirm('Descartar a avaliação não salva e trocar de pessoa?'))return;setDraft(false);setTab('overview');setRetainedPerson(id||'');const next=new URLSearchParams(params);if(id)next.set('person',id);else next.delete('person');setParams(next);};
+ const choose=(id:string|null)=>{if(draft&&!window.confirm('Descartar a avaliação não salva e trocar de pessoa?'))return;setDraft(false);setTab('overview');setRetainedPerson(id||'');const next=new URLSearchParams(params);next.delete('area');next.delete('ficha');if(id)next.set('person',id);else next.delete('person');setParams(next);};
  const save=async(event:FormEvent<HTMLFormElement>)=>{
   event.preventDefault();
   if(saving.current)return;
@@ -63,11 +68,15 @@ export function FitnessOfficePeople({store,clients,authorized,authorizationError
   const name=String(fields.get('name')).trim();
   if(name.length<2){setFailure('Informe pelo menos dois caracteres no nome.');return;}
 
+  if(registrationAttempt.current?.scope!==searchScope){
+   registrationAttempt.current={scope:searchScope,id:crypto.randomUUID()};
+  }
   saving.current=true;
   setBusy(true);
   setFailure('');
   try{
    const result=await businessApi.operate(store,'clients.save',{
+    id:registrationAttempt.current.id,
     name,
     email:String(fields.get('email')||'').trim()||null,
     phone:String(fields.get('phone')||'').trim()||null,
@@ -75,6 +84,7 @@ export function FitnessOfficePeople({store,clients,authorized,authorizationError
    });
    if(!result.item?.id)throw new Error('O cadastro retornou sem identificação. Atualize a lista antes de tentar cadastrar novamente.');
    const person=result.item;
+   registrationAttempt.current=null;
    setSavedPerson(person);
    setForm(false);
    setNotice('Aluno cadastrado. Convide a pessoa para vincular a conta na loja.');
@@ -118,6 +128,7 @@ export function FitnessOfficePeople({store,clients,authorized,authorizationError
     {areas?.training&&<>
      <Link className="primary-button" to={`${officePaths.training}?person=${encodeURIComponent(selected.id)}&action=new`}>Preparar treino</Link>
      <Link className="secondary-button" to={`${officePaths.training}?person=${encodeURIComponent(selected.id)}`}>Ver fichas e modelos</Link>
+     {params.get('ficha')&&<Link className="secondary-button" to={`${officePaths.training}?person=${encodeURIComponent(selected.id)}&ficha=${encodeURIComponent(params.get('ficha')||'')}`}>Retomar ficha selecionada</Link>}
     </>}
     {training&&<button className="secondary-button" type="button" onClick={()=>setTab('training-assessment')}>Avaliar treino</button>}
     {nutrition&&<button className="secondary-button" type="button" onClick={()=>setTab('nutrition-assessment')}>Avaliar nutrição</button>}
@@ -162,7 +173,7 @@ export function FitnessOfficePeople({store,clients,authorized,authorizationError
   <div className="fo-actions">
    <button className="primary-button" disabled={busy}>{busy?'Salvando…':'Salvar cadastro'}</button>
    {areas?.training&&<button className="secondary-button" value="training" disabled={busy}>Salvar e preparar treino</button>}
-   <button type="button" className="secondary-button" disabled={busy} onClick={()=>setForm(false)}>Cancelar</button>
+   <button type="button" className="secondary-button" disabled={busy} onClick={()=>{registrationAttempt.current=null;setForm(false);}}>Cancelar</button>
   </div>
  </form>}
  <section className="fo-panel">{!rows.length&&!error?<OfficeEmpty title={query?'Nenhuma pessoa encontrada':'Comece pelo primeiro aluno'}>Cadastre a pessoa; o vínculo de acesso será conferido separadamente.</OfficeEmpty>:<WorkspaceList label="Pessoas consultadas da loja" items={rows} getId={client=>client.id} sorts={[{id:'name',label:'Nome',value:client=>String(client.name||'').toLocaleLowerCase('pt-BR')},{id:'active',label:'Cadastro ativo',kind:'number',value:client=>client.active===false?0:1}]} renderItem={client=><article className="fo-row" key={client.id}><span className="fo-avatar" aria-hidden="true">{String(client.name||'A').slice(0,1)}</span><div><strong>{String(client.name||'Pessoa cadastrada')}</strong><small>{[client.email,client.phone].filter(Boolean).map(String).join(' · ')||'Sem contato informado'}</small></div><span className="fo-badge">{client.active===false?'Arquivado':'Ativo'}</span><button type="button" className="secondary-button" onClick={()=>choose(client.id)}>Abrir atendimento</button></article>}/>}</section>

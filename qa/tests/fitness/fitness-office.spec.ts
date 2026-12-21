@@ -118,6 +118,120 @@ test('a workout opened from a person stays scoped to that recipient and shows sa
  await expect(page.getByRole('combobox',{name:'Aluno',exact:true})).toHaveCount(0);
 });
 
+for (const width of [320, 390, 1366]) test(`primeiro treino retoma atribuição e confirma sessão em ${width}px`, async ({page}, info) => {
+ await office(page);
+ await page.setViewportSize({width,height:900});
+ const workout='90000000-0000-4000-8000-000000000031';
+ const version='90000000-0000-4000-8000-000000000032';
+ const student='90000000-0000-4000-8000-000000000033';
+ let linked=false, approved=false, assigned=false, completed=false, copies=0, attempts=0;
+ const model={id:workout,title:'Modelo Personal',level:'basic',source:'custom',status:'approved',description:'',exercises:[]};
+ await page.route('**/rpc/food_fitness_list_workouts',route=>route.fulfill({json:[model,...(copies?[{...model,id:version,title:'Treino da Ana',status:approved?'approved':'draft'}]:[])]}));
+ await page.route('**/rpc/food_fitness_list_students',route=>route.fulfill({json:{students:linked?[{client_id:CLIENT,name:'Ana de teste'}]:[]}}));
+ await page.route('**/rpc/food_fitness_student_session_admin_list_v1',route=>route.fulfill({json:{students:linked?[{client_id:CLIENT,name:'Ana de teste'}]:[]}}));
+ await page.route('**/rpc/food_professional_authorized_students',route=>route.fulfill({json:linked?[{client_id:CLIENT,student_user_id:student,name:'Ana de teste',purpose:'training'}]:[]}));
+ await page.route('**/rpc/food_fitness_workout_revision_v1',route=>{copies++;return route.fulfill({json:{id:version}});});
+ await page.route('**/rpc/food_fitness_approve_workout',route=>{approved=true;return route.fulfill({json:{id:version}});});
+ await page.route('**/rest/v1/food_fitness_workout_assignments?*',route=>route.fulfill({json:assigned?[{workout_id:version}]:[]}));
+ await page.route('**/rpc/food_fitness_assign_workout',route=>{
+  expect(route.request().postDataJSON()).toEqual({p_store:STORE,p_workout:version,p_client:CLIENT});
+  attempts++;
+  if(attempts===1)return route.fulfill({status:503,json:{message:'Falha sintética ao atribuir'}});
+  assigned=true;
+  return route.fulfill({json:{assignment_id:version}});
+ });
+ await page.route('**/rpc/food_fitness_training_history_v1',route=>route.fulfill({json:[
+  {workout_id:workout,status:'active',completed_at:null},
+  ...(completed?[{workout_id:version,status:'completed',completed_at:'2026-12-21T14:00:00Z'}]:[]),
+ ]}));
+
+ await page.goto(`/admin/fitness/pessoas?person=${CLIENT}`);
+ const start=Date.now();
+ let actions=0;
+ async function activate(role:'link'|'button',name:string){
+  const control=page.getByRole(role,{name,exact:true});
+  if(width===320){await control.focus();await page.keyboard.press('Enter');}
+  else await control.click();
+  actions++;
+ }
+ await activate('link','Ver fichas e modelos');
+ await activate('button','Usar como modelo');
+ await expect(page.getByRole('heading',{name:'Editar ficha'})).toBeVisible();
+ await expect(page).toHaveURL(new RegExp(`ficha=${version}`));
+ // Simula a retomada após interrupção e o vínculo feito pelo aluno.
+ await page.reload();
+ const journey=page.getByRole('region',{name:'Primeiro treino',exact:true});
+ await expect(journey.getByText(/Vínculo da conta pendente/)).toBeVisible();
+ await activate('button','Aprovar após revisão profissional');
+ await expect(page.getByRole('button',{name:'Atribuir ficha',exact:true})).toBeDisabled();
+ await expect(journey.getByText('Convite preparado para compartilhar.')).toBeVisible();
+ await expect(journey.getByRole('link',{name:'Abrir WhatsApp'})).toHaveAttribute('href',/^https:\/\/wa\.me\//);
+ linked=true;
+ await page.reload();
+ await expect(journey.getByText(/Conta vinculada/)).toBeVisible();
+ page.once('dialog',dialog=>dialog.accept());
+ await activate('button','Atribuir ficha');
+ await expect(page.getByRole('alert')).toContainText('Falha sintética ao atribuir');
+ await expect(page.getByRole('button',{name:'Atribuir ficha',exact:true})).toBeEnabled();
+ page.once('dialog',dialog=>dialog.accept());
+ await activate('button','Atribuir ficha');
+ await expect(journey.getByText('Treino disponível no portal.')).toBeVisible();
+ const elapsed=Date.now()-start;
+ expect(elapsed).toBeLessThan(180_000);
+ await info.attach('medicao-sintetica', {body:JSON.stringify({width,elapsedMs:elapsed,actions,reloads:2,assignmentAttempts:attempts}),contentType:'application/json'});
+ await expect(journey.getByText('Primeira sessão ainda sem registro de conclusão.')).toBeVisible();
+ completed=true;
+ await activate('button','Atualizar situação do treino');
+ await expect(journey.getByText('Primeira sessão confirmada.')).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+ linked=false;
+ await page.reload();
+ await expect(journey.getByText(/Vínculo da conta pendente/)).toBeVisible();
+ await expect(journey.getByText('Treino disponível no portal.')).toHaveCount(0);
+ expect(copies).toBe(1);
+ expect(attempts).toBe(2);
+});
+
+test('medição da atribuição de um modelo a aluno autorizado',async({page},info)=>{
+ await office(page);
+ await page.setViewportSize({width:390,height:900});
+ const baseline=process.env.FITNESS_COMPARE_BASELINE==='1';
+ const model={id:'f1000000-0000-4000-8000-000000000001',title:'Modelo Personal',level:'basic',source:'custom',status:'approved',description:'',exercises:[{id:'ex-1',name:'Agachamento',day:'A',sets:3,repetitions:'10',rest_seconds:60,load_or_effort:'Leve',instructions:'Movimento controlado.',alternative:'Sentar e levantar.'}]};
+ const revision={...model,id:'f1000000-0000-4000-8000-000000000002',title:'Treino de teste da Ana',status:'draft'};
+ let copied=false,assigned=false;
+ await page.route('**/rpc/food_fitness_list_students',r=>r.fulfill({json:{students:[{client_id:CLIENT,name:'Ana de teste'}]}}));
+ await page.route('**/rpc/food_fitness_list_workouts',r=>r.fulfill({json:[
+  model,...Array.from({length:20},(_,index)=>({...model,id:`extra-${index}`,title:`Ficha anterior ${index+1}`})),...(copied?[revision]:[]),
+ ]}));
+ await page.route('**/rpc/food_fitness_workout_revision_v1',r=>{copied=true;return r.fulfill({json:{id:revision.id}});});
+ await page.route('**/rpc/food_fitness_save_workout',r=>r.fulfill({json:{id:revision.id}}));
+ await page.route('**/rpc/food_fitness_approve_workout',r=>{revision.status='approved';return r.fulfill({json:{id:revision.id}});});
+ await page.route('**/rpc/food_fitness_assign_workout',r=>{assigned=true;return r.fulfill({json:{assignment_id:revision.id}});});
+ await page.route('**/rest/v1/food_fitness_workout_assignments?*',r=>r.fulfill({json:assigned?[{workout_id:revision.id}]:[]}));
+ await page.goto(`/admin/fitness/pessoas?person=${CLIENT}`);
+ await expect(page.getByRole('link',{name:'Ver fichas e modelos',exact:true})).toBeVisible();
+ const start=Date.now();
+ let actions=0;
+ const click=async(locator:ReturnType<Page['locator']>)=>{await locator.click();actions++;};
+ await click(page.getByRole('link',{name:'Ver fichas e modelos',exact:true}));
+ const modelCard=page.locator('article').filter({has:page.getByRole('heading',{name:/Modelo Personal/})});
+ await click(modelCard.getByRole('button',{name:'Usar como modelo',exact:true}));
+ await click(page.getByRole('button',{name:'Salvar rascunho',exact:true}));
+ if(baseline){
+  await page.locator('.fitness-workouts input[type="search"]').fill(revision.title);
+  actions++;
+ }
+ const card=page.locator('article').filter({has:page.getByRole('heading',{name:/Treino de teste da Ana/})});
+ await click(card.getByRole('button',{name:'Aprovar após revisão profissional',exact:true}));
+ page.once('dialog',async dialog=>{actions++;await dialog.accept();});
+ await click(card.getByRole('button',{name:'Atribuir ficha',exact:true}));
+ await expect(card.getByText('Entregue',{exact:true})).toBeVisible();
+ const sample={baseline,elapsedMs:Date.now()-start,actions};
+ expect(sample.elapsedMs).toBeLessThan(180_000);
+ console.log(`Medição Fitness ${JSON.stringify(sample)}`);
+ await info.attach('medicao-modelo', {body:JSON.stringify(sample),contentType:'application/json'});
+});
+
 test('busca rápida, WhatsApp e dock com Treinos agilizam a rotina mobile em 390px',async({page})=>{
  await office(page);
  await page.setViewportSize({width:390,height:844});
@@ -146,21 +260,28 @@ test('oculta revisões futuras sem alerta vermelho quando RPC de 02/12 ainda nã
 test('cadastro salva uma vez e abre o treino contextualizado',async({page})=>{
  await office(page);
  const rpc='**/rpc/food_business_operate';
- const saved='a1000000-0000-4000-8000-000000000021';
- let creates=0;
+ const clientIds=new Set<string>();
+ let attempts=0;
  await page.route(rpc,route=>{
   const body=route.request().postDataJSON();
   if(body.p_action!=='clients.save')return route.fallback();
-  creates+=1;
-  return route.fulfill({json:{item:{id:saved,store_id:STORE,name:'Pessoa de teste',active:true}}});
+  clientIds.add(body.p_data.id);
+  attempts++;
+  if(attempts===1)return route.fulfill({status:503,json:{message:'Resposta do cadastro perdida após gravar'}});
+  return route.fulfill({json:{item:{id:body.p_data.id,store_id:STORE,name:'Pessoa de teste',active:true}}});
  });
  await page.goto('/admin');
  await page.getByRole('link',{name:'Cadastrar aluno',exact:true}).click();
  await page.getByRole('textbox',{name:'Nome',exact:true}).fill('Pessoa de teste');
  await page.getByRole('button',{name:'Salvar e preparar treino',exact:true}).click();
+ await expect(page.getByRole('alert')).toContainText('Resposta do cadastro perdida após gravar');
+ await page.getByRole('button',{name:'Salvar e preparar treino',exact:true}).click();
+ const [saved]=clientIds;
+ expect(saved).toMatch(/^[0-9a-f-]{36}$/);
  await expect(page).toHaveURL(new RegExp('/admin/fitness/treinos\\?person='+saved+'&action=new'));
  await expect(page.getByRole('heading',{name:'Criar ficha de treino'})).toBeVisible();
- expect(creates).toBe(1);
+ expect(clientIds.size).toBe(1);
+ expect(attempts).toBe(2);
 });
 
 
