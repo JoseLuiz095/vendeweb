@@ -99,9 +99,10 @@ test.describe('toque',()=>{test.use({hasTouch:true});test('toque fora fecha hor�
  await page.goto('/admin');await page.getByRole('button',{name:'Abrir diagnóstico de notificações',exact:true}).tap();await expect(page.getByRole('dialog')).toBeVisible();await page.touchscreen.tap(4,4);await expect(page.getByRole('dialog')).toHaveCount(0);expect(await page.evaluate(()=>document.body.style.overflow)).not.toBe('hidden');
 });});
 
-for (const width of [320, 1366]) test(`confeitaria distingue compra, encomenda e evento em ${width}px`, async ({ page }, testInfo) => {
+for (const [width, businessSegment] of [[320, 'food'], [1366, 'confectionery']] as const) test(
+  `confeitaria distingue compra, encomenda e evento em ${width}px (${businessSegment})`, async ({ page }, testInfo) => {
   const { writes } = await mockBackend(page);
-  const themed = { ...store, visual_theme: { ...STORE_VISUAL_THEME_PRESETS.doce_lua, businessSegment: 'confectionery' } };
+  const themed = { ...store, visual_theme: { ...STORE_VISUAL_THEME_PRESETS.doce_lua, businessSegment } };
   const catalog = [
     { ...product, name: 'Caixa pronta' },
     { ...product, id: '20000000-0000-4000-8000-000000000002', name: 'Torta sob medida', slug: 'torta-sob-medida',
@@ -123,7 +124,9 @@ for (const width of [320, 1366]) test(`confeitaria distingue compra, encomenda e
   await expect(made.getByText(/Sob encomenda · 3 dias de antecedência/)).toBeVisible();
   await expect(made.getByRole('link', { name: 'Encomendar' })).toHaveAttribute('href', /ponto=CENTRO/);
   await expect(made.getByRole('button', { name: /Compra relâmpago/ })).toHaveCount(0);
-  await page.getByRole('region', { name: 'Orçamento para eventos' }).getByRole('link').press('Enter');
+  const budget = page.getByRole('region', { name: 'Orçamento para eventos' });
+  expect(await budget.evaluate(el => Boolean(el.compareDocumentPosition(document.querySelector('.product-card-shell')!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  await budget.getByRole('link').press('Enter');
   await expect(page).toHaveURL(/ponto=CENTRO.*eventos=1/);
   await expect(page.getByText(/Mínimo de 5 pacotes · 4 dias de antecedência/)).toBeVisible();
   await expect(page.getByRole('link', { name: 'Montar orçamento' })).toHaveAttribute('href', /ponto=CENTRO.*eventos=1/);

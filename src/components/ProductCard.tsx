@@ -16,9 +16,9 @@ import { useToast } from '../contexts/ToastContext';
 import { canAddWithoutOptions, cartLineLimit, canScheduleStockShortage, isProductAvailable, purchaseBasePrice } from '../utils/cartAvailability';
 import { trackPublicEvent } from '../services/analyticsApi';
 
-type ProductCardProps = { product: Product; category?: Category; pointAvailable?: number | null; eventMode?: boolean };
+type ProductCardProps = { product: Product; category?: Category; pointAvailable?: number | null; eventMode?: boolean; confectionery?: boolean };
 
-export function ProductCard({product,category,pointAvailable,eventMode=false}:ProductCardProps){
+export function ProductCard({product,category,pointAvailable,eventMode=false,confectionery=false}:ProductCardProps){
   const {storeBasePath,settings}=useStore();
   const {items,addItem,updateQuantity,removeItem}=useCart();
   const {showToast}=useToast();
@@ -34,7 +34,6 @@ export function ProductCard({product,category,pointAvailable,eventMode=false}:Pr
     : Number(product.stockQuantity || 0) - Number(product.stockReservedQuantity || 0) <= 0);
   const eventProduct=eventMode&&Boolean(product.partyOrderConfig?.enabled);
   const scheduled=eventProduct||(!unavailable&&outOfStock&&canScheduleStockShortage(product,0))||(!unavailable&&product.madeToOrder&&!product.trackStock);
-  const confectionery = profile.id === 'confectionery';
   const eventConfig = eventProduct ? product.partyOrderConfig : undefined;
   const leadDays = eventConfig?.leadTimeDays ?? (product.trackStock ? Math.max(1, product.productionDays) : product.productionDays);
   const leadLabel = `${leadDays} ${leadDays === 1 ? 'dia' : 'dias'}`;

@@ -436,7 +436,7 @@ test('calculadora 3D usa filamento a R$ 60/kg, adicionais escolhidos e rateio da
   const hours=page.getByLabel('Tempo de máquina (h)',{exact:true});
   await expect(grams).toHaveValue('');
   await expect(hours).toHaveValue('');
-  const importPanel=page.getByText('Importar arquivo 3D',{exact:true});
+  const importPanel=page.getByText('Importar imagem ou projeto 3D',{exact:true});
   expect(await importPanel.evaluate(el=>el.closest('details')!.compareDocumentPosition(document.querySelector('.p3-production-quantity')!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
   await openCalcSetting(page,'Impressora');
   await page.getByRole('group',{name:'Impressoras disponíveis'}).getByRole('button',{name:'Bambu Lab A1',exact:true}).click();
@@ -666,17 +666,13 @@ test.use({ launchOptions: { args: ['--enable-unsafe-swiftshader'] } });
 
 test.describe('imagem em relevo', () => {
 
-  test('abre pela oficina, separa o fundo e exporta STL e 3MF no celular', async ({ page }) => {
+  test('abre pela oficina, converte imagem e exporta STL e 3MF no celular', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 850 });
     const { writes } = await setup(page, 'printing3d', 'costs');
-    const [tool] = await Promise.all([
-      page.waitForEvent('popup'),
-      page.getByRole('link', { name: 'Imagem em relevo (nova aba)' }).click(),
-    ]);
     const errors: string[] = [];
-    tool.on('pageerror', error => errors.push(error.message));
-    await expect(tool.getByRole('heading', { name: 'Imagem em relevo' })).toBeVisible();
-    const png = await tool.evaluate(() => {
+    page.on('pageerror', error => errors.push(error.message));
+    await page.getByText('Importar imagem ou projeto 3D', { exact: true }).click();
+    const png = await page.evaluate(() => {
       const canvas = document.createElement('canvas');
       canvas.width = 120;
       canvas.height = 144;
@@ -689,22 +685,27 @@ test.describe('imagem em relevo', () => {
       context.fillRect(46, 37, 25, 65);
       return canvas.toDataURL('image/png').split(',')[1];
     });
-    await tool.getByLabel('Imagem', { exact: true }).setInputFiles({
+    await page.getByLabel('Selecionar arquivo', { exact: true }).setInputFiles({
       name: 'retrato-teste.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64'),
     });
-    await tool.getByLabel('Paleta').selectOption('sepia');
-    await expect(tool.getByText(/Z 1,6 mm/)).toBeVisible();
-    await expect(tool.locator('#viewer')).toBeVisible();
-    await tool.getByRole('button', { name: 'Inclinar' }).click();
-    for (const [format, label] of [['stl', 'Baixar STL'], ['3mf', 'Baixar 3MF colorido']]) {
+    const dialog = page.getByRole('dialog', { name: 'Criar quadro em relevo' });
+    await dialog.getByLabel('Cores do projeto 3MF').selectOption('sepia');
+    await dialog.getByLabel('Relevo (mm)').fill('0.31');
+    const generate = dialog.getByRole('button', { name: 'Gerar quadro 3D' });
+    await expect(generate).toBeDisabled();
+    await dialog.getByLabel('Relevo (mm)').fill('1.6');
+    await generate.press('Enter');
+    const result = dialog.getByRole('region', { name: 'Quadro gerado' });
+    await expect(result).toContainText('Espessura máxima');
+    for (const [format, label] of [['stl', 'Baixar STL'], ['3mf', 'Baixar 3MF com cores']]) {
       const [download] = await Promise.all([
-        tool.waitForEvent('download'),
-        tool.getByRole('button', { name: label }).click(),
+        page.waitForEvent('download'),
+        result.getByRole('button', { name: label, exact: true }).click(),
       ]);
-      expect(download.suggestedFilename()).toBe('Quadro_em_Relevo.' + format);
+      expect(download.suggestedFilename().endsWith('.' + format)).toBe(true);
       expect(await download.failure()).toBeNull();
     }
-    expect(await tool.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     expect(errors).toEqual([]);
     expect(writes).toEqual([]);
   });

@@ -41,6 +41,8 @@ function StorefrontHome(){
   const segment=getBusinessSegment(settings.visualTheme);
   if (segment.id === 'rentals' && settings.id) return <EventsPage storeIdProp={settings.id} />;
   const traditionalPresentation=segment.id==='food'||settings.visualTheme.preset==='doce_lua';
+  const confectionery = segment.id === 'confectionery' ||
+    (segment.id === 'food' && settings.visualTheme.preset === 'doce_lua');
   const [selectedCategory,setSelectedCategory]=useState('all');
   const enhanced=enhancedCatalog(segment.id,settings.visualTheme.preset),{ids:saved}=useSavedProducts(settings.id);
   const [savedOnly,setSavedOnly]=useState(false),[sort,setSort]=useState('recommended');
@@ -71,7 +73,7 @@ function StorefrontHome(){
     const pointAvailable = (resolvingPoint || pickup.invalidQr || Boolean(searchParams.get('ponto') && pickup.pointsError)) && product.trackStock ? null : hasPointContext && product.trackStock
       ? pickup.availability === null ? null : Number(row?.available ?? 0)
       : undefined;
-    return <div key={product.id} className={`store-point-product${globallyEmpty ? ' store-point-product--global-empty' : ''}${unavailableHere ? ' store-point-product--unavailable' : ''}`}><ProductCard product={product} category={category} pointAvailable={pointAvailable} eventMode={eventMode}/>{hasPointContext ? <PointStockNotice product={product} pointName={pickup.selectedPoint?.name ?? ''} row={row} eventMode={eventMode}/> : globallyEmpty ? <p className="store-point-stock store-point-stock--warning">Sob encomenda. Escolha a data ao finalizar.</p> : null}</div>;
+    return <div key={product.id} className={`store-point-product${globallyEmpty ? ' store-point-product--global-empty' : ''}${unavailableHere ? ' store-point-product--unavailable' : ''}`}><ProductCard product={product} category={category} pointAvailable={pointAvailable} eventMode={eventMode} confectionery={confectionery}/>{hasPointContext ? <PointStockNotice product={product} pointName={pickup.selectedPoint?.name ?? ''} row={row} eventMode={eventMode}/> : globallyEmpty ? <p className="store-point-stock store-point-stock--warning">Sob encomenda. Escolha a data ao finalizar.</p> : null}</div>;
   };
 
   useEffect(()=>{if(!loading&&!error&&settings.id)void trackPublicEvent(settings.id,'storefront_view')},[loading,error,settings.id]);
@@ -151,12 +153,12 @@ function StorefrontHome(){
 
       {traditionalPresentation&&<>{(searchParams.has('ponto') || pickup.pickupLocationId) && pointSelection}{orderGuide}</>}
       {!traditionalPresentation&&<div id="catalogo-produtos" className="segment-catalog-anchor"/>}
-      {segment.id==='confectionery'&&eventCount>0&&(traditionalPresentation||catalogType==='all'||catalogType==='products')&&<EventBudgetCTA count={eventCount} search={eventParams.toString()}/>}
+      {confectionery&&eventCount>0&&(traditionalPresentation||catalogType==='all'||catalogType==='products')&&<EventBudgetCTA count={eventCount} search={eventParams.toString()}/>}
       {(traditionalPresentation||catalogType==='all'||catalogType==='products')&&activeProducts.length===0&&<div className="empty-state" role="status"><Search size={28}/><h3>Nenhum produto publicado</h3><p>Confira os serviços e conteúdos disponíveis ou volte mais tarde.</p></div>}
       {(catalogType==='all'||catalogType==='products'||traditionalPresentation)&&!normalizedQuery&&selectedCategory==='all'&&(!enhanced||(!savedOnly&&sort==='recommended'))&&featured.length>0&&<section className="food-featured-section"><div className="food-section-title"><div><span>{traditionalPresentation?'Para pedir sem pensar muito':'Uma seleção para começar'}</span><h2>{traditionalPresentation?'Os queridinhos da casa':'Destaques do catálogo'}</h2></div><Sparkles size={22}/></div><div className="food-featured-rail" aria-label="Produtos em destaque">{featured.map(product=>productCard(product,categories.find(category=>category.id===product.categoryId)))}</div></section>}
 
       {(catalogType==='all'||catalogType==='products'||traditionalPresentation)&&(selectedCategory==='all'&&!normalizedQuery&&(!enhanced||(!savedOnly&&sort==='recommended'))?grouped.map(({category,items})=><section className="food-category-section" key={category.id}><div className="food-section-title"><div><h2>{category.name}</h2>{category.description&&<p>{category.description}</p>}</div><button type="button" onClick={()=>setSelectedCategory(category.id)}>Ver categoria <ChevronRight size={16}/></button></div><div className={'product-grid food-product-grid'+(enhanced?' catalog-enhanced-grid':'')}>{items.map(product=>productCard(product,category))}</div></section>):<section className="food-category-section"><div className="food-section-title"><div><h2 key={selectedCategory} className="storefront-filter-heading">{selectedCategory==='all'?'Resultados':categories.find(c=>c.id===selectedCategory)?.name||(traditionalPresentation?'Cardápio':segment.catalogLabel)}</h2><p>{visible.length} {visible.length===1?'item encontrado':'itens encontrados'}</p></div></div>{visible.length?<div className={'product-grid food-product-grid'+(enhanced?' catalog-enhanced-grid':'')}>{visible.map(product=>productCard(product,categories.find(category=>category.id===product.categoryId)))}</div>:<div className="empty-state"><Search size={28}/><h3>Nenhum item encontrado</h3><p>Tente outra categoria ou termo de pesquisa.</p></div>}</section>)}
-      {segment.id!=='confectionery'&&eventCount>0&&<EventBudgetCTA count={eventCount} search={eventParams.toString()}/>}
+      {!confectionery&&eventCount>0&&<EventBudgetCTA count={eventCount} search={eventParams.toString()}/>}
     </section>
     {traditionalPresentation && cartItems.length>0 && <section id="continuar-pedido" aria-label="Finalização do pedido"><Checkout embedded /></section>}
   </>;
