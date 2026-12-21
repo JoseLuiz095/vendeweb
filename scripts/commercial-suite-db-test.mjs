@@ -145,6 +145,19 @@ try {
   await save({ ...afterConflict.payload, quotes: [proposal] }, 3);
   await reject(() => accept({ ...proposal, total: 200 }), 'recusa versão desatualizada');
   await reject(() => accept(proposal, ''), 'falha de validação deixa o orçamento em aberto');
+  await db.exec(`reset role;
+    create function food_commercial_private.test_fail_suite_update() returns trigger
+      language plpgsql as $$begin raise exception 'Falha de gravação simulada'; end$$;
+    create trigger test_fail_suite_update before update on food_commercial_private.store_suite
+      for each row execute function food_commercial_private.test_fail_suite_update();
+  `);
+  await claim(ownerA);
+  await reject(() => accept(proposal), 'falha após registrar o aceite reverte a transação');
+  await db.exec('reset role');
+  const failedWrites = await one('select count(*)::int count from food_commercial_private.service_quote_acceptances');
+  ok(failedWrites.count === 0, 'falha não deixa aceite órfão');
+  await db.exec('drop trigger test_fail_suite_update on food_commercial_private.store_suite');
+  await claim(ownerA);
   const accepted = await accept(proposal);
   const replay = await accept(proposal);
   ok(accepted.revision === replay.revision && accepted.number === replay.number, 'reenvio recupera a mesma OS');

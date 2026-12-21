@@ -12,7 +12,7 @@ create index food_campaign_orders_store_idx on food_marketing_private.order_camp
 alter table food_marketing_private.order_campaigns enable row level security;
 revoke all on food_marketing_private.order_campaigns from public, anon, authenticated;
 
-create function public.food_create_public_order_with_campaign_v1(payload jsonb)
+create function public.food_create_public_order_with_receipt_v2(payload jsonb)
 returns table(order_id uuid, order_number bigint, order_total numeric)
 language plpgsql
 security definer
@@ -32,7 +32,19 @@ begin
     select 1 from public.food_orders o where o.store_id = store_id_arg and o.public_request_id = request_id_arg
   ) into existing;
 
-  for created in select * from public.food_create_public_order_with_receipt_v1(payload - 'campaign_id') loop
+  for created in select * from public.food_create_public_order_with_receipt_v1(payload - array['campaign_id','florist_dispatch']) loop
+    if not existing and jsonb_typeof(payload->'florist_dispatch') = 'object' and exists (
+      select 1 from public.food_stores where id = store_id_arg and visual_theme->>'businessSegment' = 'florist'
+    ) then
+      update public.food_orders o set
+        recipient_name = nullif(left(btrim(payload#>>'{florist_dispatch,recipient_name}'),120),''),
+        recipient_phone = nullif(left(btrim(payload#>>'{florist_dispatch,recipient_phone}'),30),''),
+        card_message = nullif(left(btrim(payload#>>'{florist_dispatch,card_message}'),500),''),
+        card_signature = case when payload#>'{florist_dispatch,anonymous_sender}' = 'true'::jsonb then null
+          else nullif(left(btrim(payload#>>'{florist_dispatch,card_signature}'),120),'') end,
+        anonymous_sender = coalesce(payload#>'{florist_dispatch,anonymous_sender}' = 'true'::jsonb,false)
+      where o.id=created.order_id and o.store_id=store_id_arg and o.delivery_type='delivery';
+    end if;
     if not existing and food_business_private.module_enabled(store_id_arg, 'creator') then
       select c.id into campaign_id_arg from public.food_creator_campaigns c
       where c.store_id = store_id_arg and c.id::text = lower(payload->>'campaign_id')
@@ -50,8 +62,8 @@ begin
   end loop;
 end;
 $$;
-revoke all on function public.food_create_public_order_with_campaign_v1(jsonb) from public, anon, authenticated;
-grant execute on function public.food_create_public_order_with_campaign_v1(jsonb) to service_role;
+revoke all on function public.food_create_public_order_with_receipt_v2(jsonb) from public, anon, authenticated;
+grant execute on function public.food_create_public_order_with_receipt_v2(jsonb) to service_role;
 
 create function food_marketing_private.remember_confirmed_order()
 returns trigger

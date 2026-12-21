@@ -290,3 +290,28 @@ for (const width of [390, 1366]) {
     expect(writes.filter(call => /food-public-self-signup|food_business_initialize/.test(call.url))).toHaveLength(0);
   });
 }
+
+for (const width of [320, 1366]) {
+  test(`campanhas mostra vendas confirmadas e reversões em ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const { initialBusiness } = await mockSegmentPlatform(page, { initial: 'creator' });
+    await page.route('**/rest/v1/rpc/food_campaign_sales_v1', async (route) => {
+      const body = route.request().postDataJSON();
+      expect(body.p_store).toBe(initialBusiness.id);
+      await route.fulfill({ json: {
+        scope: 'checkout_campaign', unattributed_orders: 3, unattributed_paid: 2,
+        items: [{ id: 'ficticia', title: 'Campanha fictícia de Natal', sessions: 6, session_days: 7, paid: 3, reversed: 1, revenue: 300 }],
+      } });
+    });
+    await page.goto('/admin/operacao?tab=campaigns');
+    const report = page.getByRole('region', { name: 'Visitas e vendas por campanha' });
+    await expect(report.getByText('Campanha fictícia de Natal')).toBeVisible();
+    await report.getByRole('button', { name: 'Atualizar métricas' }).press('Enter');
+    await expect(report.getByText(/3 vendas pagas/)).toBeVisible();
+    await expect(report.getByText(/1 confirmações revertidas/)).toBeVisible();
+    await expect(report.getByText(/3 pedidos sem atribuição/)).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+    await report.screenshot({ path: testInfo.outputPath(`campanhas-${width}.png`) });
+  });
+}

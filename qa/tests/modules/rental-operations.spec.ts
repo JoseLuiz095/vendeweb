@@ -9,20 +9,22 @@ async function rentals(page: import('@playwright/test').Page) {
   const reservation = { id: 'c0000000-0000-4000-8000-000000000001', item_id: 'd0000000-0000-4000-8000-000000000001', offer_id: PRODUCT, store_id: STORE, organization_id: ORG,
     starts_at: new Date(now - 86400000).toISOString(), ends_at: new Date(now - 3600000).toISOString(), status: 'reserved',
     deposit_cents: 5000, deposit_reference: 'Manual-001', contract: 'Condições atuais', assembly_checklist: [], return_checklist: [], checked_out_at: null as string | null, checked_out_by: null as string | null,
-    returned_at: null as string | null, returned_by: null as string | null, return_notes: '', equipment_name: asset.equipment_name, order_id: ORDER, order_code: 123, total_cents: 20000, billing_status: 'draft' };
+    returned_at: null as string | null, returned_by: null as string | null, return_notes: '', physical_unit_code: '', checkout_accessories: '', return_accessories: '', equipment_name: asset.equipment_name, order_id: ORDER, order_code: 123, total_cents: 20000, billing_status: 'draft' };
   const events: any[] = [];
   await page.route('**/*.supabase.co/rest/v1/**', async route => {
     const path = new URL(route.request().url()).pathname;
     let value: unknown;
     if (path.endsWith('/food_rental_asset_rows')) value = [asset];
     else if (path.endsWith('/food_rental_operation_rows')) value = [reservation];
+    else if (path.endsWith('/food_rental_physical_units')) value = [{ id: PRODUCT, code: 'PULA-01', maintenance: false }];
+    else if (path.endsWith('/food_rental_event_logistics')) value = [];
     else if (path.endsWith('/food_rental_events')) value = events;
     else if (path.endsWith('/food_rental_availability_v1')) value = { checked_at: new Date().toISOString(), assets: [{ ...asset, in_use: !!reservation.checked_out_at && !reservation.returned_at, status: asset.maintenance ? 'maintenance' : reservation.returned_at ? 'available' : 'reserved', reservation_ids: [reservation.id] }] };
     else if (path.endsWith('/food_rental_command_v1')) {
       const { p_action, p_data } = route.request().postDataJSON(); backend.writes.push({ url: path, body: { p_action, p_data } });
       if (p_action === 'rental_update') Object.assign(reservation, p_data);
-      if (p_action === 'rental_checkout') { reservation.checked_out_at = new Date().toISOString(); reservation.checked_out_by = USER; }
-      if (p_action === 'rental_return') { reservation.returned_at = new Date().toISOString(); reservation.returned_by = USER; reservation.status = 'returned'; reservation.return_notes = p_data.notes; asset.maintenance = p_data.maintenance; }
+      if (p_action === 'rental_checkout') { reservation.checked_out_at = new Date().toISOString(); reservation.checked_out_by = USER; reservation.physical_unit_code = p_data.unit_code; reservation.checkout_accessories = p_data.accessories; }
+      if (p_action === 'rental_return') { reservation.returned_at = new Date().toISOString(); reservation.returned_by = USER; reservation.status = 'returned'; reservation.return_notes = p_data.notes; reservation.return_accessories = p_data.accessories; asset.maintenance = p_data.maintenance; }
       if (p_action === 'rental_asset') { asset.maintenance = p_data.maintenance; asset.maintenance_notes = p_data.notes; }
       events.unshift({ id: events.length + 1, offer_id: PRODUCT, reservation_id: reservation.id, actor_id: USER, occurred_at: new Date().toISOString(), action: 'followup', details: { notes: p_data.notes || 'Registro realizado' } });
       value = { id: reservation.id };
@@ -55,14 +57,20 @@ for (const width of [320, 390, 768, 1366]) test(`operação de aluguel em ${widt
   await expect(cards).toContainText('Saída não registrada');
   if(await extra.getAttribute('open')!==null)await extra.locator(':scope > summary').click();
   await detail.getByRole('button', { name: 'Registrar instalação / entrega ou retirada' }).click();
-  await detail.getByRole('button', { name: 'Confirmar instalação / saída', exact: true }).click();
+  await detail.getByLabel('Código da unidade').fill('PULA-01');
+  await detail.getByLabel('Acessórios na saída').fill('Cabo e lona');
+  await detail.getByRole('button', { name: 'Confirmar instalação / saída', exact: true }).press('Enter');
+  await expect(detail).toContainText('PULA-01');
+  await expect(detail).toContainText('Acessórios na saída: Cabo e lona');
   await expect(cards).toContainText('Devolução atrasada');
   await detail.getByRole('button', { name: 'Registrar recolhimento / devolução', exact: true }).click();
   await detail.getByLabel('Condições observadas no recolhimento / devolução').fill('Cabo danificado');
+  await detail.getByLabel('Acessórios devolvidos').fill('Cabo');
   await detail.getByRole('checkbox', { name: 'Encaminhar equipamento para manutenção' }).check();
   await detail.getByRole('button', { name: 'Confirmar recolhimento / devolução', exact: true }).click();
   await expect(cards).toContainText('Devolvida');
   expect(state.reservation.deposit_cents).toBe(5000);
+  await expect(detail).toContainText('Acessórios devolvidos: Cabo');
   await expect(detail.getByRole('button', { name: 'Registrar recolhimento / devolução', exact: true })).toHaveCount(0);
   await page.locator('.rental-availability-details > summary').click();
   await page.getByLabel('Início do período').fill('2026-12-10T10:00');

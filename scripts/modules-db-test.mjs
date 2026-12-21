@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
+import { verifyRentalPhysicalUnits } from './rental-physical-units-test.mjs';
 
 // PostgreSQL descartável. Apenas contratos mínimos do legado; nenhum acesso à produção.
 export async function runModulesDbTests({ db = new PGlite(), concurrentCases } = {}) {
@@ -261,6 +262,7 @@ await rejects(()=>db.query('select public.food_modules_customer($1,$2)',['get',J
 const hidden=(await one('select public.food_modules_catalog($1) result',[a])).result;
 expect(hidden.offers.length===0 && hidden.combos.length===0,'catálogo não expõe eventos/combos desativados');
 await concurrentCases?.({ db, session, cmd, customer, userB, b, rental, rentInput });
+await verifyRentalPhysicalUnits({ db, session, cmd, customer, userB, b, rentInput });
 await db.close();
 console.log(`${checks} verificações PostgreSQL aprovadas.`);
 

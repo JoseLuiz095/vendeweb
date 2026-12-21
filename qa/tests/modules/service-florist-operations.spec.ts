@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { mockBackend, ORDER, STORE, store } from './fixtures';
+import { mockBackend, ORDER, STORE, store, snapshot } from './fixtures';
 
 for (const width of [320, 1366]) {
   test(`floricultura confere destinatário e registra reentrega em ${width}px`, async ({ page }, testInfo) => {
@@ -90,3 +90,33 @@ for (const width of [320, 1366]) {
     await page.screenshot({ path: testInfo.outputPath(`ordem-servico-${width}.png`), fullPage: true });
   });
 }
+
+
+test('floricultura conserva destinatário e cartão após recarga no checkout', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mockBackend(page);
+  await page.route('**/rest/v1/rpc/food_get_public_storefront_v1', route => route.fulfill({
+    json: { ...snapshot, store: { ...store, visual_theme: { preset: 'foodweb', businessSegment: 'florist' } } },
+  }));
+  await page.goto('/doce-lua');
+  await page.locator('.product-card').first().click();
+  await page.getByRole('button', { name: 'Adicionar ao carrinho', exact: true }).click();
+  await page.goto('/doce-lua/finalizar');
+  const gift = page.getByText('É um presente?', { exact: true });
+  await gift.press('Enter');
+  await page.getByLabel('Nome de quem recebe').fill('Destinatária Lia');
+  await page.getByLabel('Mensagem do cartão').fill('Parabéns!');
+  await page.getByRole('checkbox', { name: 'Não identificar o remetente no cartão' }).check();
+  await expect.poll(() => page.evaluate((id) => {
+    const data = sessionStorage.getItem(`foodweb_checkout_draft_v1:${id}`);
+    return data ? JSON.parse(data).anonymousSender : false;
+  }, STORE)).toBe(true);
+  await page.reload();
+  await gift.press('Enter');
+  await expect(page.getByLabel('Nome de quem recebe')).toHaveValue('Destinatária Lia');
+  await expect(page.getByLabel('Mensagem do cartão')).toHaveValue('Parabéns!');
+  await expect(page.getByLabel('Assinatura do cartão')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('checkout-presente-320.png'), fullPage: true });
+});

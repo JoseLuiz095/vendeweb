@@ -403,6 +403,11 @@ export type CartItem = {
 };
 
 export type CheckoutData = {
+  recipientName?: string;
+  recipientPhone?: string;
+  cardMessage?: string;
+  cardSignature?: string;
+  anonymousSender?: boolean;
   receiptPickupLocationId?: string;
   customerName: string;
   customerPhone: string;
