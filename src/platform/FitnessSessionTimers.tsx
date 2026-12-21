@@ -4,13 +4,14 @@ import { remainingRestSeconds } from './fitnessRestTimer';
 
 type Props = {
   contextKey: string;
+  exerciseKey: string;
   restSeconds: number;
   restTrigger: number;
   onDismissRest?: () => void;
 };
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
-/** Changing exercise/day remounts the clocks; nothing is saved as workout history. */
+/** Rest belongs to the training day. Execution time belongs to the exercise. */
 export function FitnessSessionTimers(props: Props) {
   const [vibration, setVibration] = useState(false);
   const [sound,setSound]=useState(false);
@@ -37,11 +38,19 @@ export function FitnessSessionTimers(props: Props) {
   return <SessionTimers key={props.contextKey} {...props} vibration={vibration} setVibration={setVibration} sound={sound} setSound={changeSound} playSound={playSound} soundNotice={soundNotice}/>;
 }
 
-function SessionTimers({ restSeconds, restTrigger, onDismissRest, vibration, setVibration, sound, setSound, playSound, soundNotice }: Props & { vibration: boolean; setVibration: (enabled: boolean) => void; sound:boolean;setSound:(enabled:boolean)=>void;playSound:()=>void;soundNotice:string }) {
+function SessionTimers({ exerciseKey, restSeconds, restTrigger, onDismissRest, vibration, setVibration, sound, setSound, playSound, soundNotice }: Props & { vibration: boolean; setVibration: (enabled: boolean) => void; sound:boolean;setSound:(enabled:boolean)=>void;playSound:()=>void;soundNotice:string }) {
   const [exerciseSeconds, setExerciseSeconds] = useState(0);
   const [exerciseRunning, setExerciseRunning] = useState(false);
   const exerciseElapsed = useRef(0);
   const exerciseStart = useRef(0);
+  const restControls = useRef<HTMLHeadingElement>(null);
+  const [restDuration, setRestDuration] = useState(0);
+  useEffect(() => {
+    exerciseElapsed.current = 0;
+    exerciseStart.current = 0;
+    setExerciseSeconds(0);
+    setExerciseRunning(false);
+  }, [exerciseKey]);
   const [restRemaining, setRestRemaining] = useState(0);
   const [restRunning, setRestRunning] = useState(false);
   const [restFinished, setRestFinished] = useState(false);
@@ -73,6 +82,7 @@ function SessionTimers({ restSeconds, restTrigger, onDismissRest, vibration, set
     const duration = Number.isFinite(restSeconds) ? Math.max(0, Math.floor(restSeconds)) : 0;
     restDeadline.current = Date.now() + duration * 1000;
     restPaused.current = 0;
+    setRestDuration(duration);
     setRestRemaining(duration);
     setRestFinished(false);
     setVibrationNotice('');
@@ -102,8 +112,13 @@ function SessionTimers({ restSeconds, restTrigger, onDismissRest, vibration, set
     };
     const timer = window.setInterval(update, 250);
     document.addEventListener('visibilitychange', update);
+    window.addEventListener('pageshow', update);
     update();
-    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', update); };
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', update);
+      window.removeEventListener('pageshow', update);
+    };
   }, [restRunning, restTrigger]);
 
   useEffect(() => () => {
@@ -136,6 +151,9 @@ function SessionTimers({ restSeconds, restTrigger, onDismissRest, vibration, set
   };
 
   return <section className="fitness-session-timers" aria-label="Cronômetros do treino">
+    {(restRemaining > 0 || restFinished) && <button type="button" className="secondary-button fitness-rest-shortcut" onClick={() => restControls.current?.focus()}>
+      {restFinished ? 'Descanso concluído' : `Descanso${restRunning ? '' : ' pausado'} · ${clock(restRemaining)}`}
+    </button>}
     <div className="fitness-timer-card">
       <h5>Execução</h5>
       <output className="fitness-timer-value" role="timer" aria-live="off" aria-label={`Tempo de execução: ${exerciseSeconds} segundos`}>{clock(exerciseSeconds)}</output>
@@ -151,8 +169,8 @@ function SessionTimers({ restSeconds, restTrigger, onDismissRest, vibration, set
       </div>
     </div>
     <div className="fitness-timer-card">
-      <h5>Descanso</h5>
-      <div className="fp-timer-ring" style={{'--fp-ring':`${restFinished?100:restSeconds>0?Math.max(0,Math.min(100,restRemaining/restSeconds*100)):0}%`} as CSSProperties}><output className="fitness-timer-value" role="timer" aria-live="off" aria-label={`Descanso: ${restRemaining} segundos restantes`}>{clock(restRemaining)}</output></div>
+      <h5 ref={restControls} tabIndex={-1}>Descanso</h5>
+      <div className="fp-timer-ring" style={{'--fp-ring':`${restFinished?100:restDuration>0?Math.max(0,Math.min(100,restRemaining/restDuration*100)):0}%`} as CSSProperties}><output className="fitness-timer-value" role="timer" aria-live="off" aria-label={`Descanso: ${restRemaining} segundos restantes`}>{clock(restRemaining)}</output></div>
       <p className="business-muted">{restFinished ? 'Descanso encerrado' : restRemaining > 0 ? restRunning ? 'Contando descanso' : 'Descanso pausado' : restSeconds > 0 ? `Começa ao concluir uma série · ${restSeconds} s` : 'Sem descanso definido na ficha'}</p>
       {restRemaining > 0 && <div className="fitness-session-actions">
         <button type="button" className="secondary-button" onClick={() => {

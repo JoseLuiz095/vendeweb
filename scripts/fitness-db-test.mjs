@@ -100,6 +100,7 @@ try {
   await db.exec(readFileSync('supabase/migrations/20261126150208_food_fitness_owner_training_profile.sql','utf8'));
   await db.exec(readFileSync('supabase/migrations/20261126194316_food_fitness_verified_email_access.sql','utf8'));
   await db.exec(readFileSync('supabase/migrations/20261129194134_food_fitness_individual_journeys.sql','utf8'));
+  await db.exec(readFileSync('supabase/migrations/20261221172000_food_fitness_training_sync_set.sql','utf8'));
   await db.exec(readFileSync('supabase/migrations/20261130014557_food_fitness_external_nutrition_documents.sql','utf8'));
 
   await db.exec(readFileSync('supabase/migrations/20261130114308_food_fitness_guided_sales_delivery.sql','utf8'));

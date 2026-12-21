@@ -161,7 +161,7 @@ export function FitnessWorkouts({store,professional,professionalPortal=false,con
   </section>;
 }
 
-export function FitnessStudentWorkouts({store,accessToken}:{store:string;accessToken?:string}) {
+export function FitnessStudentWorkouts({store,accessToken,studentUserId}:{store:string;accessToken?:string;studentUserId?:string}) {
   const [reviewed,setReviewed]=useState<Record<string,boolean>>({});
   const [workouts,setWorkouts]=useState<FitnessWorkout[]>([]);
   const [loading,setLoading]=useState(true);
@@ -184,7 +184,7 @@ export function FitnessStudentWorkouts({store,accessToken}:{store:string;accessT
       <article className="fitness-workout-card" key={workout.id}>
       <h3>{levels[workout.level]} · {workout.title}</h3>
       {workout.professional&&<p className="business-provider">Responsável: <strong>{workout.professional.name}</strong>{professionalCredential(workout.professional.council, workout.professional.registration)}</p>}
-      <FitnessWorkoutPdfButton workout={workout} scope={store+':'+(accessToken||'')+':'+workout.id}/><FitnessWorkoutSession workout={workout} store={store} token={accessToken}/>
+      <FitnessWorkoutPdfButton workout={workout} scope={store+':'+(accessToken||'')+':'+workout.id}/><FitnessWorkoutSession workout={workout} store={store} token={accessToken} studentUserId={studentUserId}/>
       {workout.description&&<details><summary>Sobre esta ficha</summary><p>{workout.description}</p></details>}
       </article>
     </div>}

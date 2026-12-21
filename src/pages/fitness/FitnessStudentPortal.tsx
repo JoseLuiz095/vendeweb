@@ -1,3 +1,5 @@
+import { SupabaseHttpError } from '../../lib/supabaseRest';
+import { clearPendingWorkoutSets, pendingWorkoutScope } from '../../fitness/pendingWorkoutSets';
 import { ClipboardCheck, Dumbbell, Home, Salad, UserRound } from 'lucide-react';
 import { FitnessStudentWorkspace } from './FitnessStudentWorkspace';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
@@ -52,7 +54,10 @@ export default function FitnessStudentPortal() {
   const [clock, setClock] = useState(Date.now());
   const [profileRequired, setProfileRequired] = useState(false);
   const [student, setStudent] = useState<StudentIdentity | null>(null);
-  const [authorized, setAuthorized] = useState(false);
+  const [authorizedScope, setAuthorizedScope] = useState('');
+  const portalScope = session && validStore ? pendingWorkoutScope(storeId, session.user.id) : '';
+  const authorized = Boolean(portalScope && portalScope === authorizedScope);
+  const [authorizationRetry, setAuthorizationRetry] = useState(0);
   const [blockedReason, setBlockedReason] = useState('');
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -64,7 +69,8 @@ export default function FitnessStudentPortal() {
     const { data } = auth.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
       if (!nextSession) {
-        setAuthorized(false);
+        clearPendingWorkoutSets();
+        setAuthorizedScope('');
         setStudent(null);
         setProfileRequired(false);
       }
@@ -89,6 +95,17 @@ export default function FitnessStudentPortal() {
     return()=>{alive=false;};
   },[methodsRetry]);
 
+  useEffect(() => {
+    if (portalScope) clearPendingWorkoutSets(portalScope, true);
+  }, [portalScope]);
+
+  useEffect(() => {
+    if (!session || authorized || busy || profileRequired || blockedReason || mfaFactor) return;
+    const retry = () => setAuthorizationRetry(value => value + 1);
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [session, authorized, busy, profileRequired, blockedReason, mfaFactor]);
+
   const currentToken = useCallback(async (): Promise<string> => {
     if (!auth) throw new Error('Supabase não configurado.');
     const { data, error: sessionError } = await auth.auth.getSession();
@@ -99,12 +116,13 @@ export default function FitnessStudentPortal() {
 
   const applyClaim = useCallback(async (identity: StudentIdentity, token: string) => {
     const result = await fitnessApi.studentSession(storeId, identity.client_id, 'claim', token);
+    if (portalScope && result.reason === 'SESSION_REVOKED') clearPendingWorkoutSets(portalScope);
     setStudent(identity);
     setProfileRequired(false);
-    setAuthorized(result.authorized);
+    setAuthorizedScope(result.authorized ? portalScope : '');
     setBlockedReason(result.authorized ? '' : result.reason || 'SESSION_REVOKED');
     if (result.authorized) setNotice('Entrada autorizada para esta loja e esta sessão Fitness.');
-  }, [storeId]);
+  }, [storeId, portalScope]);
 
   useEffect(() => {
     if (!session || !validStore || !auth) return;
@@ -112,7 +130,7 @@ export default function FitnessStudentPortal() {
     setBusy(true);
     setError('');
     setNotice('');
-    setAuthorized(false);
+    setAuthorizedScope('');
     setStudent(null);setProfileRequired(false);
     setBlockedReason('');
     void (async () => {
@@ -125,19 +143,23 @@ export default function FitnessStudentPortal() {
         const status: FitnessStudentAccess = await fitnessApi.studentStatus(storeId, token);
         if (!alive) return;
         if (!status.registered || !status.client_id) {
+          clearPendingWorkoutSets(pendingWorkoutScope(storeId, session.user.id));
           setStudent(null);
           setProfileRequired(true);
           return;
         }
         await applyClaim({ client_id: status.client_id, name: status.name || 'Aluno' }, token);
       } catch (cause) {
-        if (alive) setError(messageOf(cause));
+        if (alive) {
+          if (cause instanceof SupabaseHttpError && cause.status === 403) clearPendingWorkoutSets(portalScope);
+          setError(messageOf(cause));
+        }
       } finally {
         if (alive) setBusy(false);
       }
     })();
     return () => { alive = false; };
-  }, [session?.access_token, storeId, validStore, auth, currentToken, applyClaim]);
+  }, [session?.access_token, storeId, validStore, auth, currentToken, applyClaim, authorizationRetry, portalScope]);
 
   useEffect(() => {
     if (!session || !student || !authorized || !auth) return;
@@ -147,19 +169,27 @@ export default function FitnessStudentPortal() {
         const token = await currentToken();
         const result = await fitnessApi.studentSession(storeId, student.client_id, 'check', token);
         if (alive && !result.authorized) {
-          setAuthorized(false);
+          clearPendingWorkoutSets(pendingWorkoutScope(storeId, session.user.id));
+          setAuthorizedScope('');
           setBlockedReason(result.reason || 'SESSION_REVOKED');
           setNotice('O acesso Fitness foi encerrado. Entre novamente após a liberação do Admin.');
         }
       } catch (cause) {
-        if (alive) setError(messageOf(cause));
+        if (alive) {
+          if (cause instanceof SupabaseHttpError && cause.status === 403) {
+            clearPendingWorkoutSets(portalScope);
+            setAuthorizedScope('');
+            setBlockedReason('SESSION_REVOKED');
+          }
+          setError(messageOf(cause));
+        }
       }
     };
     const timer = window.setInterval(() => { void check(); }, 30_000);
     const onFocus = () => { void check(); };
     window.addEventListener('focus', onFocus);
     return () => { alive = false; window.clearInterval(timer); window.removeEventListener('focus', onFocus); };
-  }, [session?.access_token, student?.client_id, authorized, storeId, auth, currentToken]);
+  }, [session?.access_token, student?.client_id, authorized, storeId, auth, currentToken, portalScope]);
 
   useEffect(() => {
     if (!codeSent || resendAt <= clock) return;
@@ -244,6 +274,7 @@ export default function FitnessStudentPortal() {
   const signOutLocal = async (release: boolean) => {
     if (!auth || busy) return;
     setBusy(true); setError(''); setNotice('');
+    clearPendingWorkoutSets();
     try {
       if (release && student && session) {
         try {
@@ -256,7 +287,7 @@ export default function FitnessStudentPortal() {
       }
       const { error: signOutError } = await auth.auth.signOut({ scope: 'local' });
       if (signOutError) throw signOutError;
-      setSession(null); setStudent(null); setAuthorized(false); setProfileRequired(false);
+      setSession(null); setStudent(null); setAuthorizedScope(''); setProfileRequired(false);
       setBlockedReason(''); setCodeSent(false); setCode(''); setName('');setMfaFactor(null);setMfaCode('');setPassword('');
     } catch (cause) { setError(messageOf(cause)); }
     finally { setBusy(false); }

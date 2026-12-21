@@ -35,7 +35,7 @@ export function FitnessStudentWorkspace({store,token,userId,clientId,name,identi
  {storePath&&<Link className="fitness-back" to={storePath}>← Voltar à minha loja</Link>}
  {area==='more'&&<section className="business-card"><h2>Meu espaço</h2><div className="fitness-more-links">{links.filter(l=>['intake','purchases','agenda','authorizations','profile'].includes(l.id)).map(({id,label,icon:Icon})=><a key={id} href={`#fitness-portal-${id}`}><Icon aria-hidden="true"/>{label}</a>)}</div></section>}
  {area==='intake'&&<FitnessIntakeCard store={store} clientId={clientId||userId} studentName={name} studentUserId={userId} mode="student" token={token}/>}
- <div hidden={area!=='workouts'} id="fitness-portal-workouts">{modules.training&&(visitedWorkouts||area==='workouts')&&<FitnessStudentWorkouts key={`workouts:${revision}`} store={store} accessToken={token}/>}</div>
+ <div hidden={area!=='workouts'} id="fitness-portal-workouts">{modules.training&&(visitedWorkouts||area==='workouts')&&<FitnessStudentWorkouts key={`workouts:${revision}`} store={store} accessToken={token} studentUserId={userId}/>}</div>
  {area==='nutrition'&&<section className="business-card" id="fitness-portal-nutrition"><h2>Minha alimentação</h2>{modules.nutrition&&<FitnessNutrition key={revision} store={store} token={token}/>}<FitnessNutritionDocuments key={`${store}:${revision}`} store={store} token={token}/></section>}
  {area==='evolution'&&<><FitnessEvolution store={store} token={token}/><FitnessAssessments store={store} token={token}/></>}
  {area==='agenda'&&modules.appointments&&<FitnessStudentAgenda store={store} token={token}/>}
