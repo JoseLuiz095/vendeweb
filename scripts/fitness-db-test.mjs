@@ -109,6 +109,9 @@ try {
   await db.exec(readFileSync('supabase/migrations/20261202115302_fitness_joint_delivery_followups.sql','utf8'));
   await db.exec(readFileSync('supabase/migrations/20261204222336_food_fitness_partner_combos_and_intake.sql','utf8'));
   await db.exec(readFileSync('supabase/migrations/20261207000128_food_fitness_quick_actions_and_preassignments.sql','utf8'));
+  await db.exec(readFileSync('supabase/migrations/20261221150000_food_fitness_private_workout_templates.sql','utf8'));
+  await db.exec(readFileSync('supabase/migrations/20261221151000_food_fitness_personal_workout_versions.sql','utf8'));
+  await db.exec(readFileSync('supabase/migrations/20261221152000_food_fitness_first_workout_followup.sql','utf8'));
 
   const owner=randomUUID(), nutritionist=randomUUID(), student=randomUUID(), student2=randomUUID(), stranger=randomUUID(), unverified=randomUUID(), master=randomUUID(), manager=randomUUID(), store=randomUUID(), other=randomUUID(), plan=randomUUID();
   await db.query(`insert into auth.users(id,email,phone,phone_confirmed_at) values
