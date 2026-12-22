@@ -51,7 +51,7 @@ for (const width of [320, 1366]) {
   });
 }
 
-for (const width of [320, 1366]) {
+for (const width of [320, 390, 1366]) {
   test(`serviços abre execução do orçamento aceito em ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -61,7 +61,7 @@ for (const width of [320, 1366]) {
     }));
     const quote = {
       id: ORDER, number: 'ORC-0001', customerName: 'Cliente fictício', segmentKind: 'general', status: 'open',
-      total: 200, discount: 0, serviceDueDate: '2026-12-28', createdAt: '2026-12-21T12:00:00Z',
+      total: 200, discount: 0, serviceDueDate: new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(Date.now()+86400000)), createdAt: '2026-12-21T12:00:00Z',
       items: [{ name: 'Instalação', quantity: 1, unitPrice: 200, total: 200 }],
     };
     const accepted = {
@@ -86,6 +86,12 @@ for (const width of [320, 1366]) {
     await page.getByRole('link', { name: 'Abrir execução' }).press('Enter');
     await expect(page.getByText(/Responsável: Ana/)).toBeVisible();
     await expect(page.getByRole('checkbox', { name: 'Conferir escopo e materiais' })).toBeVisible();
+    await page.getByLabel('Filtrar responsável').selectOption('Ana');
+    await page.getByLabel('Prazo de execução').selectOption('undated');
+    await expect(page.getByText('Nenhuma O.S. encontrada.')).toBeVisible();
+    await page.getByLabel('Prazo de execução').selectOption('next');
+    await expect(page.getByRole('checkbox', { name: 'Conferir escopo e materiais' })).toBeVisible();
+
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath(`ordem-servico-${width}.png`), fullPage: true });
   });
