@@ -40,6 +40,10 @@ export const productProjectsApi = {
       method: 'POST', body: { p_store: store, p_product: product, p_expected: expected, p_scenarios: scenarios },
     }),
   files: (store: string, product: string) => listAll<ProductProjectFile>(`food_print_product_files?select=id,filename,object_path,size_bytes,created_at&${filter(store, product)}`),
+  async latestRevision(store: string, product: string) {
+    const rows = await restFetch<ProductCostRevision[]>(`food_print_product_cost_revisions?select=id,inputs,basis,quantity,cycles,urgency_bps,base_cents,batch_cents,suggested_cents,price_cents,previous_price_cents,created_at&${filter(store, product)}&limit=1`);
+    return rows[0];
+  },
   revisions: (store: string, product: string) => listAll<ProductCostRevision>(`food_print_product_cost_revisions?select=id,inputs,basis,quantity,cycles,urgency_bps,base_cents,batch_cents,suggested_cents,price_cents,previous_price_cents,created_at&${filter(store, product)}`),
   saveCost: (store: string, product: string, calculation: ProductCostInput, price: number, expected: number, apply: boolean, id = createId()) =>
     restFetch<{id:string;price_cents:number}>('rpc/food_print_product_cost_v1', { method:'POST', body:{p_store:store,p_product:product,p_id:id,p_inputs:calculation.inputs,p_basis:calculation.basis,p_quantity:calculation.quantity,p_cycles:calculation.cycles,p_urgency:calculation.urgency_bps||0,p_price:price,p_expected:expected,p_apply:apply} }),

@@ -1,0 +1,23 @@
+.p3-product-calculation{min-width:0;border:1px solid #dce1ec;border-radius:12px;padding:12px;margin:16px 0;display:grid;gap:12px}
+.p3-product-calculation h3{margin:0;font-size:1rem}
+.p3-product-calculation-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-block:10px}
+.p3-product-calculation-summary>div{display:grid;align-content:start;gap:5px;padding:10px;border:1px solid #dce1ec;background:#f7f8fc;border-radius:10px;color:#25314a;min-width:0;overflow-wrap:anywhere}
+.p3-product-calculation-summary svg{color:#4e51ad}
+.p3-product-calculation-summary strong{font-size:1.05rem}
+.p3-product-calculation-summary span,.p3-product-calculation-summary small{font-size:.78rem;color:#4c5870}
+.p3-calculation-date{grid-column:1/-1}
+.p3-calculation-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));gap:10px}
+.p3-calculation-fields>div{border:1px solid #e0e4ed;padding:8px;border-radius:8px;min-width:0}
+.p3-calculation-fields label{margin:0;display:grid;gap:4px;font-size:.8rem}
+.p3-calculation-fields label+label{margin-top:8px}
+.p3-calculation-fields input,.p3-calculation-fields select{width:100%;min-width:0;min-height:44px}
+.p3-calculation-parameters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:8px}
+.p3-calculation-parameters>div{padding:8px;border-bottom:1px solid #dce1ec;overflow-wrap:anywhere}
+.p3-calculation-parameters dt{font-size:.78rem;color:#556078}
+.p3-calculation-parameters dd{margin:4px 0 0;font-weight:650}
+@media(max-width:360px){.p3-product-calculation-summary{grid-template-columns:1fr}}
+@media(min-width:1181px){.p3-catalog-edit-sidebar{position:sticky;top:90px}}
+.p3-product-detail-heading{display:grid;grid-template-columns:minmax(72px,100px) minmax(0,1fr);align-items:start;gap:12px;margin-bottom:12px}
+.p3-product-detail-heading>img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;border:1px solid #dce1ec}
+.p3-product-detail-heading p{margin:.25rem 0}
+.p3-product-detail-heading strong{font-size:1.25rem}

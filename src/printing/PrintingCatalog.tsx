@@ -328,6 +328,8 @@ export default function PrintingCatalog({items=[]}:{items?:InventoryItem[]}) {
                 {stockBreakdown && <small>{stockBreakdown}</small>}
                 <strong>{currency.format(p.promotionalPrice ?? p.price)}</strong>
                 <div className="p3-row">
+                  <Link className="primary-button" to={'/admin/produtos/' + p.id}><Pencil size={15} aria-hidden="true"/> Editar produto</Link>
+                  <button type="button" className="secondary-button" onClick={() => setOverview({productId: p.id, storeId: settings.id})}>Ver detalhes</button>
                   <button
                     type="button"
                     className="secondary-button"
@@ -343,8 +345,6 @@ export default function PrintingCatalog({items=[]}:{items?:InventoryItem[]}) {
                   >
                     Preço, estoque e publicação
                   </button>
-                  <Link className="secondary-button" to={'/admin/produtos/' + p.id}><Pencil size={15} aria-hidden="true"/> Editar ficha e opções</Link>
-                  <button type="button" className="secondary-button" onClick={() => setOverview({productId: p.id, storeId: settings.id})}>Ver produto e estoque</button>
                   <button type="button" className="secondary-button" onClick={()=>setProject(p)}><Calculator size={15}/> Projeto 3D e custos</button>
                   {moduleIsActive(business, 'creator') && (
                     <button
@@ -408,7 +408,7 @@ export default function PrintingCatalog({items=[]}:{items?:InventoryItem[]}) {
       {overview?.storeId === settings.id && <PrintingProductOverview productId={overview.productId} close={() => setOverview(undefined)}/>}
       {costReview===settings.id&&<Suspense fallback={<p role="status">Abrindo revisão de custos…</p>}><CatalogCostReview key={settings.id} products={products.filter(product=>product.storeId===settings.id)} close={()=>setCostReview(undefined)} saved={()=>reloadAdmin({silent:true,force:true})}/></Suspense>}
       {project?.storeId===settings.id&&<Suspense fallback={<p role="status">Abrindo projeto…</p>}><ProductProjectDialog key={`${project.storeId}:${project.id}`} product={project} items={items} defaults={defaults} favorites={favorites} legacyCosts={sourceByProduct.get(project.id)?.costs||undefined} close={()=>setProject(undefined)} saved={async()=>{await reloadAdmin({silent:true,force:true});}}/></Suspense>}
-      {editing && (
+      {editing?.storeId === settings.id && (
         <PrintingDialog
           title={'Regra de venda, preço e publicação · ' + editing.name}
           busy={busy}
