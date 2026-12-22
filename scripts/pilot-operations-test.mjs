@@ -125,3 +125,14 @@ test('compras da produção: agrega fichas e usa uma vez o saldo após deduplica
  assert.equal(incompatible.unresolved, 2);
  assert.deepEqual(incompatible.rows, []);
 });
+
+test('compras: atrasados opcionais, sem incluir cancelados nem datas inválidas',()=>{
+ const orders=[order('atrasado','confirmed',2,{scheduledFor:'2026-12-09'}),order('hoje','preparing',3),order('cancelado','cancelled',3),order('futuro','confirmed',3,{scheduledFor:'2026-12-20'}),order('invalido','confirmed',3,{createdAt:'invalid'})];
+ assert.deepEqual(productionPurchaseOrders(orders,'2026-12-11','2026-12-17').map(o=>o.id),['hoje']);
+ assert.deepEqual(productionPurchaseOrders(orders,'2026-12-11','2026-12-17',undefined,true).map(o=>o.id),['atrasado','hoje']);
+});
+test('compras: estoque negativo não representa saldo utilizável',()=>{
+ const [row]=productionPurchaseRows({rows:[{item:{id:'i',currentQuantity:-2},quantity:5}]},[]);
+ assert.equal(row.stockUsed,0);
+ assert.equal(row.shortage,5);
+});

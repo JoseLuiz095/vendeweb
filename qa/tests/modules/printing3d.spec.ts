@@ -808,3 +808,20 @@ for (const scheduled of [false, true]) test(`pedido de impressão sem saldo ${sc
     items: [{product_id: piece.id, quantity: 5, options: [{group_id: groupId, item_id: choiceId, quantity: 1}]}],
   });
 });
+
+for(const width of [320,390,1366]) test(`fila alerta material repetido antes de iniciar em ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ await page.emulateMedia({reducedMotion:'reduce'});
+ const {writes,jobs}=await setup(page);
+ jobs[0].plan={...plan,materials:[{...plan.materials[0],quantity:100},{...plan.materials[0],quantity:100}]};
+ await page.getByRole('button',{name:'Atualizar',exact:true}).click();
+ const card=page.locator('.p3-order-card').filter({hasText:'Chaveiros em PLA'});
+ await expect(card).toContainText('PLA azul: faltam 0,1 kg');
+ await page.getByLabel('Mostrar trabalhos').selectOption('pending');
+ await expect(card).toBeVisible();
+ await page.getByText('Conferir saldo para toda a fila',{exact:true}).click();
+ await expect(page.getByRole('region',{name:'Materiais para a fila'})).toContainText('0,1 kg');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
+ await page.screenshot({path:`test-results/print3d-material-${width}.png`,fullPage:true});
+ expect(writes).toHaveLength(0);
+});

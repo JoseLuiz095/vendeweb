@@ -9,7 +9,7 @@ export function planPrintMaterials(jobs: PrintJob[], items: InventoryItem[]) {
     if (!job.plan.materials.length) unresolved++;
     for (const line of job.plan.materials) {
       const item = items.find(i => i.id === line.inventory_item_id);
-      if (!item) { unresolved++; continue; }
+      if (!item || item.active === false) { unresolved++; continue; }
       const factor = line.unit === item.unit ? 1 : ({ 'g:kg': .001, 'kg:g': 1000, 'ml:l': .001, 'l:ml': 1000 } as Record<string, number>)[`${line.unit}:${item.unit}`];
       const quantity = line.quantity * (line.basis === 'piece' ? job.quantity : 1) * factor;
       const entry = demand.get(item.id) || { item, required: 0, jobs: new Set<string>(), invalid: false };

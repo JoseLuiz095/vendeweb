@@ -17,16 +17,18 @@ export default function ProductionPurchases({ store, orders, timezone }: { store
   const today = dayKey(new Date(), timezone);
   const [from, setFrom] = useState(today);
   const [through, setThrough] = useState(() => addDays(today, 6));
+  const [wholeBatches, setWholeBatches] = useState(false);
+  const [includeOverdue, setIncludeOverdue] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [failedKey, setFailedKey] = useState('');
   const [draft, setDraft] = useState<{ key: string; text: string }>();
   const validPeriod = Boolean(from && through && from <= through);
-  const selected = validPeriod ? productionPurchaseOrders(orders, from, through, timezone) : [];
+  const selected = validPeriod ? productionPurchaseOrders(orders, from, through, timezone, includeOverdue) : [];
   const queue = productionQueue(selected, through, timezone);
   const orderKey = queue.confirmedOrderIds.join(',');
   const key = JSON.stringify([store, from, through, orderKey, attempt]);
-  const draftKey = JSON.stringify([key, queue.rows, queue.missing]);
+  const draftKey = JSON.stringify([key, queue.rows, queue.missing, wholeBatches]);
 
   useEffect(() => {
     if (!validPeriod || !orderKey) return;
@@ -45,7 +47,7 @@ export default function ProductionPurchases({ store, orders, timezone }: { store
   }, [key, orderKey, store, validPeriod]);
 
   const data = snapshot?.key === key ? snapshot : undefined;
-  const forecast = data ? ingredientForecast(queue.rows, data.recipes, data.lines, data.items) : undefined;
+  const forecast = data ? ingredientForecast(queue.rows, data.recipes, data.lines, data.items, wholeBatches) : undefined;
   const rows = forecast && data ? productionPurchaseRows(forecast, data.movements) : [];
   const groups = [
     { name: 'Insumos', rows: rows.filter(row => row.item.kind !== 'packaging') },
@@ -65,14 +67,18 @@ export default function ProductionPurchases({ store, orders, timezone }: { store
     <div className="pilot-controls">
       <label>De<input type="date" value={from} onChange={event => setFrom(event.target.value)} /></label>
       <label>Até<input type="date" value={through} onChange={event => setThrough(event.target.value)} /></label>
+      <label>Incluir pedidos anteriores a “De”<select value={includeOverdue ? 'yes' : 'no'} onChange={event => setIncludeOverdue(event.target.value === 'yes')}><option value="no">Não incluir</option><option value="yes">Incluir</option></select></label>
+      <label>Calcular por<select value={wholeBatches ? 'batches' : 'demand'} onChange={event => setWholeBatches(event.target.value === 'batches')}><option value="demand">Pedidos</option><option value="batches">Lotes inteiros</option></select></label>
     </div>
+    {wholeBatches && <p className="pilot-note">Inclui a sobra prevista dos lotes. Confira o rendimento antes de comprar.</p>}
     {orders.length >= 100 && <p role="alert">O painel atingiu o limite de pedidos carregados. A lista pode estar incompleta.</p>}
     {!validPeriod ? <p role="alert">Informe um período válido.</p>
       : !orderKey ? <p>Nenhuma encomenda confirmada no período.</p>
       : failedKey === key ? <p role="alert">Falha ao consultar fichas, saldos ou baixas. <button type="button" onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button></p>
       : !forecast ? <p role="status">Calculando necessidade de compra.</p>
       : <>
-        <p>{queue.orderCount} pedido(s) no período.</p>
+        <p>{queue.orderCount} pedido(s) considerados.</p>
+        {wholeBatches && forecast.batches.length > 0 && <details><summary>Lotes e sobras previstas</summary><ul>{forecast.batches.map(batch => <li key={batch.productId}>{batch.name}: {format(batch.count)} lote(s) de {format(batch.yieldQuantity)} un. · sobra {format(batch.surplus)} un.</li>)}</ul></details>}
         {queue.missing > 0 && <p role="alert">Há pedidos com itens incompletos. Confira os pedidos antes da compra.</p>}
         {forecast.unresolvedRows.length > 0 && <div className="pilot-alert">
           <strong>Itens que precisam de conferência</strong>
