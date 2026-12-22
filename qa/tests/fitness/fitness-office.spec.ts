@@ -296,3 +296,32 @@ test('Premium: loja prioriza conferência manual sem alterar pedido',async({page
  await expect(page.getByRole('button',{name:'Conferir recebimento',exact:true})).toBeVisible();
  expect(calls.filter(call=>/save|confirm|create|update|delete/i.test(call.action))).toHaveLength(0);
 });
+
+for(const width of [320,390,1366])test(`recepção consulta pagamento sem liberar acesso a ${width}px`,async({page},info)=>{
+ await office(page);
+ await page.setViewportSize({width,height:900});
+ await page.goto('/admin/fitness/pessoas');
+ const filter=page.getByLabel('Pagamento nas contratações');
+ await filter.selectOption('paid');
+ await expect(page.getByText('Nenhuma pessoa encontrada')).toBeVisible();
+ await filter.selectOption('pending');
+ await page.getByRole('searchbox',{name:'Buscar pessoa'}).fill('Ána');
+ await expect(page.getByText('1 pagamento(s) a conferir · 0 recebido(s)')).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+ await page.screenshot({path:info.outputPath(`recepcao-${width}.png`),fullPage:true});
+ await page.getByRole('button',{name:'Abrir atendimento',exact:true}).click();
+ await expect(page.getByText('Pagamento: A conferir · Aguardando pagamento')).toBeVisible();
+ await page.getByRole('link',{name:'Abrir contratação',exact:true}).click();
+ await expect(page).toHaveURL(url=>url.searchParams.get('contract')===CONTRACT);
+ await expect(page.getByRole('button',{name:'Confirmar recebimento com segurança'})).toBeDisabled();
+});
+
+test('recepção não apresenta pagamentos vazios quando a consulta falha',async({page})=>{
+ await office(page);
+ await page.route('**/rpc/food_fitness_admin_orders_v1',r=>r.fulfill({status:503,json:{message:'Indisponível'}}));
+ await page.goto('/admin/fitness/pessoas');
+ await expect(page.getByText('Pagamentos indisponíveis. A busca continua disponível.')).toBeVisible();
+ await expect(page.getByLabel('Pagamento nas contratações')).toHaveCount(0);
+ await page.getByRole('button',{name:'Abrir atendimento',exact:true}).click();
+ await expect(page.getByText('Não foi possível conferir os pagamentos. Atualize antes de tomar uma decisão.')).toBeVisible();
+});
