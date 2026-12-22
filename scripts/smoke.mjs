@@ -254,7 +254,7 @@ const growthMigrationV061=read('supabase/migrations/202609222000_foodweb_v061_gr
 ok('v0.6.1 recuperacao de vendas manual',ordersV061.includes('Recuperação de vendas')&&ordersV061.includes('buildSalesRecoveryMessage'));
 ok('v0.6.1 CRM simples de clientes',ordersV061.includes('CRM simples de clientes')&&ordersV061.includes('Mensagem de recompra'));
 ok('v0.6.1 KDS opcional em Pedidos',settingsV061.includes('Modo cozinha / KDS')&&ordersV061.includes('COZINHA / KDS')&&growthMigrationV061.includes('kds_enabled'));
-ok('v0.6.1 upsell no carrinho',cartV061.includes('Que tal levar também?')&&cartV061.includes('cart-upsell-v061'));
+ok('v0.6.1 upsell no carrinho',cartV061.includes('Sugestões para o pedido')&&cartV061.includes('cart-upsell-v061')&&cartV061.includes('settings.upsellEnabled ? settings.upsellLimit : 0')&&cartV061.includes('addItem(product, 1, [])'));
 ok('v0.6.1 pedir novamente local',cartV061.includes('Pedir novamente')&&read('src/pages/store/Checkout.tsx').includes('saveRecentOrder'));
 ok('v0.6.1 landing comunica novas ferramentas',landingV061.includes('ExistingValueSection')&&valueV058.includes('Recuperação de vendas')&&valueV058.includes('Quadro de operação opcional')&&valueV058.includes('CRM simples + pedir novamente'));
 ok('v0.6.1 SQL de validacao existe',exists('supabase/VALIDAR_V061.sql'));

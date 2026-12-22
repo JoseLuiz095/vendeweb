@@ -821,7 +821,7 @@ for (const scheduled of [false, true]) test(`pedido de impressão sem saldo ${sc
   });
 });
 
-for (const width of [320, 1366]) test(`ficha unificada recupera e altera cálculo sem mudar preço implicitamente (${width}px)`, async ({page}, testInfo) => {
+for (const width of [320, 390, 768, 1366]) test(`ficha unificada recupera e altera cálculo sem mudar preço implicitamente (${width}px)`, async ({page}, testInfo) => {
   await page.setViewportSize({width, height: 900});
   await page.emulateMedia({reducedMotion: 'reduce'});
   await mockBackend(page, {auth: true, enabled: true});
@@ -868,6 +868,15 @@ for (const width of [320, 1366]) test(`ficha unificada recupera e altera cálcul
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   await page.screenshot({path:testInfo.outputPath('ficha-unificada.png'),fullPage:true});
   const oldPrice=piece.price;
+  const saveBar=page.locator('.floating-save-bar');
+  if(width<=820){
+    const dock=page.getByRole('navigation',{name:'Acesso rápido da oficina'});
+    await expect(dock).toBeVisible();
+    await expect(saveBar).toBeVisible();
+    const barBounds=await saveBar.boundingBox();
+    const dockBounds=await dock.boundingBox();
+    expect(barBounds!.y+barBounds!.height).toBeLessThanOrEqual(dockBounds!.y);
+  }
   await page.getByRole('button',{name:'Salvar produto',exact:true}).click();
   await expect.poll(()=>calls.length).toBe(1);
   expect(calls[0]).toMatchObject({p_product:piece.id,p_store:STORE,p_inputs:{hours:4,grams:120},p_basis:{grams:'batch',hours:'cycle'},p_quantity:6,p_cycles:2,p_price:Math.round(oldPrice*100),p_expected:Math.round(oldPrice*100),p_apply:false});
