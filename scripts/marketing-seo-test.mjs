@@ -19,20 +19,30 @@ const assets = {
 globalThis.HTMLRewriter = class {
   handlers = new Map();
   on(selector, handler) { this.handlers.set(selector, handler); return this; }
-  async transform(response) {
-    let result = await response.text();
-    const head = { append: (value) => { result = result.replace('</head>', `${value}</head>`); } };
-    const root = { setInnerContent: (value) => { result = result.replace('<div id="root"></div>', `<div id="root">${value}</div>`); } };
-    const splash = { remove: () => { result = result.replace('<div id="foodweb-splash-screen">Splash</div>', ''); } };
-    this.handlers.get('head')?.element(head);
-    this.handlers.get('#root')?.element(root);
-    this.handlers.get('#foodweb-splash-screen')?.element(splash);
-    return new Response(result, response);
+  transform(response) {
+    // Cloudflare HTMLRewriter.transform retorna Response imediatamente; o conteúdo é assíncrono.
+    const handlers = this.handlers;
+    const stream = new ReadableStream({ async start(controller) {
+      try {
+        let result = await response.text();
+        const head = { append: (value) => { result = result.replace('</head>', `${value}</head>`); } };
+        const root = { setInnerContent: (value) => { result = result.replace('<div id="root"></div>', `<div id="root">${value}</div>`); } };
+        const splash = { remove: () => { result = result.replace('<div id="foodweb-splash-screen">Splash</div>', ''); } };
+        handlers.get('head')?.element(head);
+        handlers.get('#root')?.element(root);
+        handlers.get('#foodweb-splash-screen')?.element(splash);
+        controller.enqueue(new TextEncoder().encode(result));
+        controller.close();
+      } catch (error) { controller.error(error); }
+    }});
+    return new Response(stream, { status: response.status, headers: response.headers });
   }
 };
 
 test('página inicial canônica tem conteúdo legível, metadados e JSON-LD permitido pela CSP', async () => {
   const response = await worker.fetch(new Request('https://www.vendeweb.com.br/'), { ASSETS: assets });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('Cache-Control'), 'no-cache, must-revalidate');
   const body = await response.text();
   assert.match(body, /<h1>Sua vitrine online\. Seu jeito de vender\.<\/h1>/);
   assert.match(body, /<link rel="canonical" href="https:\/\/www\.vendeweb\.com\.br\/">/);
@@ -74,5 +84,7 @@ test('páginas privadas não entram no sitemap e têm regra de não indexação'
 
 test('links de navegação do HTML inicial têm seções correspondentes',async()=>{
  const response=await worker.fetch(new Request('https://www.vendeweb.com.br/'),{ASSETS:assets});const body=await response.text();
- for(const [,anchor]of body.matchAll(/href="#([^" ]+)"/g))assert.ok(body.includes(`id="${anchor}"`),anchor);
+ const anchors=[...body.matchAll(/href="#([^" ]+)"/g)];
+ assert.ok(anchors.length>0, "HTML inicial sem links de navegação");
+ for(const [,anchor]of anchors)assert.ok(body.includes(`id="${anchor}"`),anchor);
 });

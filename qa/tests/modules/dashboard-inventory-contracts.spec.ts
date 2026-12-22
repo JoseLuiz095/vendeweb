@@ -165,3 +165,30 @@ test('resposta atrasada de outra ficha não troca os insumos do produto selecion
   await expect(quantity).toHaveValue('22');
   await expect(selector).toHaveValue(secondProduct);
 });
+
+for(const width of [320,390,1366]) test(`compras de confeitaria por lote e atrasados em ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await mockBackend(page,{auth:true});
+ await page.route('**/rpc/food_business_status',r=>r.fulfill({json:{profile:{store_id:STORE,primary_segment:'confectionery'},legacy:false,modules:[]}}));
+ await page.route('**/rest/v1/rpc/food_dashboard_metrics_v1',r=>r.fulfill({json:metrics}));
+ const order='b0000000-0000-4000-8000-000000000001';
+ await page.route('**/rest/v1/food_orders?**',r=>r.fulfill({json:[{id:order,store_id:STORE,customer_name:'Pessoa teste',status:'confirmed',created_at:'2020-01-01T12:00:00Z',payment_status:'paid',total:30,delivery_type:'pickup'}]}));
+ await page.route('**/rest/v1/food_order_items?**',r=>r.fulfill({json:[{id:'item',order_id:order,product_id:PRODUCT,product_name:'Brigadeiro teste',quantity:3,unit_price:10,item_total:30}]}));
+ await page.route('**/rest/v1/food_inventory_items?**',r=>r.fulfill({json:[inventoryItem({current_quantity:0})]}));
+ await page.route('**/rest/v1/food_product_recipes?**',r=>r.fulfill({json:[{id:'recipe',product_id:PRODUCT,active:true,yield_unit:'un',yield_quantity:2}]}));
+ await page.route('**/rest/v1/food_product_recipe_items?**',r=>r.fulfill({json:[{id:'line',recipe_id:'recipe',inventory_item_id:ITEM,unit:'kg',quantity:1,waste_percent:0}]}));
+ await page.goto('/admin');
+ await page.getByText('Produção e entregas',{exact:true}).click();
+ await page.getByText('Compras da produção',{exact:true}).click();
+ const region=page.getByRole('region',{name:'Compras da produção'});
+ await expect(region).toContainText('Nenhuma encomenda confirmada no período');
+ await region.getByLabel('Incluir pedidos anteriores').selectOption('yes');
+ await expect(region).toContainText('falta 1,5 kg');
+ await region.getByLabel('Calcular por').selectOption('batches');
+ await expect(region).toContainText('falta 2 kg');
+ await region.getByRole('button',{name:'Gerar rascunho de compra'}).click();
+ await expect(region.getByLabel('Rascunho de compra para editar e copiar')).toHaveValue(/Farinha teste · 2 kg/);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
+ await page.screenshot({path:`test-results/confectionery-purchases-${width}.png`,fullPage:true});
+});

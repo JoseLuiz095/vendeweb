@@ -131,11 +131,11 @@ export function summarizeTraining(sessions:TrainingSession[], days:number, now=D
   return {latest,needsContact:!latest||now-Date.parse(latest)>=days*86400000,needsReview:completed.filter(s=>!s.reviewed_at).length,requests:completed.filter(s=>!s.reviewed_at&&s.results.some(r=>r.perception==='guidance')).length};
 }
 
-export function productionPurchaseOrders(orders: Order[], from: string, through: string, timezone?: string) {
+export function productionPurchaseOrders(orders: Order[], from: string, through: string, timezone?: string, includeOverdue = false) {
   const unique = new Map(orders.map(order => [order.id, order]));
   return [...unique.values()].filter(order => {
     const date = dayKey(order.scheduledFor || order.desiredDate || order.createdAt, timezone);
-    return (order.status === 'confirmed' || order.status === 'preparing') && date >= from && date <= through;
+    return (order.status === 'confirmed' || order.status === 'preparing') && Boolean(date) && (includeOverdue || date >= from) && date <= through;
   });
 }
 
@@ -143,7 +143,7 @@ export function productionPurchaseRows(forecast: ReturnType<typeof ingredientFor
   const consumed = recordedRecipeConsumption(movements);
   return forecast.rows.map(({ item, quantity }) => {
     const remaining = Math.max(0, quantity - Math.max(0, consumed.get(item.id) ?? 0));
-    const stockUsed = Math.min(remaining, item.currentQuantity);
+    const stockUsed = Math.min(remaining, Math.max(0, item.currentQuantity));
     return { item, quantity, remaining, stockUsed, shortage: remaining - stockUsed };
   });
 }

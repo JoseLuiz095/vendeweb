@@ -29,3 +29,11 @@ test('múltiplos filamentos e status em impressão são computados sem duplicar 
  const result=planPrintMaterials([a],[item]);
  assert.equal(result.materials[0].required,.5);assert.equal(result.materials[0].jobs,1);
 });
+test('lote com material repetido sinaliza falta e ignora cadastro inativo',()=>{
+ const a=job('a',1,600);a.plan.materials.push({...a.plan.materials[0],quantity:500});
+ const result=planPrintMaterials([a],[item]);
+ assert.ok(Math.abs(result.materials[0].missing-.1)<1e-10);
+ const inactive=planPrintMaterials([a],[{...item,active:false}]);
+ assert.equal(inactive.unresolved,2);
+ assert.deepEqual(inactive.materials,[]);
+});
