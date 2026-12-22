@@ -442,3 +442,33 @@ test('sugere carga confirmada e registra ajuda somente na série escolhida', asy
   await page.getByRole('button',{name:'Concluir treino e salvar'}).click();
   await expect(page.getByText('✓ Sessão registrada')).toBeVisible();
 });
+
+for(const width of [320,390,1366])test(`planos vigentes separados e diário por plano a ${width}px`,async({page},info)=>{
+ await page.setViewportSize({width,height:900});
+ if(width===390)await page.clock.setFixedTime(new Date('2026-12-23T02:59:00Z'));
+ await mockStudent(page);
+ await page.route('**/rpc/food_fitness_student_modules_v1',r=>r.fulfill({json:{training:true,nutrition:true,appointments:true}}));
+ const base={student_user_id:user,valid_until:'2030-12-31',status:'approved',professional_name:'Nutricionista teste',registration:'000001',reported_restrictions:'',notes:'',meals:[{day:'',name:'Almoço',time:'12:00',instructions:'Orientação fictícia',seasonings:'',items:[{name:'Alimento de teste',group:'',amount:1,unit:'unit',weight_state:'prepared',household_measure:'',alternatives:''}]}]};
+ await page.route('**/rpc/food_fitness_nutrition_list_v1',r=>r.fulfill({json:[{...base,id:'plan-1',title:'Plano atual'},{...base,id:'plan-2',title:'Plano alternativo'},{...base,id:'plan-old',title:'Plano vencido',valid_until:'2020-01-01'}]}));
+ await page.goto(`/fitness/${store}/treinos#fitness-portal-nutrition`);
+ const select=page.getByLabel('Plano alimentar vigente',{exact:true});
+ await expect(select).toHaveValue('plan-1');
+ await expect(page.getByRole('heading',{name:'Plano atual',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Somar 1 copo de água'}).click();
+ await select.selectOption('plan-2');
+ await expect(page.getByRole('heading',{name:'Plano alternativo',exact:true})).toBeVisible();
+ await expect(page.locator('.fp-cup.is-filled')).toHaveCount(0);
+ await select.selectOption('plan-1');
+ await expect(page.locator('.fp-cup.is-filled')).toHaveCount(1);
+ await expect(select.locator('option')).toHaveCount(2);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+ await page.screenshot({path:info.outputPath(`plano-vigente-${width}.png`),fullPage:true});
+ if(width===390){
+  await page.clock.setFixedTime(new Date('2026-12-23T03:01:00Z'));
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await expect(page.locator('.fp-cup.is-filled')).toHaveCount(0);
+  await page.getByRole('button',{name:'Somar 1 copo de água'}).click();
+  await expect(page.locator('.fp-cup.is-filled')).toHaveCount(1);
+ }
+
+});

@@ -11,3 +11,6 @@
 .fitness-preset-chips__label{font-size:.82rem;font-weight:700;color:#245b41}
 .fitness-preset-chip{display:inline-flex;align-items:center;min-height:36px;padding:6px 12px;border:1px solid #b9cdbf;border-radius:999px;background:#fff;color:#245b41;font:inherit;font-size:.8rem;font-weight:600;cursor:pointer}
 .fitness-preset-chip:hover{background:#edf5ee}
+
+.fitness-nutrition .fitness-current-plan{display:grid;gap:6px;margin-bottom:12px;max-width:100%;min-width:0}
+.fitness-nutrition .fitness-current-plan select{width:100%;min-width:0;max-width:100%;min-height:44px;border:1px solid var(--border,#bdcfc1);border-radius:9px;background:var(--surface,#fff);color:inherit;font:inherit;padding:8px 10px}
