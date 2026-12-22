@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 import { mockBackend, USER } from './fixtures';
 import { mockSegmentPlatform, testBusinesses, createPlatformMockState } from './segment-platform-fixtures';
 
@@ -291,7 +292,7 @@ for (const width of [390, 1366]) {
   });
 }
 
-for (const width of [320, 1366]) {
+for (const width of [320, 390, 1366]) {
   test(`campanhas mostra vendas confirmadas e reversões em ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -301,16 +302,28 @@ for (const width of [320, 1366]) {
       expect(body.p_store).toBe(initialBusiness.id);
       await route.fulfill({ json: {
         scope: 'checkout_campaign', unattributed_orders: 3, unattributed_paid: 2,
-        items: [{ id: 'ficticia', title: 'Campanha fictícia de Natal', sessions: 6, session_days: 7, paid: 3, reversed: 1, revenue: 300 }],
+        items: [{ id: 'ficticia', title: 'Campanha fictícia de Natal', sessions: 6, session_days: 7, paid: 3, reversed: 1, revenue: 300 },{id:'outra',title:'Outra campanha',sessions:2,session_days:2,paid:1,reversed:0,revenue:50}],
       } });
     });
     await page.goto('/admin/operacao?tab=campaigns');
     const report = page.getByRole('region', { name: 'Visitas e vendas por campanha' });
-    await expect(report.getByText('Campanha fictícia de Natal')).toBeVisible();
+    await expect(report.locator('li').getByText('Campanha fictícia de Natal',{exact:true})).toBeVisible();
     await report.getByRole('button', { name: 'Atualizar métricas' }).press('Enter');
     await expect(report.getByText(/3 vendas pagas/)).toBeVisible();
     await expect(report.getByText(/1 confirmações revertidas/)).toBeVisible();
     await expect(report.getByText(/3 pedidos sem atribuição/)).toBeVisible();
+    await report.getByLabel('Filtrar campanha').selectOption('ficticia');
+    await expect(report.locator('li').getByText('Outra campanha',{exact:true})).toHaveCount(0);
+    const downloadPromise=page.waitForEvent('download');
+    await report.getByRole('button',{name:'Baixar relatório CSV'}).click();
+    const download=await downloadPromise;
+    expect(download.suggestedFilename()).toMatch(/^campanhas-.*\.csv$/);
+    const csv=await readFile((await download.path())!,'utf8');
+    expect(csv).toContain('Campanha fictícia de Natal');
+    expect(csv).toContain(';6;7;3;1;300');
+    expect(csv).not.toContain('Outra campanha');
+    expect(csv).not.toContain('ficticia;');
+
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
     await report.screenshot({ path: testInfo.outputPath(`campanhas-${width}.png`) });
   });

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { campaignVisitsReport, type CampaignVisits } from './campaignVisitsApi';
+import { downloadCsv } from '../utils/exportCsv';
 import { currency } from '../utils/format';
 
 const day = (date: Date) => date.toISOString().slice(0, 10);
@@ -8,14 +9,18 @@ const dayMs = 86_400_000;
 export default function CampaignVisitsPanel({ store }: { store: string }) {
   const [from, setFrom] = useState(() => day(new Date(Date.now() - 30 * dayMs)));
   const [to, setTo] = useState(() => day(new Date()));
-  const [result, setResult] = useState<CampaignVisits | null>(null);
+  const [report,setReport]=useState<{key:string;data:CampaignVisits}|null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
+  const [campaign,setCampaign]=useState('');
 
+  const requestKey=JSON.stringify([store,from,to,revision]);
+  const result=report?.key===requestKey?report.data:null;
   useEffect(() => {
     let live = true;
-    setResult(null);
+    setReport(null);
+    setCampaign('');
     setError('');
     const start = Date.parse(from + 'T00:00:00Z');
     const end = Date.parse(to + 'T00:00:00Z') + dayMs;
@@ -28,13 +33,20 @@ export default function CampaignVisitsPanel({ store }: { store: string }) {
     void campaignVisitsReport(store, new Date(start).toISOString(), new Date(end).toISOString())
       .then((next) => {
         if (!Array.isArray(next?.items) || next.scope !== 'checkout_campaign') throw new Error('Resposta de campanhas inválida.');
-        if (live) setResult(next);
+        if (live) setReport({key:requestKey,data:next});
       })
       .catch(() => { if (live) setError('Não foi possível consultar as métricas de campanha.'); })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [store, from, to, revision]);
+  }, [store, from, to, requestKey]);
 
+  const rows=result?.items.filter(item=>!campaign||item.id===campaign)||[];
+  const exportReport=()=>{
+    if(!result||!rows.length)return;
+    downloadCsv(`campanhas-${from}-${to}.csv`,
+      ['Campanha','De (UTC)','Até (UTC, inclusive)','Sessões únicas','Visitas identificadas','Vendas pagas','Confirmações revertidas','Receita (BRL)'],
+      rows.map(item=>[item.title,from,to,item.sessions,item.session_days,item.paid,item.reversed,item.revenue]));
+  };
   return <section className="business-card" aria-label="Visitas e vendas por campanha">
     <div className="business-card-heading">
       <h2>Visitas e vendas por campanha</h2>
@@ -49,8 +61,12 @@ export default function CampaignVisitsPanel({ store }: { store: string }) {
     {error && <p role="alert">{error}</p>}
     {result && <>
       <p>{result.unattributed_orders} pedidos sem atribuição · {result.unattributed_paid} com pagamento confirmado</p>
-      {result.items.length ? <ul className="business-record-list">
-        {result.items.map((item) => <li key={item.id}>
+      {result.items.length > 0&&<div className="business-form-grid">
+        <label>Campanha<select aria-label="Filtrar campanha" value={campaign} onChange={e=>setCampaign(e.target.value)}><option value="">Todas</option>{result.items.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
+        <button className="secondary-button" type="button" disabled={!rows.length} onClick={exportReport}>Baixar relatório CSV</button>
+      </div>}
+      {rows.length ? <ul className="business-record-list">
+        {rows.map((item) => <li key={item.id}>
           <strong>{item.title}</strong>
           <span>{item.sessions} sessões anônimas únicas · {item.session_days} visitas identificadas</span>
           <span>{item.paid} vendas pagas · {currency.format(item.revenue)}</span>

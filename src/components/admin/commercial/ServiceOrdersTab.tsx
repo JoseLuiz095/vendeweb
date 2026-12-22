@@ -47,6 +47,11 @@ export default function ServiceOrdersTab() {
   const [params] = useSearchParams();
   const isServices = getBusinessSegment(settings.visualTheme).id === 'services';
   const [query, setQuery] = useState(() => params.get('ordem') ?? '');
+  const [responsible,setResponsible]=useState('');
+  const [deadline,setDeadline]=useState('all');
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const nextWeek=new Date(new Date(today+'T12:00:00-03:00').getTime()+6*86400000).toISOString().slice(0,10);
+  const responsibleNames=useMemo(()=>[...new Set(suite.serviceOrders.map(order=>order.responsible?.trim()).filter((name):name is string=>Boolean(name)))].sort((a,b)=>a.localeCompare(b,'pt-BR')),[suite.serviceOrders]);
 
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
@@ -62,13 +67,19 @@ export default function ServiceOrdersTab() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLocaleLowerCase('pt-BR');
-    if (!q) return suite.serviceOrders;
-    return suite.serviceOrders.filter((os) =>
-      `${os.number} ${os.customerName} ${os.customerDoc || ''} ${os.imeiOrSerial || ''} ${os.equipment}`
-        .toLocaleLowerCase('pt-BR')
-        .includes(q),
-    );
-  }, [suite.serviceOrders, query]);
+    const rows=suite.serviceOrders.filter(os=>{
+      const matches=`${os.number} ${os.customerName} ${os.customerDoc || ''} ${os.imeiOrSerial || ''} ${os.equipment}`.toLocaleLowerCase('pt-BR').includes(q);
+      if(!matches||!isServices)return matches;
+      if(responsible&&os.responsible?.trim()!==responsible)return false;
+      if(deadline==='all')return true;
+      if(os.status==='delivered'||os.status==='cancelled')return false;
+      if(deadline==='undated')return !os.serviceDueDate;
+      if(!os.serviceDueDate)return false;
+      if(deadline==='late')return os.serviceDueDate<today;
+      return os.serviceDueDate>=today&&os.serviceDueDate<=nextWeek;
+    });
+    return isServices&&deadline!=='all'?rows.sort((a,b)=>(a.serviceDueDate||'').localeCompare(b.serviceDueDate||'')):rows;
+  }, [suite.serviceOrders, query, isServices, responsible, deadline, today, nextWeek]);
 
   const createOs = (e: FormEvent) => {
     e.preventDefault();
@@ -281,6 +292,10 @@ export default function ServiceOrdersTab() {
           </label>
         </div>
 
+        {isServices&&<div className="form-grid">
+          <label>Responsável<select aria-label="Filtrar responsável" value={responsible} onChange={e=>setResponsible(e.target.value)}><option value="">Todos</option>{responsibleNames.map(name=><option key={name} value={name}>{name}</option>)}</select></label>
+          <label>Prazo de execução<select aria-label="Prazo de execução" value={deadline} onChange={e=>setDeadline(e.target.value)}><option value="all">Todos, inclusive concluídos</option><option value="late">Atrasadas</option><option value="next">Próximos 7 dias</option><option value="undated">Em aberto sem prazo</option></select></label>
+        </div>}
         {filtered.length === 0 ? (
           <p className="analytics-empty">Nenhuma O.S. encontrada.</p>
         ) : (
@@ -297,6 +312,7 @@ export default function ServiceOrdersTab() {
                       <p>{os.customerName} {os.imeiOrSerial ? `· IMEI/Série: ${os.imeiOrSerial}` : ''} · {currency.format(os.total)}</p>
                     </div>
                     <span className="ops-pill is-info">{statusLabel}</span>
+                    {isServices&&os.serviceDueDate&&os.serviceDueDate<today&&!['delivered','cancelled'].includes(os.status)&&<span className="ops-pill">Prazo vencido</span>}
                   </div>
                   {isServices && accepted && <div className="ops-stack">
                     <p>Proposta {accepted.number} · Responsável: {os.responsible} · Entrega prevista: {os.serviceDueDate?.split('-').reverse().join('/')}</p>
