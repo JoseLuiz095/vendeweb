@@ -188,6 +188,18 @@ test('resposta inválida de capacidade não derruba nem altera a fila',async({pa
  expect(writes).toHaveLength(0);
 });
 
+test('leitor reaproveitado localiza filamento sem registrar consumo',async({page})=>{
+ await page.setViewportSize({width:390,height:900});
+ const {writes}=await setup(page,'printing3d','materials');
+ await page.getByRole('button',{name:'Ler código'}).click();
+ const reader=page.getByRole('region',{name:'Leitor de código'});
+ await reader.getByLabel('Código',{exact:true}).fill(second);
+ await reader.getByRole('button',{name:'Buscar código'}).click();
+ await expect(page.locator('.p3-material-card')).toHaveCount(1);
+ await expect(page.locator('.p3-material-card')).toContainText('PLA branco');
+ expect(writes).toHaveLength(0);
+});
+
 test('fila encontra trabalhos e filtra pendências sem alterar estoque',async({page})=>{
   const {writes,jobs}=await setup(page);
   jobs.push({id:'outro-trabalho',description:'Suporte personalizado',quantity:4,plan:{hours:2,time_basis:'batch',materials:[]},status:'waiting',revision:0,agreed_total_cents:null,quote_snapshot:null,order_id:null});

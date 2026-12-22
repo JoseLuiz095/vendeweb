@@ -1,3 +1,4 @@
+import CodeLookupButton from '../../components/admin/CodeLookupButton';
 import { restFetch } from '../../lib/supabaseRest';
 import {CalendarDays,Package,Truck,Wrench,RefreshCw} from 'lucide-react';
 import RentalCalendar from './RentalCalendar';
@@ -103,6 +104,7 @@ function ReservationForm({ reservation: r, command, busy, storeId, onOrder, refr
       {event === 'checkout' && <>
         <label>Código da unidade <input list={`unit-codes-${r.id}`} value={unitCode} maxLength={80}
           onChange={(e) => setUnitCode(e.target.value)} disabled={Boolean(physical.error)} /></label>
+        {!physical.error && <CodeLookupButton onCode={setUnitCode} maxLength={80} action="Usar código"/>}
         <datalist id={`unit-codes-${r.id}`}>
           {physical.units.filter((unit) => !unit.maintenance).map((unit) => <option key={unit.id} value={unit.code} />)}
         </datalist>
@@ -224,7 +226,7 @@ export default function RentalsPanel({ assets, offers, orders, reservations, com
       <div><strong>{pendingReservations.length}</strong><span>Aguardando decisão</span></div><div><strong>{upcoming}</strong><span>Saídas nos próximos 7 dias</span></div><div><strong>{reservations.filter(r => ['in_use', 'return_due', 'overdue'].includes(rentalSituation(r, now))).length}</strong><span>Equipamentos em uso</span></div>
       <div><strong>{reservations.filter(r => rentalSituation(r, now) === 'overdue').length}</strong><span>Devoluções atrasadas</span></div><div><strong>{assets.filter(a => a.maintenance || a.maintenance_units).length}</strong><span>Em manutenção</span></div>
     </div>
-    <div className="rental-workspace__controls"><div className="module-grid"><label>Buscar cliente, equipamento ou reserva<input type="search" value={search} onChange={e => setSearch(e.target.value)} /></label>
+    <div className="rental-workspace__controls"><div className="module-grid"><label>Buscar cliente, equipamento ou reserva<input type="search" value={search} onChange={e => setSearch(e.target.value)} /></label><CodeLookupButton onCode={setSearch}/>
       <label>Equipamento<select value={equipment} onChange={e => setEquipment(e.target.value)}><option value="">Todos os equipamentos</option>{assets.map(a => <option key={a.offer_id} value={a.offer_id}>{name(a.offer_id)}</option>)}</select></label>
       <label>Situação operacional<select value={situation} onChange={e => setSituation(e.target.value)}><option value="">Todas as situações</option><option value="maintenance">Equipamento em manutenção</option>{Object.entries(rentalSituationLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
     </div>

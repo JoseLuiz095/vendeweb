@@ -1,3 +1,4 @@
+import CodeLookupButton from '../../components/admin/CodeLookupButton';
 import { InfoHint } from '../../components/ui/InfoHint';
 import PointDetailsEditor from '../../components/admin/PointDetailsEditor';
 import { ProductMedia } from '../../components/ProductMedia';
@@ -99,6 +100,10 @@ export default function StockLocationsAdmin() {
   }, [publishedPickupPoints, settings.slug]);
 
   const trackedProducts = useMemo(() => products.filter((product) => product.trackStock && product.active), [products]);
+  const localProducts = trackedProducts.filter(product => {
+    const term = productQuery.trim().toLocaleLowerCase('pt-BR');
+    return product.name.toLocaleLowerCase('pt-BR').includes(term) || [product.internalCode,product.id].some(code=>code?.toLocaleLowerCase('pt-BR')===term);
+  });
   const activeLocations = useMemo(() => locations.filter((item) => item.active), [locations]);
   const selectedLocation = activeLocations.find((item) => item.id === selectedLocationId) || activeLocations[0];
   const isMobileStock = selectedLocation?.location_type === 'vehicle';
@@ -363,7 +368,8 @@ export default function StockLocationsAdmin() {
         <div className="stock-location-summary"><span><strong>{selectedBalances.reduce((sum, item) => sum + item.stock_quantity - item.stock_reserved_quantity, 0)}</strong> disponíveis</span><span><strong>{selectedBalances.reduce((sum, item) => sum + item.stock_reserved_quantity, 0)}</strong> reservadas</span><span><strong>{selectedBalances.reduce((sum, item) => sum + item.stock_quantity, 0)}</strong> total físico</span></div>
         <div className="stock-location-closeout" role="status"><strong>Conferência do dia</strong><p>{salesToday===null?'Consultando baixas por venda…':`${salesToday.reduce((sum,row)=>sum+row.net_sold,0)} unidade(s) baixada(s) por venda neste local hoje.`}</p><p>No fechamento, conte o estoque físico e use <strong>Definir</strong> em cada produto. O saldo reservado é preservado e o ajuste fica no histórico.</p></div>
         <label className="stock-location-search">Buscar no local<input type="search" value={productQuery} onChange={(event) => setProductQuery(event.target.value)} placeholder={`Nome do ${stockItemLabel}`}/></label>
-        <div className="stock-location-list">{trackedProducts.filter((product) => product.name.toLocaleLowerCase('pt-BR').includes(productQuery.trim().toLocaleLowerCase('pt-BR'))).map((product) => {
+        <CodeLookupButton onCode={setProductQuery}/>
+        <div className="stock-location-list">{localProducts.map((product) => {
           const balance = balanceFor(product, selectedLocation);
           const physical = balance?.stock_quantity || 0;
           const reserved = balance?.stock_reserved_quantity || 0;
@@ -379,7 +385,7 @@ export default function StockLocationsAdmin() {
             </details>
           </article>;
         })}</div>
-        {trackedProducts.length > 0 && !trackedProducts.some((product) => product.name.toLocaleLowerCase('pt-BR').includes(productQuery.trim().toLocaleLowerCase('pt-BR'))) && <p className="stock-location-empty">Nenhum produto encontrado. Tente outro nome.</p>}
+        {trackedProducts.length > 0 && !localProducts.length && <p className="stock-location-empty">Nenhum produto encontrado. Tente outro nome ou código.</p>}
         {!trackedProducts.length && <p className="stock-location-empty">Ative o controle de estoque em um produto para ver os saldos.</p>}
       </>}
     </section>
