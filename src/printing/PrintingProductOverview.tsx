@@ -3,17 +3,20 @@ import { Link } from 'react-router-dom';
 import { useStore } from '../contexts/StoreContext';
 import { restFetch } from '../lib/supabaseRest';
 import { currency } from '../utils/format';
+import { ImageWithFallback } from '../components/ui/ImageWithFallback';
+import { FULFILLMENT_MODE_OPTIONS, resolveFulfillmentMode } from './printPresets';
 import { createId } from '../utils/id';
 import { orderStageLabels } from './officeModel';
 import PrintingDialog from './PrintingDialog';
+import { CalculationSummary, CalculationParameters, useProductCalculation } from './ProductCalculation';
 
 type Adjustment = {id: string; quantity_delta: number; reason: string; created_at: string};
 type LocationMovement = {id: string; movement_type: string; quantity: number; from_location_id?: string; to_location_id?: string; reason?: string; created_at: string};
 type OrderMovement = {id: string; event_type: string; quantity: number; created_at: string};
 const eventLabels: Record<string, string> = {sale: 'Baixa por venda', reserve: 'Reserva', release: 'Liberação de reserva', commit: 'Baixa do pedido', restore: 'Estorno da baixa'};
 
-export default function PrintingProductOverview({productId, close}: {productId: string; close: () => void}) {
-  const {products, orders, settings, dataMode, updateProductStock} = useStore();
+export default function PrintingProductOverview({productId, close, embedded = false}: {productId: string; close: () => void; embedded?: boolean}) {
+  const {products, orders, categories, settings, dataMode, updateProductStock} = useStore();
   const product = products.find(item => item.id === productId && item.storeId === settings.id);
   const [mode, setMode] = useState<'add' | 'remove'>('add');
   const [quantity, setQuantity] = useState('');
@@ -26,6 +29,7 @@ export default function PrintingProductOverview({productId, close}: {productId: 
   const pending = useRef(false);
   const operation = useRef<{intent: string; key: string} | undefined>(undefined);
   const storeId = settings.id;
+  const calculation = useProductCalculation(storeId, product?.id);
 
   useEffect(() => {
     if (dataMode === 'demo') return;
@@ -88,8 +92,24 @@ export default function PrintingProductOverview({productId, close}: {productId: 
     }
   };
 
-  return <PrintingDialog title={product.name} busy={busy} close={close}>
-    <p><strong>{currency.format(product.promotionalPrice ?? product.price)}</strong></p>
+  return <PrintingDialog title={'Detalhes · ' + product.name} busy={busy} close={close}>
+    <div className="p3-product-detail-heading">
+      <ImageWithFallback src={product.imageUrl} fallbackSrc="/assets/placeholder-catalog.svg" alt={product.name}/>
+      <div><strong>{currency.format(product.promotionalPrice ?? product.price)}</strong><p>{product.active ? 'Publicado' : 'Oculto'} · {categories.find(category=>category.id===product.categoryId)?.name || 'Sem categoria'}</p>
+        {product.internalCode && <p>Código: {product.internalCode}</p>}
+        <p>{FULFILLMENT_MODE_OPTIONS.find(mode=>mode.id===resolveFulfillmentMode(product))?.label}{product.madeToOrder ? ' · Prazo: ' + (product.productionDays || 2) + ' dia(s)' : ''}</p>
+        {product.description && <p>{product.description}</p>}
+      </div>
+    </div>
+    {!embedded && <Link className="secondary-button" to={'/admin/produtos/' + product.id}>Editar produto</Link>}
+    <section className="p3-product-calculation" aria-label="Dados de impressão e custos">
+      <h3>Impressão e custos</h3>
+      {calculation.loading ? <p role="status">Carregando cálculo salvo…</p> : calculation.error ? <p role="alert">{calculation.error} <button type="button" className="secondary-button" onClick={calculation.reload}>Tentar novamente</button></p> : calculation.saved ? <>
+        <CalculationSummary data={calculation.saved.calculation} revision={calculation.saved.revision}/>
+        {!calculation.saved.revision && <p>Referência do modelo importado, por peça.</p>}
+        <details><summary>Todos os parâmetros do cálculo</summary><CalculationParameters data={calculation.saved.calculation}/></details>
+      </> : <p>Nenhum cálculo registrado para esta peça.</p>}
+    </section>
     {product.trackStock ? <section>
       <h3>Estoque</h3>
       <p>{physical} no estoque físico · {reserved} reservadas · {available} disponíveis</p>

@@ -16,6 +16,7 @@ import { currency, slugify } from '../../utils/format';
 import { createId } from '../../utils/id';
 import { createProductCopy } from '../../utils/productCopy';
 import { getBusinessSegment, type BusinessSegment } from '../../segments/businessSegments';
+import { useBusinessStatus } from '../../platform/useBusinessStatus';
 import { externalModelsApi, type ExternalModel } from '../../printing/externalModels';
 import { evaluateExternalCompliance } from '../../printing/licenseCompliance';
 import { readProjectDraft, clearProjectDraft, persistProjectDraft, projectSaveIds } from '../../printing/productProjects';
@@ -28,6 +29,9 @@ import {
   type PrintFulfillmentMode,
 } from '../../printing/printPresets';
 import '../../printing/printing-office.css';
+import { ProductCalculationEditor, calculationPrice, useProductCalculation } from '../../printing/ProductCalculation';
+import { productProjectsApi, type ProductCostInput } from '../../printing/productProjects';
+const PrintingProductOverview = lazy(() => import('../../printing/PrintingProductOverview'));
 
 const ExternalModelDialog = lazy(() => import('../../printing/ExternalModelDialog'));
 
@@ -141,7 +145,8 @@ export default function ProductForm() {
     : undefined;
   const duplicateId = id ? null : searchParams.get('duplicar');
   const { products, settings, saveProduct, uploadProductImages, deleteProductImage, setPrimaryImage, reloadAdmin, planUsage, loading } = useStore();
-  const businessProfile = getBusinessSegment(settings.visualTheme);
+  const {state: business} = useBusinessStatus(settings.id);
+  const businessProfile = getBusinessSegment(business?.profile?.primary_segment === 'printing3d' ? 'printing3d' : settings.visualTheme);
   const foodPresentation = businessProfile.id === 'food' || businessProfile.id === 'confectionery';
   const emojiChoices = foodPresentation ? productEmojiOptions : ['📦','🎁','🧩','🔧','🎨','🏷️','🛍️','🎪','🎈','🪑','💡','⭐'];
   const optionPresets: GroupPreset[] = foodPresentation
@@ -198,6 +203,12 @@ export default function ProductForm() {
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const [externalSource, setExternalSource] = useState<ExternalModel>();
   const [externalReviewOpen, setExternalReviewOpen] = useState(false);
+  const printingEdit = businessProfile.id === 'printing3d' && (!business?.profile || business.profile.primary_segment === 'printing3d') && Boolean(existing);
+  const calculationState = useProductCalculation(settings.id, printingEdit ? existing?.id : undefined);
+  const [stockOverview, setStockOverview] = useState<string>();
+  const [calculationEdit, setCalculationEdit] = useState<{ key: string; data: ProductCostInput }>();
+  const calculationDraft = printingEdit && calculationEdit?.key === editorKey ? calculationEdit.data : undefined;
+  const costSave = useRef<{ key: string; id: string } | undefined>(undefined);
 
   useEffect(() => {
     if (businessProfile.id !== 'printing3d' || !settings.id) return;
@@ -263,7 +274,7 @@ export default function ProductForm() {
   const totalImages = product.images.length + files.length;
   const pristineProduct = useMemo(() => existing ? productForEditor(existing) : null, [existing]);
   const hasProductChanges = existing ? JSON.stringify(product) !== JSON.stringify(pristineProduct) : Boolean(product.name.trim() || product.description.trim() || product.categoryId || product.price || product.optionGroups.length || product.images.length || partyConfig.enabled);
-  const hasUnsavedChanges = files.length > 0 || hasProductChanges || JSON.stringify(partyConfig) !== JSON.stringify(existing?.partyOrderConfig || (existing ? readPartyConfig(existing.optionGroups) : defaultPartyConfig()));
+  const hasUnsavedChanges = Boolean(calculationDraft) || files.length > 0 || hasProductChanges || JSON.stringify(partyConfig) !== JSON.stringify(existing?.partyOrderConfig || (existing ? readPartyConfig(existing.optionGroups) : defaultPartyConfig()));
   const update = <K extends keyof Product>(key: K, value: Product[K]) => setProduct((current) => ({ ...current, [key]: value }));
 
   const updateGroup = (groupId: string, patch: Partial<OptionGroup>) => update('optionGroups', product.optionGroups.map((group) => group.id === groupId ? { ...group, ...patch } : group));
@@ -344,6 +355,10 @@ export default function ProductForm() {
     const groupError = validateGroups();
     if (groupError) { const section = document.querySelector<HTMLDetailsElement>('#product-option-groups'); if (section) section.open = true; showToast(groupError, 'error'); return; }
 
+    if (calculationDraft) {
+      try { calculationPrice(calculationDraft); }
+      catch (error) { showToast((error as Error).message, 'error'); return; }
+    }
     setSaving(true);
     try {
       const normalized: Product = {
@@ -368,8 +383,25 @@ export default function ProductForm() {
         })),
         partyOrderConfig: partyConfig.enabled ? partyConfig : undefined,
       };
-      await saveProduct(normalized, { isNew: !existing && persistedId.current!==normalized.id });
+      if (!calculationDraft || !existing || hasProductChanges || JSON.stringify(partyConfig) !== JSON.stringify(existing.partyOrderConfig || readPartyConfig(existing.optionGroups))) {
+        await saveProduct(normalized, { isNew: !existing && persistedId.current!==normalized.id });
+      }
       if(!existing) persistedId.current=normalized.id;
+      if (calculationDraft) {
+        // The commercial form saves first; record the reviewed calculation against
+        // the resulting catalog price without a second price mutation.
+        const cents = Math.round(normalized.price * 100);
+        const key = JSON.stringify([editorKey, calculationDraft, cents]);
+        if (costSave.current?.key !== key) costSave.current = {key, id: createId()};
+        try {
+          await productProjectsApi.saveCost(settings.id, normalized.id, calculationDraft, cents, cents, false, costSave.current.id);
+          setCalculationEdit(undefined);
+          costSave.current = undefined;
+          calculationState.reload();
+        } catch (error) {
+          throw new Error('O cálculo não foi registrado. As eventuais mudanças comerciais já foram salvas. Tente salvar novamente. ' + (error instanceof Error ? error.message : ''));
+        }
+      }
       if (businessProfile.id==='printing3d' && fromCalculator?.projectToken) {
         const draft=readProjectDraft(settings.id,fromCalculator.projectToken);
         if(draft) {
@@ -409,8 +441,7 @@ export default function ProductForm() {
   if (duplicateId && !duplicateSource) return <div className="admin-card"><h2>Produto para duplicar não encontrado</h2><p>Abra a cópia a partir do catálogo da loja selecionada.</p><Link to="/admin/produtos">Voltar ao catálogo</Link></div>;
 
   return <>
-    <div className="admin-page-title"><div><Link to="/admin/produtos" className="back-link"><ArrowLeft size={16}/>Produtos</Link><h1>{existing ? 'Editar produto' : duplicateSource ? 'Duplicar produto' : 'Novo produto'}</h1><p>{duplicateSource ? 'Revise a cópia antes de salvar. Ela começa oculta, sem estoque, reservas, imagens ou código interno. As opções são independentes do produto original.' : 'Comece com nome, categoria, preço e foto. Descrição, regras de encomenda e opções ficam em grupos separados abaixo.'}</p></div></div>
-    {businessProfile.id==='printing3d' && existing && <div className="admin-card"><Link className="secondary-button" to={'/admin/produtos?projeto='+existing.id}>Projeto 3D, arquivos e recalcular preço</Link><p className="muted">Salve as alterações desta ficha antes de abrir o histórico.</p></div>}
+    <div className="admin-page-title"><div><Link to="/admin/produtos" className="back-link"><ArrowLeft size={16}/>Produtos</Link><h1>{printingEdit ? 'Editar peça' : existing ? 'Editar produto' : duplicateSource ? 'Duplicar produto' : 'Novo produto'}</h1><p>{duplicateSource ? 'Revise a cópia antes de salvar. Ela começa oculta, sem estoque, reservas, imagens ou código interno. As opções são independentes do produto original.' : printingEdit ? 'Dados da peça, cálculo de impressão, preço e opções na mesma ficha.' : 'Comece com nome, categoria, preço e foto. Descrição, regras de encomenda e opções ficam em grupos separados abaixo.'}</p></div></div>
     {fromCalculator?.projectToken && !readProjectDraft(settings.id,fromCalculator.projectToken) && !persistedId.current && <p role="status" className="admin-card">O arquivo ou cálculo da sessão anterior não está mais disponível. Após salvar, abra Projeto 3D e custos no catálogo para anexar o original e registrar uma revisão.</p>}
     {fromCalculator && <div className="admin-card p3-calc-prefill-banner" role="status"><strong>Preço e dados preenchidos pela Calculadora 3D.</strong><span> Revise o nome, a categoria e adicione suas fotos antes de salvar.</span></div>}
     {externalSource && externalCompliance && (
@@ -497,7 +528,7 @@ export default function ProductForm() {
                           inputMode="numeric"
                           min="0"
                           step="1"
-                          value={product.stockQuantity ?? 0}
+                          value={existing?.trackStock ? existing.stockQuantity ?? 0 : product.stockQuantity ?? 0}
                           onChange={(event) =>
                             update('stockQuantity', Math.max(0, Math.trunc(Number(event.target.value) || 0)))
                           }
@@ -509,7 +540,7 @@ export default function ProductForm() {
                           {-Number(existing.stockReservedQuantity || 0)} reservado(s) ·{' '}
                           {Number(existing.stockQuantity || 0) - Number(existing.stockReservedQuantity || 0)}{' '}
                           disponível(is). Para ajustar unidades prontas com histórico, use{' '}
-                          <Link to="/admin/estoque?avancado=1&visao=produtos">Estoque de peças prontas</Link>.
+                          <button type="button" className="secondary-button" onClick={()=>setStockOverview(editorKey)}>Ajustar estoque</button>.
                         </small>
                       ) : (
                         <small className="muted">
@@ -548,6 +579,9 @@ export default function ProductForm() {
           )}
         </div>
 
+        {printingEdit && <ProductCalculationEditor state={calculationState} draft={calculationDraft}
+          onChange={data => setCalculationEdit(data ? {key: editorKey, data} : undefined)}
+          onUsePrice={price => update('price', price)}/>}
         <details className="catalog-disclosure">
           <summary><strong>Descrição e divulgação</strong><span>Descrição, promoção, código interno e visual sem foto</span></summary>
           <div className="catalog-disclosure__body"><div className="form-grid">
@@ -578,7 +612,7 @@ export default function ProductForm() {
           </div></div>
         </details>
 
-        <details id="product-option-groups" className="catalog-disclosure" open={businessProfile.id === 'printing3d' || undefined}>
+        <details id="product-option-groups" className="catalog-disclosure" open={businessProfile.id === 'printing3d' && !existing || undefined}>
           <summary><strong>{businessProfile.id === 'printing3d' ? 'Especificações e opções da peça' : 'Opções do produto'}</strong><span>{product.optionGroups.length ? `${product.optionGroups.length} grupo(s) de personalização` : businessProfile.id === 'printing3d' ? 'Cor, material, escala e acabamento para o cliente escolher' : 'Tamanhos, escolhas e adicionais, quando necessários'}</span></summary>
           <div className="catalog-disclosure__body">
         <div className="subform-section">
@@ -635,12 +669,14 @@ export default function ProductForm() {
         <div className="subform-section"><div className="subform-title"><div><span className="eyebrow">IMAGENS</span><h3>Galeria do produto</h3></div><span className="muted">{totalImages}/{imageLimit ?? '∞'} imagens</span></div><p className="product-media-note-v060">Imagem tem prioridade. Sem imagem cadastrada, o emoji escolhido acima aparece automaticamente para o cliente.</p><label className="upload-drop"><ImagePlus size={24}/><strong>Selecionar imagens</strong><span>JPG, PNG ou WEBP · até 5 MB cada</span><input type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={(event) => selectFiles(event.target.files)}/></label>{files.length > 0 && <div className="pending-files">{files.map((file, index) => <span key={`${file.name}-${index}`}>{file.name}<button type="button" onClick={() => setFiles((current) => current.filter((_, itemIndex) => itemIndex !== index))}><X size={14}/></button></span>)}</div>}{product.images.length > 0 && <div className="image-admin-grid">{product.images.map((image) => <article key={image.id} className={image.isPrimary ? 'is-primary' : ''}><ImageWithFallback src={image.url} alt={image.altText || product.name}/><div><button type="button" onClick={() => void primary(image)} title="Definir como principal"><Star size={16}/>{image.isPrimary ? 'Principal' : 'Tornar principal'}</button><button type="button" onClick={() => void removeImage(image)} title="Excluir imagem"><Trash2 size={16}/></button></div></article>)}</div>}</div>
       </section>
 
-      <aside>
+      <aside className={printingEdit ? 'p3-catalog-edit-sidebar' : undefined}>
         <section className="admin-card form-section"><span className="eyebrow">PUBLICAÇÃO</span><h2>Disponibilidade</h2><label className="switch-row"><span><strong>Produto ativo</strong><small>{businessProfile.id==='fitness'?'Rascunho obrigatório até confirmar preço, variantes e estoque por variante.':'Aparece no '+businessProfile.catalogLabel.toLowerCase()+' público'}</small></span><input type="checkbox" checked={businessProfile.id==='fitness'?false:product.active} disabled={businessProfile.id==='fitness'} onChange={(event) => update('active', event.target.checked)}/></label><label className="switch-row"><span><strong>Destaque</strong><small>Produto em evidência</small></span><input type="checkbox" checked={product.featured} onChange={(event) => update('featured', event.target.checked)}/></label><div className="product-form-preview"><span>{businessProfile.id==='fitness'&&product.price<=0?'Preço a confirmar':'Preço atual'}</span><strong>{businessProfile.id==='fitness'&&product.price<=0?'Pendente':currency.format(product.promotionalPrice ?? product.price)}</strong>{product.visualEmoji && <span className="product-form-emoji-preview-v060" aria-label="Emoji do produto">{product.visualEmoji}</span>}{partyConfig.enabled && <small>Encomenda para festas · mínimo de {partyConfig.minimumPackages} pacote(s)</small>}<small>{product.optionGroups.length} grupo(s) de personalização</small></div></section>
+        {printingEdit && existing && <section className="admin-card"><h2>Arquivos e histórico</h2><p>Consulte versões anteriores, arquivos 3D e comparação de mesas. Salve esta ficha antes de sair.</p><Link className="secondary-button" to={'/admin/produtos?projeto='+existing.id}>Abrir projeto 3D</Link></section>}
         <div className="product-form-save-hint">{hasUnsavedChanges ? 'Alterações pendentes. Use o botão flutuante para salvar.' : existing ? 'Tudo salvo.' : 'Preencha os dados para cadastrar o produto.'}</div>
       </aside>
     </form>
-    {hasUnsavedChanges && <FloatingSaveBar label="Salvar produto" description="O produto tem alterações pendentes." saving={saving} onSave={() => { const form = document.getElementById('product-form'); if (form instanceof HTMLFormElement) form.requestSubmit(); }} onCancel={() => { setFiles([]); setProduct(existing ? productForEditor(existing) : duplicateSource ? productForEditor(createProductCopy(duplicateSource, products)) : makeInitialProduct()); const source = existing || duplicateSource; setPartyConfig(source?.partyOrderConfig || (source ? readPartyConfig(source.optionGroups) : defaultPartyConfig())); }} />}
+    {hasUnsavedChanges && <FloatingSaveBar label="Salvar produto" description="O produto tem alterações pendentes." saving={saving} onSave={() => { const form = document.getElementById('product-form'); if (form instanceof HTMLFormElement) form.requestSubmit(); }} onCancel={() => { setCalculationEdit(undefined); setFiles([]); setProduct(existing ? productForEditor(existing) : duplicateSource ? productForEditor(createProductCopy(duplicateSource, products)) : makeInitialProduct()); const source = existing || duplicateSource; setPartyConfig(source?.partyOrderConfig || (source ? readPartyConfig(source.optionGroups) : defaultPartyConfig())); }} />}
+    {printingEdit && existing && stockOverview === editorKey && <Suspense fallback={<p role="status">Abrindo estoque…</p>}><PrintingProductOverview productId={existing.id} embedded close={()=>{setStockOverview(undefined); if(existing.trackStock) setProduct(current=>({...current,stockQuantity:existing.stockQuantity,stockReservedQuantity:existing.stockReservedQuantity}));}}/></Suspense>}
     {externalReviewOpen && externalSource && (
       <Suspense fallback={<p role="status">Abrindo revisão de origem…</p>}>
         <ExternalModelDialog
