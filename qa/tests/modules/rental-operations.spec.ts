@@ -145,3 +145,18 @@ test('mostra unidades livres e ignora resposta administrativa de período anteri
     await expect(result).not.toContainText('0 de 2 unidades livres');
   }finally{releaseFirst();}
 });
+
+test('leitor na saída preenche unidade sem confirmar reserva',async({page})=>{
+ await page.setViewportSize({width:390,height:900});
+ const state=await rentals(page);
+ await page.goto('/admin/modulos?tab=rentals');
+ await page.locator('.rental-reservation').getByRole('button',{name:'Abrir reserva',exact:true}).click();
+ const detail=page.locator('#rental-reservation-detail');
+ await detail.getByRole('button',{name:'Registrar instalação / entrega ou retirada'}).click();
+ await detail.getByRole('button',{name:'Ler código'}).click();
+ const reader=detail.getByRole('region',{name:'Leitor de código'});
+ await reader.getByLabel('Código',{exact:true}).fill('PULA-01');
+ await reader.getByRole('button',{name:'Usar código'}).click();
+ await expect(detail.getByLabel('Código da unidade')).toHaveValue('PULA-01');
+ expect(state.reservation.checked_out_at).toBeNull();
+});

@@ -126,3 +126,24 @@ test('floricultura conserva destinatário e cartão após recarga no checkout', 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('checkout-presente-320.png'), fullPage: true });
 });
+
+for(const width of [320,390,1366]) test(`floricultura planeja região e data sem confirmar entrega futura em ${width}px`,async({page},testInfo)=>{
+ await page.setViewportSize({width,height:900});
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await mockBackend(page,{auth:true});
+ await page.route('**/rest/v1/food_stores?*',r=>r.fulfill({json:[{...store,visual_theme:{businessSegment:'florist'}}]}));
+ const now=new Date();
+ const order={id:ORDER,store_id:STORE,order_number:123,customer_name:'Comprador',recipient_name:'Entrega hoje',delivery_type:'delivery',delivery_neighborhood:'Centro',status:'confirmed',payment_method:'pix',payment_status:'paid',created_at:now.toISOString(),desired_period:'14:00–18:00'};
+ await page.route('**/rest/v1/food_orders?*',r=>r.fulfill({json:[order,{...order,id:'future',recipient_name:'Entrega futura',delivery_neighborhood:'Bairro Norte',scheduled_for:new Date(now.getTime()+3*86400000).toISOString()}]}));
+ await page.goto('/admin/pedidos');
+ const queue=page.getByRole('region',{name:'Saídas do dia'});
+ await expect(queue.locator('summary').filter({hasText:'Entrega hoje'})).toBeVisible();
+ await expect(queue.locator('summary').filter({hasText:'Entrega futura'})).toHaveCount(0);
+ await queue.getByLabel('Período').selectOption('week');
+ await queue.getByLabel('Região').selectOption('Bairro Norte');
+ await expect(queue.locator('summary').filter({hasText:'Entrega hoje'})).toHaveCount(0);
+ await queue.locator('summary').filter({hasText:'Entrega futura'}).click();
+ await expect(queue.getByRole('button',{name:'Confirmar entrega'})).toHaveCount(0);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+3)).toBe(true);
+ await queue.screenshot({path:testInfo.outputPath('regiao.png')});
+});

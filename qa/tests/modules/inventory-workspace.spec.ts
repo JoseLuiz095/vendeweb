@@ -65,3 +65,18 @@ test('falha dos locais mantém acesso aos produtos e recuperação', async ({ pa
   await page.getByRole('navigation', { name: 'Visões do estoque' }).getByRole('link', { name: 'Produtos e insumos' }).click();
   await expect(page.getByRole('region', { name: 'Estoque de produtos' })).toBeVisible();
 });
+
+test('leitor mantém local escolhido e não altera saldos',async({page})=>{
+ await page.setViewportSize({width:390,height:900});
+ await setup(page);
+ await page.goto('/admin/estoque');
+ const local=page.getByRole('region',{name:'Estoque por local'});
+ await local.getByRole('combobox',{name:'Local de estoque',exact:true}).selectOption(OTHER);
+ await local.getByRole('button',{name:'Ler código'}).click();
+ const reader=local.getByRole('region',{name:'Leitor de código'});
+ await reader.getByLabel('Código',{exact:true}).fill(PRODUCT);
+ await reader.getByRole('button',{name:'Buscar código'}).click();
+ await expect(local.getByText('Repor 2 unidade(s) para atender às reservas.')).toBeVisible();
+ await expect(local.getByText('Nenhum produto encontrado. Tente outro nome ou código.')).toHaveCount(0);
+ await expect(local.getByRole('combobox',{name:'Local de estoque',exact:true})).toHaveValue(OTHER);
+});

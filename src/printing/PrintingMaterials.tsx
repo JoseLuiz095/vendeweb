@@ -1,3 +1,4 @@
+import CodeLookupButton from '../components/admin/CodeLookupButton';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Box, Calculator, Layers3, PackagePlus, Plus, Search } from 'lucide-react';
@@ -65,7 +66,7 @@ export default function PrintingMaterials({
     (i) =>
       i.active &&
       (!low || i.currentQuantity <= i.reorderPoint || plan.materials.some((m) => m.item.id === i.id && m.missing > 0)) &&
-      (!query || i.name.toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR'))),
+      (!query || i.name.toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR')) || [i.sku,i.id].some(code=>code?.toLocaleLowerCase('pt-BR')===query.trim().toLocaleLowerCase('pt-BR'))),
   );
 
   return (
@@ -101,6 +102,7 @@ export default function PrintingMaterials({
             aria-label="Buscar filamento ou material"
           />
         </label>
+        <CodeLookupButton onCode={code=>{setQuery(code);setLow(false);}}/>
         <button type="button" className="primary-button" onClick={() => setPurchases(true)}>
           <PackagePlus size={17} aria-hidden="true" />
           Compras e recebimentos
