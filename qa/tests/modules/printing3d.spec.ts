@@ -188,6 +188,18 @@ test('resposta inválida de capacidade não derruba nem altera a fila',async({pa
  expect(writes).toHaveLength(0);
 });
 
+test('leitor reaproveitado localiza filamento sem registrar consumo',async({page})=>{
+ await page.setViewportSize({width:390,height:900});
+ const {writes}=await setup(page,'printing3d','materials');
+ await page.getByRole('button',{name:'Ler código'}).click();
+ const reader=page.getByRole('region',{name:'Leitor de código'});
+ await reader.getByLabel('Código',{exact:true}).fill(second);
+ await reader.getByRole('button',{name:'Buscar código'}).click();
+ await expect(page.locator('.p3-material-card')).toHaveCount(1);
+ await expect(page.locator('.p3-material-card')).toContainText('PLA branco');
+ expect(writes).toHaveLength(0);
+});
+
 test('fila encontra trabalhos e filtra pendências sem alterar estoque',async({page})=>{
   const {writes,jobs}=await setup(page);
   jobs.push({id:'outro-trabalho',description:'Suporte personalizado',quantity:4,plan:{hours:2,time_basis:'batch',materials:[]},status:'waiting',revision:0,agreed_total_cents:null,quote_snapshot:null,order_id:null});
@@ -807,6 +819,61 @@ for (const scheduled of [false, true]) test(`pedido de impressão sem saldo ${sc
     scheduled_for: scheduled ? expect.any(String) : null,
     items: [{product_id: piece.id, quantity: 5, options: [{group_id: groupId, item_id: choiceId, quantity: 1}]}],
   });
+});
+
+for (const width of [320, 1366]) test(`ficha unificada recupera e altera cálculo sem mudar preço implicitamente (${width}px)`, async ({page}, testInfo) => {
+  await page.setViewportSize({width, height: 900});
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  await mockBackend(page, {auth: true, enabled: true});
+  await page.route('**/rpc/food_business_status', route => route.fulfill({
+    json: {profile: {store_id: STORE, primary_segment: 'printing3d'}, legacy: false, modules: [{code: 'custom', effective: true}]},
+  }));
+  const {store} = await import('./fixtures');
+  await page.route('**/rest/v1/food_stores?**', route=>route.fulfill({json:[{...store,visual_theme:{businessSegment:'printing3d'}}]}));
+  let piece = {...catalogProduct};
+  await page.route('**/rest/v1/food_products?**', route => {
+    if (route.request().method() === 'POST') piece = {...piece, ...route.request().postDataJSON()};
+    return route.fulfill({json: [piece]});
+  });
+  let revision = {id:'a0000000-0000-4000-8000-000000000011',inputs:{grams:120,hours:3.5,cents_per_gram:12,watts:200,energy_cents_kwh:100,machine_cents_hour:200,labor_cents:300,finishing_cents:100,margin_bps:3000},basis:{grams:'batch',hours:'cycle'},quantity:6,cycles:2,urgency_bps:0,base_cents:800,batch_cents:4800,suggested_cents:1143,price_cents:Math.round(piece.price*100),previous_price_cents:Math.round(piece.price*100),created_at:'2026-12-09T12:00:00Z'};
+  const calls:any[]=[];
+  await page.route('**/rest/v1/food_print_product_cost_revisions?**',route=>{
+    const url = new URL(route.request().url());
+    expect(url.searchParams.get('store_id')).toBe('eq.'+STORE);
+    expect(url.searchParams.get('product_id')).toBe('eq.'+piece.id);
+    return route.fulfill({json:[revision]});
+  });
+  await page.route('**/rpc/food_print_product_cost_v1',route=>{
+    const b=route.request().postDataJSON(); calls.push(b);
+    revision={...revision,id:b.p_id,inputs:b.p_inputs,basis:b.p_basis,quantity:b.p_quantity,cycles:b.p_cycles,price_cents:b.p_price};
+    return route.fulfill({json:{id:b.p_id,price_cents:b.p_price}});
+  });
+  await page.goto('/admin/produtos');
+  await page.getByRole('button',{name:'Ver detalhes',exact:true}).click();
+  const dialog=page.getByRole('dialog');
+  await expect(dialog.getByText('3h 30min',{exact:true})).toBeVisible();
+  await expect(dialog.getByText('por ciclo · lote: 7h 00min',{exact:true})).toBeVisible();
+  await dialog.getByText('Todos os parâmetros do cálculo').click();
+  await expect(dialog.getByText('Potência (W)',{exact:true})).toBeVisible();
+  await dialog.getByRole('link',{name:'Editar produto'}).click();
+  const calculation=page.getByRole('region',{name:'Dados de impressão e custos'});
+  await expect(calculation.getByText('3h 30min',{exact:true})).toBeVisible();
+  await expect(page.getByLabel('Nome do produto')).toHaveValue(piece.name);
+  await calculation.getByRole('button',{name:'Editar cálculo'}).click();
+  await expect(calculation.getByLabel('Tempo de impressão (h)',{exact:true})).toHaveValue('3.5');
+  await expect(calculation.getByLabel('Base de Tempo de impressão (h)',{exact:true})).toHaveValue('cycle');
+  await calculation.getByLabel('Tempo de impressão (h)',{exact:true}).fill('4');
+  await page.getByLabel('Nome do produto').fill('Peça revisada');
+  await expect(calculation.getByText('4h 00min',{exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await page.screenshot({path:testInfo.outputPath('ficha-unificada.png'),fullPage:true});
+  const oldPrice=piece.price;
+  await page.getByRole('button',{name:'Salvar produto',exact:true}).click();
+  await expect.poll(()=>calls.length).toBe(1);
+  expect(calls[0]).toMatchObject({p_product:piece.id,p_store:STORE,p_inputs:{hours:4,grams:120},p_basis:{grams:'batch',hours:'cycle'},p_quantity:6,p_cycles:2,p_price:Math.round(oldPrice*100),p_expected:Math.round(oldPrice*100),p_apply:false});
+  await expect(page.getByText('Peça revisada',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Ver detalhes',exact:true}).click();
+  await expect(page.getByRole('dialog').getByText('4h 00min',{exact:true})).toBeVisible();
 });
 
 for(const width of [320,390,1366]) test(`fila alerta material repetido antes de iniciar em ${width}px`,async({page})=>{

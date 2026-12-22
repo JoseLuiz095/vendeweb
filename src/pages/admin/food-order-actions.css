@@ -1,2 +1,4 @@
 .manual-stock-alternatives{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
 .manual-stock-alternatives .secondary-button{white-space:normal;text-align:left}
+
+.kds-item-list{border-top:1px solid var(--line,#ddd);padding-top:.5rem;min-width:0;overflow-wrap:anywhere}.kds-item-list ul{display:grid;gap:.5rem;list-style:none;padding:0;margin:.4rem 0}.kds-item-list li{display:grid;gap:.2rem}.kds-item-list label{display:flex;align-items:flex-start;gap:.5rem;min-height:32px}.kds-item-list input{width:18px;height:18px;flex:none}.kds-item-list small{display:block;padding-left:.5rem}

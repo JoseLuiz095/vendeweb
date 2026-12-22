@@ -1,6 +1,6 @@
 import { useAuth } from '../contexts/AuthContext';
 import WorkspaceList from '../workbench/WorkspaceList';
-import { useEffect,useRef,useState,type FormEvent } from 'react';
+import { useEffect,useMemo,useRef,useState,type FormEvent } from 'react';
 import {useOfficeSearchParams} from './useOfficeSearchParams';
 import { Link, useNavigate } from 'react-router-dom';
 import { Check, Link2, MessageCircle } from 'lucide-react';
@@ -15,14 +15,15 @@ import { isIntakeFilled, summarizeIntake, type StudentIntakeData } from './fitne
 import { fitnessPartnerComboApi, type FitnessPartnerLink } from '../services/fitnessPartnerComboApi';
 import { OfficeEmpty,OfficeError } from './OfficePrimitives';
 import type { FitnessStudent } from '../services/fitnessApi';
-import { officePaths } from './officeModel';
+import { officePaths, paymentLabels, deliveryLabel } from './officeModel';
 import type { ProfessionalAreas } from './useFitnessOffice';
 import { buildStudentPortalInviteLink, buildWhatsAppShareUrl } from './workoutQuickPresets';
 
-export function FitnessOfficePeople({store,clients,authorized,authorizationError,linkedClients,areas,orders,partnerLink=null,commercial,error,reload,active=true,onOpenQuickSaleForClient}:{store:string;clients:BusinessRecord[];authorized:AuthorizedStudent[];authorizationError?:string;linkedClients:FitnessStudent[]|null;areas:ProfessionalAreas|null;orders:FitnessOfferOrder[];partnerLink?:FitnessPartnerLink|null;commercial:boolean;error?:string;reload:()=>Promise<void>;active?:boolean;onOpenQuickSaleForClient?:(clientId:string)=>void}){
+export function FitnessOfficePeople({store,clients,authorized,authorizationError,linkedClients,areas,orders,ordersError,partnerLink=null,commercial,error,reload,active=true,onOpenQuickSaleForClient}:{store:string;clients:BusinessRecord[];authorized:AuthorizedStudent[];authorizationError?:string;linkedClients:FitnessStudent[]|null;areas:ProfessionalAreas|null;orders:FitnessOfferOrder[];ordersError?:string;partnerLink?:FitnessPartnerLink|null;commercial:boolean;error?:string;reload:()=>Promise<void>;active?:boolean;onOpenQuickSaleForClient?:(clientId:string)=>void}){
  const {user}=useAuth();const navigate=useNavigate();const searchScope=`fitnessPeopleSearch:${user?.id||''}:${store}`;
  const [params,setParams]=useOfficeSearchParams(active);const [query,setQuery]=useState(()=>{try{return sessionStorage.getItem(searchScope)||''}catch{return ''}}),[tab,setTab]=useState('overview'),[form,setForm]=useState(params.get('action')==='new'),[busy,setBusy]=useState(false),[failure,setFailure]=useState(''),[notice,setNotice]=useState(''),[draft,setDraft]=useState(false),[copiedPortal,setCopiedPortal]=useState(false),[intakePreview,setIntakePreview]=useState<StudentIntakeData|null>(null);
  useEffect(()=>{try{setQuery(sessionStorage.getItem(searchScope)||'')}catch{setQuery('')}},[searchScope]);
+ const [financialFilter,setFinancialFilter]=useState('all');
  const [retainedPerson,setRetainedPerson]=useState(params.get('person')||'');const requestedPerson=params.get('person');const requestedAction=params.get('action');
  useEffect(()=>{if(requestedPerson)setRetainedPerson(requestedPerson);},[requestedPerson]);
  const [savedPerson,setSavedPerson]=useState<BusinessRecord|null>(null);
@@ -116,7 +117,20 @@ export function FitnessOfficePeople({store,clients,authorized,authorizationError
  const absolutePortal=typeof window!=='undefined'?buildStudentPortalInviteLink(window.location.origin,store,linked?'authorizations':'treinos'):portal;
  const shareMessage=selected?`Olá, ${String(selected.name||'').split(' ')[0]||'tudo bem'}! Acesse sua área do aluno para entrar e acompanhar seu treino: ${absolutePortal}`:`Acesse seu portal do aluno para criar sua conta e acompanhar seus treinos: ${absolutePortal}`;
  const copyPortal=async()=>{try{await navigator.clipboard.writeText(absolutePortal);setCopiedPortal(true);setNotice('Link do portal copiado para enviar ao aluno.');}catch{setFailure('Não foi possível copiar o link automaticamente. Use o botão Abrir portal para copiar da barra de endereço.');}};
- const rows=clients.filter(c=>`${c.name||''} ${c.email||''} ${c.phone||''}`.toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR')));
+ const purchases=useMemo(()=>{
+  const map=new Map<string,FitnessOfferOrder[]>();
+  if(commercial&&!ordersError)for(const order of orders){if(!order.client_id)continue;const list=map.get(order.client_id)||[];list.push(order);map.set(order.client_id,list);}
+  return map;
+ },[commercial,orders,ordersError]);
+ const normalize=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLocaleLowerCase('pt-BR');
+ const digits=query.replace(/\D/g,'');
+ const phoneQuery=/^[+\d() .-]+$/.test(query)&&digits.length>0;
+ const rows=clients.filter(c=>{
+  const matches=normalize(`${c.name||''} ${c.email||''} ${c.phone||''}`).includes(normalize(query))||(phoneQuery&&String(c.phone||'').replace(/\D/g,'').includes(digits));
+  if(!matches)return false;
+  if(!commercial||ordersError||financialFilter==='all')return true;
+  return (purchases.get(c.id)||[]).some(o=>o.state===financialFilter);
+ });
  const intakeSummary=intakePreview&&isIntakeFilled(intakePreview)?summarizeIntake(intakePreview):null;
  return <div className="fo-stack">{(error||failure)&&<OfficeError message={error?'Não foi possível consultar as pessoas desta loja.':failure} retry={()=>void reload()}/>} {notice&&<p role="status">{notice}</p>}
  {selected&&<><button type="button" className="fo-back" onClick={()=>choose(null)}>← Voltar às pessoas</button><div className="fo-person-heading"><span className="fo-avatar" aria-hidden="true">{String(selected.name||'A').slice(0,1)}</span><div><h2>{String(selected.name||'Aluno')}</h2><p>{[selected.email,selected.phone].filter(Boolean).map(String).join(' · ')||'Contato não informado'}</p></div><span className="fo-badge">{selected.active===false?'Arquivado':'Cadastro ativo'}</span><Link className="secondary-button" to={`/admin/operacao?tab=clients&legacy=1&edit=${encodeURIComponent(selected.id)}&returnTo=${encodeURIComponent('/admin/fitness/pessoas?'+params.toString())}`}>Editar cadastro desta pessoa</Link></div>
@@ -147,6 +161,7 @@ export function FitnessOfficePeople({store,clients,authorized,authorizationError
    <div className="fo-note"><strong>Autorização por finalidade</strong><p>{[training&&'Treino autorizado',nutrition&&'Nutrição autorizada'].filter(Boolean).join(' · ')||'Aguardando autorização do aluno no portal.'}</p></div>
   </section>
   <section className="fo-panel fo-stack">
+   {commercial&&<><h2>Contratações consultadas</h2>{ordersError?<p role="alert">Não foi possível conferir os pagamentos. Atualize antes de tomar uma decisão.</p>:<>{(purchases.get(selected.id)||[]).length===0?<p>Nenhuma contratação registrada nesta consulta.</p>:(purchases.get(selected.id)||[]).map(order=><div className="fo-note" key={order.id}><strong>{order.offer_name}</strong><p>Pagamento: {paymentLabels[order.state]} · {deliveryLabel(order)}</p><Link to={`${officePaths.contracts}?contract=${encodeURIComponent(order.id)}`}>Abrir contratação</Link></div>)}</>}<small>Contratação e pagamento não comprovam presença nem vigência de plano de academia.</small></>}
    <h2>Conta e acompanhamento</h2>
    {authorizationError?<p role="status">Não foi possível conferir as autorizações. Atualize para tentar novamente.</p>:linked
     ?<><p>Conta vinculada. O aluno autoriza cada profissional no próprio portal.</p><a href={`${portal}#fitness-portal-authorizations`} target="_blank" rel="noreferrer" className="secondary-button">Abrir portal de autorizações</a></>
@@ -161,7 +176,7 @@ export function FitnessOfficePeople({store,clients,authorized,authorizationError
  {tab==='nutrition-assessment'&&nutrition&&<FitnessAssessments key={`nutrition:${nutrition.student_user_id}`} store={store} student={nutrition.student_user_id} kind="nutrition" onDraftChange={setDraft}/>}
  {tab==='nutrition-documents'&&commercial&&<FitnessNutritionDocuments key={selected.id} store={store} client={selected.id} linkedClients={linked?[{client_id:selected.id,name:String(selected.name||'Aluno')}]:linkedClients} manager/>}
  {tab==='contracts'&&commercial&&<FitnessOfficeContracts clients={clients} store={store} orders={orders} reload={reload} client={selected.id} active={active}/>}
- </>}<div hidden={Boolean(selected)} className="fo-stack"><div className="fo-toolbar"><label>Buscar pessoa<input type="search" value={query} onChange={e=>{setQuery(e.target.value);try{sessionStorage.setItem(searchScope,e.target.value)}catch{/* Search remains usable when browser storage is unavailable. */}}} placeholder="Nome, e-mail ou telefone"/></label><button type="button" className="primary-button" aria-expanded={form} onClick={()=>setForm(v=>!v)}>Cadastrar pessoa</button></div>
+ </>}<div hidden={Boolean(selected)} className="fo-stack"><div className="fo-toolbar"><label>Buscar pessoa<input type="search" value={query} onChange={e=>{setQuery(e.target.value);try{sessionStorage.setItem(searchScope,e.target.value)}catch{/* Search remains usable when browser storage is unavailable. */}}} placeholder="Nome, e-mail ou telefone"/></label>{commercial&&!ordersError&&<label>Pagamento nas contratações<select aria-label="Pagamento nas contratações" value={financialFilter} onChange={e=>setFinancialFilter(e.target.value)}><option value="all">Todos</option><option value="pending">A conferir</option><option value="paid">Recebido</option></select></label>}<button type="button" className="primary-button" aria-expanded={form} onClick={()=>setForm(v=>!v)}>Cadastrar pessoa</button></div>
  {form&&<form className="fo-panel fo-stack" onSubmit={save}>
   <h2>Cadastro de aluno</h2>
   <label>Nome<input autoFocus name="name" required minLength={2} maxLength={120}/></label>
@@ -176,7 +191,8 @@ export function FitnessOfficePeople({store,clients,authorized,authorizationError
    <button type="button" className="secondary-button" disabled={busy} onClick={()=>{registrationAttempt.current=null;setForm(false);}}>Cancelar</button>
   </div>
  </form>}
- <section className="fo-panel">{!rows.length&&!error?<OfficeEmpty title={query?'Nenhuma pessoa encontrada':'Comece pelo primeiro aluno'}>Cadastre a pessoa; o vínculo de acesso será conferido separadamente.</OfficeEmpty>:<WorkspaceList label="Pessoas consultadas da loja" items={rows} getId={client=>client.id} sorts={[{id:'name',label:'Nome',value:client=>String(client.name||'').toLocaleLowerCase('pt-BR')},{id:'active',label:'Cadastro ativo',kind:'number',value:client=>client.active===false?0:1}]} renderItem={client=><article className="fo-row" key={client.id}><span className="fo-avatar" aria-hidden="true">{String(client.name||'A').slice(0,1)}</span><div><strong>{String(client.name||'Pessoa cadastrada')}</strong><small>{[client.email,client.phone].filter(Boolean).map(String).join(' · ')||'Sem contato informado'}</small></div><span className="fo-badge">{client.active===false?'Arquivado':'Ativo'}</span><button type="button" className="secondary-button" onClick={()=>choose(client.id)}>Abrir atendimento</button></article>}/>}</section>
+ {commercial&&ordersError&&<p role="status">Pagamentos indisponíveis. A busca continua disponível.</p>}
+ <section className="fo-panel">{!rows.length&&!error?<OfficeEmpty title={query||financialFilter!=='all'?'Nenhuma pessoa encontrada':'Comece pelo primeiro aluno'}>{query||financialFilter!=='all'?'Altere a busca ou os filtros.':'Cadastre a pessoa; o vínculo de acesso será conferido separadamente.'}</OfficeEmpty>:<WorkspaceList label="Pessoas consultadas da loja" items={rows} getId={client=>client.id} sorts={[{id:'name',label:'Nome',value:client=>String(client.name||'').toLocaleLowerCase('pt-BR')},{id:'active',label:'Cadastro ativo',kind:'number',value:client=>client.active===false?0:1}]} renderItem={client=>{const contracts=purchases.get(client.id)||[];const pending=contracts.filter(o=>o.state==='pending').length;const received=contracts.filter(o=>o.state==='paid').length;return <article className="fo-row fo-people-row" key={client.id}><span className="fo-avatar" aria-hidden="true">{String(client.name||'A').slice(0,1)}</span><div><strong>{String(client.name||'Pessoa cadastrada')}</strong><small>{[client.email,client.phone].filter(Boolean).map(String).join(' · ')||'Sem contato informado'}</small>{commercial&&!ordersError&&<small>{pending} pagamento(s) a conferir · {received} recebido(s)</small>}</div><span className="fo-badge">{client.active===false?'Arquivado':'Ativo'}</span><button type="button" className="secondary-button" onClick={()=>choose(client.id)}>Abrir atendimento</button></article>}}/>}</section>
  <details className="fo-panel"><summary>Edição e histórico do cadastro</summary><Link className="secondary-button" to="/admin/operacao?tab=clients&legacy=1">Editar e arquivar cadastros existentes</Link></details>
  </div>
  </div>;

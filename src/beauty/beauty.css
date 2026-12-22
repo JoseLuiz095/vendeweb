@@ -15,3 +15,14 @@
 @media (max-width: 620px) {
   .beauty-compact .beauty-agenda-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+.beauty-agenda [aria-pressed=true]{background:#79534a;color:white}
+.beauty-week{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px}
+.beauty-week-day{display:grid;align-content:start;gap:8px;min-width:0;border:1px solid var(--border,#ddd);border-radius:10px;padding:10px;overflow-wrap:anywhere}
+.beauty-week-open{width:100%;font-weight:700}
+.beauty-week-entry{display:grid;text-align:left;gap:3px;min-width:0;width:100%;padding:8px;border:1px solid var(--border,#ddd);border-inline-start:4px solid #79534a;border-radius:8px;background:var(--surface,#fff);color:inherit;font:inherit;overflow-wrap:anywhere}
+.beauty-agenda [role=group]{justify-content:flex-start}
+@media(max-width:480px){
+ .beauty-agenda-date{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .beauty-agenda-date>label{grid-column:1/-1;grid-row:1}
+ .beauty-agenda-date>button{min-width:0}
+}

@@ -1,3 +1,4 @@
+import CodeLookupButton from '../../components/admin/CodeLookupButton';
 import './ux-task-clarity.css';
 import { QuickInventoryCreate } from '../../components/admin/QuickInventoryCreate';
 import { InfoHint } from '../../components/ui/InfoHint';
@@ -63,6 +64,7 @@ function ProductStockCard({ product, onAdjust, onSet, busy, expanded, onToggle, 
     <button type="button" className="secondary-button compact-button inventory-command-row__action" aria-expanded={expanded} aria-controls={`stock-details-${product.id}`} onClick={onToggle}>{expanded ? 'Fechar' : 'Ajustar'}</button>
     {expanded && <div id={`stock-details-${product.id}`} className="inventory-command-row__details vw-action-reveal">
       <p>Físico: <strong>{quantity}</strong> · Reservado: <strong>{reserved > 0 ? `−${reserved}` : 0}</strong> · Disponível: <strong>{available}</strong></p>
+      {canAdjust && /^\d+$/.test(draft) && Number(draft)!==quantity && <p role="status">Conferência: {quantity} → {Number(draft)} un. · Diferença: {Number(draft)>quantity?'+':''}{Number(draft)-quantity} un.</p>}
       {canAdjust ? <div className="inventory-product-stock-actions">
         <form className="inventory-product-count-form" onSubmit={saveCount}><label>Definir físico<input aria-label={`Definir estoque físico de ${product.name}`} type="number" min="0" step="1" inputMode="numeric" value={draft} onChange={(event) => setDraft(event.target.value)} disabled={busy} /></label><label>Motivo<input aria-label={`Motivo do ajuste de ${product.name}`} value={reason} onChange={(event) => setReason(event.target.value)} maxLength={160} placeholder="Conferência, reposição..." disabled={busy} /></label><button type="submit" className="secondary-button compact-button" disabled={busy || !reason.trim() || !/^\d+$/.test(draft) || Number(draft) < 0}>{busy ? 'Salvando…' : 'Definir'}</button></form>
         <div className="inventory-product-adjust-control"><label>Adicionar/remover unidades<input aria-label={`Quantidade para ajuste rápido de ${product.name}`} type="number" min="1" step="1" inputMode="numeric" value={adjustmentDraft} onChange={(event) => setAdjustmentDraft(event.target.value)} disabled={busy} /></label><div className="inventory-stepper" aria-label={`Ajustar estoque de ${product.name}`}><button type="button" onClick={() => adjustBy(-1)} disabled={busy || !Number.isInteger(adjustmentQuantity) || adjustmentQuantity < 1 || quantity - adjustmentQuantity < 0} aria-label={`Remover ${adjustmentQuantity} unidade(s) de ${product.name}`}><Minus size={16} /></button><span>{quantity}</span><button type="button" onClick={() => adjustBy(1)} disabled={busy || !Number.isInteger(adjustmentQuantity) || adjustmentQuantity < 1} aria-label={`Adicionar ${adjustmentQuantity} unidade(s) de ${product.name}`}><Plus size={16} /></button></div></div>
@@ -217,7 +219,7 @@ export default function InventoryAdmin() {
     const term = productQuery.trim().toLocaleLowerCase('pt-BR');
     return trackedProducts.filter((product) => {
       const available = Number(product.stockQuantity || 0) - Number(product.stockReservedQuantity || 0);
-      if (term && !product.name.toLocaleLowerCase('pt-BR').includes(term)) return false;
+      if (term && !product.name.toLocaleLowerCase('pt-BR').includes(term) && ![product.internalCode,product.id].some(code=>code?.toLocaleLowerCase('pt-BR')===term)) return false;
       if (productFilter === 'low') return product.active && available > 0 && available <= 3;
       if (productFilter === 'zero') return product.active && available <= 0;
       if (productFilter === 'reserved') return Number(product.stockReservedQuantity || 0) > 0;
@@ -398,6 +400,7 @@ export default function InventoryAdmin() {
       {multiLocation && <InfoHint label="Entenda o saldo total e o saldo por local">Os saldos desta lista são totais da loja. Para ajustar um ponto específico, abra <Link to="/admin/estoque?visao=locais">Estoque por local</Link>.</InfoHint>}
       <div className="inventory-command__toolbar">
         <label className="inventory-command__search"><Search size={18} aria-hidden="true" /><span className="sr-only">Buscar produto</span><input type="search" value={productQuery} onChange={(event) => setProductQuery(event.target.value)} placeholder="Buscar produto" aria-label="Buscar produto no estoque" /></label>
+        <CodeLookupButton onCode={code=>{setProductQuery(code);setProductFilter('all');setExpandedProductId('');}}/>
         {multiLocation ? <Link className="primary-button" to="/admin/estoque?visao=locais"><ClipboardList size={17} />Conferir por local</Link> : <button className="primary-button" type="button" aria-pressed={countMode} onClick={() => { setCountMode((value) => !value); setProductFilter('all'); setExpandedProductId(countMode ? '' : trackedProducts[0]?.id || ''); }}><ClipboardList size={17} />{countMode ? 'Encerrar conferência' : 'Conferir estoque'}</button>}
         <button className="secondary-button compact-button" type="button" disabled={!filteredProducts.length || multiLocation === true} onClick={() => { setCountMode(false); setExpandedProductId(filteredProducts[0].id); document.getElementById(`stock-row-${filteredProducts[0].id}`)?.scrollIntoView({ block: 'nearest' }); }}>Entrada rápida</button>
       </div>

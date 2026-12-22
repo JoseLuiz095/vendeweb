@@ -1,3 +1,4 @@
+import KitchenItems from '../../components/admin/KitchenItems';
 import FloristDispatch from '../../components/admin/FloristDispatch';
 import { useAuth } from '../../contexts/AuthContext';
 import PartyPreparationPanel from '../../components/admin/PartyPreparationPanel';
@@ -1230,6 +1231,8 @@ export default function OrdersAdmin() {
               <strong>#{formatOrderNumber(order.orderNumber)} · {order.customerName}</strong>
               <span>{currency.format(order.total)} · {order.deliveryType === 'delivery' ? 'Delivery' : 'Retirada'}</span>
               {prioritizeKitchen && order.scheduledFor && <span>{overdueIds.has(order.id) ? 'Atrasado' : 'Agendado'} · {formatDateTimeBR(order.scheduledFor)}</span>}
+              {prioritizeKitchen && Number.isFinite(Date.parse(order.createdAt)) && <span>Recebido há {Math.max(0,Math.floor((nowTick-Date.parse(order.createdAt))/60000))} min</span>}
+              {prioritizeKitchen && <KitchenItems key={JSON.stringify([order.status,order.items])} order={order}/>}
               <button type="button" className="secondary-button" onClick={() => setDetailsOrderId(order.id)}>Ver pedido</button>
               {prioritizeKitchen && next && <button type="button" className="primary-button" disabled={busy} onClick={() => void changeKitchenStatus(order, next)}>Avançar para {statusLabel[next]}</button>}
               {prioritizeKitchen ? <details><summary>Outras ações</summary>{actions}{cancel}</details> : <>{actions}{cancel}</>}

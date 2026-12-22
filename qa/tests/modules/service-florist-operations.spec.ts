@@ -51,7 +51,7 @@ for (const width of [320, 1366]) {
   });
 }
 
-for (const width of [320, 1366]) {
+for (const width of [320, 390, 1366]) {
   test(`serviços abre execução do orçamento aceito em ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -61,7 +61,7 @@ for (const width of [320, 1366]) {
     }));
     const quote = {
       id: ORDER, number: 'ORC-0001', customerName: 'Cliente fictício', segmentKind: 'general', status: 'open',
-      total: 200, discount: 0, serviceDueDate: '2026-12-28', createdAt: '2026-12-21T12:00:00Z',
+      total: 200, discount: 0, serviceDueDate: new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(Date.now()+86400000)), createdAt: '2026-12-21T12:00:00Z',
       items: [{ name: 'Instalação', quantity: 1, unitPrice: 200, total: 200 }],
     };
     const accepted = {
@@ -86,6 +86,12 @@ for (const width of [320, 1366]) {
     await page.getByRole('link', { name: 'Abrir execução' }).press('Enter');
     await expect(page.getByText(/Responsável: Ana/)).toBeVisible();
     await expect(page.getByRole('checkbox', { name: 'Conferir escopo e materiais' })).toBeVisible();
+    await page.getByLabel('Filtrar responsável').selectOption('Ana');
+    await page.getByLabel('Prazo de execução').selectOption('undated');
+    await expect(page.getByText('Nenhuma O.S. encontrada.')).toBeVisible();
+    await page.getByLabel('Prazo de execução').selectOption('next');
+    await expect(page.getByRole('checkbox', { name: 'Conferir escopo e materiais' })).toBeVisible();
+
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath(`ordem-servico-${width}.png`), fullPage: true });
   });
@@ -119,4 +125,25 @@ test('floricultura conserva destinatário e cartão após recarga no checkout', 
   await expect(page.getByLabel('Assinatura do cartão')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('checkout-presente-320.png'), fullPage: true });
+});
+
+for(const width of [320,390,1366]) test(`floricultura planeja região e data sem confirmar entrega futura em ${width}px`,async({page},testInfo)=>{
+ await page.setViewportSize({width,height:900});
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await mockBackend(page,{auth:true});
+ await page.route('**/rest/v1/food_stores?*',r=>r.fulfill({json:[{...store,visual_theme:{businessSegment:'florist'}}]}));
+ const now=new Date();
+ const order={id:ORDER,store_id:STORE,order_number:123,customer_name:'Comprador',recipient_name:'Entrega hoje',delivery_type:'delivery',delivery_neighborhood:'Centro',status:'confirmed',payment_method:'pix',payment_status:'paid',created_at:now.toISOString(),desired_period:'14:00–18:00'};
+ await page.route('**/rest/v1/food_orders?*',r=>r.fulfill({json:[order,{...order,id:'future',recipient_name:'Entrega futura',delivery_neighborhood:'Bairro Norte',scheduled_for:new Date(now.getTime()+3*86400000).toISOString()}]}));
+ await page.goto('/admin/pedidos');
+ const queue=page.getByRole('region',{name:'Saídas do dia'});
+ await expect(queue.locator('summary').filter({hasText:'Entrega hoje'})).toBeVisible();
+ await expect(queue.locator('summary').filter({hasText:'Entrega futura'})).toHaveCount(0);
+ await queue.getByLabel('Período').selectOption('week');
+ await queue.getByLabel('Região').selectOption('Bairro Norte');
+ await expect(queue.locator('summary').filter({hasText:'Entrega hoje'})).toHaveCount(0);
+ await queue.locator('summary').filter({hasText:'Entrega futura'}).click();
+ await expect(queue.getByRole('button',{name:'Confirmar entrega'})).toHaveCount(0);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+3)).toBe(true);
+ await queue.screenshot({path:testInfo.outputPath('regiao.png')});
 });

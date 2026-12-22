@@ -190,3 +190,19 @@ for (const width of [320, 1366]) test(`cozinha prioriza atraso e avança uma eta
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('cozinha-prazo.png') });
 });
+
+for(const width of [320,390,1366]) test(`expedição confere itens sem mudar pedido em ${width}px`,async({page},testInfo)=>{
+ await page.setViewportSize({width,height:900});await page.emulateMedia({reducedMotion:'reduce'});
+ const writes=await setupOrders(page,true);
+ await page.route('**/rpc/food_business_status',r=>r.fulfill({json:{profile:{store_id:STORE,primary_segment:'food'},legacy:false,modules:[]}}));
+ await page.route(/\/rest\/v1\/food_orders(?:\?|$)/,r=>r.fulfill({json:[{id:ORDER,store_id:STORE,customer_name:'Pessoa fictícia',order_number:420,status:'ready',created_at:new Date().toISOString(),delivery_type:'pickup',payment_status:'pending',total:20,notes:'Embalagem azul'}]}));
+ await page.goto('/admin/pedidos?queue=kitchen');
+ const card=page.locator('.kds-board-v061 article');
+ await expect(card).toContainText('2× Produto fictício');
+ await expect(card).toContainText('Embalagem azul');
+ await card.getByRole('checkbox',{name:'2× Produto fictício'}).check();
+ await expect(card).toContainText('Todos os itens conferidos');
+ expect(writes.filter(w=>/food_adjust|food_update_order|food_set_order/.test(w.url))).toEqual([]);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
+ await page.screenshot({path:testInfo.outputPath('expedicao.png'),fullPage:true});
+});

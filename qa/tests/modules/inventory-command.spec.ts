@@ -3,7 +3,7 @@ import { mockBackend, product, PRODUCT, STORE } from './fixtures';
 
 const SECOND='20000000-0000-4000-8000-000000000002';
 const ready={...product,name:'Pipoca teste',stock_quantity:0,stock_reserved_quantity:0};
-const reserved={...product,id:SECOND,name:'Pipoca reservada',stock_quantity:24,stock_reserved_quantity:2};
+const reserved={...product,id:SECOND,name:'Pipoca reservada',internal_code:'7891234567890',stock_quantity:24,stock_reserved_quantity:2};
 
 async function openStock(page:import('@playwright/test').Page, mode=false){
   await mockBackend(page,{auth:true});
@@ -74,3 +74,41 @@ for(const width of [390,768,1024,1440]){
     await page.screenshot({path:testInfo.outputPath(`estoque-${width}.png`),fullPage:true});
   });
 }
+
+for(const width of [320,390,1366]) test(`leitor manual encontra código sem movimentar estoque em ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.addInitScript(()=>Object.defineProperty(window,'BarcodeDetector',{value:undefined,configurable:true}));
+ const {writes}=await openStock(page);
+ const panel=page.getByRole('region',{name:'Estoque de produtos'});
+ await panel.getByRole('button',{name:'Ler código'}).click();
+ const reader=panel.getByRole('region',{name:'Leitor de código'});
+ await expect(reader).toContainText('Leitura por câmera indisponível');
+ await reader.getByLabel('Código',{exact:true}).fill('7891234567890');
+ await reader.getByRole('button',{name:'Buscar código'}).click();
+ await expect(panel.locator('.inventory-command-row')).toHaveCount(1);
+ await expect(panel.locator('.inventory-command-row')).toContainText('Pipoca reservada');
+ expect(writes).toHaveLength(0);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
+ await page.screenshot({path:`test-results/stock-code-${width}.png`,fullPage:true});
+});
+
+test('leitura de foto simulada requer confirmação e trata múltiplos códigos',async({page})=>{
+ await page.addInitScript(()=> {
+  Object.defineProperty(window,'BarcodeDetector',{configurable:true,value:class {
+   async detect(file:File){return file.name==='multiple.png'?[{rawValue:'A'},{rawValue:'B'}]:[{rawValue:'7891234567890'}];}
+  }});
+ });
+ const {writes}=await openStock(page);
+ await page.getByRole('button',{name:'Ler código'}).click();
+ const reader=page.getByRole('region',{name:'Leitor de código'});
+ const photo=reader.getByLabel('Fotografar código de barras ou QR');
+ await photo.setInputFiles({name:'multiple.png',mimeType:'image/png',buffer:Buffer.from('mock')});
+ await expect(reader.getByRole('alert')).toContainText('Enquadre apenas um código');
+ await photo.setInputFiles({name:'single.png',mimeType:'image/png',buffer:Buffer.from('mock')});
+ await expect(reader.getByLabel('Código',{exact:true})).toHaveValue('7891234567890');
+ expect(writes).toHaveLength(0);
+ await reader.getByRole('button',{name:'Buscar código'}).click();
+ await expect(page.locator('.inventory-command-row')).toHaveCount(1);
+ expect(writes).toHaveLength(0);
+});
