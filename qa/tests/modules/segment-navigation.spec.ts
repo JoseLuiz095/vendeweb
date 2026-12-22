@@ -40,7 +40,7 @@ for (const width of [320, 390, 1366]) test(`central comercial: busca de cliente 
   }}}));
   await page.goto('/admin/gestao-comercial?aba=crediario');
   await page.getByLabel('Buscar cliente existente').fill('joao');
-  await page.getByRole('button',{name:/João QA/}).click();
+  await page.getByRole('button',{name:'João QA · 27999991234 · Doc. final 1234',exact:true}).click();
   await expect(page.getByLabel('Cliente *',{exact:true})).toHaveValue('João QA');
   await expect(page.getByLabel('WhatsApp',{exact:true})).toHaveValue('27999991234');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1)).toBe(true);
