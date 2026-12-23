@@ -178,8 +178,8 @@ export default function CommercialExpansion() {
       </div>
 
       <div className="form-grid">
-        <label>Canal<select value={channel} onChange={event=>{const next=event.target.value as typeof channel;setChannel(next);setUtmSource(next==='video'?'instagram':next)}}><option value="whatsapp">WhatsApp</option><option value="instagram">Instagram</option><option value="email">E-mail</option><option value="video">Roteiro de vídeo</option></select></label>
-        <label>Destino<select value={destination} onChange={event=>setDestination(event.target.value as typeof destination)}><option value="demo">Demonstração do ramo</option><option value="signup">Cadastro direto</option></select></label>
+        <label>Canal<select aria-label="Canal" value={channel} onChange={event=>{const next=event.target.value as typeof channel;setChannel(next);setUtmSource(next==='video'?'instagram':next)}}><option value="whatsapp">WhatsApp</option><option value="instagram">Instagram</option><option value="email">E-mail</option><option value="video">Roteiro de vídeo</option></select></label>
+        <label>Destino<select aria-label="Destino" value={destination} onChange={event=>setDestination(event.target.value as typeof destination)}><option value="demo">Demonstração do ramo</option><option value="signup">Cadastro direto</option></select></label>
         <label>
           Segmento de destino
           <select value={utmSegment} onChange={(event) => setUtmSegment(event.target.value as BusinessSegment)}>

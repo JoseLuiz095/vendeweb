@@ -24,6 +24,7 @@ export default function AdminRoutineActions({business,access:providedAccess}:{bu
   {label:'Preços e disponibilidade',detail:'Atualizar o catálogo',to:'/admin/produtos'},
   ...(!membership?.limitedAccess?[
    {label:'Registrar venda pelo WhatsApp ou fora do site',detail:'Abra Pedidos e escolha Lançar pedido avulso',to:'/admin/pedidos'},
+   ...(['food','confectionery','retail','florist'].includes(access.segment)?[{label:'Conferir sobras e fechar ponto',detail:'Conte o que voltou e confira os recebimentos',to:'/admin/vendas-presenciais?modo=periodos'}]:[]),
    {label:'Cobrar no balcão',detail:'Selecione os itens e registre o pagamento da venda presencial',to:'/admin/vendas-presenciais'},
    {label:'Conferir pagamentos',detail:'Pedidos e comprovantes a conferir',to:'/admin/pedidos?queue=payment'},
    {label:'Preparar e entregar',detail:'Pedidos em operação',to:'/admin/pedidos?queue=fulfillment'},
