@@ -10,6 +10,7 @@ type QueryOptions = {
   headers?: Record<string, string>;
   keepalive?: boolean;
   refreshSessionOnUnauthorized?: boolean;
+  ignoreDiagnostics?: (error: unknown) => boolean;
 };
 
 export class SupabaseHttpError extends Error {
@@ -90,7 +91,7 @@ export const restFetch = async <T>(path: string, options: QueryOptions = {}): Pr
     }
     await throwIfError(response);
     return await parseResponse(response) as T;
-  } catch (error) { reportFailure(error); throw error; }
+  } catch (error) { if (!options.ignoreDiagnostics?.(error)) reportFailure(error); throw error; }
 };
 
 export const storageUpload = async (bucket: string, path: string, file: File): Promise<{ url: string; path: string }> => {

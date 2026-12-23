@@ -165,7 +165,14 @@ const restFetchProjected = async <T>(table: string, select: string, suffix: stri
   let projection = select;
   for (let attempt = 0; attempt < 8; attempt += 1) {
     try {
-      return await restFetch<T[]>(`${table}?select=${projection}${suffix}`);
+      return await restFetch<T[]>(`${table}?select=${projection}${suffix}`, {
+        ignoreDiagnostics: (error) => {
+          if (!isSchemaProjectionError(error)) return false;
+          const missing = missingProjectionColumn(error);
+          const columns = projection.split(',').map((column) => column.trim()).filter(Boolean);
+          return Boolean(missing && columns.includes(missing) && columns.length > 1 && attempt < 7);
+        },
+      });
     } catch (error) {
       // Instalações que ainda estão atualizando o schema podem não conhecer
       // uma coluna nova. Removemos apenas a coluna ausente e tentamos de novo;

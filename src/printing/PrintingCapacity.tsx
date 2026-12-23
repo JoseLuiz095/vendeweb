@@ -37,10 +37,13 @@ export default function PrintingCapacity({ store, jobs }: { store: string; jobs:
   const scope = useRef('');
   scope.current = store + ':' + day;
 
-  const call = (version: 'v1' | 'v2', action: string, extra: object = {}) =>
+  const isMissingV2 = (err: unknown) => err instanceof SupabaseHttpError && err.status === 404 && err.details === 'PGRST202';
+
+  const call = (version: 'v1' | 'v2', action: string, extra: object = {}, ignoreV2Fallback = false) =>
     restFetch<Day>(`rpc/food_print_capacity_${version}`, {
       method: 'POST',
       body: { p_store: store, p_action: action, p_day: day, ...extra },
+      ignoreDiagnostics: ignoreV2Fallback ? isMissingV2 : undefined,
     }).then(validateDay);
 
   useEffect(() => {
@@ -52,9 +55,9 @@ export default function PrintingCapacity({ store, jobs }: { store: string; jobs:
     setPrinter('');
     setPrinterName('');
     setPrinterHours('');
-    void call('v2', 'get')
+    void call('v2', 'get', {}, true)
       .catch((error: unknown) => {
-        if (error instanceof SupabaseHttpError && error.status === 404 && error.details === 'PGRST202') return call('v1', 'get');
+        if (isMissingV2(error)) return call('v1', 'get');
         throw error;
       })
       .then((value) => {

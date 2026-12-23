@@ -69,13 +69,23 @@ export type SegmentRenewalSelection = {
   monthlyCents: number;
 };
 
+const isMissingSegmentRenewalRpc = (error: unknown) =>
+  error instanceof SupabaseHttpError && error.status === 404 && error.details === 'PGRST202';
+
+const isMissingLegacySubscriptionColumn = (error: unknown) => {
+  const message = error instanceof Error ? error.message : '';
+  return error instanceof SupabaseHttpError && error.status === 400 &&
+    (error.details === '42703' || error.details === 'PGRST204') &&
+    /(intro_free_months|intro_first_charge_on|billing_mode)/i.test(message);
+};
+
 export const billingApi={
   async getSegmentRenewal(storeId:string):Promise<SegmentRenewalSelection|null>{
     if(isDemoMode)return null;
     try {
-      return await restFetch<SegmentRenewalSelection|null>('rpc/food_segment_renewal_status_v1',{method:'POST',body:{p_store_id:storeId}});
+      return await restFetch<SegmentRenewalSelection|null>('rpc/food_segment_renewal_status_v1',{method:'POST',body:{p_store_id:storeId},ignoreDiagnostics:isMissingSegmentRenewalRpc});
     } catch (error) {
-      if(error instanceof SupabaseHttpError && error.status===404 && error.details==='PGRST202')return null;
+      if(isMissingSegmentRenewalRpc(error))return null;
       throw error;
     }
   },
@@ -103,15 +113,12 @@ export const billingApi={
     if(overview.subscription){
       try{
         const rows=await restFetch<Array<{billing_mode:SubscriptionBillingMode;intro_free_months:number|null;intro_first_charge_on:string|null}>>(
-          `food_store_subscriptions?select=billing_mode,intro_free_months,intro_first_charge_on&id=eq.${encodeURIComponent(overview.subscription.id)}&store_id=eq.${encodeURIComponent(storeId)}&limit=1`);
+          `food_store_subscriptions?select=billing_mode,intro_free_months,intro_first_charge_on&id=eq.${encodeURIComponent(overview.subscription.id)}&store_id=eq.${encodeURIComponent(storeId)}&limit=1`,
+          {ignoreDiagnostics:isMissingLegacySubscriptionColumn});
         if(rows[0])overview.subscription={...overview.subscription,billingMode:overview.currentPlan?.code!=='DEMO'&&overview.subscription.billingAmount===0?'complimentary':rows[0].billing_mode,
           introFreeMonths:rows[0].intro_free_months||undefined,introFirstChargeOn:rows[0].intro_first_charge_on||undefined};
       }catch(error){
-        const message=error instanceof Error?error.message:'';
-        const missingLegacyColumn = error instanceof SupabaseHttpError && error.status === 400 &&
-          (error.details === '42703' || error.details === 'PGRST204') &&
-          /(intro_free_months|intro_first_charge_on|billing_mode)/i.test(message);
-        if(!missingLegacyColumn)throw error;
+        if(!isMissingLegacySubscriptionColumn(error))throw error;
       }
     }
     return overview;

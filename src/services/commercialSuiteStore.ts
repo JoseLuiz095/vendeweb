@@ -402,10 +402,12 @@ const pushCommercialSuiteToServer = (storeId: string, data: CommercialSuiteData)
   if (prev) window.clearTimeout(prev);
   const timer = window.setTimeout(() => {
     syncTimers.delete(storeId);
+    const isMissingSuiteRpc = (err: unknown) => err instanceof SupabaseHttpError && (err.status === 404 || err.details === 'PGRST202');
     const expectedRev = getKnownRevision(storeId);
     void restFetch<{ revision?: number }>('rpc/food_commercial_suite_save_v2', {
       method: 'POST',
       body: { p_store: storeId, p_payload: data, p_expected_revision: expectedRev },
+      ignoreDiagnostics: isMissingSuiteRpc,
     })
       .then((res) => {
         if (res && typeof res === 'object' && !Array.isArray(res) && typeof res.revision === 'number') {
@@ -458,7 +460,11 @@ export async function syncCommercialSuiteFromServer(storeId: string): Promise<Co
   try {
     const res = await restFetch<{ revision?: number; payload?: Partial<CommercialSuiteData> }>(
       'rpc/food_commercial_suite_get_v1',
-      { method: 'POST', body: { p_store: storeId } },
+      {
+        method: 'POST',
+        body: { p_store: storeId },
+        ignoreDiagnostics: (err) => err instanceof SupabaseHttpError && (err.status === 404 || err.details === 'PGRST202'),
+      },
     );
     if (!res || typeof res !== 'object' || Array.isArray(res)) return local;
     local = loadCommercialSuite(storeId);
