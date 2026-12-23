@@ -72,10 +72,13 @@ export type SegmentRenewalSelection = {
 const isMissingSegmentRenewalRpc = (error: unknown) =>
   error instanceof SupabaseHttpError && error.status === 404 && error.details === 'PGRST202';
 
+let legacySubscriptionColumnsMissing = false;
+
 const isMissingLegacySubscriptionColumn = (error: unknown) => {
   const message = error instanceof Error ? error.message : '';
+  const code = error instanceof SupabaseHttpError ? (error.code || error.details) : undefined;
   return error instanceof SupabaseHttpError && error.status === 400 &&
-    (error.details === '42703' || error.details === 'PGRST204') &&
+    (code === '42703' || code === 'PGRST204' || error.details === '42703' || error.details === 'PGRST204') &&
     /(intro_free_months|intro_first_charge_on|billing_mode)/i.test(message);
 };
 
@@ -110,7 +113,7 @@ export const billingApi={
       payments:[],
     });
     const overview=normalizeOverview(await restFetch<OverviewRaw>('rpc/food_get_store_billing_overview_v1',{method:'POST',body:{p_store_id:storeId}}));
-    if(overview.subscription){
+    if(overview.subscription && !legacySubscriptionColumnsMissing){
       try{
         const rows=await restFetch<Array<{billing_mode:SubscriptionBillingMode;intro_free_months:number|null;intro_first_charge_on:string|null}>>(
           `food_store_subscriptions?select=billing_mode,intro_free_months,intro_first_charge_on&id=eq.${encodeURIComponent(overview.subscription.id)}&store_id=eq.${encodeURIComponent(storeId)}&limit=1`,
@@ -119,6 +122,7 @@ export const billingApi={
           introFreeMonths:rows[0].intro_free_months||undefined,introFirstChargeOn:rows[0].intro_first_charge_on||undefined};
       }catch(error){
         if(!isMissingLegacySubscriptionColumn(error))throw error;
+        legacySubscriptionColumnsMissing = true;
       }
     }
     return overview;
