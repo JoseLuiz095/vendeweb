@@ -4,6 +4,7 @@ import { calculateAllocatedPrintPrice, allocatePrintCosts, printQuantityFields, 
 import type { PrintCosts } from '../modules/types';
 import { currency } from '../utils/format';
 import { externalModelsApi } from './externalModels';
+import { SupabaseHttpError } from '../lib/supabaseRest';
 import { productProjectsApi, type ProductCostInput, type ProductCostRevision } from './productProjects';
 import './product-calculation.css';
 
@@ -25,12 +26,14 @@ export function useProductCalculation(storeId: string, productId?: string) {
           setState({key, loading: false, saved: {revision, calculation: {inputs, basis, quantity, cycles, urgency_bps}}});
           return;
         }
-        const source = (await externalModelsApi.list(storeId)).find(model => model.product_id === productId);
+        const source = await externalModelsApi.get(storeId, productId);
         if (active) setState({key, loading: false, saved: source?.costs ? {
           calculation: {inputs: source.costs, basis: {}, quantity: 1, cycles: 1, urgency_bps: 0},
         } : undefined});
-      } catch {
-        if (active) setState({key, loading: false, error: 'Não foi possível consultar os dados de impressão. Tente novamente.'});
+      } catch (error) {
+        if (active) setState({key, loading: false, error: error instanceof SupabaseHttpError && error.status === 401
+          ? 'Sua sessão expirou ou não pôde ser validada. Entre novamente para carregar os dados de impressão. As alterações nesta tela ainda não salvas serão perdidas ao sair.'
+          : 'Não foi possível consultar os dados de impressão. Tente novamente.'});
       }
     })();
     return () => { active = false; };

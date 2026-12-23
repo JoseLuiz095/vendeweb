@@ -41,7 +41,7 @@ export const productProjectsApi = {
     }),
   files: (store: string, product: string) => listAll<ProductProjectFile>(`food_print_product_files?select=id,filename,object_path,size_bytes,created_at&${filter(store, product)}`),
   async latestRevision(store: string, product: string) {
-    const rows = await restFetch<ProductCostRevision[]>(`food_print_product_cost_revisions?select=id,inputs,basis,quantity,cycles,urgency_bps,base_cents,batch_cents,suggested_cents,price_cents,previous_price_cents,created_at&${filter(store, product)}&limit=1`);
+    const rows = await restFetch<ProductCostRevision[]>(`food_print_product_cost_revisions?select=id,inputs,basis,quantity,cycles,urgency_bps,base_cents,batch_cents,suggested_cents,price_cents,previous_price_cents,created_at&${filter(store, product)}&limit=1`, {refreshSessionOnUnauthorized: true});
     return rows[0];
   },
   revisions: (store: string, product: string) => listAll<ProductCostRevision>(`food_print_product_cost_revisions?select=id,inputs,basis,quantity,cycles,urgency_bps,base_cents,batch_cents,suggested_cents,price_cents,previous_price_cents,created_at&${filter(store, product)}`),

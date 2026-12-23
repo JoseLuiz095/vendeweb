@@ -821,6 +821,61 @@ for (const scheduled of [false, true]) test(`pedido de impressão sem saldo ${sc
   });
 });
 
+for (const scenario of ['recover', 'unauthorized', 'empty', 'legacy'] as const) test(`impressão e custos trata sessão e consulta do produto: ${scenario}`, async ({page}, testInfo) => {
+  await page.setViewportSize({width: scenario === 'recover' ? 320 : 1366, height: 900});
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  await mockBackend(page, {auth: true, enabled: true});
+  await page.route('**/rpc/food_business_status', route => route.fulfill({json: {
+    profile: {store_id: STORE, primary_segment: 'printing3d'}, legacy: false, modules: [{code: 'custom', effective: true}],
+  }}));
+  const {store} = await import('./fixtures');
+  await page.route('**/rest/v1/food_stores?**', route => route.fulfill({json: [{...store, visual_theme: {businessSegment: 'printing3d'}}]}));
+  let reads = 0, refreshes = 0, modelReads = 0;
+  const inputs = {grams: 120, hours: 3.5, cents_per_gram: 12, watts: 200, energy_cents_kwh: 100, machine_cents_hour: 200, labor_cents: 300, finishing_cents: 100, margin_bps: 3000};
+  await page.route('**/auth/v1/token?grant_type=refresh_token', async route => {
+    refreshes++;
+    const session = await page.evaluate(() => JSON.parse(localStorage.getItem('foodservice.auth.v1')!));
+    await route.fulfill({json: session});
+  });
+  await page.route('**/rest/v1/food_print_product_cost_revisions?**', route => {
+    reads++;
+    if (scenario === 'unauthorized' || (scenario === 'recover' && reads === 1))
+      return route.fulfill({status: 401, json: {message: 'JWT expired', code: 'PGRST301'}});
+    return route.fulfill({json: scenario === 'recover' ? [{inputs, basis: {}, quantity: 1, cycles: 1, urgency_bps: 0, created_at: '2026-12-22T12:00:00Z'}] : []});
+  });
+  await page.route('**/rest/v1/food_print_external_models?**', route => {
+    const query = new URL(route.request().url()).searchParams;
+    // The product form also lists licenses independently of the calculation fallback.
+    if (!query.has('product_id')) return route.fulfill({json: []});
+    modelReads++;
+    expect(query.get('store_id')).toBe('eq.' + STORE);
+    expect(query.get('product_id')).toBe('eq.' + catalogProduct.id);
+    return route.fulfill({json: scenario === 'legacy' ? [{costs: inputs}] : []});
+  });
+  await page.goto('/admin/produtos/' + catalogProduct.id);
+  const calculation = page.getByRole('region', {name: 'Dados de impressão e custos'});
+  if (scenario === 'unauthorized') {
+    await expect(calculation.getByRole('alert')).toContainText('Sua sessão expirou');
+    await expect(calculation.getByRole('button', {name: 'Informar cálculo'})).toHaveCount(0);
+    await expect(page.getByLabel('Nome do produto')).toHaveValue(catalogProduct.name);
+    // StrictMode may mount the read effect twice in the development server.
+    expect(reads).toBeGreaterThanOrEqual(2); expect(reads).toBeLessThanOrEqual(4);
+    expect(refreshes).toBeGreaterThanOrEqual(1); expect(refreshes).toBeLessThanOrEqual(2);
+    expect(modelReads).toBe(0);
+  } else if (scenario === 'empty') {
+    await expect(calculation).toContainText('Nenhum cálculo registrado');
+    await expect(calculation.getByRole('button', {name: 'Informar cálculo'})).toBeVisible();
+    expect(refreshes).toBe(0); expect(modelReads).toBe(1);
+  } else {
+    await expect(calculation.getByText('3h 30min', {exact: true})).toBeVisible();
+    await expect(calculation.getByRole('alert')).toHaveCount(0);
+    expect(refreshes).toBe(scenario === 'recover' ? 1 : 0);
+    if (scenario === 'legacy') await expect(calculation).toContainText('Referência do modelo importado');
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  await page.screenshot({path: testInfo.outputPath('printing-session.png'), fullPage: true});
+});
+
 for (const width of [320, 390, 768, 1366]) test(`ficha unificada recupera e altera cálculo sem mudar preço implicitamente (${width}px)`, async ({page}, testInfo) => {
   await page.setViewportSize({width, height: 900});
   await page.emulateMedia({reducedMotion: 'reduce'});
