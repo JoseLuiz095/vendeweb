@@ -47,6 +47,10 @@
       <noscript><p>Ative o JavaScript para abrir esta página.</p></noscript>
     </div></div>
     <script>
+      if (document.querySelector('#root .seo-pre-render')) {
+        var preSplash = document.getElementById('foodweb-splash-screen');
+        if (preSplash) preSplash.classList.add('is-ready');
+      }
       if (/^\/(admin|admin-master)(\/|$)/.test(location.pathname)) document.getElementById('foodweb-splash-screen').classList.add('opening-admin');
       window.setTimeout(function () { var splash = document.getElementById('foodweb-splash-screen'); if (splash) splash.querySelector('.opening-help').hidden = false; }, 12000);
     </script>

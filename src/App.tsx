@@ -1,9 +1,9 @@
 import InterfaceRecovery from './components/ui/InterfaceRecovery';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
-import AdminLayout from './layouts/AdminLayout';
-import MasterLayout from './layouts/MasterLayout';
-import StoreLayout from './layouts/StoreLayout';
+const AdminLayout=lazy(()=>import('./layouts/AdminLayout'));
+const MasterLayout=lazy(()=>import('./layouts/MasterLayout'));
+const StoreLayout=lazy(()=>import('./layouts/StoreLayout'));
 import { useAuth } from './contexts/AuthContext';
 import { LoadingState } from './components/ui/AsyncState';
 import { canonicalPlatformRedirect, hasOriginBoundAuthCallback, hasOriginBoundShoppingState, isOriginBoundShoppingPath } from './lib/brand';
