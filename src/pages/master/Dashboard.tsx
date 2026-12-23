@@ -101,14 +101,17 @@ export default function MasterDashboard(){
       <div className="admin-card__header"><div><h2 id="master-segment-monitor-title">Monitoramento por ramo</h2><p>Lojas, assinaturas e implantação por segmento. Selecione uma linha para investigar.</p></div><Link to="/admin-master/indicadores" className="secondary-button">Indicadores</Link></div>
       <label>Buscar ramo <input type="search" value={segmentSearch} onChange={event=>setSegmentSearch(event.target.value)} placeholder="Ex.: impressão 3D"/></label>
       <div className="master-segment-monitor__rows">
-        {BUSINESS_SEGMENTS.filter(segment=>normalizeSearch(segment.label).includes(normalizeSearch(segmentSearch))).map(segment=>{
-          const group=stores.filter(store=>getBusinessSegment(store.businessSegment).id===segment.id);
+        {BUSINESS_SEGMENTS.filter(segment=>normalizeSearch(segment.label).includes(normalizeSearch(segmentSearch)))
+          .map(segment=>({segment,group:stores.filter(store=>getBusinessSegment(store.businessSegment).id===segment.id)}))
+          .sort((a,b)=>b.group.length-a.group.length)
+          .map(({segment,group})=>{
           const online=group.filter(store=>store.accessStatus==='online');
           const trial=online.filter(store=>store.subscriptionStatus==='trial'&&!trialExpired(store.expiresAt));
           const paid=payingStores.filter(store=>getBusinessSegment(store.businessSegment).id===segment.id);
           const pending=onboardingPending.filter(({store})=>getBusinessSegment(store.businessSegment).id===segment.id);
           const suspended=group.filter(store=>store.accessStatus==='suspended');
-          return <article key={segment.id} className="master-segment-monitor__row"><div><Link to={`/admin-master/lojas?segment=${segment.id}`}><strong>{segment.label}</strong></Link><small>{group.length} cadastradas · {online.length} online</small></div><div><b>{trial.length}</b><span>Em teste</span></div><div><b>{paid.length}</b><span>Pagantes</span></div><div><b>{pending.length}</b><span>Implantação</span></div><Link to={`/admin-master/lojas?segment=${segment.id}&status=suspended`}><b>{suspended.length}</b><span>Suspensas</span></Link></article>;
+          const total=Math.max(group.length,1);
+          return <article key={segment.id} className="master-segment-monitor__row"><div><Link to={`/admin-master/lojas?segment=${segment.id}`}><strong>{segment.label}</strong></Link><small>{group.length} cadastradas · {online.length} online</small>{group.length>0&&<div className="master-segment-bar" aria-hidden="true"><span className="is-paid" style={{width:`${(paid.length/total)*100}%`}}/><span className="is-trial" style={{width:`${(trial.length/total)*100}%`}}/><span className="is-pending" style={{width:`${(pending.length/total)*100}%`}}/></div>}</div><div><b>{trial.length}</b><span>Em teste</span></div><div><b>{paid.length}</b><span>Pagantes</span></div><div><b>{pending.length}</b><span>Implantação</span></div><Link to={`/admin-master/lojas?segment=${segment.id}&status=suspended`}><b>{suspended.length}</b><span>Suspensas</span></Link></article>;
         })}
         {!BUSINESS_SEGMENTS.some(segment=>normalizeSearch(segment.label).includes(normalizeSearch(segmentSearch)))&&<p role="status">Nenhum ramo encontrado.</p>}
       </div>

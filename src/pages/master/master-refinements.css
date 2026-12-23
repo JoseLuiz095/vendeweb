@@ -206,4 +206,9 @@
 .master-segment-monitor__row>a{padding:8px;border-radius:8px;text-decoration:none;color:inherit;background:transparent}
 .master-segment-monitor__row span,.master-segment-monitor__row small{font-size:12px}
 .master-segment-monitor__row>a:hover,.master-segment-monitor__row>a:focus-visible{outline:2px solid #43875a}
+.master-segment-bar{display:flex;height:5px;border-radius:99px;overflow:hidden;background:#e8eef1;margin-top:4px;max-width:180px}
+.master-segment-bar span{display:block;height:100%}
+.master-segment-bar .is-paid{background:#235c3a}
+.master-segment-bar .is-trial{background:#d66539}
+.master-segment-bar .is-pending{background:#d6a339}
 @media(max-width:650px){.master-segment-monitor__row{grid-template-columns:repeat(2,minmax(0,1fr))}.master-segment-monitor__row>div:first-child{grid-column:1/-1}.master-segment-monitor .admin-card__header,.master-acquisition-overview .admin-card__header{flex-wrap:wrap}}
