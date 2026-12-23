@@ -6,7 +6,8 @@ import { STORE_VISUAL_THEME_PRESETS } from '../../../src/utils/storeVisualTheme'
 const points=[{id:'10000000-0000-4000-8000-000000000010',name:'Ponto sintético Centro',short_code:'CENTRO'},{id:'10000000-0000-4000-8000-000000000020',name:'Ponto sintético Bairro com nome longo',short_code:'BAIRRO'}];
 async function setup(page:Page,auth=false){
  const external:string[]=[];
- await page.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin==='http://127.0.0.1:5191'||u.protocol==='data:')return r.continue();external.push(u.origin);return r.abort('blockedbyclient');});
+ const appOrigin=new URL(String(test.info().project.use.baseURL)).origin;
+ await page.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin===appOrigin||u.protocol==='data:')return r.continue();external.push(u.origin);return r.abort('blockedbyclient');});
  await mockBackend(page,{auth});
  const themed={...store,visual_theme:STORE_VISUAL_THEME_PRESETS.doce_lua};
  const longProduct={...product,name:'Produto sintético com nome longo para conferir a leitura no celular — embalagem de 100 g'};

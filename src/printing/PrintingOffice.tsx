@@ -1,3 +1,4 @@
+import { dashboardErrorMessage } from '../utils/dashboardErrors';
 import PrintingQueuePlanner from './PrintingQueuePlanner';
 import SalesNextSteps from '../workbench/SalesNextSteps';
 import WorkspaceTour from '../workbench/WorkspaceTour';
@@ -132,13 +133,15 @@ export default function PrintingOffice({
   useEffect(() => {
     if (section !== 'overview' || !settings.id) return;
     let active = true;
+    setMetricError('');
+    setMetrics(undefined);
     void dashboardApi
       .getMetrics(settings.id)
       .then((m) => {
         if (active) setMetrics(m);
       })
       .catch((e) => {
-        if (active) setMetricError((e as Error).message);
+        if (active) setMetricError(dashboardErrorMessage(e));
       });
     return () => {
       active = false;
@@ -362,6 +365,7 @@ export default function PrintingOffice({
                   ))}
                 </div>
 
+                {metricError && <div className="p3-error" role="alert"><p>{metricError}</p><button type="button" className="secondary-button" onClick={() => setMetricRevision(value => value + 1)}>Atualizar indicadores</button></div>}
                 <div className="p3-two-columns">
                   <section className="p3-panel">
                     <div className="p3-section-heading">

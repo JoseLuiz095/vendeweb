@@ -52,6 +52,14 @@ export async function mockSegmentPlatform(page: Page, { master = false, initial 
       const business = testBusinesses.find(item => item.id === id) || initialBusiness;
       return fulfill(path.endsWith('/food_products') ? products(business) : categories(business));
     }
+    if (path.endsWith('/food_modules_catalog')) {
+      const business = testBusinesses.find(item => item.id === body.p_seller);
+      const enabled = business && state.stores.get(business.id)?.grants.has('rentals');
+      return fulfill({store: business ? {name:business.name,logo_url:null} : undefined, offers: enabled ? [{
+        id:business.productId, store_id:business.id, name:`Oferta fictícia · ${business.name}`, kind:'rental',
+        price_cents:1000,max_quantity:5,lead_hours:24,ready_now:false,
+      }] : [], combos:[]});
+    }
     if (path.endsWith('/food_get_public_storefront_v1')) {
       const business = testBusinesses.find(item => item.slug === body.p_slug) || initialBusiness;
       return fulfill({ ...baseSnapshot, store: storeRow(business), products: products(business), categories: categories(business), delivery_zones: [] });

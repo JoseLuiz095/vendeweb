@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 
 const source = readFileSync('src/lib/supabaseRest.ts', 'utf8')
+  .replace(/^import .*requestDiagnostics.*$/m, 'const requestFailureReporter = () => () => {};')
   .replace(/^import .* from '\.\/config';$/m, 'const {appConfig, isSupabaseConfigured} = globalThis.__restTest;')
   .replace(/^import .* from '\.\/supabase';$/m, 'const {getSupabaseClient} = globalThis.__restTest;');
 const js = ts.transpileModule(source, {compilerOptions: {target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext}}).outputText;

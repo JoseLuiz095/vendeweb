@@ -65,9 +65,10 @@ export function buildRecurringFailures(events: PlatformEventLog[]): RecurringFai
     if (event.result !== 'error') continue;
     const errorCode = (event.errorCode || '').trim();
     const errorMessage = (event.errorMessage || '').trim();
-    const signature = `${event.action}::${errorCode || errorMessage || 'unknown'}`;
+    const resource = event.action === 'admin_request_failed' ? errorMessage.split(' · ')[0] : '';
+    const signature = JSON.stringify([event.action, event.route, errorCode || errorMessage || 'unknown', resource]);
     const existing = groups.get(signature);
-    const storeKey = event.storeId || event.storeName || 'Plataforma';
+    const storeKey = event.storeId;
 
     if (!existing) {
       groups.set(signature, {
@@ -75,13 +76,13 @@ export function buildRecurringFailures(events: PlatformEventLog[]): RecurringFai
         errorCode,
         errorMessage,
         count: 1,
-        stores: new Set([storeKey]),
+        stores: new Set(storeKey ? [storeKey] : []),
         lastSeenAt: event.createdAt,
         sampleCorrelationId: event.correlationId,
       });
     } else {
       existing.count += 1;
-      existing.stores.add(storeKey);
+      if (storeKey) existing.stores.add(storeKey);
       if (new Date(event.createdAt).getTime() > new Date(existing.lastSeenAt).getTime()) {
         existing.lastSeenAt = event.createdAt;
       }

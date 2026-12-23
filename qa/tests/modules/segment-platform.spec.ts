@@ -113,7 +113,8 @@ for (const business of testBusinesses) {
 for (const { segment } of testBusinesses) {
   test(`${segment}: vitrine fictícia respeita marca e catálogo do negócio`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    const { initialBusiness } = await mockSegmentPlatform(page, { initial: segment });
+    const { initialBusiness, state } = await mockSegmentPlatform(page, { initial: segment });
+    if (segment === 'rentals') state.stores.get(initialBusiness.id)!.grants.add('rentals');
     await page.goto(`/${initialBusiness.slug}`);
     await expect(page.getByText(`Oferta fictícia · ${initialBusiness.name}`, { exact: true }).first()).toBeVisible();
     await expect(page.locator('#foodweb-splash-screen')).toHaveCount(0);

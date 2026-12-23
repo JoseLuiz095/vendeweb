@@ -54,3 +54,7 @@ Cada PR deve listar impactos nas três superfícies, testes de regressão funcio
 ## Cadastro relacionado sem sair do fluxo (core)
 
 Nos formulários de criação/edição, avalie cada seletor de entidade cadastrável do lojista (categoria, insumo, cliente, serviço, fornecedor e outros). Quando permitido, disponibilize **Novo/Nova** no próprio contexto com campos mínimos, cancelamento independente e seleção automática após confirmação da gravação. Preserve rascunho, arquivos, cálculo, etapa e rota. Reutilize serviços e componentes; não aninhe formulários HTML e não envie o formulário principal por engano. Valide duplicidade, registros inativos, falhas, operações concorrentes, isolamento por loja e permissões. Cadastros complexos ou que exigem confirmação de estoque/pagamento não devem ser simplificados de forma insegura. Cubra o fluxo com testes responsivos e funcionais.
+
+## Revisão de falhas e continuidade visual
+
+Ao investigar erros ou revisar melhorias, consulte o Admin Master → Diagnóstico → Central de incidentes ou os mesmos registros autorizados em `food_platform_event_log`. Compare a main e PRs pertinentes; use recorrência, rota, recurso e loja para priorizar. Ausência de log não comprova ausência de falha: confira também consultas tratadas pela interface e a cobertura de telemetria. Não registre payloads, filtros, credenciais ou dados privados de clientes. Preserve a composição visual e o resumo das telas existentes; prefira incrementos pequenos e compare antes/depois. Mudanças amplas de organização precisam de validação do usuário.
