@@ -67,6 +67,7 @@ export default function CounterQuickCharge() {
   const [spoken,setSpoken]=useState('');
   const [query, setQuery] = useState('');
   const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [later,setLater]=useState(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('pix');
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
@@ -180,6 +181,7 @@ export default function CounterQuickCharge() {
     setCustomerName('');
     setCustomerPhone('');
     setOrderNotes('');
+    setLater(false);
     setOrderSource('counter');
     setWhatsappImportOpen(false);
     setError('');
@@ -218,6 +220,7 @@ export default function CounterQuickCharge() {
       setPaymentMethod(parsed.paymentMethod);
     }
     setOrderNotes(parsed.compiledNotes);
+    setLater(false);
     setOrderSource('whatsapp');
     setWhatsappImportOpen(false);
     if (unavailableNames.length) {
@@ -230,13 +233,16 @@ export default function CounterQuickCharge() {
 
   const submit = async () => {
     if (busy || !selectedItems.length) return;
+    if(later && (!customerName.trim() || effectiveVoucherCredit>0 || paymentMethod!=='pix'||netPayable<=0)){
+      setError('Identifique o cliente e retire o vale para registrar um Pix a receber.');return;
+    }
     setBusy(true);
     setError('');
     try {
       const voucherNote = effectiveVoucherCredit > 0 && activeVoucher
         ? `[Vale-troca ${activeVoucher.code}: -${currency.format(effectiveVoucherCredit)} | A pagar: ${currency.format(netPayable)}]`
         : '';
-      const compiledNotes = [orderNotes.trim(), voucherNote].filter(Boolean).join(' ').trim();
+      const compiledNotes = [later?'[Pix a receber]':'',orderNotes.trim(), voucherNote].filter(Boolean).join(' ').trim();
       const settledImmediately = netPayable === 0 || paymentMethod !== 'pix';
       const created = await createManualOrder({
         customerName: customerName.trim() || 'Cliente balcão',
@@ -605,17 +611,20 @@ export default function CounterQuickCharge() {
               <button
                 key={method}
                 type="button"
-                className={paymentMethod === method ? 'primary-button compact-button' : 'secondary-button compact-button'}
-                onClick={() => setPaymentMethod(method)}
+                disabled={busy} className={!later && paymentMethod === method ? 'primary-button compact-button' : 'secondary-button compact-button'}
+                onClick={() => {setLater(false);setPaymentMethod(method);}}
               >
                 <Icon size={15} />{label}
               </button>
             ))}
+            <button type="button" disabled={busy||effectiveVoucherCredit>0} aria-pressed={later}
+              className={later?'primary-button compact-button':'secondary-button compact-button'}
+              onClick={()=>{setLater(true);setPaymentMethod('pix');}}>Pix a receber</button>
           </div>
-
+          {later&&<p role="status">Registre a retirada agora. Confira o Pix no pedido quando receber. Não lance a venda novamente no financeiro.</p>}
           <div className="form-grid">
             <label className="full">
-              Cliente <span className="optional-label">opcional</span>
+              Cliente <span className="optional-label">{later?'obrigatório':'opcional'}</span>
               <input value={customerName} maxLength={80} onChange={(event) => setCustomerName(event.target.value)} placeholder="Cliente balcão" />
             </label>
             <label className="full">
@@ -657,7 +666,7 @@ export default function CounterQuickCharge() {
                 </select>
               </label>
             )}
-            {suite.vouchers.some((v) => v.status === 'active') && (
+            {!later && suite.vouchers.some((v) => v.status === 'active') && (
               <label className="full">
                 Código Vale-Troca <span className="optional-label">opcional</span>
                 <div style={{ display: 'flex', gap: 6 }}>
@@ -687,7 +696,7 @@ export default function CounterQuickCharge() {
             disabled={busy || !selectedItems.length}
             onClick={() => void submit()}
           >
-            {busy ? 'Registrando…' : `Gerar cobrança e registrar venda · ${currency.format(netPayable)}`}
+            {busy ? 'Registrando…' : later ? `Retirada com Pix pendente · ${currency.format(netPayable)}` : `Gerar cobrança e registrar venda · ${currency.format(netPayable)}`}
           </button>
 
           <small style={{ display: 'block', marginTop: '8px', color: '#55665c' }}>

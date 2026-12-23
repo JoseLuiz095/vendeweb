@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import './ux-task-clarity.css';
 import './admin-clarity.css';
 import WorkspaceList from '../../workbench/WorkspaceList';
@@ -34,7 +35,7 @@ const emptyForm=(storeId:string,direction:FinancialDirection='expense')=>({
 const monthKey=(date:Date)=>`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}`;
 
 export default function Finance(){
-  const {settings,planUsage}=useStore();
+  const {settings,planUsage,orders}=useStore();
   const currentStoreId=useRef(settings.id); currentStoreId.current=settings.id;
   const {showToast}=useToast();
   const enabled=planHasFeature(planUsage.plan,'finance');
@@ -142,6 +143,9 @@ export default function Finance(){
   const categoryOptions=categories.filter((category)=>category.direction==='both'||category.direction===form.direction);
   const [receiving,setReceiving]=useState(false);
   const collection=ledgerStatus==='receivable';
+  const outstandingOrders=collection?orders.filter(o=>o.storeId===settings.id && o.paymentStatus==='pending' &&
+    o.status!=='cancelled' && o.paymentMethod==='pix' && (o.source==='counter'||o.source==='whatsapp') &&
+    (o.status==='picked_up'||o.notes?.startsWith('[Pix a receber]')) && (o.customerName+' '+o.orderNumber).toLocaleLowerCase('pt-BR').includes(ledgerQuery.trim().toLocaleLowerCase('pt-BR'))):[];
   const ledgerRows=collection?analysisEntries:entries;
   const filteredEntries=useMemo(()=>{
     const query=ledgerQuery.trim().toLocaleLowerCase('pt-BR');
@@ -163,9 +167,9 @@ export default function Finance(){
     showToast(`${filteredEntries.length} lançamento${filteredEntries.length===1?'':'s'} exportado${filteredEntries.length===1?'':'s'}.`,'success');
   };
 
-  const startEntry=(direction:FinancialDirection)=>{
+  const startEntry=(direction:FinancialDirection,pending=false)=>{
     setEntryFormOpen(true);
-    setForm(emptyForm(settings.id,direction));
+    setForm({...emptyForm(settings.id,direction),status:pending?'pending':'paid'});
     setExtractionInfo(null);
     setReadResult(null);
     setDocumentItems([]);
@@ -355,12 +359,12 @@ export default function Finance(){
       const documentItemsNote=documentItems.length
         ? `Itens conferidos: ${documentItems.filter((_,index)=>!excludedItemIndexes.includes(index)).map((item)=>`${item.quantity||1}x ${item.description} (${currency.format(item.total)})`).join('; ')}.`
         : '';
-      const existingEntry=editingEntryId ? entries.find((entry)=>entry.id===editingEntryId) : undefined;
+      const existingEntry=editingEntryId ? analysisEntries.find((entry)=>entry.id===editingEntryId) : undefined;
       await trackInteraction(editingEntryId?'financial_entry_update':'financial_entry_create', () => financeApi.saveEntry({
         ...form,
         id:editingEntryId||undefined,
-        source:editingEntryId ? entries.find((entry)=>entry.id===editingEntryId)?.source : 'manual',
-        orderId:editingEntryId ? entries.find((entry)=>entry.id===editingEntryId)?.orderId : undefined,
+        source:editingEntryId ? analysisEntries.find((entry)=>entry.id===editingEntryId)?.source : 'manual',
+        orderId:editingEntryId ? analysisEntries.find((entry)=>entry.id===editingEntryId)?.orderId : undefined,
         notes:[form.notes.trim(),documentAdjustmentNote,documentItemsNote].filter(Boolean).join('\n'),
         dueOn:form.dueOn||undefined,
         categoryId:form.categoryId||undefined,
@@ -511,7 +515,14 @@ export default function Finance(){
         <button type="button" className="secondary-button" aria-pressed={collection} onClick={()=>{setLedgerStatus(collection?'all':'receivable');setLedgerQuery('');}}>
           {collection?'Voltar ao histórico':'Caderneta · A receber'}
         </button>
-        {collection && !loading && !financeError && <p role="status">Saldo do filtro · {currency.format(filteredEntries.reduce((sum,e)=>sum+e.amount,0))} · {filteredEntries.filter(e=>e.dueOn && e.dueOn<today()).length} vencido(s). Confira o recebimento no banco ou caixa antes de confirmar. Pedidos são baixados na tela de origem.</p>}
+        {collection && <button type="button" className="secondary-button" disabled={entryFormOpen||receiving} onClick={()=>startEntry('income',true)}>Novo valor a receber sem pedido</button>}
+        {collection && !loading && !financeError && <p role="status">Saldo do filtro · {currency.format(filteredEntries.reduce((sum,e)=>sum+e.amount,0))} · {filteredEntries.filter(e=>e.dueOn && e.dueOn<today()).length} vencido(s). Confira o recebimento no banco ou caixa antes de confirmar. O saldo acima considera os lançamentos financeiros. Pedidos são conferidos à parte.</p>
+        }
+        {collection && outstandingOrders.length>0 && <section className="admin-card">
+          <h3>Pix a receber · pedidos carregados</h3>
+          <p>Confirme cada crédito no pedido original. Não repita o lançamento.</p>
+          {outstandingOrders.map(o=><p key={o.id}><Link to={'/admin/pedidos?highlight='+o.id}>#{o.orderNumber} · {o.customerName} · {currency.format(o.total)}</Link></p>)}
+        </section>}
         <div className="finance-ledger-filters" role="search" aria-label="Filtrar lançamentos">
           <label><span className="sr-only">Buscar lançamento</span><input value={ledgerQuery} onChange={(event)=>setLedgerQuery(event.target.value)} placeholder="Buscar por descrição, fornecedor ou documento" /></label>
           <label><span className="sr-only">Filtrar situação</span><select value={ledgerStatus} onChange={(event)=>setLedgerStatus(event.target.value as typeof ledgerStatus)}><option value="receivable">A receber · todos os clientes</option><option value="all">Todas as situações</option><option value="paid">Realizados</option><option value="pending">Pendentes</option><option value="cancelled">Cancelados</option></select></label>
