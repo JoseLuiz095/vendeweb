@@ -389,7 +389,7 @@ export default function Landing() {
                     ></div>
                     <div className="sales-store-content">
                       <img
-                        src={store.logoUrl || '/assets/marketing/app-splash-v2.png?v=20261015'}
+                        src={store.logoUrl || '/assets/marketing/app-splash-v2.webp?v=20261015'}
                         alt=""
                         loading="lazy"
                         decoding="async"

@@ -21,6 +21,11 @@ const actionLabel=(value:string)=>({
   subscription_renewal_confirmed:'Renovação confirmada no banco',subscription_plan_change_confirmed:'Alteração de plano confirmada no banco',
   subscription_renewal_rejected:'Renovação negada no banco',subscription_plan_change_rejected:'Alteração de plano negada no banco',
   order_payment_confirmed:'Recebimento de pedido confirmado',store_credentials_updated:'Credenciais do lojista alteradas',
+  order_status_batch_update:'Atualização em lote de pedidos',order_status_update:'Atualização de status do pedido',
+  order_payment_confirm:'Confirmação de recebimento',manual_order_create:'Pedido avulso / balcão',
+  financial_quick_expense_create:'Despesa rápida no financeiro',financial_entry_create:'Lançamento financeiro criado',
+  financial_entry_update:'Lançamento financeiro atualizado',subscription_charge_create:'Cobrança de plano gerada',
+  subscription_proof_sent:'Comprovante de plano enviado',
   admin_request_failed:'Falha ao consultar ou salvar dados',admin_interface_load_failed:'Falha ao carregar interface',
   window_error:'Erro global do navegador',unhandled_promise_rejection:'Falha assíncrona não tratada',
 }[value]||value.replaceAll('_',' '));
@@ -105,8 +110,10 @@ export default function MasterDiagnostics(){
   const unfinished=useMemo(()=>{const terminal=new Set(events.filter((event)=>event.correlationId&&['success','error'].includes(event.result)).map((event)=>event.correlationId));const threshold=Date.now()-15_000;return filteredEvents.filter((event)=>event.result==='started'&&event.correlationId&&!terminal.has(event.correlationId)&&new Date(event.createdAt).getTime()<threshold).slice(0,20)},[filteredEvents,events]);
   const eventSummary=useMemo(()=>{const operations=new Map<string,{started:number;success:number;error:number;durations:number[]}>();for(const event of filteredEvents){const row=operations.get(event.action)||{started:0,success:0,error:0,durations:[]};if(event.result==='started')row.started++;if(event.result==='success')row.success++;if(event.result==='error')row.error++;if(event.durationMs!=null&&Number.isFinite(event.durationMs))row.durations.push(event.durationMs);operations.set(event.action,row)}return [...operations.entries()].map(([action,row])=>({action,...row,average:row.durations.length?row.durations.reduce((sum,value)=>sum+value,0)/row.durations.length:null})).sort((a,b)=>b.error-a.error||(b.average||0)-(a.average||0))},[filteredEvents]);
 
+  const pendingReadinessCount = useMemo(() => readiness ? readiness.filter(item => !item.ready).length : 0, [readiness]);
+
   return <>
-    <details className="operational-details" open={readiness?.some(item=>!item.ready)}><summary>Recursos e dependências por ramo</summary><div className="admin-card"><p>Verificação das dependências no banco. A presença aqui não confirma serviço externo, credenciais ou uma compra real.</p>{readinessError&&<p role="alert">{readinessError}</p>}{readiness?.map(item=><p key={item.code}><strong>{item.label}</strong> · {item.ready?'Estrutura disponível':'Implantação pendente'}</p>)}</div></details>
+    <details className="operational-details" open={pendingReadinessCount > 0}><summary>Recursos e dependências por ramo{readiness ? (pendingReadinessCount > 0 ? ` · ${pendingReadinessCount} pendente(s) no banco` : ' · Tudo pronto') : ''}</summary><div className="admin-card"><p>Verificação das dependências no banco. A presença aqui não confirma serviço externo, credenciais ou uma compra real.</p>{readinessError&&<p role="alert">{readinessError}</p>}{readiness?.map(item=><p key={item.code}><strong>{item.label}</strong> · {item.ready?'Estrutura disponível':'Implantação pendente'}</p>)}</div></details>
     <div className="admin-page-title"><div><span className="eyebrow">DIAGNÓSTICO VENDEWEB</span><h1>Saúde e interações da plataforma</h1><InfoHint label="Sobre Saúde e interações da plataforma">Banco, Edge Functions, Turnstile e o histórico técnico das ações importantes.</InfoHint></div><button type="button" className="secondary-button" onClick={()=>void run()} disabled={loading}><RefreshCw size={17}/>{loading?'Validando...':'Executar novamente'}</button></div>
     <IncidentCenter />
     <section className="admin-card"><h2>Teste de conexão com Gemini</h2><p>Envia uma mensagem fixa de teste ao provedor, sem dados de clientes. A solicitação pode consumir a cota configurada.</p><button type="button" className="secondary-button" disabled={aiTesting} onClick={()=>void testAI()}>{aiTesting?'Testando…':'Testar conexão com Gemini'}</button>{aiResult&&<p role="status">Conexão confirmada. {aiResult}</p>}{aiError&&<p role="alert">{aiError}</p>}</section>

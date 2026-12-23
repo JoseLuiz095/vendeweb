@@ -101,14 +101,17 @@ export default function MasterDashboard(){
       <div className="admin-card__header"><div><h2 id="master-segment-monitor-title">Monitoramento por ramo</h2><p>Lojas, assinaturas e implantação por segmento. Selecione uma linha para investigar.</p></div><Link to="/admin-master/indicadores" className="secondary-button">Indicadores</Link></div>
       <label>Buscar ramo <input type="search" value={segmentSearch} onChange={event=>setSegmentSearch(event.target.value)} placeholder="Ex.: impressão 3D"/></label>
       <div className="master-segment-monitor__rows">
-        {BUSINESS_SEGMENTS.filter(segment=>normalizeSearch(segment.label).includes(normalizeSearch(segmentSearch))).map(segment=>{
-          const group=stores.filter(store=>getBusinessSegment(store.businessSegment).id===segment.id);
+        {BUSINESS_SEGMENTS.filter(segment=>normalizeSearch(segment.label).includes(normalizeSearch(segmentSearch)))
+          .map(segment=>({segment,group:stores.filter(store=>getBusinessSegment(store.businessSegment).id===segment.id)}))
+          .sort((a,b)=>b.group.length-a.group.length)
+          .map(({segment,group})=>{
           const online=group.filter(store=>store.accessStatus==='online');
           const trial=online.filter(store=>store.subscriptionStatus==='trial'&&!trialExpired(store.expiresAt));
           const paid=payingStores.filter(store=>getBusinessSegment(store.businessSegment).id===segment.id);
           const pending=onboardingPending.filter(({store})=>getBusinessSegment(store.businessSegment).id===segment.id);
           const suspended=group.filter(store=>store.accessStatus==='suspended');
-          return <article key={segment.id} className="master-segment-monitor__row"><div><Link to={`/admin-master/lojas?segment=${segment.id}`}><strong>{segment.label}</strong></Link><small>{group.length} cadastradas · {online.length} online</small></div><div><b>{trial.length}</b><span>Em teste</span></div><div><b>{paid.length}</b><span>Pagantes</span></div><div><b>{pending.length}</b><span>Implantação</span></div><Link to={`/admin-master/lojas?segment=${segment.id}&status=suspended`}><b>{suspended.length}</b><span>Suspensas</span></Link></article>;
+          const total=Math.max(group.length,1);
+          return <article key={segment.id} className="master-segment-monitor__row"><div><Link to={`/admin-master/lojas?segment=${segment.id}`}><strong>{segment.label}</strong></Link><small>{group.length} cadastradas · {online.length} online</small>{group.length>0&&<div className="master-segment-bar" aria-hidden="true"><span className="is-paid" style={{width:`${(paid.length/total)*100}%`}}/><span className="is-trial" style={{width:`${(trial.length/total)*100}%`}}/><span className="is-pending" style={{width:`${(pending.length/total)*100}%`}}/></div>}</div><div><b>{trial.length}</b><span>Em teste</span></div><div><b>{paid.length}</b><span>Pagantes</span></div><div><b>{pending.length}</b><span>Implantação</span></div><Link to={`/admin-master/lojas?segment=${segment.id}&status=suspended`}><b>{suspended.length}</b><span>Suspensas</span></Link></article>;
         })}
         {!BUSINESS_SEGMENTS.some(segment=>normalizeSearch(segment.label).includes(normalizeSearch(segmentSearch)))&&<p role="status">Nenhum ramo encontrado.</p>}
       </div>
@@ -133,7 +136,7 @@ export default function MasterDashboard(){
       {!toolSearch.trim() && <details className="master-tool-more"><summary>Ver todas as ferramentas</summary><div className="master-tool-links">{masterTools.filter(tool=>!['/admin-master/lojas','/admin-master/solicitacoes','/admin-master/pagamentos','/admin-master/diagnostico','/admin-master/indicadores','/admin-master/expansao'].includes(tool.to)).map(tool=><Link key={tool.to} to={tool.to}><strong>{tool.label}</strong><span>{tool.description}</span></Link>)}</div></details>}
     </section>
 
-    <details className="operational-details master-report-details"><summary>Indicadores e relatórios comerciais</summary>
+    <details className="operational-details master-report-details" open><summary>Indicadores e relatórios comerciais</summary>
     <div className="stat-grid master-stat-grid">{cards.map(({label,value,icon:Icon})=><article className="stat-card" key={label}><div className="stat-icon"><Icon size={20}/></div><span>{label}</span><strong>{value}</strong></article>)}</div>
     <div className="master-commercial-grid">
       <section className="admin-card master-commercial-summary"><span className="eyebrow">RECEITA RECORRENTE</span><h2>{currency.format(annualRecurringRevenue)} / ano</h2><InfoHint>ARR projetado a partir do MRR atual. Valores de setup não entram nesta projeção.</InfoHint><div><span>MRR atual</span><strong>{currency.format(stats.monthlyRecurringRevenue)}</strong></div><div><span>Clientes pagantes</span><strong>{payingStores.length}</strong></div><div><span>Ticket mensal médio</span><strong>{currency.format(averageRevenue)}</strong></div></section>
@@ -144,7 +147,7 @@ export default function MasterDashboard(){
 
     {trialWarnings.length>0&&<section className="admin-card master-trial-alerts"><div className="admin-card__header"><div><span className="eyebrow">OPORTUNIDADE DE CONVERSÃO</span><h2>Demonstrações próximas do vencimento</h2></div><AlertTriangle size={23}/></div><p>Priorize contato comercial antes do encerramento automático. O aviso considera os {settings.demoWarningDays} dias definidos na plataforma.</p><div className="trial-alert-list">{trialWarnings.map((store)=>{const days=daysUntil(store.expiresAt);return <Link key={store.id} to={`/admin-master/lojas?q=${encodeURIComponent(store.name)}`}><div><strong>{store.name}</strong><span>{store.ownerEmail||'Responsável sem e-mail'} · {store.activeProductCount} produtos ativos</span></div><b>{days===0?'Vence hoje':days===1?'Vence amanhã':`${days} dias`}</b></Link>})}</div></section>}
 
-    <details className="operational-details master-followup-details"><summary>Acompanhamento de lojas e vencimentos</summary>
+    <details className="operational-details master-followup-details" open={introductoryStores.length>0||upcomingBilling.length>0}><summary>Acompanhamento de lojas e vencimentos</summary>
     {introductoryStores.length>0&&<section className="admin-card master-intro-summary"><div className="admin-card__header"><div><span className="eyebrow">ACORDOS DE ENTRADA</span><h2>Cortesias em andamento</h2><p>{introductoryStores.length} {introductoryStores.length===1?'loja usa':'lojas usam'} o plano sem mensalidade até a data combinada. A receita começa no primeiro vencimento.</p></div><Gift size={23}/></div><div className="master-action-list">{introductoryStores.slice(0,8).map(store=><Link key={store.id} to={`/admin-master/lojas?q=${encodeURIComponent(store.name)}`}><div><strong>{store.name}</strong><span>{currency.format(store.billingAmount||0)}/mês após a cortesia</span></div><b>{new Date(`${store.introFirstChargeOn}T12:00:00`).toLocaleDateString('pt-BR')}</b></Link>)}</div></section>}
 
     <div className="master-commercial-grid">

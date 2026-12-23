@@ -104,6 +104,23 @@ export const trackInteraction = async <T>(
   }
 };
 
+const isStaleChunkMessage = (msg: string) =>
+  /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i.test(msg);
+
+const classifyGlobalError = (error: unknown, fallbackCode: string, fallbackMessage: string) => {
+  const message = error instanceof Error ? error.message : fallbackMessage;
+  if (isStaleChunkMessage(message)) {
+    return {
+      errorCode: 'CHUNK_LOAD_STALE',
+      errorMessage: 'Versão desatualizada no navegador ao abrir tela; recarregue a página.',
+    };
+  }
+  return {
+    errorCode: error instanceof Error ? error.name : fallbackCode,
+    errorMessage: message,
+  };
+};
+
 export const installGlobalInteractionTelemetry = () => {
   if (globalInstalled || typeof window === 'undefined') return;
   globalInstalled = true;
@@ -122,23 +139,23 @@ export const installGlobalInteractionTelemetry = () => {
   });
 
   window.addEventListener('error', (event) => {
+    const classified = classifyGlobalError(event.error, 'WINDOW_ERROR', event.message);
     void recordPlatformEvent({
       action: 'window_error',
       storeId: getDiagnosticStore(),
       result: 'error',
-      errorCode: event.error instanceof Error ? event.error.name : 'WINDOW_ERROR',
-      errorMessage: event.error instanceof Error ? event.error.message : event.message,
+      ...classified,
     });
   });
 
   window.addEventListener('unhandledrejection', (event) => {
     const reason = event.reason;
+    const classified = classifyGlobalError(reason, 'UNHANDLED_REJECTION', String(reason));
     void recordPlatformEvent({
       action: 'unhandled_promise_rejection',
       storeId: getDiagnosticStore(),
       result: 'error',
-      errorCode: reason instanceof Error ? reason.name : 'UNHANDLED_REJECTION',
-      errorMessage: reason instanceof Error ? reason.message : String(reason),
+      ...classified,
     });
   });
 };

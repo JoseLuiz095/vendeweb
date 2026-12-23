@@ -1,9 +1,30 @@
 import InterfaceRecovery from './components/ui/InterfaceRecovery';
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { lazy as reactLazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
-import AdminLayout from './layouts/AdminLayout';
-import MasterLayout from './layouts/MasterLayout';
-import StoreLayout from './layouts/StoreLayout';
+
+const CHUNK_RELOAD_KEY = 'vendeweb_chunk_reload_at';
+function lazy<T extends ComponentType<any>>(factory: () => Promise<{ default: T }>) {
+  return reactLazy(() =>
+    factory().catch((error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      const isStaleChunk = /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i.test(message);
+      if (isStaleChunk && typeof window !== 'undefined') {
+        try {
+          const last = Number(window.sessionStorage.getItem(CHUNK_RELOAD_KEY) || '0');
+          if (!Number.isFinite(last) || Date.now() - last > 60_000) {
+            window.sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
+            window.location.reload();
+            return new Promise<{ default: T }>(() => {});
+          }
+        } catch { /* sessionStorage indisponível */ }
+      }
+      throw error;
+    }),
+  );
+}
+const AdminLayout=lazy(()=>import('./layouts/AdminLayout'));
+const MasterLayout=lazy(()=>import('./layouts/MasterLayout'));
+const StoreLayout=lazy(()=>import('./layouts/StoreLayout'));
 import { useAuth } from './contexts/AuthContext';
 import { LoadingState } from './components/ui/AsyncState';
 import { canonicalPlatformRedirect, hasOriginBoundAuthCallback, hasOriginBoundShoppingState, isOriginBoundShoppingPath } from './lib/brand';

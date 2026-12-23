@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { restFetch } from '../lib/supabaseRest';
+import { restFetch, SupabaseHttpError } from '../lib/supabaseRest';
 import type { BusinessSegment } from '../segments/businessSegments';
 
 export type SegmentPrice = {
@@ -47,7 +47,9 @@ export function mergePublishedSegmentPrices(remoteRows: SegmentPrice[]): Segment
 }
 
 export const listSegmentPrices = () =>
-  restFetch<SegmentPrice[]>('food_segment_plan_prices?select=*&order=segment');
+  restFetch<SegmentPrice[]>('food_segment_plan_prices?select=*&order=segment', {
+    ignoreDiagnostics: (error) => error instanceof SupabaseHttpError && error.status === 404 && error.details === 'PGRST205',
+  });
 
 export async function saveSegmentPrice(row: SegmentPrice) {
   const { segment, ...body } = row;

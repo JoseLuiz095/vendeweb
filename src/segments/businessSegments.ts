@@ -53,7 +53,7 @@ export function normalizeBusinessSegment(value: unknown): BusinessSegment {
 }
 
 export function isDefaultStoreImage(url: string): boolean {
-  return ['/assets/placeholder-food.svg','/assets/marketing/app-splash-v2.png'].includes(url.split('?')[0]);
+  return ['/assets/placeholder-food.svg','/assets/marketing/app-splash-v2.png','/assets/marketing/app-splash-v2.webp'].includes(url.split('?')[0]);
 }
 
 export function getBusinessSegment(theme: unknown): SegmentProfile {
