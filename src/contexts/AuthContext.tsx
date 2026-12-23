@@ -1,3 +1,4 @@
+import { setDiagnosticStore } from '../lib/requestDiagnostics';
 import { confirmPasswordChange } from '../utils/confirmPasswordChange';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { isDemoMode } from '../lib/config';
@@ -51,7 +52,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(!isDemoMode);
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    setDiagnosticStore(membership?.storeId);
+    return () => setDiagnosticStore(undefined);
+  }, [membership?.storeId]);
+
   const clearAccess = useCallback(() => {
+    setDiagnosticStore(undefined);
     setUser(null);
     setMembership(null);
     setMemberships([]);

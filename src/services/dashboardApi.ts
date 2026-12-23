@@ -1,3 +1,4 @@
+import { requestFailureReporter } from '../lib/requestDiagnostics';
 import { isDemoMode } from '../lib/config';
 import { restFetch } from '../lib/supabaseRest';
 
@@ -28,13 +29,16 @@ const numericFields: Array<keyof Omit<DashboardMetrics, 'timezone' | 'asOf'>> = 
 export const dashboardApi = {
   async getMetrics(storeId: string): Promise<DashboardMetrics> {
     if (isDemoMode) throw new Error('Indicadores financeiros exigem dados reais do servidor.');
+    const reportInvalid = requestFailureReporter('rpc/food_dashboard_metrics_v1', 'POST', {p_store_id: storeId});
     const payload = await restFetch<DashboardMetrics>('rpc/food_dashboard_metrics_v1', {
       method: 'POST', body: { p_store_id: storeId },
     });
     if (!payload || typeof payload.timezone !== 'string' || !payload.timezone ||
         typeof payload.asOf !== 'string' || !Number.isFinite(Date.parse(payload.asOf)) ||
         numericFields.some((field) => typeof payload[field] !== 'number' || !Number.isFinite(payload[field]) || payload[field] < 0)) {
-      throw new Error('O servidor retornou indicadores incompletos; tente atualizar o painel.');
+      const error = new Error('O servidor retornou indicadores incompletos; tente atualizar o painel.');
+      reportInvalid({code: 'INVALID_RESPONSE'});
+      throw error;
     }
     return payload;
   },

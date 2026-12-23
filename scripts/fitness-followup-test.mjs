@@ -88,6 +88,8 @@ export async function testFollowup({db,rpc,session,store,other,owner,nutritionis
  await session(owner);
  const template=await rpc('food_fitness_workout_template_save_v1',[store,draft.id,'Modelo particular de teste']);
  const ownWorkouts=await rpc('food_fitness_list_workouts',[store]);
+ assert.notEqual(template.id,draft.id,'template creates a separate workout');
+ assert.equal(ownWorkouts.find(item=>item.id===draft.id).exercises[0].professional_notes,'NUNCA EXPOR','source notes remain intact');
  assert.equal(ownWorkouts.find(item=>item.id===template.id).is_private_template,true);
  assert.equal(ownWorkouts.find(item=>item.id===template.id).exercises[0].professional_notes??'','');
  await assert.rejects(()=>rpc('food_fitness_approve_workout',[store,template.id]));

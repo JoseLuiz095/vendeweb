@@ -72,6 +72,7 @@ const fields: {key: keyof PrintCosts; label: string; factor?: number}[] = [
   {key: 'payment_fee_bps', label: 'Taxa de pagamento (%)', factor: 100},
   {key: 'tax_bps', label: 'Impostos (%)', factor: 100},
 ];
+const additionalFields = new Set<keyof PrintCosts>(['packaging_cents', 'other_cents', 'fixed_fee_cents', 'loss_bps', 'payment_fee_bps', 'tax_bps']);
 const hasBasis = (key: keyof PrintCosts): key is PrintQuantityField => printQuantityFields.includes(key as PrintQuantityField);
 
 export function CalculationSummary({data, revision}: {data: ProductCostInput; revision?: ProductCostRevision}) {
@@ -115,7 +116,7 @@ export function ProductCalculationEditor({state, draft, onChange, onUsePrice}: {
       {draft ? <>
         <p>Altere apenas o necessário. O preço de venda só muda se você editar o preço ou usar o valor sugerido.</p>
         <div className="p3-calculation-fields">
-          {fields.map(({key,label,factor}) => <div key={key}>
+          {fields.filter(field => !additionalFields.has(field.key)).map(({key,label,factor}) => <div key={key}>
             <label>{label}<input type="number" min="0" step="any" required={key in blankCalculation().inputs} value={Number.isFinite(draft.inputs[key]) ? draft.inputs[key]! / (factor || 1) : ''} onChange={event => { const inputs = {...draft.inputs}; if (event.target.value === '' && !(key in blankCalculation().inputs)) delete inputs[key]; else inputs[key] = event.target.valueAsNumber * (factor || 1); onChange({...draft, inputs}); }}/></label>
             {hasBasis(key) && <label>Base de {label}<select aria-label={`Base de ${label}`} value={draft.basis[key] || 'piece'} onChange={event => onChange({...draft, basis: {...draft.basis, [key]: event.target.value as 'piece'|'batch'|'cycle'}})}>{Object.entries(basisLabels).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>}
           </div>)}
@@ -123,6 +124,12 @@ export function ProductCalculationEditor({state, draft, onChange, onUsePrice}: {
           <label>Ciclos de impressão<input type="number" required min="1" max={draft.quantity || 1} step="1" value={Number.isFinite(draft.cycles) ? draft.cycles : ''} onChange={e=>onChange({...draft,cycles:e.target.valueAsNumber})}/></label>
           <label>Urgência (%)<input type="number" required min="0" max="100" step="any" value={Number.isFinite(draft.urgency_bps) ? draft.urgency_bps!/100 : ''} onChange={e=>onChange({...draft,urgency_bps:Math.round(e.target.valueAsNumber*100)})}/></label>
         </div>
+        <details className="p3-calculation-additional" onInvalidCapture={event => {event.currentTarget.open = true;}}><summary>Custos adicionais e taxas</summary><div className="p3-calculation-fields">
+          {fields.filter(field => additionalFields.has(field.key)).map(({key,label,factor}) => <div key={key}>
+            <label>{label}<input type="number" min="0" step="any" required={key in blankCalculation().inputs} value={Number.isFinite(draft.inputs[key]) ? draft.inputs[key]! / (factor || 1) : ''} onChange={event => { const inputs = {...draft.inputs}; if (event.target.value === '' && !(key in blankCalculation().inputs)) delete inputs[key]; else inputs[key] = event.target.valueAsNumber * (factor || 1); onChange({...draft, inputs}); }}/></label>
+            {hasBasis(key) && <label>Base de {label}<select aria-label={`Base de ${label}`} value={draft.basis[key] || 'piece'} onChange={event => onChange({...draft, basis: {...draft.basis, [key]: event.target.value as 'piece'|'batch'|'cycle'}})}>{Object.entries(basisLabels).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>}
+          </div>)}
+        </div></details>
         <div className="p3-row"><button type="button" className="secondary-button" disabled={!price} onClick={()=>price && onUsePrice(price.suggestedCents/100)}>Usar preço sugerido</button><button type="button" className="secondary-button" onClick={()=>onChange(undefined)}>Descartar mudanças do cálculo</button></div>
       </> : <button type="button" className="secondary-button" onClick={()=>onChange(data ? structuredClone(data) : blankCalculation())}>{data ? 'Editar cálculo' : 'Informar cálculo'}</button>}
     </>}

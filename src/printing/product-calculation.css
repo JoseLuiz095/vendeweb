@@ -15,7 +15,10 @@
 .p3-calculation-parameters>div{padding:8px;border-bottom:1px solid #dce1ec;overflow-wrap:anywhere}
 .p3-calculation-parameters dt{font-size:.78rem;color:#556078}
 .p3-calculation-parameters dd{margin:4px 0 0;font-weight:650}
-@media(max-width:360px){.p3-product-calculation-summary{grid-template-columns:1fr}}
+@media(min-width:700px){.p3-product-calculation-summary{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:360px){.p3-product-calculation-summary>div{padding:8px;gap:3px}.p3-product-calculation-summary strong{font-size:.95rem}}
+.p3-calculation-additional summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+.p3-calculation-additional[open] summary{margin-bottom:8px}
 @media(min-width:1181px){.p3-catalog-edit-sidebar{position:sticky;top:90px}}
 .p3-product-detail-heading{display:grid;grid-template-columns:minmax(72px,100px) minmax(0,1fr);align-items:start;gap:12px;margin-bottom:12px}
 .p3-product-detail-heading>img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;border:1px solid #dce1ec}

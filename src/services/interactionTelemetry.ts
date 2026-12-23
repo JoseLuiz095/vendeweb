@@ -1,3 +1,4 @@
+import { REQUEST_FAILURE_EVENT, getDiagnosticStore, type RequestFailure } from '../lib/requestDiagnostics';
 import packageJson from '../../package.json';
 import { isDemoMode } from '../lib/config';
 import { restFetch } from '../lib/supabaseRest';
@@ -30,6 +31,7 @@ type RecordEventInput = {
   errorCode?: string;
   errorMessage?: string;
   correlationId?: string;
+  route?: string;
 };
 
 const VERSION = packageJson.version;
@@ -55,7 +57,7 @@ export const recordPlatformEvent = async (input: RecordEventInput): Promise<void
         p_kind: input.kind || 'interaction',
         p_action: input.action.slice(0, 120),
         p_result: input.result,
-        p_route: typeof window !== 'undefined' ? window.location.pathname.slice(0, 240) : '',
+        p_route: (input.route ?? (typeof window !== 'undefined' ? window.location.pathname : '')).split(/[?#]/)[0].slice(0, 240),
         p_duration_ms: input.durationMs == null ? null : Math.max(0, Math.round(input.durationMs)),
         p_error_code: sanitize(input.errorCode),
         p_error_message: sanitize(input.errorMessage),
@@ -106,9 +108,23 @@ export const installGlobalInteractionTelemetry = () => {
   if (globalInstalled || typeof window === 'undefined') return;
   globalInstalled = true;
 
+  const recent = new Map<string, number>();
+  window.addEventListener(REQUEST_FAILURE_EVENT, (event) => {
+    const failure = (event as CustomEvent<RequestFailure>).detail;
+    const key = JSON.stringify([failure.storeId, failure.route, failure.errorCode, failure.errorMessage]);
+    const now = Date.now();
+    const previous = recent.get(key);
+    if (previous !== undefined && now - previous < 30_000) return;
+    for (const [id, at] of recent) if (now - at >= 30_000) recent.delete(id);
+    if (recent.size >= 100) return;
+    recent.set(key, now);
+    void recordPlatformEvent({...failure, result: 'error'});
+  });
+
   window.addEventListener('error', (event) => {
     void recordPlatformEvent({
       action: 'window_error',
+      storeId: getDiagnosticStore(),
       result: 'error',
       errorCode: event.error instanceof Error ? event.error.name : 'WINDOW_ERROR',
       errorMessage: event.error instanceof Error ? event.error.message : event.message,
@@ -119,6 +135,7 @@ export const installGlobalInteractionTelemetry = () => {
     const reason = event.reason;
     void recordPlatformEvent({
       action: 'unhandled_promise_rejection',
+      storeId: getDiagnosticStore(),
       result: 'error',
       errorCode: reason instanceof Error ? reason.name : 'UNHANDLED_REJECTION',
       errorMessage: reason instanceof Error ? reason.message : String(reason),

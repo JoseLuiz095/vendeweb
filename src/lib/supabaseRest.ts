@@ -1,3 +1,4 @@
+import { requestFailureReporter } from './requestDiagnostics';
 import { appConfig, isSupabaseConfigured } from './config';
 import { getSupabaseClient } from './supabase';
 
@@ -14,12 +15,14 @@ type QueryOptions = {
 export class SupabaseHttpError extends Error {
   status: number;
   details?: string;
+  code?: string;
 
-  constructor(message: string, status: number, details?: string) {
+  constructor(message: string, status: number, details?: string, code?: string) {
     super(message);
     this.name = 'SupabaseHttpError';
     this.status = status;
     this.details = details;
+    this.code = code;
   }
 }
 
@@ -36,7 +39,7 @@ const throwIfError = async (response: Response) => {
     ? payload
     : payload?.message || payload?.error || payload?.error_description || `Erro HTTP ${response.status}`;
   const details = typeof payload === 'object' && payload ? (payload.details || payload.code) : undefined;
-  throw new SupabaseHttpError(message, response.status, details);
+  throw new SupabaseHttpError(message, response.status, details, typeof payload === 'object' && payload ? payload.code : undefined);
 };
 
 const currentAccessToken = async (): Promise<string> => {
@@ -61,30 +64,33 @@ const recoverAccessToken = (rejectedToken: string): Promise<string> => {
 };
 
 export const restFetch = async <T>(path: string, options: QueryOptions = {}): Promise<T> => {
-  if (!isSupabaseConfigured) throw new Error('Supabase não configurado.');
-  const token = options.token || await currentAccessToken();
-  const request = (accessToken: string) => fetch(`${appConfig.supabaseUrl}/rest/v1/${path}`, {
-    method: options.method ?? 'GET',
-    headers: {
-      apikey: appConfig.supabaseAnonKey,
-      Authorization: `Bearer ${accessToken || appConfig.supabaseAnonKey}`,
-      'Content-Type': 'application/json',
-      ...(options.prefer ? { Prefer: options.prefer } : {}),
-      ...options.headers,
-    },
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
-    keepalive: options.keepalive ?? false,
-  });
-  let response = await request(token);
-  // Opt-in for reads only: never replay writes or replace an explicit caller token.
-  if (response.status === 401 && token && options.token === undefined &&
-      options.refreshSessionOnUnauthorized && (!options.method || options.method === 'GET')) {
-    let recovered = '';
-    try { recovered = await recoverAccessToken(token); } catch { /* retain the original HTTP error */ }
-    if (recovered) response = await request(recovered);
-  }
-  await throwIfError(response);
-  return await parseResponse(response) as T;
+  const reportFailure = requestFailureReporter(path, options.method ?? 'GET', options.body);
+  try {
+    if (!isSupabaseConfigured) throw new Error('Supabase não configurado.');
+    const token = options.token || await currentAccessToken();
+    const request = (accessToken: string) => fetch(`${appConfig.supabaseUrl}/rest/v1/${path}`, {
+      method: options.method ?? 'GET',
+      headers: {
+        apikey: appConfig.supabaseAnonKey,
+        Authorization: `Bearer ${accessToken || appConfig.supabaseAnonKey}`,
+        'Content-Type': 'application/json',
+        ...(options.prefer ? { Prefer: options.prefer } : {}),
+        ...options.headers,
+      },
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      keepalive: options.keepalive ?? false,
+    });
+    let response = await request(token);
+    // Opt-in for reads only: never replay writes or replace an explicit caller token.
+    if (response.status === 401 && token && options.token === undefined &&
+        options.refreshSessionOnUnauthorized && (!options.method || options.method === 'GET')) {
+      let recovered = '';
+      try { recovered = await recoverAccessToken(token); } catch { /* retain the original HTTP error */ }
+      if (recovered) response = await request(recovered);
+    }
+    await throwIfError(response);
+    return await parseResponse(response) as T;
+  } catch (error) { reportFailure(error); throw error; }
 };
 
 export const storageUpload = async (bucket: string, path: string, file: File): Promise<{ url: string; path: string }> => {
