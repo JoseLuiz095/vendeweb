@@ -8,6 +8,10 @@ export function makerWorldModelUrl(value:string) {
  try{const u=new URL(value);if(u.protocol!=='https:'||u.hostname!=='makerworld.com'||u.username||u.password||!/^\/(?:[a-z]{2}\/)?models\/\d+(?:[-/]|$)/i.test(u.pathname))return null;u.search='';u.hash='';return u.href;}catch{return null;}
 }
 export const externalModelsApi={
+ async get(store:string,productId:string){
+  const rows=await restFetch<ExternalModel[]>(`food_print_external_models?select=*&store_id=eq.${encodeURIComponent(store)}&product_id=eq.${encodeURIComponent(productId)}&limit=1`,{refreshSessionOnUnauthorized:true});
+  return rows[0];
+ },
  async list(store:string){const rows:ExternalModel[]=[];for(let offset=0;;offset+=200){const page=await restFetch<ExternalModel[]>(`food_print_external_models?select=*&store_id=eq.${encodeURIComponent(store)}&order=product_id&limit=200&offset=${offset}`);rows.push(...page);if(page.length<200)return rows;}},
  save:(store:string,productId:string,model:ReturnType<typeof emptyExternalModel>,draft?:{name:string;category:string;description:string;price_cents:number;made_to_order?:boolean;track_stock?:boolean;production_days?:number;stock_quantity?:number})=>restFetch<{id:string}>('rpc/food_print_external_model_v1',{method:'POST',body:{p_store:store,p_product:productId,p_model:model,p_draft:draft??null}}),
 };

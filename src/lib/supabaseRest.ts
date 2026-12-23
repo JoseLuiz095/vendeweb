@@ -8,6 +8,7 @@ type QueryOptions = {
   prefer?: string;
   headers?: Record<string, string>;
   keepalive?: boolean;
+  refreshSessionOnUnauthorized?: boolean;
 };
 
 export class SupabaseHttpError extends Error {
@@ -45,14 +46,28 @@ const currentAccessToken = async (): Promise<string> => {
   return data.session?.access_token ?? '';
 };
 
+let sessionRecovery: Promise<string> | undefined;
+const recoverAccessToken = (rejectedToken: string): Promise<string> => {
+  if (!sessionRecovery) {
+    sessionRecovery = (async () => {
+      const current = await currentAccessToken();
+      if (!current || current !== rejectedToken) return current;
+      const {data, error} = await getSupabaseClient().auth.refreshSession();
+      if (error) throw error;
+      return data.session?.access_token ?? '';
+    })().finally(() => { sessionRecovery = undefined; });
+  }
+  return sessionRecovery;
+};
+
 export const restFetch = async <T>(path: string, options: QueryOptions = {}): Promise<T> => {
   if (!isSupabaseConfigured) throw new Error('Supabase não configurado.');
   const token = options.token || await currentAccessToken();
-  const response = await fetch(`${appConfig.supabaseUrl}/rest/v1/${path}`, {
+  const request = (accessToken: string) => fetch(`${appConfig.supabaseUrl}/rest/v1/${path}`, {
     method: options.method ?? 'GET',
     headers: {
       apikey: appConfig.supabaseAnonKey,
-      Authorization: `Bearer ${token || appConfig.supabaseAnonKey}`,
+      Authorization: `Bearer ${accessToken || appConfig.supabaseAnonKey}`,
       'Content-Type': 'application/json',
       ...(options.prefer ? { Prefer: options.prefer } : {}),
       ...options.headers,
@@ -60,6 +75,14 @@ export const restFetch = async <T>(path: string, options: QueryOptions = {}): Pr
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
     keepalive: options.keepalive ?? false,
   });
+  let response = await request(token);
+  // Opt-in for reads only: never replay writes or replace an explicit caller token.
+  if (response.status === 401 && token && options.token === undefined &&
+      options.refreshSessionOnUnauthorized && (!options.method || options.method === 'GET')) {
+    let recovered = '';
+    try { recovered = await recoverAccessToken(token); } catch { /* retain the original HTTP error */ }
+    if (recovered) response = await request(recovered);
+  }
   await throwIfError(response);
   return await parseResponse(response) as T;
 };
