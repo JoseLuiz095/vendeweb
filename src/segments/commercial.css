@@ -1039,11 +1039,11 @@
 
 /* Conversão comercial: interação leve, sem dependência de JavaScript adicional. */
 .sales-trial-terms{font-size:12px!important;margin:12px 0!important;line-height:1.5!important}
-.sales-start-journey{padding-block:42px;display:grid;gap:18px;text-align:left}
+.sales-start-journey{padding-block:42px;display:grid;gap:18px;text-align:left;contain:layout style}
 .sales-start-journey h2{margin:0;color:#243e2c;font-size:clamp(24px,3vw,36px);line-height:1.15}
 .sales-start-journey p{margin:8px 0 0;color:#52624f}
 .sales-start-journey ol{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));list-style:none;gap:12px;margin:0;padding:0}
-.sales-start-journey li{background:#fffdf9;border:1px solid #dce3d4;border-radius:16px;padding:20px;display:grid;gap:10px;transition:transform .2s,box-shadow .2s}
+.sales-start-journey li{background:#fffdf9;border:1px solid #dce3d4;border-radius:16px;padding:20px;display:grid;gap:10px;min-height:132px;transition:transform .2s,box-shadow .2s}
 .sales-start-journey li svg{color:#327145}
 .sales-start-journey li strong{color:#243e2c;font-size:16px}
 .sales-start-journey li span{color:#52624f;font-size:14px;line-height:1.5}
