@@ -44,7 +44,7 @@ export default function Finance(){
   const[hasMoreEntries,setHasMoreEntries]=useState(false);
   const[loadingMoreEntries,setLoadingMoreEntries]=useState(false);
   const[ledgerQuery,setLedgerQuery]=useState('');
-  const[ledgerStatus,setLedgerStatus]=useState<'all'|FinancialEntryStatus>('all');
+  const[ledgerStatus,setLedgerStatus]=useState<'all'|'receivable'|FinancialEntryStatus>('all');
   const[form,setForm]=useState(()=>emptyForm(settings.id));
   const[loading,setLoading]=useState(true);
   const[financeError,setFinanceError]=useState('');
@@ -140,14 +140,18 @@ export default function Finance(){
   const selectedMonth=monthly.find((row)=>row.key===selectedMonthKey)||monthly[monthly.length-1];
   const selectedExpense=expenseRanking.find(([name])=>name===selectedExpenseCategory);
   const categoryOptions=categories.filter((category)=>category.direction==='both'||category.direction===form.direction);
+  const [receiving,setReceiving]=useState(false);
+  const collection=ledgerStatus==='receivable';
+  const ledgerRows=collection?analysisEntries:entries;
   const filteredEntries=useMemo(()=>{
     const query=ledgerQuery.trim().toLocaleLowerCase('pt-BR');
-    return entries.filter((entry)=>{
-      if(ledgerStatus!=='all'&&entry.status!==ledgerStatus)return false;
+    return ledgerRows.filter((entry)=>{
+      if(ledgerStatus==="receivable"){if(entry.direction!=="income"||entry.status!=="pending")return false;}
+      else if(ledgerStatus!=='all'&&entry.status!==ledgerStatus)return false;
       if(!query)return true;
       return [entry.description,entry.counterparty||'',entry.documentNumber||'',entry.notes||''].some((value)=>value.toLocaleLowerCase('pt-BR').includes(query));
     });
-  },[entries,ledgerQuery,ledgerStatus]);
+  },[ledgerRows,ledgerQuery,ledgerStatus]);
 
   const exportFinancialEntries=()=>{
     if(!filteredEntries.length){showToast('Não há lançamentos neste filtro para exportar.','error');return;}
@@ -504,9 +508,13 @@ export default function Finance(){
 
       <div className="finance-ledger finance-ledger-v4">
         <div className="section-heading finance-ledger-heading"><div><span className="eyebrow">MOVIMENTAÇÕES</span><h2>Histórico recente</h2><InfoHint label="Sobre Histórico recente">Pedidos com recebimento confirmado entram automaticamente como receita; lançamentos manuais aparecem junto.</InfoHint></div><FileSearch2 size={21}/></div>
+        <button type="button" className="secondary-button" aria-pressed={collection} onClick={()=>{setLedgerStatus(collection?'all':'receivable');setLedgerQuery('');}}>
+          {collection?'Voltar ao histórico':'Caderneta · A receber'}
+        </button>
+        {collection && !loading && !financeError && <p role="status">Saldo do filtro · {currency.format(filteredEntries.reduce((sum,e)=>sum+e.amount,0))} · {filteredEntries.filter(e=>e.dueOn && e.dueOn<today()).length} vencido(s). Confira o recebimento no banco ou caixa antes de confirmar. Pedidos são baixados na tela de origem.</p>}
         <div className="finance-ledger-filters" role="search" aria-label="Filtrar lançamentos">
           <label><span className="sr-only">Buscar lançamento</span><input value={ledgerQuery} onChange={(event)=>setLedgerQuery(event.target.value)} placeholder="Buscar por descrição, fornecedor ou documento" /></label>
-          <label><span className="sr-only">Filtrar situação</span><select value={ledgerStatus} onChange={(event)=>setLedgerStatus(event.target.value as typeof ledgerStatus)}><option value="all">Todas as situações</option><option value="paid">Realizados</option><option value="pending">Pendentes</option><option value="cancelled">Cancelados</option></select></label>
+          <label><span className="sr-only">Filtrar situação</span><select value={ledgerStatus} onChange={(event)=>setLedgerStatus(event.target.value as typeof ledgerStatus)}><option value="receivable">A receber · todos os clientes</option><option value="all">Todas as situações</option><option value="paid">Realizados</option><option value="pending">Pendentes</option><option value="cancelled">Cancelados</option></select></label>
         </div>
         {loading?<p>Carregando...</p>:entries.length===0?
           <div className="empty-ledger"><ReceiptText/><strong>Nenhum lançamento ainda</strong><span>Confirme o recebimento de um pedido ou registre sua primeira movimentação.</span></div>
@@ -514,8 +522,29 @@ export default function Finance(){
         :<><Suspense fallback={<p role="status">Organizando lançamentos…</p>}><WorkspaceList key={settings.id} label="Histórico financeiro" items={filteredEntries} getId={entry=>entry.id} sorts={[{id:'date',kind:'date',label:'Data',value:entry=>entry.occurredOn},{id:'amount',kind:'number',label:'Valor',value:entry=>entry.amount},{id:'description',label:'Descrição',value:entry=>entry.description.toLocaleLowerCase('pt-BR')}]} className="finance-ledger-list" renderItem={entry=><article>
           <span className={`finance-entry-icon ${entry.direction}`}>{entry.direction==='income'?<ArrowUpRight/>:<ArrowDownRight/>}</span>
           <div><strong>{entry.description}</strong><small>{new Date(`${entry.occurredOn}T12:00:00`).toLocaleDateString('pt-BR')} · {categories.find((category)=>category.id===entry.categoryId)?.name||'Sem categoria'}</small><span className={`finance-origin-badge-r69 ${entry.source==='order'?'is-order':'is-manual'}`}>{entry.source==='order'?'Pedido automático':entry.source==='purchase'?'Compra · estoque atualizado':entry.source==='adjustment'?'Ajuste':'Lançamento manual'}</span>{entry.source==='order'&&entry.orderId?<a className="finance-order-link-r69" href={`/admin/pedidos?highlight=${encodeURIComponent(entry.orderId)}`}>Ver pedido relacionado</a>:null}</div>
+          {collection && <div>
+            <strong>{entry.counterparty || 'Sem cliente identificado'}</strong>
+            <p>{entry.dueOn ? (entry.dueOn<today()?'Vencido em ':'Vence em ')+entry.dueOn.split('-').reverse().join('/') : 'Sem vencimento'}</p>
+            {entry.source==='manual' && !entry.orderId && entry.storeId===settings.id && <form onSubmit={async event=>{
+              event.preventDefault();
+              if(receiving || editingEntryId)return;
+              const fields=new FormData(event.currentTarget);
+              const amount=Number(fields.get('amount'));
+              if(!Number.isFinite(amount)||amount<=0||amount>entry.amount)return;
+              setReceiving(true);
+              try{
+                await financeApi.receiveManual(entry,amount,String(fields.get('method')),today());
+                showToast('Recebimento registrado. Saldo restante: '+currency.format(entry.amount-amount),'success');
+              }catch{showToast('Confira o histórico atualizado antes de tentar novamente.','error');}
+              finally{await reload();setReceiving(false);}
+            }}>
+              <label>Valor recebido<input name="amount" type="number" min="0.01" step="0.01" max={entry.amount} required /></label>
+              <label>Forma<select name="method" required defaultValue=""><option value="">Selecione</option><option value="pix">Pix</option><option value="cash">Dinheiro</option><option value="card">Cartão</option></select></label>
+              <button className="secondary-button" disabled={receiving||!!editingEntryId}>Confirmar recebimento</button>
+            </form>}
+          </div>}
           <div className="finance-entry-value"><strong>{entry.direction==='income'?'+':'−'} {currency.format(entry.amount)}</strong><span className={`status-dot ${entry.status}`}>{entry.status==='paid'?'Realizado':entry.status==='pending'?'Pendente':'Cancelado'}</span>{entry.source==='purchase' ? entry.status==='pending' ? <button type="button" className="finance-entry-action" onClick={()=>void payPurchase(entry)}>Marcar como pago</button> : null : <button type="button" className="finance-entry-action" onClick={()=>editEntry(entry)}><Pencil size={13}/>Editar</button>}<details className="finance-entry-details"><summary><ChevronDown size={13}/>Detalhes</summary><div><span>Documento: {documentTypes.find((item)=>item.value===entry.documentType)?.label||'Sem documento'}</span>{entry.documentNumber&&<span>Número: {entry.documentNumber}</span>}{entry.counterparty&&<span>Fornecedor/origem: {entry.counterparty}</span>}{entry.paymentMethod&&<span>Pagamento: {entry.paymentMethod}</span>}{entry.dueOn&&<span>Vencimento: {new Date(`${entry.dueOn}T12:00:00`).toLocaleDateString('pt-BR')}</span>}{entry.notes&&<span>Observação: {entry.notes}</span>}{entry.source==='purchase' ? <span>Valor vinculado à compra e ao movimento de estoque.</span> : <button type="button" className="secondary-button" onClick={()=>editEntry(entry)}><Pencil size={13}/>Editar lançamento</button>}</div></details></div>
-        </article>}/></Suspense><div className="finance-ledger-footer"><span>Disponíveis neste filtro: {filteredEntries.length} de {entries.length} lançamento{entries.length===1?'':'s'} carregado{entries.length===1?'':'s'}.</span>{hasMoreEntries&&<button type="button" className="secondary-button" onClick={()=>void loadMoreEntries()} disabled={loadingMoreEntries}>{loadingMoreEntries?<Loader2 className="spin" size={15}/>:<Plus size={15}/>} {loadingMoreEntries?'Carregando...':'Carregar mais'}</button>}</div></>}
+        </article>}/></Suspense><div className="finance-ledger-footer"><span>Disponíveis neste filtro: {filteredEntries.length} de {ledgerRows.length}</span>{!collection&&hasMoreEntries&&<button type="button" className="secondary-button" onClick={()=>void loadMoreEntries()} disabled={loadingMoreEntries}>{loadingMoreEntries?<Loader2 className="spin" size={15}/>:<Plus size={15}/>} {loadingMoreEntries?'Carregando...':'Carregar mais'}</button>}</div></>}
       </div>
     </section>
   </>;

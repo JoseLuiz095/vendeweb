@@ -1,3 +1,5 @@
+import { readBasket, validateBasket } from './quickBasket';
+import { useAuth } from '../../contexts/AuthContext';
 import { Banknote, CheckCircle2, Copy, CreditCard, FileText, MessageCircle, Printer, QrCode, RefreshCw, Search, ShoppingBag } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -48,6 +50,21 @@ export default function CounterQuickCharge() {
   const { settings, products, orders, createManualOrder, confirmOrderPayment } = useStore();
   const { showToast } = useToast();
 
+  const { user } = useAuth();
+  const favoriteKey = 'vw:pdv:'+settings.id+':'+user?.id;
+  const [favorites,setFavorites] = useState<string[]>(()=>{
+    try {
+      const ids:unknown=JSON.parse(localStorage.getItem(favoriteKey)||'[]');
+      return Array.isArray(ids)?ids.filter(id=>typeof id==='string'):[];
+    } catch { return []; }
+  });
+  function toggleFavorite(id:string){
+    const next=favorites.includes(id)?favorites.filter(key=>key!==id):[id,...favorites];
+    setFavorites(next);
+    try {localStorage.setItem(favoriteKey,JSON.stringify(next));} catch {showToast('Favoritos disponíveis apenas nesta tela.','error');}
+  }
+  const [lastItems,setLastItems]=useState<Record<string,number>>({});
+  const [spoken,setSpoken]=useState('');
   const [query, setQuery] = useState('');
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('pix');
@@ -156,6 +173,9 @@ export default function CounterQuickCharge() {
   };
 
   const resetSale = () => {
+    setSpoken('');
+    setQuery('');
+    setPaymentMethod('pix');
     setQuantities({});
     setCustomerName('');
     setCustomerPhone('');
@@ -253,6 +273,7 @@ export default function CounterQuickCharge() {
         }
       }
 
+      setLastItems(Object.fromEntries(selectedItems.map(({product,quantity})=>[product.id,quantity])));
       setResult({
         orderId: created.orderId,
         orderNumber: created.orderNumber,
@@ -513,9 +534,25 @@ export default function CounterQuickCharge() {
             />
           </label>
 
+          {!selectedItems.length && !busy && <>
+            {validateBasket(lastItems,allAvailableProducts) && <button type="button" className="secondary-button" onClick={()=>{
+              setQuantities({...lastItems});setQuery('');setError('');
+            }}>Repetir itens da última venda</button>}
+            <details>
+              <summary>Digitar ou ditar itens</summary>
+              <label>Use o microfone do teclado. Separe quantidade e nome exato por vírgulas, por exemplo “2 brownie, 1 trufa”.
+                <input value={spoken} maxLength={500} onChange={e=>setSpoken(e.target.value)} />
+              </label>
+              <button type="button" className="secondary-button" onClick={()=>{
+                const items=readBasket(spoken,allAvailableProducts);
+                if(!items){setError('Confira nomes, quantidades e saldo. Produtos com opções ou nomes repetidos precisam de seleção manual.');return;}
+                setQuantities(items);setQuery('');setSpoken('');setError('');
+              }}>Montar para revisar</button>
+            </details>
+          </>}
           {availableProducts.length ? (
             <div className="ops-pdv-products">
-              {availableProducts.map((product) => {
+              {[...availableProducts].sort((a,b)=>Number(favorites.includes(b.id))-Number(favorites.includes(a.id))).map((product) => {
                 const qty = quantities[product.id] || 0;
                 const unit = product.promotionalPrice ?? product.price;
                 const stockLeft = product.trackStock
@@ -524,6 +561,7 @@ export default function CounterQuickCharge() {
                 return (
                   <div key={product.id} className="ops-pdv-product">
                     <div>
+                      <button type="button" aria-label={'Favorito: '+product.name} aria-pressed={favorites.includes(product.id)} style={{background:'none',border:0,fontSize:22,cursor:'pointer',color:'inherit',minWidth:40,minHeight:40}} onClick={()=>toggleFavorite(product.id)}>{favorites.includes(product.id)?'★':'☆'}</button>
                       <strong>{product.name}</strong>
                       <small>
                         {currency.format(unit)}
