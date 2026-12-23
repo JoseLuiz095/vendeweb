@@ -1,3 +1,5 @@
+import { readBasket, validateBasket } from './quickBasket';
+import { useAuth } from '../../contexts/AuthContext';
 import { Banknote, CheckCircle2, Copy, CreditCard, FileText, MessageCircle, Printer, QrCode, RefreshCw, Search, ShoppingBag } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -48,8 +50,24 @@ export default function CounterQuickCharge() {
   const { settings, products, orders, createManualOrder, confirmOrderPayment } = useStore();
   const { showToast } = useToast();
 
+  const { user } = useAuth();
+  const favoriteKey = 'vw:pdv:'+settings.id+':'+user?.id;
+  const [favorites,setFavorites] = useState<string[]>(()=>{
+    try {
+      const ids:unknown=JSON.parse(localStorage.getItem(favoriteKey)||'[]');
+      return Array.isArray(ids)?ids.filter(id=>typeof id==='string'):[];
+    } catch { return []; }
+  });
+  function toggleFavorite(id:string){
+    const next=favorites.includes(id)?favorites.filter(key=>key!==id):[id,...favorites];
+    setFavorites(next);
+    try {localStorage.setItem(favoriteKey,JSON.stringify(next));} catch {showToast('Favoritos disponíveis apenas nesta tela.','error');}
+  }
+  const [lastItems,setLastItems]=useState<Record<string,number>>({});
+  const [spoken,setSpoken]=useState('');
   const [query, setQuery] = useState('');
   const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [later,setLater]=useState(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('pix');
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
@@ -156,10 +174,14 @@ export default function CounterQuickCharge() {
   };
 
   const resetSale = () => {
+    setSpoken('');
+    setQuery('');
+    setPaymentMethod('pix');
     setQuantities({});
     setCustomerName('');
     setCustomerPhone('');
     setOrderNotes('');
+    setLater(false);
     setOrderSource('counter');
     setWhatsappImportOpen(false);
     setError('');
@@ -198,6 +220,7 @@ export default function CounterQuickCharge() {
       setPaymentMethod(parsed.paymentMethod);
     }
     setOrderNotes(parsed.compiledNotes);
+    setLater(false);
     setOrderSource('whatsapp');
     setWhatsappImportOpen(false);
     if (unavailableNames.length) {
@@ -210,13 +233,16 @@ export default function CounterQuickCharge() {
 
   const submit = async () => {
     if (busy || !selectedItems.length) return;
+    if(later && (!customerName.trim() || effectiveVoucherCredit>0 || paymentMethod!=='pix'||netPayable<=0)){
+      setError('Identifique o cliente e retire o vale para registrar um Pix a receber.');return;
+    }
     setBusy(true);
     setError('');
     try {
       const voucherNote = effectiveVoucherCredit > 0 && activeVoucher
         ? `[Vale-troca ${activeVoucher.code}: -${currency.format(effectiveVoucherCredit)} | A pagar: ${currency.format(netPayable)}]`
         : '';
-      const compiledNotes = [orderNotes.trim(), voucherNote].filter(Boolean).join(' ').trim();
+      const compiledNotes = [later?'[Pix a receber]':'',orderNotes.trim(), voucherNote].filter(Boolean).join(' ').trim();
       const settledImmediately = netPayable === 0 || paymentMethod !== 'pix';
       const created = await createManualOrder({
         customerName: customerName.trim() || 'Cliente balcão',
@@ -253,6 +279,7 @@ export default function CounterQuickCharge() {
         }
       }
 
+      setLastItems(Object.fromEntries(selectedItems.map(({product,quantity})=>[product.id,quantity])));
       setResult({
         orderId: created.orderId,
         orderNumber: created.orderNumber,
@@ -513,9 +540,25 @@ export default function CounterQuickCharge() {
             />
           </label>
 
+          {!selectedItems.length && !busy && <>
+            {validateBasket(lastItems,allAvailableProducts) && <button type="button" className="secondary-button" onClick={()=>{
+              setQuantities({...lastItems});setQuery('');setError('');
+            }}>Repetir itens da última venda</button>}
+            <details>
+              <summary>Digitar ou ditar itens</summary>
+              <label>Use o microfone do teclado. Separe quantidade e nome exato por vírgulas, por exemplo “2 brownie, 1 trufa”.
+                <input value={spoken} maxLength={500} onChange={e=>setSpoken(e.target.value)} />
+              </label>
+              <button type="button" className="secondary-button" onClick={()=>{
+                const items=readBasket(spoken,allAvailableProducts);
+                if(!items){setError('Confira nomes, quantidades e saldo. Produtos com opções ou nomes repetidos precisam de seleção manual.');return;}
+                setQuantities(items);setQuery('');setSpoken('');setError('');
+              }}>Montar para revisar</button>
+            </details>
+          </>}
           {availableProducts.length ? (
             <div className="ops-pdv-products">
-              {availableProducts.map((product) => {
+              {[...availableProducts].sort((a,b)=>Number(favorites.includes(b.id))-Number(favorites.includes(a.id))).map((product) => {
                 const qty = quantities[product.id] || 0;
                 const unit = product.promotionalPrice ?? product.price;
                 const stockLeft = product.trackStock
@@ -524,6 +567,7 @@ export default function CounterQuickCharge() {
                 return (
                   <div key={product.id} className="ops-pdv-product">
                     <div>
+                      <button type="button" aria-label={'Favorito: '+product.name} aria-pressed={favorites.includes(product.id)} style={{background:'none',border:0,fontSize:22,cursor:'pointer',color:'inherit',minWidth:40,minHeight:40}} onClick={()=>toggleFavorite(product.id)}>{favorites.includes(product.id)?'★':'☆'}</button>
                       <strong>{product.name}</strong>
                       <small>
                         {currency.format(unit)}
@@ -567,17 +611,20 @@ export default function CounterQuickCharge() {
               <button
                 key={method}
                 type="button"
-                className={paymentMethod === method ? 'primary-button compact-button' : 'secondary-button compact-button'}
-                onClick={() => setPaymentMethod(method)}
+                disabled={busy} className={!later && paymentMethod === method ? 'primary-button compact-button' : 'secondary-button compact-button'}
+                onClick={() => {setLater(false);setPaymentMethod(method);}}
               >
                 <Icon size={15} />{label}
               </button>
             ))}
+            <button type="button" disabled={busy||effectiveVoucherCredit>0} aria-pressed={later}
+              className={later?'primary-button compact-button':'secondary-button compact-button'}
+              onClick={()=>{setLater(true);setPaymentMethod('pix');}}>Pix a receber</button>
           </div>
-
+          {later&&<p role="status">Registre a retirada agora. Confira o Pix no pedido quando receber. Não lance a venda novamente no financeiro.</p>}
           <div className="form-grid">
             <label className="full">
-              Cliente <span className="optional-label">opcional</span>
+              Cliente <span className="optional-label">{later?'obrigatório':'opcional'}</span>
               <input value={customerName} maxLength={80} onChange={(event) => setCustomerName(event.target.value)} placeholder="Cliente balcão" />
             </label>
             <label className="full">
@@ -619,7 +666,7 @@ export default function CounterQuickCharge() {
                 </select>
               </label>
             )}
-            {suite.vouchers.some((v) => v.status === 'active') && (
+            {!later && suite.vouchers.some((v) => v.status === 'active') && (
               <label className="full">
                 Código Vale-Troca <span className="optional-label">opcional</span>
                 <div style={{ display: 'flex', gap: 6 }}>
@@ -649,7 +696,7 @@ export default function CounterQuickCharge() {
             disabled={busy || !selectedItems.length}
             onClick={() => void submit()}
           >
-            {busy ? 'Registrando…' : `Gerar cobrança e registrar venda · ${currency.format(netPayable)}`}
+            {busy ? 'Registrando…' : later ? `Retirada com Pix pendente · ${currency.format(netPayable)}` : `Gerar cobrança e registrar venda · ${currency.format(netPayable)}`}
           </button>
 
           <small style={{ display: 'block', marginTop: '8px', color: '#55665c' }}>

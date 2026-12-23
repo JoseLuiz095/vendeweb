@@ -128,7 +128,7 @@ test('falha no backend mantém carrinho e dados sem confirmar pedido',async({pag
  await page.getByRole('button',{name:/Registrar pedido|^Finalizar$/}).filter({visible:true}).first().click();
  await expect(page.locator('.checkout-inline-error')).toBeVisible();
  await expect(page).toHaveURL(/finalizar/);
- await page.getByRole('button',{name:'Voltar',exact:true}).click();
+ await page.getByRole('button',{name:'Alterar dados ou entrega',exact:true}).click();
  await expect(page.getByLabel('Nome',{exact:true})).toHaveValue('Cliente visitante');
  expect(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)||'[]').length,`foodservice_cart_v1:${STORE}`)).toBe(1);
 });
@@ -190,7 +190,7 @@ test('checkout incorporado mantém menu inferior livre e uma única navegação 
  await embedded.getByRole('button',{name:/Retirada Buscar/}).click();
  await embedded.getByLabel('Nome',{exact:true}).fill('Cliente visitante');
  await embedded.getByLabel(/WhatsApp \/ telefone/).fill('11999999999');
- const actions=embedded.locator('.checkout-step-actions');
+ const actions=embedded.locator('.checkout-step-actions').filter({has:page.getByRole('button',{name:/Continuar/})});
  await expect(actions).toBeVisible();
  await expect(actions).toHaveCSS('position','static');
  await actions.getByRole('button',{name:/Continuar/}).click();

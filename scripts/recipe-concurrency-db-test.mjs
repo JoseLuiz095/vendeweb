@@ -181,8 +181,10 @@ async function locationCases({ db, q, one, check, rejects, owner, outsider, stor
       product_id uuid not null,from_location_id uuid,to_location_id uuid,movement_type text not null,
       quantity integer not null,request_payload jsonb not null,reason text not null,idempotency_key uuid not null,
       created_by uuid,created_at timestamptz default now(),unique(store_id,idempotency_key));
-    create table public.food_order_stock_movements(store_id uuid not null,product_id uuid not null,
-      location_id uuid not null,event_type text not null,quantity integer not null,created_at timestamptz default now());
+    -- O cenário de receitas já registrou vendas com order_item_id e event_type.
+    alter table public.food_order_stock_movements
+      add column store_id uuid, add column product_id uuid, add column location_id uuid,
+      add column quantity integer, add column created_at timestamptz default now();
     grant select,insert,update on public.food_stock_locations,public.food_pickup_locations,
       public.food_product_location_stock,public.food_stock_location_movements to authenticated;
   `);
