@@ -45,6 +45,18 @@ export default function FitnessOffice({business,area}:{business:BusinessStatus;a
  const training=moduleIsActive(business,'training'),nutrition=moduleIsActive(business,'nutrition'),appointments=moduleIsActive(business,'appointments'),clientsEnabled=moduleIsActive(business,'clients');
  const canFinance=commercial&&planHasFeature(planUsage.plan,'finance');
  const allowed=(part:OfficeArea)=>part==='finance'?canFinance:part==='contracts'||part==='store'||part==='partners'?commercial:part==='training'?training:part==='people'?clientsEnabled:part==='agenda'?appointments:true;
+ const [absenceDays,setAbsenceDays]=useState(14);
+ const lastVisit=new Map<string,number>();
+ const futureVisits=new Set<string>();
+ const now=Date.now();
+ for(const a of data.agenda?.appointments||[]){
+   if(!a.client_id)continue;
+   const date=Date.parse(a.starts_at);
+   if(a.status==='completed'&&date<=now)lastVisit.set(a.client_id,Math.max(lastVisit.get(a.client_id)||0,date));
+   if(['scheduled','confirmed'].includes(a.status)&&date>=now)futureVisits.add(a.client_id);
+ }
+ const followUp=data.clients.filter(c=>c.active!==false&&lastVisit.has(c.id)&&!futureVisits.has(c.id)&&now-lastVisit.get(c.id)!>=absenceDays*86400000)
+   .sort((a,b)=>lastVisit.get(a.id)!-lastVisit.get(b.id)!);
  const upcoming=(data.agenda?.appointments||[]).filter(a=>!['completed','cancelled'].includes(a.status)&&Date.parse(a.starts_at)>=Date.now()).sort((a,b)=>a.starts_at.localeCompare(b.starts_at));
  const pending=data.orders.filter(o=>o.state==='pending'),deliveries=data.orders.filter(o=>o.state==='paid'&&o.fulfillment_state!=='delivered');
  const trainingAction=useRef('');if(area==='training')trainingAction.current=params.get('action')||'';
@@ -93,6 +105,14 @@ export default function FitnessOffice({business,area}:{business:BusinessStatus;a
    ]}/>
    <div className="fo-attention">{commercial&&<><Link to={officePaths.contracts}><ReceiptText aria-hidden="true"/><strong>{errors.orders?'Indisponível':pending.length}</strong><span>Pagamento para conferir<ChevronRight size={16}/></span></Link><Link to={`${officePaths.contracts}?queue=delivery`}><ClipboardCheck aria-hidden="true"/><strong>{errors.orders?'Indisponível':deliveries.length}</strong><span>Entrega para acompanhar<ChevronRight size={16}/></span></Link></>}<Link to={officePaths.people}><Users aria-hidden="true"/><strong>{errors.clients?'Indisponível':data.clients.filter(c=>c.active!==false).length}</strong><span>Pessoas consultadas<ChevronRight size={16}/></span></Link></div>
    {commercial&&!errors.orders&&[...pending,...deliveries].length>0&&<section className="fo-panel fo-stack"><h2>Resolva a próxima contratação</h2>{[...pending,...deliveries].slice(0,4).map(o=><article className="fitness-next-task" key={o.id}><h3>{o.student_name||'Aluno vinculado'} · {o.offer_name}</h3><p>{o.state==='pending'?'Confira o crédito no extrato antes de confirmar o recebimento.':o.fulfillment_state==='review_pending'?'Recebimento confirmado. Prepare e revise a entrega destinada a esta pessoa.':'Confira o agendamento e o andamento do atendimento.'}</p><Link className="primary-button" to={`${officePaths.contracts}?contract=${encodeURIComponent(o.id)}`}>{o.state==='pending'?'Conferir recebimento':o.fulfillment_state==='review_pending'?'Preparar entrega':'Acompanhar contratação'}</Link></article>)}</section>}
+   {ready&&clientsEnabled&&appointments&&!errors.agenda&&!errors.clients&&<details className="fo-panel">
+     <summary>Retornos para revisar · {followUp.length}</summary>
+     <p>Somente atendimentos concluídos na agenda carregada, sem próximo horário agendado ou confirmado. Confira pausas e solicitações antes de entrar em contato.</p>
+     <label>Intervalo mínimo <select value={absenceDays} onChange={e=>setAbsenceDays(Number(e.target.value))}>{[7,14,21,30].map(d=><option value={d} key={d}>{d} dias</option>)}</select></label>
+     {followUp.map(c=><p key={c.id}><strong>{String(c.name||'Aluno')}</strong> · última sessão em {new Date(lastVisit.get(c.id)!).toLocaleDateString('pt-BR')}</p>)}
+     {!followUp.length&&<p>Nenhum retorno identificado nesse recorte.</p>}
+     <Link to={officePaths.agenda}>Conferir agenda</Link>
+   </details>}
    <div className="fo-columns"><section className="fo-panel"><div className="fo-panel-heading"><h2 className="vw-inline-icon"><CalendarDays size={20} aria-hidden="true"/>Próximos atendimentos</h2><span className="fo-badge">Individual</span></div>{errors.agenda?<OfficeError message="Não foi possível consultar a agenda." retry={()=>void reload()}/>:!upcoming.length?<OfficeEmpty title="Nenhum próximo atendimento encontrado">Confira disponibilidade e serviços antes de oferecer um horário.</OfficeEmpty>:upcoming.slice(0,4).map(a=><article className="fo-row" key={a.id}><CalendarDays aria-hidden="true"/><div><strong>{String(data.clients.find(c=>c.id===a.client_id)?.name||'Atendimento individual')}</strong><small>{day(a.starts_at)} · {a.status==='confirmed'?'Confirmado':a.status==='scheduled'?'Agendado':'Solicitação'} · {String(data.services.find(s=>s.id===a.service_id)?.name||'Serviço cadastrado')}</small></div><Link className="secondary-button" to={`${officePaths.agenda}?dia=${fitnessSlotDay(a.starts_at)}`}>Abrir na agenda</Link></article>)}<Link className="fo-text-link" to={officePaths.agenda}>Ver agenda completa →</Link></section>
    <section className="fo-panel fo-stack"><h2>Continue de onde parou</h2>{data.areas?.training?<><div className="fo-note"><strong>{data.workouts.filter(w=>w.status==='draft').length} fichas em rascunho</strong><p>Revisão, aprovação e atribuição continuam separadas. A ficha anterior permanece no histórico.</p></div><OfficeLink area="training" primary>Preparar treino</OfficeLink></>:<p>O atendimento profissional aparece quando seu vínculo e as autorizações individuais estiverem disponíveis.</p>}<OfficeLink area="nutrition">Gerenciar fichas da nutricionista</OfficeLink>{commercial&&<OfficeLink area="partners">Parceria e combos com nutricionista</OfficeLink>}</section></div>
    {(data.areas?.training||data.areas?.nutrition)&&area==='today'&&<FitnessReviewQueue key={store} store={store}/>}
