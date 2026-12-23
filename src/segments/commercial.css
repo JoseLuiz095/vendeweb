@@ -1048,7 +1048,7 @@
 .sales-start-journey li strong{color:#243e2c;font-size:16px}
 .sales-start-journey li span{color:#52624f;font-size:14px;line-height:1.5}
 .sales-start-journey>a{justify-self:start}
-.sales-trial-secondary{display:block;text-align:center;margin-top:12px;color:#23452e;text-decoration:underline;font-weight:700}
+.sales-trial-secondary{display:inline-flex;align-items:center;justify-content:center;width:100%;min-height:44px;padding:8px 12px;text-align:center;margin-top:10px;color:#1b3a24;text-decoration:underline;font-weight:700;border-radius:8px}
 .sales-mobile-trial{display:none}
 @media (hover:hover){.sales-start-journey li:hover{transform:translateY(-4px);box-shadow:0 10px 24px #243e2c15}}
 @media(max-width:680px){.sales-start-journey ol{grid-template-columns:1fr}.sales-start-journey{padding-block:26px}.sales-mobile-trial{position:fixed;display:flex;align-items:center;justify-content:space-between;gap:8px;bottom:0;left:0;right:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#fffdf9;border-top:1px solid #dce3d4;z-index:30;box-shadow:0 -4px 18px #243e2c15}.sales-mobile-trial div{display:grid;gap:3px;color:#243e2c}.sales-mobile-trial small{font-size:11px}.sales-mobile-trial .sales-cta-primary{min-height:44px;font-size:12px;white-space:normal;text-align:center}.food-sales-page:has(.sales-mobile-trial){padding-bottom:calc(90px + env(safe-area-inset-bottom))}}

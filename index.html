@@ -3,8 +3,6 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="preconnect" href="https://challenges.cloudflare.com" />
-    <link rel="dns-prefetch" href="https://challenges.cloudflare.com" />
     <link rel="preconnect" href="https://elttryavkeartoxgdgse.supabase.co" crossorigin />
     <link rel="dns-prefetch" href="https://elttryavkeartoxgdgse.supabase.co" />
     <meta name="theme-color" content="#123d28" />
@@ -46,14 +44,7 @@
       <div class="opening-help" hidden><p>Está demorando mais que o esperado. Confira sua conexão e tente novamente.</p><button type="button" onclick="window.location.reload()">Tentar novamente</button></div>
       <noscript><p>Ative o JavaScript para abrir esta página.</p></noscript>
     </div></div>
-    <script>
-      if (document.querySelector('#root .seo-pre-render')) {
-        var preSplash = document.getElementById('foodweb-splash-screen');
-        if (preSplash) preSplash.classList.add('is-ready');
-      }
-      if (/^\/(admin|admin-master)(\/|$)/.test(location.pathname)) document.getElementById('foodweb-splash-screen').classList.add('opening-admin');
-      window.setTimeout(function () { var splash = document.getElementById('foodweb-splash-screen'); if (splash) splash.querySelector('.opening-help').hidden = false; }, 12000);
-    </script>
+    <script src="/splash-init.js"></script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

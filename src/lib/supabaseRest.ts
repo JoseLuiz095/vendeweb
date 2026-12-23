@@ -98,6 +98,7 @@ export const storageUpload = async (bucket: string, path: string, file: File): P
   const supabase = getSupabaseClient();
   const { error } = await supabase.storage.from(bucket).upload(path, file, {
     upsert: true,
+    cacheControl: '604800',
     contentType: file.type || 'application/octet-stream',
   });
   if (error) {
