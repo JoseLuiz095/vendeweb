@@ -303,7 +303,7 @@ export default function Landing() {
       </header>
 
       <main className="sales-main">
-        <CommercialHero trialHref={trialHref} trialDays={trialDays} />
+        <CommercialHero trialDays={trialDays} trialHref={trialHref} />
 
         <Suspense
           fallback={
@@ -576,7 +576,7 @@ export default function Landing() {
           </div>
         </section>
 
-        <CommercialFinal trialHref={trialHref} trialDays={trialDays} />
+        <CommercialFinal trialDays={trialDays} trialHref={trialHref} />
         {trialDays > 0 && <aside className="sales-mobile-trial" aria-label="Começar avaliação gratuita"><div><strong>Comece grátis</strong><small>{trialDays} dias após aprovação</small></div><a className="sales-cta-primary" href={`/cadastro?plan=DEMO&segment=${priceSegment}`}>Criar minha loja <ArrowRight size={16}/></a></aside>}
       </main>
 

@@ -7,7 +7,7 @@ import { Link,useNavigate,useSearchParams } from 'react-router-dom';
 import { CalendarDays,UserPlus,Search,MessageCircle,Check,ChevronRight,ClipboardCheck,ReceiptText,Salad,Users,Wallet } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useStore } from '../contexts/StoreContext';
-import { moduleIsActive,type BusinessStatus } from '../platform/api';
+import { businessApi,moduleIsActive,type BusinessStatus } from '../platform/api';
 import { planHasFeature } from '../utils/plan';
 import FitnessAdminPage from '../platform/FitnessAdminPage';
 import { FitnessWorkouts } from '../platform/FitnessWorkouts';
@@ -45,10 +45,31 @@ export default function FitnessOffice({business,area}:{business:BusinessStatus;a
  const training=moduleIsActive(business,'training'),nutrition=moduleIsActive(business,'nutrition'),appointments=moduleIsActive(business,'appointments'),clientsEnabled=moduleIsActive(business,'clients');
  const canFinance=commercial&&planHasFeature(planUsage.plan,'finance');
  const allowed=(part:OfficeArea)=>part==='finance'?canFinance:part==='contracts'||part==='store'||part==='partners'?commercial:part==='training'?training:part==='people'?clientsEnabled:part==='agenda'?appointments:true;
+ const [finishing,setFinishing]=useState('');
+ const [attendanceNotice,setAttendanceNotice]=useState('');
+ const [clock,setClock]=useState(()=>Date.now());
+ useEffect(()=>{
+   if(area!=='today'||!appointments)return;
+   setClock(Date.now());
+   const timer=window.setInterval(()=>setClock(Date.now()),60000);
+   return ()=>window.clearInterval(timer);
+ },[area,appointments]);
+ const ended=(data.agenda?.appointments||[]).filter(a=>
+   a.status==='confirmed' && Date.parse(a.ends_at)<=clock && fitnessSlotDay(a.starts_at)===fitnessSlotDay(new Date(clock).toISOString()));
+ async function finishVisit(id:string){
+   if(finishing||!appointments||settings.id!==store||!ended.some(a=>a.id===id))return;
+   setFinishing(id);setAttendanceNotice('');
+   try{
+     await businessApi.operate(store,'appointments.complete',{id});
+     setAttendanceNotice('Atendimento concluído na agenda. Confira pacote e recebimento separadamente.');
+     await reload();
+   }catch{setAttendanceNotice('Confira a situação na agenda antes de repetir a operação.');}
+   finally{setFinishing('');}
+ }
  const [absenceDays,setAbsenceDays]=useState(14);
  const lastVisit=new Map<string,number>();
  const futureVisits=new Set<string>();
- const now=Date.now();
+ const now=clock;
  for(const a of data.agenda?.appointments||[]){
    if(!a.client_id)continue;
    const date=Date.parse(a.starts_at);
@@ -57,7 +78,7 @@ export default function FitnessOffice({business,area}:{business:BusinessStatus;a
  }
  const followUp=data.clients.filter(c=>c.active!==false&&lastVisit.has(c.id)&&!futureVisits.has(c.id)&&now-lastVisit.get(c.id)!>=absenceDays*86400000)
    .sort((a,b)=>lastVisit.get(a.id)!-lastVisit.get(b.id)!);
- const upcoming=(data.agenda?.appointments||[]).filter(a=>!['completed','cancelled'].includes(a.status)&&Date.parse(a.starts_at)>=Date.now()).sort((a,b)=>a.starts_at.localeCompare(b.starts_at));
+ const upcoming=(data.agenda?.appointments||[]).filter(a=>!['completed','cancelled'].includes(a.status)&&Date.parse(a.starts_at)>=clock).sort((a,b)=>a.starts_at.localeCompare(b.starts_at));
  const pending=data.orders.filter(o=>o.state==='pending'),deliveries=data.orders.filter(o=>o.state==='paid'&&o.fulfillment_state!=='delivered');
  const trainingAction=useRef('');if(area==='training')trainingAction.current=params.get('action')||'';
  const trainingWorkout=useRef('');if(area==='training')trainingWorkout.current=params.get('ficha')||'';
@@ -105,6 +126,16 @@ export default function FitnessOffice({business,area}:{business:BusinessStatus;a
    ]}/>
    <div className="fo-attention">{commercial&&<><Link to={officePaths.contracts}><ReceiptText aria-hidden="true"/><strong>{errors.orders?'Indisponível':pending.length}</strong><span>Pagamento para conferir<ChevronRight size={16}/></span></Link><Link to={`${officePaths.contracts}?queue=delivery`}><ClipboardCheck aria-hidden="true"/><strong>{errors.orders?'Indisponível':deliveries.length}</strong><span>Entrega para acompanhar<ChevronRight size={16}/></span></Link></>}<Link to={officePaths.people}><Users aria-hidden="true"/><strong>{errors.clients?'Indisponível':data.clients.filter(c=>c.active!==false).length}</strong><span>Pessoas consultadas<ChevronRight size={16}/></span></Link></div>
    {commercial&&!errors.orders&&[...pending,...deliveries].length>0&&<section className="fo-panel fo-stack"><h2>Resolva a próxima contratação</h2>{[...pending,...deliveries].slice(0,4).map(o=><article className="fitness-next-task" key={o.id}><h3>{o.student_name||'Aluno vinculado'} · {o.offer_name}</h3><p>{o.state==='pending'?'Confira o crédito no extrato antes de confirmar o recebimento.':o.fulfillment_state==='review_pending'?'Recebimento confirmado. Prepare e revise a entrega destinada a esta pessoa.':'Confira o agendamento e o andamento do atendimento.'}</p><Link className="primary-button" to={`${officePaths.contracts}?contract=${encodeURIComponent(o.id)}`}>{o.state==='pending'?'Conferir recebimento':o.fulfillment_state==='review_pending'?'Preparar entrega':'Acompanhar contratação'}</Link></article>)}</section>}
+   {attendanceNotice && <p role="status">{attendanceNotice}</p>}
+   {appointments && !errors.agenda && ended.length>0 && <section className="fo-panel">
+    <h2>Conferir presenças de hoje</h2>
+    <p>Conclua somente atendimentos realizados. Para faltas ou mudanças, abra a agenda.</p>
+    {ended.map(a=><article className="fo-row" key={a.id}>
+      <div><strong>{String(data.clients.find(c=>c.id===a.client_id)?.name||'Atendimento individual')}</strong>
+      <small>{day(a.starts_at)} · {String(data.services.find(s=>s.id===a.service_id)?.name||'Serviço cadastrado')}</small></div>
+      <button className="secondary-button" disabled={!!finishing} onClick={()=>void finishVisit(a.id)}>Concluir atendimento</button>
+    </article>)}
+   </section>}
    {ready&&clientsEnabled&&appointments&&!errors.agenda&&!errors.clients&&<details className="fo-panel">
      <summary>Retornos para revisar · {followUp.length}</summary>
      <p>Somente atendimentos concluídos na agenda carregada, sem próximo horário agendado ou confirmado. Confira pausas e solicitações antes de entrar em contato.</p>
@@ -137,7 +168,7 @@ export default function FitnessOffice({business,area}:{business:BusinessStatus;a
   if(part==='care'||part==='assessment')return <><OfficeHeading title={part==='care'?'Atendimentos e acompanhamento':'Avaliações profissionais'} description="Conteúdo restrito ao perfil e à autorização de cada pessoa."/><div className="fo-actions">{data.areas?.training&&<OfficeLink area="training">Treinos e modelos</OfficeLink>}<OfficeLink area="nutrition">Fichas da nutricionista</OfficeLink><OfficeLink area="people">Abrir pessoa</OfficeLink></div>{data.areas?.training?<FitnessProfessionalFollowup store={store} initialTab={part==='assessment'?'assessment':'evolution'}/>:data.areas?.nutrition?<FitnessProfessionalFollowup store={store} kind="nutrition" initialTab="assessment"/>:<OfficeEmpty title="Nenhum atendimento clínico disponível à sua conta">Os dados operacionais e as contratações continuam nas áreas próprias.</OfficeEmpty>}</>;
   if(part==='agenda')return <><OfficeHeading title="Agenda individual" description="Próximos atendimentos, disponibilidade e bloqueios no mesmo espaço."/><OfficeLink area="store">Preparar serviços de atendimento</OfficeLink><FitnessAdminPage embeddedArea="agenda-fitness"/></>;
   if(part==='contracts')return <><OfficeHeading title="Vendas e entregas" description="Pagamento, entrega e acesso com situações independentes."><div className="fo-actions"><button type="button" className="secondary-button" onClick={()=>setQuickSaleOpen(true)}>Venda rápida (WhatsApp)</button><OfficeLink area="store" primary>Preparar oferta</OfficeLink></div></OfficeHeading><p className="fo-note">Esta área acompanha serviços e conteúdo Fitness. <Link to="/admin/pedidos?workspace=products">Consultar pedidos de produtos →</Link></p><FitnessOfficeContracts store={store} orders={data.orders} clients={data.clients} error={errors.orders} reload={reload} active={area===part}/></>;
-  if(part==='finance')return <><OfficeHeading title="Seu financeiro, sem trabalho duplicado" description="Recebimentos, contas e despesas com origem identificada."/><FitnessOfficeFinance store={store} orders={data.orders} ordersError={errors.orders}/></>;
+  if(part==='finance')return <><OfficeHeading title="Seu financeiro, sem trabalho duplicado" description="Recebimentos, contas e despesas com origem identificada."/><Link className="secondary-button" to="/admin/financeiro?legacy=1">Abrir financeiro e caderneta</Link><FitnessOfficeFinance store={store} orders={data.orders} ordersError={errors.orders}/></>;
   if(part==='store')return <><OfficeHeading title="Sua loja, pronta para contratar" description="Serviços, profissionais responsáveis e ofertas no mesmo lugar."/><div className="fo-actions"><a href={`/${settings.slug}`} target="_blank" rel="noreferrer" className="primary-button">Ver página pública</a><OfficeLink area="partners">Parceria e divisão de combos</OfficeLink><Link to="/admin/operacao?tab=services&legacy=1" className="secondary-button">Cadastrar serviço e responsável</Link><Link to="/admin/produtos" className="secondary-button">Catálogo de produtos</Link></div><details className="fo-panel"><summary>Vendas de produtos: catálogo, estoque e pedidos</summary><div className="fo-actions"><Link to="/admin/produtos">Produtos</Link><Link to="/admin/estoque">Estoque e locais</Link><Link to="/admin/pedidos?workspace=products">Pedidos de produtos</Link><Link to="/admin/vendas-presenciais">Venda presencial</Link></div><p>O fluxo de produtos mantém suas regras próprias de estoque e entrega.</p></details><FitnessOffersAdmin store={store} offersOnly/></>;
   if(part==='team')return <><OfficeHeading title="Equipe e responsabilidades" description="Uma conta pode reunir gestão e treinamento; outros profissionais mantêm seus próprios acessos."/><div className="fo-columns"><section className="fo-panel fo-stack"><h2>Gestão e atendimento na sua conta</h2><p>Os recursos de gestão aparecem conforme seu vínculo administrativo. Treinos e avaliações dependem também do perfil profissional e do consentimento do aluno.</p><Link to="/admin/operacao?tab=services&legacy=1" className="secondary-button">Gerenciar responsáveis e serviços</Link></section><section className="fo-panel fo-stack"><h2>Nutricionista e gestor independentes</h2><p>A nutricionista pode usar sua própria área de atendimento. Um gestor não recebe acesso clínico automaticamente.</p><Link className="secondary-button" to="/profissional">Abrir minha área profissional</Link></section></div><FitnessAdminPage embeddedArea="alunos-fitness"/></>;
   return <><OfficeHeading title="Encontre o ajuste que precisa" description="Configurações agrupadas pelo objetivo da sua rotina."/><details className="fo-panel"><summary>Aplicativo e notificações</summary><PwaAccessCard role="admin" scope={`${user?.id||''}:${store}`} name={settings.name||'VendeWeb Admin'} notifications={settings.notificationsDesktopEnabled}/></details><RoutineWorkspace storeId={store} storeName={settings.name} segment="fitness" actions={[['Meu assistente VendeWeb','Ajuda de uso e ferramentas de IA','/admin/ia'],['Análises da loja','Indicadores disponíveis no seu plano','/admin/analytics'],['Receber pelas vendas','Pix e integrações de recebimento','/admin/configuracoes#settings-pix'],['Parceria e combos','Conectar nutricionista e dividir combos',officePaths.partners],['Agenda e atendimento','Disponibilidade, bloqueios e serviços',officePaths.agenda],['Equipe e acesso','Responsáveis e sessões dos alunos',officePaths.team],['Minha loja','Identidade e ofertas',officePaths.store],['Meu plano VendeWeb','Assinatura da plataforma, separada das cobranças aos alunos','/admin/plano'],['Demais configurações','Campos atuais da loja e preferências','/admin/configuracoes']].filter(([, ,path])=>path!=='/admin/analytics'||planHasFeature(planUsage.plan,'analytics')).map(([label,detail,to])=>({label,detail,to}))}/></>;
