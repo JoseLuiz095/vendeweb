@@ -5,8 +5,9 @@ import FitnessDashboard from '../../components/admin/FitnessDashboard';
 import { SegmentDailyFocus } from '../../components/admin/SegmentDailyFocus';
 import { useAuth } from '../../contexts/AuthContext';
 import {useBusinessStatus} from '../../platform/useBusinessStatus';
-import { ArrowUpRight, Boxes, CalendarDays, CheckCircle2, ChefHat, ChevronDown, Circle, CircleDollarSign, Eye, MessageCircle, PackageCheck, PackageOpen, PackageX, Rocket, Settings, ShoppingBag, Tags } from 'lucide-react';
+import { ArrowUpRight, Boxes, CalendarDays, CheckCircle2, ChefHat, ChevronDown, Circle, CircleDollarSign, Copy, Eye, MessageCircle, PackageCheck, PackageOpen, PackageX, Rocket, Settings, ShoppingBag, Tags } from 'lucide-react';
 import { Link, useOutletContext } from 'react-router-dom';
+import { useToast } from '../../contexts/ToastContext';
 import { isAdminShortcutAvailable, type AdminShortcutAccess } from '../../segments/adminShortcutPolicy';
 import {planHasFeature} from '../../utils/plan';
 import { useEffect, useState } from 'react';
@@ -25,6 +26,7 @@ import './dashboard-simple.css';
 
 export default function Dashboard(){
   const {products,categories,deliveryZones,orders,settings,planUsage,loading,error,reloadAdmin}=useStore();
+  const {showToast}=useToast();
   const {membership}=useAuth();
   const outletAccess=useOutletContext<AdminShortcutAccess | undefined>();
   const {state:business}=useBusinessStatus(settings.id);
@@ -95,9 +97,21 @@ export default function Dashboard(){
         <span className="eyebrow">{segment.label}</span>
         <h1>{segmentPresentation ? segment.adminTitle : 'Painel do estabelecimento'}</h1>
       </div>
-      <a className="secondary-button" href={publicStorefrontPath(settings.slug)} target="_blank" rel="noreferrer">
-        <Eye size={17} aria-hidden="true"/>Abrir loja
-      </a>
+      <div style={{display:'flex',gap:'8px',flexWrap:'wrap'}}>
+        <button type="button" className="secondary-button" onClick={() => {
+          const path = publicStorefrontPath(settings.slug);
+          const url = typeof window !== 'undefined' ? new URL(path, window.location.origin).toString() : path;
+          void navigator.clipboard?.writeText(url).then(
+            () => showToast('Link da vitrine copiado! Compartilhe no WhatsApp ou Instagram.', 'success'),
+            () => showToast('Não foi possível copiar o link.', 'error'),
+          );
+        }}>
+          <Copy size={17} aria-hidden="true"/>Copiar link
+        </button>
+        <a className="secondary-button" href={publicStorefrontPath(settings.slug)} target="_blank" rel="noreferrer">
+          <Eye size={17} aria-hidden="true"/>Abrir loja
+        </a>
+      </div>
     </header>
 
     <div className={showCommerce && !access.limited ? 'dashboard-home__today has-metrics' : 'dashboard-home__today'}>
