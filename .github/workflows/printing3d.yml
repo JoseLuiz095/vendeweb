@@ -72,3 +72,9 @@ jobs:
       - run: npm exec --prefix qa -- playwright test --config qa/diagnostics-regression.config.ts
       - run: npm exec --prefix qa -- playwright test --config qa/printing3d.config.ts
       - run: npm exec --prefix qa -- playwright test --config qa/printing3d-import.config.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: VendeWeb-diagnostico-e-3d-capturas
+          path: qa/test-results/**/*.png
+          if-no-files-found: warn
