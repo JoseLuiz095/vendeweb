@@ -1,3 +1,4 @@
+import {segmentTasks} from '../../components/marketing/segmentTasks';
 import { Copy, Layers, Megaphone, RefreshCw, Rocket } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -77,7 +78,7 @@ export default function CommercialExpansion() {
   const target=BUSINESS_SEGMENTS.find(segment=>segment.id===utmSegment)!;
   const offer=settings.demoEnabled ? `Comece grátis por ${settings.demoDurationDays} dias após aprovação do cadastro, sujeito à elegibilidade.` : 'Consulte os planos disponíveis para seu negócio.';
   const pitch=`Você trabalha com ${target.label.toLocaleLowerCase('pt-BR')}? Organize sua presença digital e apresente ${target.catalogLabel.toLocaleLowerCase('pt-BR')} em sua própria página. ${offer}`;
-  const content=channel==='video'?`Roteiro curto (15–25s)\n1. Mostre a rotina: ${target.description}\n2. Mostre a demonstração da vitrine e do painel do VendeWeb.\n3. Faça a chamada: ${offer}\nLink: ${campaignUrl}`:channel==='email'?`Assunto: Uma vitrine online para o seu negócio\n\nOlá! ${pitch}\nConheça a demonstração e escolha seu próximo passo: ${campaignUrl}`:channel==='instagram'?`${pitch}\nConheça como funciona no seu ramo: ${campaignUrl}\n#VendeWeb #Empreendedorismo`:`Olá! ${pitch}\nVeja como funciona: ${campaignUrl}`;
+  const content=channel==='video'?`Roteiro curto (15–25s)\n1. Mostre a rotina: ${target.description}\n2. ${segmentTasks[utmSegment]}\n3. Faça a chamada: ${offer}\nLink: ${campaignUrl}`:channel==='email'?`Assunto: Uma vitrine online para o seu negócio\n\nOlá! ${pitch}\nConheça a demonstração e escolha seu próximo passo: ${campaignUrl}`:channel==='instagram'?`${pitch}\nConheça como funciona no seu ramo: ${campaignUrl}\n#VendeWeb #Empreendedorismo`:`Olá! ${pitch}\nVeja como funciona: ${campaignUrl}`;
   const copyLink = (url: string, label: string) => {
     void copyText(url)
       .then(() => showToast(`${label} copiado.`, 'success'))
@@ -203,6 +204,7 @@ export default function CommercialExpansion() {
       </div>
       <label className="vw-campaign-copy">Texto pronto para divulgar<textarea rows={7} readOnly value={content}/></label>
       <div className="vw-insights-toolbar"><button type="button" className="primary-button" onClick={() => copyLink(content, 'Material de divulgação')}><Copy size={16}/>Copiar material completo</button>
+      {destination==='demo' && <p><strong>Tarefa sugerida na demonstração</strong> · {segmentTasks[utmSegment]}</p>}
       <button type="button" className="secondary-button" onClick={() => copyLink(campaignUrl, 'Link da campanha')}>
         <Copy size={16} />Copiar link de campanha
       </button><a className="secondary-button" href={campaignUrl} target="_blank" rel="noopener noreferrer">Ver destino</a></div>

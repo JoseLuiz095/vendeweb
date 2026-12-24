@@ -1,3 +1,4 @@
+import QueueEstimate from './QueueEstimate';
 import { dashboardErrorMessage } from '../utils/dashboardErrors';
 import PrintingQueuePlanner from './PrintingQueuePlanner';
 import SalesNextSteps from '../workbench/SalesNextSteps';
@@ -417,6 +418,7 @@ export default function PrintingOffice({
                         Abrir fila <ArrowRight size={15} aria-hidden="true" />
                       </Link>
                     </div>
+                    {active && active.length>0 && <QueueEstimate key={settings.id} jobs={active}/>}
                     {active?.slice(0, 2).map((j) => (
                       <Link className="p3-task" to={printingSections.production.path} key={j.id}>
                         <span className="p3-task-icon">
