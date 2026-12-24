@@ -49,3 +49,37 @@
     to { opacity: 1; transform: translateY(0); }
   }
 }
+
+/* Stripe / Apple-inspired tactile storefront & checkout micro-interactions */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes vw-step-enter {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes vw-qty-pop {
+    0% { transform: scale(.86); }
+    65% { transform: scale(1.08); }
+    100% { transform: scale(1); }
+  }
+  .store-layout .product-card-shell {
+    transition: border-color 170ms ease, box-shadow 170ms ease, transform 170ms cubic-bezier(.16, 1, .3, 1);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .store-layout .product-card-shell:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 28px rgba(20, 36, 26, .08);
+      border-color: #cbd5cf;
+    }
+  }
+  .store-layout :is(.product-card-add, .product-card-stepper > button, .product-card-buy, .category-strip button, .fulfillment-options button):active {
+    transform: scale(.97);
+  }
+  .store-layout .vw-cart-quantity,
+  .store-layout .product-card-stepper > span {
+    animation: vw-qty-pop 190ms cubic-bezier(.16, 1, .3, 1);
+  }
+  .store-layout .checkout-card,
+  .store-layout .ops-summary-banner {
+    animation: vw-step-enter 200ms cubic-bezier(.16, 1, .3, 1) both;
+  }
+}
