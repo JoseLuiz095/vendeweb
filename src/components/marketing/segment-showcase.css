@@ -24,7 +24,7 @@
 .segment-workbench__story li svg{flex:0 0 auto;color:var(--lab-color)}
 .segment-workbench__story>a{display:inline-flex;align-items:center;justify-content:space-between;gap:12px;color:var(--lab-color);font-size:12px;font-weight:800;text-decoration:none;padding:13px 0;border-block:1px solid color-mix(in srgb,var(--lab-color) 18%,transparent);width:100%}
 .segment-workbench__story>a:hover{text-decoration:underline}
-.segment-workbench__story>small{margin-top:12px;color:#677463;font-size:10px;line-height:1.6}
+.segment-workbench__story>small{margin-top:12px;color:#465341;font-size:10px;line-height:1.6}
 .segment-workbench__playground{min-width:0}
 .segment-workbench__toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
 .lab-switch,.lab-device-switch{display:flex;gap:4px;background:#E5EADD;padding:4px;border-radius:9px}
@@ -35,7 +35,7 @@
 .lab-device{background:white;border:1px solid #DDE3D7;border-radius:14px;overflow:hidden;box-shadow:0 13px 35px #203C2B0C;width:100%;margin-inline:auto;transition:max-width .3s ease}
 .lab-device--desktop{max-width:100%}
 .lab-device--mobile{max-width:350px;border:5px solid #293D30;border-radius:24px;box-shadow:0 15px 35px #203C2B18}
-.lab-browser{display:flex;align-items:center;gap:10px;min-height:31px;background:#F7F8F2;border-bottom:1px solid #E8ECE2;padding:7px 12px;color:#6E786D}
+.lab-browser{display:flex;align-items:center;gap:10px;min-height:31px;background:#F7F8F2;border-bottom:1px solid #E8ECE2;padding:7px 12px;color:#465341}
 .lab-browser>div{display:flex;gap:4px}
 .lab-browser>div span{width:5px;height:5px;border-radius:50%;background:#C7D0C1}
 .lab-browser small{font-size:8px;flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -65,7 +65,7 @@
 .segment-workbench--creator .lab-hero-art{color:white}
 .segment-workbench--creator .lab-hero-art::before{background:#FFFFFF18}
 .lab-categories{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 15px}
-.lab-categories button{border:1px solid #E5E8DF;background:white;color:#6B7669;border-radius:6px;font-size:9px;min-height:30px;padding:6px 10px}
+.lab-categories button{border:1px solid #E5E8DF;background:white;color:#465144;border-radius:6px;font-size:9px;min-height:30px;padding:6px 10px}
 .lab-categories button[aria-pressed=true]{background:var(--lab-pale);border-color:color-mix(in srgb,var(--lab-color) 25%,white);color:var(--lab-color);font-weight:800}
 .lab-product-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .lab-product{min-width:0;border:1px solid #E7EAE1;border-radius:10px;overflow:hidden;background:#FFF}
@@ -74,9 +74,9 @@
 .lab-product-art--1{background:color-mix(in srgb,var(--lab-pale) 65%,#F8F4E7)}
 .lab-product-art--2{background:color-mix(in srgb,var(--lab-pale) 65%,#E3EDE5)}
 .lab-product-copy{padding:12px}
-.lab-product-copy>small{font-size:8px;color:#7A8275}
+.lab-product-copy>small{font-size:8px;color:#4a5445}
 .lab-product-copy h5{font-size:11px;line-height:1.4;color:#2E3E30;margin:5px 0 4px;font-weight:750}
-.lab-product-copy p{font-size:9px;line-height:1.6;color:#7B8176;margin:0 0 9px;min-height:28px}
+.lab-product-copy p{font-size:9px;line-height:1.6;color:#4a5445;margin:0 0 9px;min-height:28px}
 .lab-product-copy>div{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
 .lab-product-copy strong{font-size:11px;color:var(--lab-color)}
 .lab-product-copy button{display:grid;place-items:center;width:27px;height:27px;flex:0 0 auto;border:1px solid color-mix(in srgb,var(--lab-color) 30%,white);border-radius:7px;background:var(--lab-pale);color:var(--lab-color);transition:background .16s,transform .16s}
@@ -98,7 +98,7 @@
 .lab-check{display:flex;align-items:center;gap:8px;margin:10px 0;font-size:10px;color:#56654F;line-height:1.6}
 .lab-check input{accent-color:var(--lab-color);flex:0 0 auto}
 .lab-cart__footer{border-top:1px solid #E3E9DB;margin-top:12px;padding-top:12px;display:flex;align-items:center;justify-content:space-between;gap:12px}
-.lab-cart__footer>span{display:grid;gap:4px;font-size:8px;color:#7D8675;flex:0 0 auto}
+.lab-cart__footer>span{display:grid;gap:4px;font-size:8px;color:#4a5445;flex:0 0 auto}
 .lab-cart__footer strong{font-size:15px;color:#30482F}
 .lab-primary{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:0;border-radius:7px;min-height:36px;padding:9px 12px;background:var(--lab-color);color:#FFF;font-size:10px;font-weight:750;line-height:1.3;text-align:center;transition:filter .18s,transform .18s;max-width:100%}
 .lab-primary:hover:not(:disabled){filter:brightness(.9);transform:translateY(-1px)}
@@ -107,11 +107,11 @@
 .segment-lab :is(input:not([type=checkbox]),select){width:100%;min-width:0;border:1px solid #DDE4D5;border-radius:6px;min-height:34px;padding:7px 9px;color:#33492F;background:white;font-size:10px}
 .lab-booking{display:grid;gap:14px}
 .lab-service-detail{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border:1px solid #E6E9DE;background:#FAFBF7;padding:12px;border-radius:8px}
-.lab-service-detail>span{display:inline-flex;gap:5px;align-items:center;font-size:10px;color:#7A826E}
+.lab-service-detail>span{display:inline-flex;gap:5px;align-items:center;font-size:10px;color:#4a5445}
 .lab-service-detail>strong{color:var(--lab-color);font-size:15px}
-.lab-service-detail>p{flex-basis:100%;font-size:10px;line-height:1.6;color:#6D7963;margin:3px 0 0}
+.lab-service-detail>p{flex-basis:100%;font-size:10px;line-height:1.6;color:#4a5445;margin:3px 0 0}
 .lab-booking__days{display:flex;gap:6px;flex-wrap:wrap}
-.lab-booking__days button,.lab-slots button{min-height:34px;min-width:0;flex:1;border:1px solid #DFE5D7;border-radius:7px;background:white;color:#718064;font-size:10px;padding:8px;text-align:center}
+.lab-booking__days button,.lab-slots button{min-height:34px;min-width:0;flex:1;border:1px solid #DFE5D7;border-radius:7px;background:white;color:#465144;font-size:10px;padding:8px;text-align:center}
 .lab-booking__days button[aria-pressed=true],.lab-slots button[aria-pressed=true]{border-color:var(--lab-color);background:var(--lab-pale);color:var(--lab-color);font-weight:800}
 .lab-booking fieldset{border:0;padding:0;margin:0;min-width:0}
 .lab-booking legend{font-size:9px;color:#566B4A;font-weight:750;margin-bottom:8px}
@@ -170,9 +170,9 @@
 .lab-campaign-list strong{flex:1;min-width:0;font-size:10px;line-height:1.5;color:#57674C;overflow-wrap:anywhere}
 .lab-campaign-list small{display:block;font-size:8px;font-weight:500;color:#8A937F;margin-top:3px}
 .lab-campaign-list button{border:1px solid #E1DFE8;background:white;border-radius:5px;color:#7A6892;font-size:8px;padding:6px 8px;flex:0 0 auto}
-.lab-feedback{display:flex;align-items:flex-start;gap:7px;min-height:36px;padding:12px 2px 0;color:#697B5B;font-size:10px;line-height:1.6}
+.lab-feedback{display:flex;align-items:flex-start;gap:7px;min-height:36px;padding:12px 2px 0;color:#465341;font-size:10px;line-height:1.6}
 .lab-feedback>svg{flex:0 0 auto;margin-top:1px}
-.segment-lab__disclaimer{display:flex;align-items:flex-start;justify-content:center;gap:8px;text-align:center;font-size:10px;line-height:1.7;color:#818A78;margin:19px auto 0;max-width:850px}
+.segment-lab__disclaimer{display:flex;align-items:flex-start;justify-content:center;gap:8px;text-align:center;font-size:10px;line-height:1.7;color:#465341;margin:19px auto 0;max-width:850px}
 .segment-lab__disclaimer svg{flex:0 0 auto;margin-top:1px}
 .lab-device--mobile .lab-screen{padding:15px}
 .lab-device--mobile .lab-product-grid{grid-template-columns:1fr}

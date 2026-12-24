@@ -221,7 +221,11 @@ export function CommercialOperationSuite({ trialDays = 0 }: { trialDays?: number
               ))}
             </ul>
             <div className="commercial-op-suite__actions">
-              <a className="sales-cta-primary" href={trialDays ? "/cadastro?plan=DEMO" : "#planos"}>
+              <a
+                className="sales-cta-primary"
+                href={trialDays ? "/cadastro?plan=DEMO" : "#planos"}
+                aria-label={trialDays ? `Comece grátis · ${trialDays} dias na operação completa` : "Ver planos da operação"}
+              >
                 {trialDays ? `Comece grátis · ${trialDays} dias` : "Ver planos"} <ArrowRight size={16} />
               </a>
               <a className="commercial-hero-pricing-link" href="#planos">

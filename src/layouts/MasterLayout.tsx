@@ -1,3 +1,6 @@
+import './mobile-workspace.css';
+import '../styles/material-density-workspaces.css';
+import '../styles/workspace-finish.css';
 import '../styles/admin-mobile-rapid.css';
 import { Activity, Building2, ExternalLink, HeartPulse, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Rocket, ShieldCheck, SlidersHorizontal, Sparkles, Store, UserPlus, WalletCards, type LucideIcon, X } from 'lucide-react';
 import { useEffect, useState } from 'react';

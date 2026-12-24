@@ -149,7 +149,7 @@ function StorefrontHome(){
       {!traditionalPresentation&&segment.id!=='beauty'&&<>{orderGuide}</>}
 
       {(traditionalPresentation||catalogType==='all'||catalogType==='products')&&<div className="food-discovery-bar">
-        {traditionalPresentation&&<label className="store-search"><Search size={20}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar item no cardápio" aria-label="Buscar no cardápio"/></label>}
+        {traditionalPresentation&&<label className="store-search"><Search size={20}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar item no cardápio" aria-label="Buscar no cardápio"/>{query && <button type="button" className="store-search__clear" onClick={()=>setQuery('')} aria-label="Limpar busca">Limpar</button>}</label>}
         <nav className="category-strip" aria-label="Categorias"><button type="button" aria-pressed={selectedCategory==='all'} className={selectedCategory==='all'?'active':''} onClick={()=>setSelectedCategory('all')}>Início</button>{categories.filter(c=>c.active&&activeProducts.some(p=>p.categoryId===c.id)).map(category=><button key={category.id} type="button" aria-pressed={selectedCategory===category.id} className={selectedCategory===category.id?'active':''} onClick={()=>setSelectedCategory(category.id)}>{category.name}</button>)}</nav>
       </div>}
 

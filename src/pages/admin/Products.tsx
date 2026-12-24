@@ -1,9 +1,10 @@
-import {CompactActions} from '../../components/admin/CompactActions';
+import { BatchProductQuickCreate } from '../../components/admin/BatchProductQuickCreate';
+import { CompactActions } from '../../components/admin/CompactActions';
 import { InfoHint } from '../../components/ui/InfoHint';
 import './products-mobile.css';
 import './catalog-quick.css';
 import './catalog-sale-settings.css';
-import { ChevronDown, Copy, Edit3, Eye, EyeOff, Plus, Search, Trash2, ZoomIn } from 'lucide-react';
+import { ChevronDown, Copy, Edit3, Eye, EyeOff, Plus, Search, Sparkles, Trash2, ZoomIn } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { CatalogPhotoPreview } from '../../components/admin/CatalogPhotoPreview';
@@ -12,8 +13,10 @@ import { ErrorState, LoadingState } from '../../components/ui/AsyncState';
 import { useStore } from '../../contexts/StoreContext';
 import { useToast } from '../../contexts/ToastContext';
 import type { Product } from '../../types';
-import { currency } from '../../utils/format';
+import { currency, slugify } from '../../utils/format';
+import { createId } from '../../utils/id';
 import { getBusinessSegment } from '../../segments/businessSegments';
+import { catalogExamples, categoriesFromOffering } from '../../segments/CatalogSetupFields';
 import { useBusinessStatus } from '../../platform/useBusinessStatus';
 import { moduleIsActive } from '../../platform/api';
 import { productMarketingSource } from '../../marketing/offerMarketing';
@@ -22,7 +25,7 @@ const OfferMarketingStudio=lazy(()=>import('../../marketing/OfferMarketingStudio
 type QuickDraft = { id: string; storeId: string; price: string; promotion: string; availability: Product['availabilityStatus'] };
 
 export default function ProductsAdmin() {
-  const { products, categories, settings, deleteProduct, updateProductCommercial, planUsage, loading, error, reloadAdmin } = useStore();
+  const { products, categories, settings, deleteProduct, saveCategory, saveProduct, updateProductCommercial, planUsage, loading, error, reloadAdmin } = useStore();
   const segment = getBusinessSegment(settings.visualTheme);
   const { state: business } = useBusinessStatus(settings.id);
   const canCreateServices = moduleIsActive(business, 'appointments');
@@ -35,13 +38,15 @@ export default function ProductsAdmin() {
   const [visualCatalog, setVisualCatalog] = useState(true);
   const [status, setStatus] = useState('active');
   const [busyId, setBusyId] = useState('');
+  const [batchOpen, setBatchOpen] = useState(false);
+  const [templateBusy, setTemplateBusy] = useState(false);
   const savingRef = useRef(false);
   const [draft, setDraft] = useState<QuickDraft | null>(null);
   const editorRef = useRef<HTMLFormElement>(null);
   const [saveError, setSaveError] = useState('');
   const activeStoreRef = useRef(settings.id);
   activeStoreRef.current = settings.id;
-  useEffect(() => { setMarketingId(''); setPhotoProductId(''); setDraft(null); setSaveError(''); setQuery(''); setStatus('active'); }, [settings.id]);
+  useEffect(() => { setMarketingId(''); setPhotoProductId(''); setDraft(null); setSaveError(''); setQuery(''); setStatus('active'); setBatchOpen(false); }, [settings.id]);
   useEffect(() => { if (draft) editorRef.current?.querySelector<HTMLInputElement>('input')?.focus(); }, [draft?.id]);
   const filtered = useMemo(() => products.filter(product => product.name.toLocaleLowerCase('pt-BR').includes(query.trim().toLocaleLowerCase('pt-BR'))
     && (status === 'hidden' ? !product.active : product.active && (status === 'active' || product.availabilityStatus !== 'available' || product.stockStatus === 'unavailable'))), [products, query, status]);
@@ -89,6 +94,73 @@ export default function ProductsAdmin() {
     finally { savingRef.current = false; setBusyId(''); }
   };
 
+  const applySegmentTemplate = async () => {
+    if (templateBusy || products.length > 0) return;
+    setTemplateBusy(true);
+    try {
+      const storeId = settings.id;
+      const categoryNames = categoriesFromOffering(catalogExamples[segment.id]).slice(0, 3);
+      const existingBySlug = new Map(categories.map((c) => [c.slug, c]));
+      const createdCategories: Array<{ id: string; name: string }> = [];
+      let catSort = Math.max(0, ...categories.map((c) => c.sortOrder));
+      for (const name of categoryNames) {
+        const slug = slugify(name);
+        const existing = existingBySlug.get(slug);
+        if (existing) {
+          createdCategories.push({ id: existing.id, name: existing.name });
+        } else {
+          catSort += 10;
+          const id = createId();
+          await saveCategory({ id, storeId, name, slug, description: '', active: true, sortOrder: catSort }, { preserveDraft: true });
+          createdCategories.push({ id, name });
+        }
+      }
+      const limit = planUsage.plan.productLimit;
+      let activeCount = products.filter((p) => p.active).length;
+      const samplePrices = [19.9, 29.9, 39.9];
+      for (let i = 0; i < createdCategories.length; i += 1) {
+        if (activeStoreRef.current !== storeId) break;
+        const cat = createdCategories[i];
+        const canPublish = limit == null || activeCount < limit;
+        if (canPublish) activeCount += 1;
+        const id = createId();
+        const itemName = `${cat.name} (exemplo)`;
+        await saveProduct({
+          id,
+          storeId,
+          categoryId: cat.id,
+          name: itemName,
+          slug: `${slugify(itemName)}-${id.slice(0, 6)}`,
+          description: 'Item-exemplo editável. Ajuste nome, preço e foto como preferir.',
+          price: samplePrices[i] ?? 25,
+          imageUrl: '',
+          images: [],
+          gallery: [],
+          preparationTimeMinutes: 0,
+          variations: [],
+          addons: [],
+          featured: i === 0,
+          active: canPublish,
+          madeToOrder: false,
+          productionDays: 0,
+          stockStatus: 'available',
+          availabilityStatus: 'available',
+          trackStock: false,
+          stockQuantity: undefined,
+          stockReservedQuantity: 0,
+          sortOrder: (i + 1) * 10,
+          optionGroups: [],
+        }, { isNew: true });
+      }
+      await reloadAdmin({ silent: true, force: true });
+      showToast('Modelo inicial criado! Edite os itens quando quiser.', 'success');
+    } catch (cause) {
+      showToast(cause instanceof Error ? cause.message : 'Não foi possível criar o modelo inicial.', 'error');
+    } finally {
+      setTemplateBusy(false);
+    }
+  };
+
   if (loading) return <LoadingState label="Carregando produtos..."/>;
   if (error) return <ErrorState message={error} onRetry={() => void reloadAdmin()}/>;
   const activeCount = products.filter(product => product.active).length;
@@ -108,6 +180,9 @@ export default function ProductsAdmin() {
       <div><span className="eyebrow">OFERTAS DA LOJA</span><h1>Catálogo</h1><InfoHint>Crie cada tipo no módulo correspondente. Estoque, agenda, acesso e pagamento seguem regras próprias.</InfoHint></div>
       <div className="catalog-create-actions">
         <Link className="primary-button" to="/admin/produtos/novo"><Plus size={18} aria-hidden="true"/>Novo produto</Link>
+        <button type="button" className="secondary-button" aria-expanded={batchOpen} onClick={() => setBatchOpen((open) => !open)}>
+          <Plus size={16} aria-hidden="true"/>Cadastro rápido em lote
+        </button>
         {(canCreateServices || canCreateContent) && (
           <CompactActions label="Mais opções de cadastro">
             {canCreateServices && <Link className="secondary-button" to="/admin/operacao?tab=services">Novo serviço ou consulta</Link>}
@@ -117,6 +192,7 @@ export default function ProductsAdmin() {
       </div>
     </div>
     <section className={`admin-card no-padding catalog-products-card${visualCatalog ? ' catalog-products-card--visual' : ''}`}>
+      {batchOpen && <BatchProductQuickCreate onClose={() => setBatchOpen(false)} />}
       <div className="vw-catalog-controls">
       <div className="table-toolbar catalog-toolbar"><div className="admin-search"><Search size={18}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder={segmentPresentation ? segment.searchPlaceholder : 'Buscar produto...'} aria-label={segmentPresentation ? segment.searchPlaceholder : 'Buscar produto...'}/></div><label className="catalog-status-filter"><span>Mostrar</span><select aria-label="Filtrar produtos por status" value={status} onChange={event => setStatus(event.target.value)}><option value="active">Publicados</option><option value="hidden">Inativos</option><option value="unavailable">Indisponíveis</option></select></label><span aria-live="polite">{filtered.length} itens</span></div>
       <div className="catalog-view-controls" role="group" aria-label="Visualização do catálogo"><button type="button" className="secondary-button" aria-pressed={visualCatalog} onClick={() => setVisualCatalog(true)}>Ver imagens</button><button type="button" className="secondary-button" aria-pressed={!visualCatalog} onClick={() => setVisualCatalog(false)}>Ver tabela</button></div>
@@ -139,7 +215,7 @@ export default function ProductsAdmin() {
         {saveError && <p role="alert" className="catalog-save-error">{saveError}</p>}
         <div className="catalog-quick-editor__actions"><button type="button" className="secondary-button" disabled={Boolean(busyId)} onClick={() => setDraft(null)}>Cancelar</button><button className="primary-button" disabled={Boolean(busyId)}>{busyId ? 'Salvando…' : 'Salvar ajuste'}</button></div>
       </form>}
-      {!filtered.length && <div className="catalog-empty"><h2>{products.length ? 'Nenhum produto encontrado' : 'Seu catálogo começa aqui'}</h2><p>{products.length ? 'Tente outro nome ou remova o filtro de status.' : 'Adicione o primeiro produto ou serviço para começar.'}</p>{products.length ? <button type="button" className="secondary-button" onClick={() => { setQuery(''); setStatus('active'); }}>Limpar busca e filtros</button> : <Link className="primary-button" to="/admin/produtos/novo">Adicionar primeiro item</Link>}</div>}
+      {!filtered.length && <div className="catalog-empty"><h2>{products.length ? 'Nenhum produto encontrado' : 'Seu catálogo começa aqui'}</h2><p>{products.length ? 'Tente outro nome ou remova o filtro de status.' : 'Adicione o primeiro item, use o cadastro rápido em lote ou comece com um modelo pronto do seu ramo.'}</p>{products.length ? <button type="button" className="secondary-button" onClick={() => { setQuery(''); setStatus('active'); }}>Limpar busca e filtros</button> : <div className="catalog-empty__actions"><Link className="primary-button" to="/admin/produtos/novo">Adicionar primeiro item</Link><button type="button" className="secondary-button" onClick={() => setBatchOpen(true)}>Cadastro rápido em lote</button><button type="button" className="secondary-button" disabled={templateBusy} onClick={() => void applySegmentTemplate()}><Sparkles size={16} aria-hidden="true"/>{templateBusy ? 'Criando modelo…' : 'Começar com modelo do ramo'}</button></div>}</div>}
       <div className="responsive-table products-desktop-table"><table><thead><tr><th>Produto</th><th>Categoria</th><th>Preço</th><th>Ações rápidas</th><th><span className="sr-only">Mais ações</span></th></tr></thead><tbody>{filtered.map(product => <tr key={product.id}><td><div className="product-cell"><ProductMedia src={product.imageUrl} emoji={product.visualEmoji} imageCount={product.images.length} loading="lazy" decoding="async" alt={product.name} emojiClassName="admin-product-emoji-v060"/><div><strong>{product.name}</strong><span>{product.availabilityStatus !== 'available' || product.stockStatus === 'unavailable' ? 'Indisponível' : product.optionGroups.length ? `${product.optionGroups.length} grupo(s) de opções` : 'Disponível'}</span><small>{product.active ? 'Publicado' : 'Oculto'}</small>{saleSettings(product)}</div></div></td><td>{categories.find(category => category.id === product.categoryId)?.name ?? '—'}</td><td><strong>{currency.format(product.promotionalPrice ?? product.price)}</strong>{product.promotionalPrice != null && <small><del>{currency.format(product.price)}</del></small>}</td><td><div className="catalog-row-quick">{actions(product)}</div></td><td><div className="row-actions"><Link to={`/admin/produtos/${product.id}`} aria-label={`Editar ${product.name}`}><Edit3 size={17}/></Link><Link to={`/admin/produtos/novo?duplicar=${encodeURIComponent(product.id)}`} aria-label={`Duplicar ${product.name}`} title="Duplicar produto"><Copy size={17}/></Link><button disabled={Boolean(busyId)} onClick={() => void remove(product)} aria-label={`Excluir ${product.name}`}><Trash2 size={17}/></button></div></td></tr>)}</tbody></table></div>
       <div className="products-mobile-list" aria-label="Produtos cadastrados">{filtered.map(product => {
         const unavailable = product.availabilityStatus !== 'available' || product.stockStatus === 'unavailable';

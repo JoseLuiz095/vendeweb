@@ -323,7 +323,7 @@ export default function Landing() {
         <section className="sales-shell sales-start-journey" aria-labelledby="start-journey-title">
           <div><h2 id="start-journey-title">Sua loja pronta para o próximo pedido</h2><p>Organize seu negócio em três passos.</p></div>
           <ol><li><Store aria-hidden="true"/><strong>Personalize sua vitrine</strong><span>Escolha o ramo e publique seus produtos ou serviços.</span></li><li><MessageCircle aria-hidden="true"/><strong>Compartilhe seu link</strong><span>Divulgue pelo WhatsApp, Instagram ou QR Code.</span></li><li><Activity aria-hidden="true"/><strong>Acompanhe a operação</strong><span>Consulte pedidos e organize o atendimento pelo painel.</span></li></ol>
-          <a className="sales-cta-primary" href={trialDays ? `/cadastro?plan=DEMO&segment=${priceSegment}` : "#planos"}>{trialDays ? `Comece grátis · ${trialDays} dias` : "Escolha seu plano"} <ArrowRight size={17}/></a>
+          <a className="sales-cta-primary" href={trialDays ? `/cadastro?plan=DEMO&segment=${priceSegment}` : "#planos"} aria-label={trialDays ? `Comece grátis · ${trialDays} dias com o segmento selecionado` : "Escolha seu plano"}>{trialDays ? `Comece grátis · ${trialDays} dias` : "Escolha seu plano"} <ArrowRight size={17}/></a>
         </section>
         <ExistingValueSection variant="food" />
 

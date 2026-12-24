@@ -75,7 +75,7 @@ test('rotas de compra e arquivos públicos continuam com o servidor de assets', 
 
 test('páginas privadas não entram no sitemap e têm regra de não indexação', async () => {
   const sitemap = await readFile(new URL('../public/sitemap.xml', import.meta.url), 'utf8');
-  const headers = await readFile(new URL('../public/_headers', import.meta.url), 'utf8');
+  const headers = (await readFile(new URL('../public/_headers', import.meta.url), 'utf8')).replaceAll('\r\n', '\n');
   assert.deepEqual([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]), ['https://www.vendeweb.com.br/']);
   for (const path of ['/admin/*', '/admin-master/*', '/carrinho', '/finalizar', '/pedido/*', '/pagamento/*']) {
     assert.ok(headers.includes(`${path}\n  X-Robots-Tag: noindex`), `sem noindex: ${path}`);

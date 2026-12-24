@@ -1,3 +1,6 @@
+import './mobile-workspace.css';
+import '../styles/material-density-workspaces.css';
+import '../styles/workspace-finish.css';
 import '../styles/admin-mobile-rapid.css';
 import '../styles/admin-routine-motion.css';
 import {NavFolder} from '../components/admin/NavFolder';

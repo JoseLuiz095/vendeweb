@@ -19,6 +19,7 @@ import { useSearchParams } from 'react-router-dom';
 import QRCode from 'qrcode';
 import { ErrorState, LoadingState } from '../../components/ui/AsyncState';
 import { InfoHint } from '../../components/ui/InfoHint';
+import { BatchOrderStatusError } from '../../services/storeApi';
 import { OrderDetailsModal } from '../../components/admin/OrderDetailsModal';
 import { DeliveryRoute } from '../../components/admin/DeliveryRoute';
 import PickupPointOrderSummary from '../../components/admin/PickupPointOrderSummary';
@@ -162,6 +163,7 @@ export default function OrdersAdmin() {
   const [statusDrafts, setStatusDrafts] = useState<Record<string, OrderStatus>>({});
   const [selectedOrderIds, setSelectedOrderIds] = useState<string[]>([]);
   const [batchSaving, setBatchSaving] = useState(false);
+  const [batchFailures, setBatchFailures] = useState<Array<{ orderId: string; orderNumber?: number; customerName?: string; message: string }>>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [recoveryOpen, setRecoveryOpen] = useState(false);
   const [dismissedRecoveryIds, setDismissedRecoveryIds] = useState<string[]>([]);
@@ -749,11 +751,13 @@ export default function OrdersAdmin() {
   const discardStatusDrafts = () => {
     setStatusDrafts({});
     setSelectedOrderIds([]);
+    setBatchFailures([]);
   };
 
   const saveStatusBatch = async () => {
     if (!pendingStatusChanges.length || batchSaving) return;
     setBatchSaving(true);
+    setBatchFailures([]);
     try {
       await trackInteraction('order_status_batch_update', () => updateOrderStatuses(pendingStatusChanges), { storeId: settings.id });
       const count = pendingStatusChanges.length;
@@ -762,8 +766,25 @@ export default function OrdersAdmin() {
       setLastUpdatedAt(new Date());
       showToast(`${count} ${count === 1 ? 'pedido atualizado' : 'pedidos atualizados'} com sucesso.`, 'success');
     } catch (batchError) {
-      void refreshOrders();
-      showToast(batchError instanceof Error ? batchError.message : 'Não foi possível salvar os status selecionados.', 'error');
+      if (batchError instanceof BatchOrderStatusError) {
+        const succeeded = new Set(batchError.succeededIds);
+        setSelectedOrderIds((current) => current.filter((id) => !succeeded.has(id)));
+        setStatusDrafts((current) => Object.fromEntries(Object.entries(current).filter(([id]) => !succeeded.has(id))));
+        setBatchFailures(batchError.failures.map((item) => {
+          const order = orders.find((o) => o.id === item.orderId);
+          return { ...item, orderNumber: order?.orderNumber, customerName: order?.customerName };
+        }));
+        void reloadOrders({ silent: true });
+        showToast(
+          batchError.succeededIds.length > 0
+            ? `${batchError.succeededIds.length} pedido(s) válido(s) atualizado(s); ${batchError.failures.length} impedido(s) por regra.`
+            : batchError.message,
+          'error',
+        );
+      } else {
+        void refreshOrders();
+        showToast(batchError instanceof Error ? batchError.message : 'Não foi possível salvar os status selecionados.', 'error');
+      }
     } finally {
       setBatchSaving(false);
     }
@@ -1244,6 +1265,26 @@ export default function OrdersAdmin() {
       })}</div>
     </section>}
 
+    {batchFailures.length > 0 && (
+      <div className="admin-card" role="alert" style={{ borderColor: '#f04438', background: '#fef3f2', marginBottom: '12px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', flexWrap: 'wrap' }}>
+          <div>
+            <strong>{batchFailures.length === 1 ? '1 pedido impediu a atualização:' : `${batchFailures.length} pedidos impedidos na atualização:`}</strong>
+            <ul style={{ margin: '6px 0 0', paddingLeft: '18px' }}>
+              {batchFailures.map((f) => (
+                <li key={f.orderId}>
+                  <strong>Pedido #{f.orderNumber ? formatOrderNumber(f.orderNumber) : f.orderId.slice(0, 6)}</strong>
+                  {f.customerName ? ` (${f.customerName})` : ''}: {f.message}
+                  {' '}
+                  <button type="button" className="text-link" onClick={() => setDetailsOrderId(f.orderId)}>Abrir pedido</button>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <button type="button" className="secondary-button compact-button" onClick={() => setBatchFailures([])}>Fechar aviso</button>
+        </div>
+      </div>
+    )}
     {selectedOrderIds.length > 0 && !detailsOrder && <aside className="orders-batch-status-bar" aria-live="polite">
       <div><strong>{selectedOrderIds.length} {selectedOrderIds.length === 1 ? 'pedido selecionado' : 'pedidos selecionados'}</strong><span>{pendingStatusChanges.length ? `${pendingStatusChanges.length} alteração${pendingStatusChanges.length === 1 ? '' : 'ões'} de status pendente${pendingStatusChanges.length === 1 ? '' : 's'}.` : 'Escolha o novo status nos pedidos selecionados.'}</span></div>
       <DeliveryRoute key={settings.id} storeId={settings.id} orders={selectedOrderIds.map(id => orders.find(order => order.id === id && order.storeId === settings.id)).filter((order): order is Order => Boolean(order))}/>

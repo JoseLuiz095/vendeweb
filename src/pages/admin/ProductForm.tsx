@@ -617,7 +617,7 @@ export default function ProductForm() {
           </div></div>
         </details>
 
-        <details id="product-option-groups" className="catalog-disclosure" open={businessProfile.id === 'printing3d' && !existing || undefined}>
+        <details id="product-option-groups" className="catalog-disclosure" open={product.optionGroups.length > 0 || undefined}>
           <summary><strong>{businessProfile.id === 'printing3d' ? 'Especificações e opções da peça' : 'Opções do produto'}</strong><span>{product.optionGroups.length ? `${product.optionGroups.length} grupo(s) de personalização` : businessProfile.id === 'printing3d' ? 'Cor, material, escala e acabamento para o cliente escolher' : 'Tamanhos, escolhas e adicionais, quando necessários'}</span></summary>
           <div className="catalog-disclosure__body">
         <div className="subform-section">

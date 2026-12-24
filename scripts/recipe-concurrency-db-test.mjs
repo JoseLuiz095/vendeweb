@@ -183,8 +183,11 @@ async function locationCases({ db, q, one, check, rejects, owner, outsider, stor
       created_by uuid,created_at timestamptz default now(),unique(store_id,idempotency_key));
     -- O cenário de receitas já registrou vendas com order_item_id e event_type.
     alter table public.food_order_stock_movements
-      add column store_id uuid, add column product_id uuid, add column location_id uuid,
-      add column quantity integer, add column created_at timestamptz default now();
+      add column if not exists store_id uuid,
+      add column if not exists product_id uuid,
+      add column if not exists location_id uuid,
+      add column if not exists quantity integer,
+      add column if not exists created_at timestamptz default now();
     grant select,insert,update on public.food_stock_locations,public.food_pickup_locations,
       public.food_product_location_stock,public.food_stock_location_movements to authenticated;
   `);
