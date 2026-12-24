@@ -72,6 +72,19 @@ export default function Dashboard(){
   const usage=limit?Math.min(100,(active/limit)*100):0;
   const timezone=metrics?.timezone||settings.openingSchedule.timezone;
   const lowStockProducts=products.filter((product)=>{if(!product.trackStock)return false;const available=Math.max(0,Number(product.stockQuantity||0)-Number(product.stockReservedQuantity||0));return product.stockStatus==='low_stock'||available<=3;});
+  const recentUnits=new Map<string,number>();
+  const now=Date.now();
+  const suggestStock=!access.limited && access.analytics && ['food','confectionery','retail','florist'].includes(segment.id);
+  if(suggestStock)for(const order of orders){
+    const age=now-Date.parse(order.createdAt);
+    if(order.storeId!==settings.id || order.paymentStatus!=='paid'||order.status==='cancelled'||!(age>=0&&age<7*86400000))continue;
+    for(const row of order.items||[])if(row.productId)recentUnits.set(row.productId,(recentUnits.get(row.productId)||0)+row.quantity);
+  }
+  const replenishment=lowStockProducts.filter(p=>p.active&&p.storeId===settings.id&&!p.madeToOrder).map(p=>{
+    const sold=recentUnits.get(p.id)||0;
+    const balance=Math.max(0,Number(p.stockQuantity||0)-Number(p.stockReservedQuantity||0));
+    return {id:p.id,name:p.name,sold,balance,gap:sold-balance};
+  }).filter(row=>row.gap>0).sort((a,b)=>b.gap-a.gap).slice(0,4);
   const physicalUnits=products.reduce((total,product)=>total+(product.trackStock?Number(product.stockQuantity||0):0),0);
   const reservedUnits=products.reduce((total,product)=>total+(product.trackStock?Number(product.stockReservedQuantity||0):0),0);
   const hasPhysicalStock=products.some(product=>product.trackStock);
@@ -147,6 +160,12 @@ export default function Dashboard(){
           <FoodProductionPlanner key={settings.id} store={settings.id} orders={orders} timezone={timezone}/>
         </details>
       )}
+      {replenishment.length>0 && <details className="admin-card dashboard-home__disclosure">
+        <summary>Reposição sugerida · {replenishment[0].name}</summary>
+        <p>Para repetir o volume dos pedidos pagos e carregados dos últimos 7 dias, confira o saldo no ponto de venda antes de repor.</p>
+        {replenishment.map(row=><p key={row.id}><strong>{row.name}</strong> · {row.sold} vendidas · {row.balance} disponíveis no cadastro · faltam {row.gap}</p>)}
+        <Link to="/admin/estoque">Conferir estoque por local</Link>
+      </details>}
       <details className="admin-card dashboard-home__disclosure">
         <summary><span>Rotina de {segment.label}</span><ChevronDown size={17} aria-hidden="true"/></summary>
         <SegmentDailyFocus

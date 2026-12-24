@@ -1,3 +1,5 @@
+import {segmentTasks} from './segmentTasks';
+import './segment-result.css';
 import { ArrowRight, ArrowUpRight, CalendarDays, CakeSlice, Check, CheckCircle2, Clock3, Dumbbell, Flower2, HeartPulse, LayoutDashboard, Link2, Megaphone, Minus, Monitor, Package, Plus, Printer, Scissors, ShoppingBag, Smartphone, Store, Users, Utensils, Wrench, X } from 'lucide-react';
 import { useState, type CSSProperties, type FormEvent } from 'react';
 import { BUSINESS_SEGMENTS, normalizeBusinessSegment, type BusinessSegment } from '../../segments/businessSegments';
@@ -70,13 +72,14 @@ const days = ['Hoje', 'Amanhã', 'Próxima semana'];
 const slots = ['09:00', '11:00', '14:00', '16:00'];
 type LocalOrder = { id: number; title: string; value: number; status: string; detail: string };
 
-export function SegmentShowcase({ trialDays, onViewPlans }: { trialDays: number; onViewPlans: (segment: BusinessSegment) => void }) {
-  const [segment, setSegment] = useState<DemoId>(() => normalizeBusinessSegment(typeof window === 'undefined' ? undefined : new URLSearchParams(window.location.search).get('segment')));
+export function SegmentShowcase({ selected, trialDays, onViewPlans }: { selected?:BusinessSegment; trialDays: number; onViewPlans: (segment: BusinessSegment) => void }) {
+  const [localSegment, setSegment] = useState<DemoId>(() => normalizeBusinessSegment(typeof window === 'undefined' ? undefined : new URLSearchParams(window.location.search).get('segment')));
+  const segment=selected??localSegment;
   const profile = profiles[segment];
   return <section id="demonstracao" className="segment-lab" aria-labelledby="segment-lab-title">
     <div className="sales-shell">
       <div className="segment-lab__heading"><div><span className="commercial-eyebrow">SEU NEGÓCIO. SUA EXPERIÊNCIA.</span><h2 id="segment-lab-title">Veja como o VendeWeb funciona<br />para o <em>seu negócio.</em></h2></div><p>Escolha um segmento. Explore a vitrine, faça uma simulação e veja o reflexo no painel.</p></div>
-      <div id="ramos" className="segment-lab__segments" role="group" aria-label="Escolha o segmento da demonstração">{availableProfiles.map(item => { const Icon = item.icon; return <button type="button" key={item.id} aria-pressed={segment === item.id} onClick={() => setSegment(item.id)}><Icon size={20} aria-hidden="true" /><span>{item.label}</span></button>; })}</div>
+      <div id="ramos" className="segment-lab__segments" role="group" aria-label="Escolha o segmento da demonstração">{availableProfiles.map(item => { const Icon = item.icon; return <button type="button" key={item.id} aria-pressed={segment === item.id} onClick={() => {setSegment(item.id);onViewPlans(item.id);}}><Icon size={20} aria-hidden="true" /><span>{item.label}</span></button>; })}</div>
       <DemoExperience key={profile.id} profile={profile} trialDays={trialDays} onViewPlans={onViewPlans} />
       <p className="segment-lab__disclaimer"><CheckCircle2 size={16} aria-hidden="true" />Demonstração com dados fictícios. Nenhuma conta, reserva, compra, cobrança ou publicação real é criada. Recursos da sua loja dependem do plano e dos módulos liberados.</p>
     </div>
@@ -169,7 +172,16 @@ function DemoExperience({ profile, trialDays, onViewPlans }: {
           </>}
         </div>
       </div>
-      <div className="lab-feedback" role="status" aria-live="polite">{feedback ? <><CheckCircle2 size={16} />{feedback}</> : <><ArrowUpRight size={16} />{isCommerce ? 'Adicione um item para experimentar o fluxo.' : 'Selecione um serviço e reserve um horário de exemplo.'}</>}</div>
+      {orders.length>0 && <div key={orders.length} className="vw-demo-result">
+        <div aria-live="polite"><strong>{isCommerce?'Pedido simulado':'Solicitação de exemplo'} · {money(orders[0].value)}</strong>
+          <div>{orders[0].title} · {orders[0].status}</div>
+          <small>{isCommerce?'Nenhum pagamento foi realizado.':'O horário ainda depende de confirmação.'} Os exemplos ficam fora do cadastro.</small>
+        </div>
+        <a className="sales-cta-primary" href={trialDays?`/cadastro?plan=DEMO&segment=${profile.id}`:'#planos'} onClick={()=>onViewPlans(profile.id)}>
+          {trialDays?'Criar minha loja de '+profile.label:'Ver planos de '+profile.label}
+        </a>
+      </div>}
+      <div className="lab-feedback" role="status" aria-live="polite">{feedback ? <><CheckCircle2 size={16} />{feedback}</> : <><ArrowUpRight size={16} />{segmentTasks[profile.id]}</>}</div>
     </div>
   </div>;
 }

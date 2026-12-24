@@ -22,13 +22,14 @@ export default function ProductionPurchases({ store, orders, timezone }: { store
   const [attempt, setAttempt] = useState(0);
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [failedKey, setFailedKey] = useState('');
+  const [packs,setPacks]=useState<Record<string,string>>({});
   const [draft, setDraft] = useState<{ key: string; text: string }>();
   const validPeriod = Boolean(from && through && from <= through);
   const selected = validPeriod ? productionPurchaseOrders(orders, from, through, timezone, includeOverdue) : [];
   const queue = productionQueue(selected, through, timezone);
   const orderKey = queue.confirmedOrderIds.join(',');
   const key = JSON.stringify([store, from, through, orderKey, attempt]);
-  const draftKey = JSON.stringify([key, queue.rows, queue.missing, wholeBatches]);
+  const draftKey = JSON.stringify([key, queue.rows, queue.missing, wholeBatches,packs]);
 
   useEffect(() => {
     if (!validPeriod || !orderKey) return;
@@ -54,10 +55,17 @@ export default function ProductionPurchases({ store, orders, timezone }: { store
     { name: 'Embalagens', rows: rows.filter(row => row.item.kind === 'packaging') },
   ];
 
+  function packSummary(id:string, shortage:number, unit:string){
+    const size=Number(packs[id]);
+    if(!(size>0&&Number.isFinite(size)))return '';
+    const amount=Math.ceil(Math.round(shortage*1e6)/Math.round(size*1e6));
+    if(!Number.isSafeInteger(amount)||amount<=0)return '';
+    return amount+' pacote(s) de '+format(size)+' '+unit+' · sobra '+format(Math.max(0,amount*size-shortage))+' '+unit;
+  }
   function openDraft() {
     const text = groups.map(group => {
       const shortages = group.rows.filter(row => row.shortage > 0);
-      return shortages.length ? [group.name, ...shortages.map(row => `${row.item.name} · ${format(row.shortage)} ${row.item.unit}`)].join('\n') : '';
+      return shortages.length ? [group.name, ...shortages.map(row => `${row.item.name} · ${format(row.shortage)} ${row.item.unit}${packs[row.item.id]?' · '+packSummary(row.item.id,row.shortage,row.item.unit):''}`)].join('\n') : '';
     }).filter(Boolean).join('\n\n');
     setDraft({ key: draftKey, text });
   }
@@ -92,12 +100,17 @@ export default function ProductionPurchases({ store, orders, timezone }: { store
           <div className="pilot-list">{group.rows.map(({ item, quantity, remaining, stockUsed, shortage }) => <article key={item.id}><div>
             <strong>{item.name}</strong>
             <p>Necessário {format(quantity)} {item.unit} · saldo usado {format(stockUsed)} {item.unit} · falta {format(shortage)} {item.unit}</p>
+            {shortage>0 && <details><summary>Comprar por pacote</summary>
+              <label>Conteúdo por pacote ({item.unit})<input type="number" min="0.000001" step="any" inputMode="decimal" disabled={draft?.key===draftKey}
+                value={packs[item.id]||''} onChange={e=>setPacks({...packs,[item.id]:e.target.value})}/></label>
+              <output>{packSummary(item.id,shortage,item.unit)||'Informe o tamanho na unidade do insumo.'}</output>
+            </details>}
             {remaining < quantity && <p>Baixa registrada {format(quantity - remaining)} {item.unit}</p>}
           </div></article>)}</div>
         </section>)}
-        {draft?.key === draftKey ? <label>Rascunho de compra para editar e copiar
+        {draft?.key === draftKey ? <><label>Rascunho de compra para editar e copiar
           <textarea rows={6} style={{ width: '100%' }} value={draft.text} onChange={event => setDraft({ key: draftKey, text: event.target.value })} />
-        </label> : (rows.length > 0 || forecast.unresolved > 0) && <button type="button" className="secondary-button" onClick={openDraft}>Gerar rascunho de compra</button>}
+        </label><button type="button" className="secondary-button" onClick={()=>{if(window.confirm('Descartar o rascunho editado para recalcular os pacotes?'))setDraft(undefined)}}>Recalcular pacotes</button></> : (rows.length > 0 || forecast.unresolved > 0) && <button type="button" className="secondary-button" onClick={openDraft}>Gerar rascunho de compra</button>}
       </>}
   </section>;
 }

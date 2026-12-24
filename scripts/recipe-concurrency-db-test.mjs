@@ -181,6 +181,7 @@ async function locationCases({ db, q, one, check, rejects, owner, outsider, stor
       product_id uuid not null,from_location_id uuid,to_location_id uuid,movement_type text not null,
       quantity integer not null,request_payload jsonb not null,reason text not null,idempotency_key uuid not null,
       created_by uuid,created_at timestamptz default now(),unique(store_id,idempotency_key));
+    -- O cenário de receitas já registrou vendas com order_item_id e event_type.
     alter table public.food_order_stock_movements
       add column if not exists store_id uuid,
       add column if not exists product_id uuid,

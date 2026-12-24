@@ -1,3 +1,4 @@
+import CatalogSheet from '../../components/admin/CatalogSheet';
 import './ux-task-clarity.css';
 import './catalog-quick.css';
 import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronDown, ExternalLink, ImagePlus, Plus, ShieldCheck, Star, Trash2, X } from 'lucide-react';
@@ -144,7 +145,7 @@ export default function ProductForm() {
     ? (location.state as CalculatorPrefillState)?.fromCalculator
     : undefined;
   const duplicateId = id ? null : searchParams.get('duplicar');
-  const { products, settings, saveProduct, uploadProductImages, deleteProductImage, setPrimaryImage, reloadAdmin, planUsage, loading } = useStore();
+  const { products, categories, settings, saveProduct, uploadProductImages, deleteProductImage, setPrimaryImage, reloadAdmin, planUsage, loading } = useStore();
   const {state: business} = useBusinessStatus(settings.id);
   const businessProfile = getBusinessSegment(business?.profile?.primary_segment === 'printing3d' ? 'printing3d' : settings.visualTheme);
   const foodPresentation = businessProfile.id === 'food' || businessProfile.id === 'confectionery';
@@ -471,6 +472,10 @@ export default function ProductForm() {
         </ul>
       </section>
     )}
+    {!id && !duplicateId && !fromCalculator && ['food','confectionery','retail','florist'].includes(businessProfile.id) &&
+      <CatalogSheet key={settings.id} store={settings.id} categories={categories} products={products}
+        disabled={loading || saving || hasUnsavedChanges || product.storeId!==settings.id || !!product.categoryId || !!product.price}
+        apply={row=>setProduct(current=>({...current,...row,active:false}))}/>}
     <form id="product-form" className="admin-form-layout" onSubmit={submit} onInvalid={(event) => { const section = (event.target as HTMLElement).closest('details'); if (section) section.open = true; }}>
       <section className="admin-card form-section">
         <div className="admin-card__header"><div><span className="eyebrow">INFORMAÇÕES</span><h2>Dados principais</h2><p>Comece pelo nome, categoria e preço. Os detalhes opcionais ficam abaixo.</p></div></div>

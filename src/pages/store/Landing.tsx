@@ -1,4 +1,4 @@
-import { BUSINESS_SEGMENTS, type BusinessSegment } from '../../segments/businessSegments';
+import { BUSINESS_SEGMENTS, normalizeBusinessSegment, type BusinessSegment } from '../../segments/businessSegments';
 import { useSegmentPrices, segmentPrice } from '../../services/segmentPricingApi';
 import {
   Activity,
@@ -194,7 +194,9 @@ const getPlanContent = (plan: LandingPlan, trialDays: number): PlanMarketingCont
 
 export default function Landing() {
   const { rows: segmentPrices, loading: pricesLoading } = useSegmentPrices();
-  const [priceSegment, setPriceSegment] = useState<BusinessSegment>('food');
+  const [priceSegment, setPriceSegment] = useState<BusinessSegment>(() =>
+    normalizeBusinessSegment(typeof window==='undefined' ? undefined : new URLSearchParams(window.location.search).get('segment')));
+  const trialHref = `/cadastro?plan=DEMO&segment=${priceSegment}`;
   const [data, setData] = useState<PublicLanding | null>(null);
   const [deepDemoOpen, setDeepDemoOpen] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -293,7 +295,7 @@ export default function Landing() {
           </nav>
           <div className="sales-nav-actions">
             <a href="/admin/login">Entrar</a>
-            <a className="sales-nav-primary" href={trialDays ? "/cadastro?plan=DEMO" : "#planos"}>
+            <a className="sales-nav-primary" href={trialDays ? trialHref : "#planos"}>
               {trialDays ? "Comece grátis" : "Ver planos"} <ArrowRight size={15} />
             </a>
           </div>
@@ -301,7 +303,7 @@ export default function Landing() {
       </header>
 
       <main className="sales-main">
-        <CommercialHero trialDays={trialDays} />
+        <CommercialHero trialDays={trialDays} trialHref={trialHref} />
 
         <Suspense
           fallback={
@@ -315,7 +317,7 @@ export default function Landing() {
             </section>
           }
         >
-          <SegmentShowcase trialDays={trialDays} onViewPlans={setPriceSegment} />
+          <SegmentShowcase selected={priceSegment} trialDays={trialDays} onViewPlans={setPriceSegment} />
         </Suspense>
 
         <section className="sales-shell sales-start-journey" aria-labelledby="start-journey-title">
@@ -574,7 +576,7 @@ export default function Landing() {
           </div>
         </section>
 
-        <CommercialFinal trialDays={trialDays} />
+        <CommercialFinal trialDays={trialDays} trialHref={trialHref} />
         {trialDays > 0 && <aside className="sales-mobile-trial" aria-label="Começar avaliação gratuita"><div><strong>Comece grátis</strong><small>{trialDays} dias após aprovação</small></div><a className="sales-cta-primary" href={`/cadastro?plan=DEMO&segment=${priceSegment}`}>Criar minha loja <ArrowRight size={16}/></a></aside>}
       </main>
 

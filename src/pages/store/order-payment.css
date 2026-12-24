@@ -12,3 +12,23 @@
 .order-success-card .store-checkout-context--success{display:grid;gap:2px;border:1px solid var(--food-store-border,#d8e5dc);border-radius:10px;background:color-mix(in srgb,var(--food-store-accent,#c97952) 5%,var(--food-store-surface,#fff));text-align:left;overflow-wrap:anywhere}.order-success-card .store-checkout-context--success strong{font-size:.8rem}.order-success-card .store-checkout-context--success span{font-size:.75rem;line-height:1.25}
 .order-payment-page{min-height:100dvh;padding:12px}.order-payment-card{gap:8px;padding:18px}.order-payment-card h1{font-size:1.55rem}.order-payment-card h2{font-size:1rem}.order-payment-card .order-payment-total{font-size:1.7rem}.order-payment-card .pix-copy-control{gap:6px}.order-payment-card .pix-copy-control p{font-size:.78rem}.order-payment-card .receipt-destination{margin:4px 0;padding:12px}.order-payment-card .receipt-destination h2{font-size:1.1rem}.order-payment-card .receipt-destination p{font-size:.82rem;margin:8px 0}.order-payment-card .order-payment-qr summary{min-height:36px}.order-payment-steps{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:3px 0}.order-payment-steps span,.order-payment-steps button{min-height:39px;padding:7px 2px;border:0;border-bottom:3px solid #dce1e7;background:transparent;color:#4a5668;text-align:center;font-size:.78rem;font-weight:700}.order-payment-steps [aria-current=step],.order-payment-steps button{border-color:#137c3b;color:#137c3b}.order-payment-steps button{cursor:pointer}.order-payment-steps button:focus-visible{outline:3px solid #137c3b;outline-offset:2px}
 @media(max-width:560px){.order-payment-page{padding:8px}.order-payment-card{gap:6px;padding:12px}}
+
+/* O Pix deve caber em celulares compactos sem esconder o conteúdo expandido. */
+@media (max-width: 560px), (max-height: 720px) {
+  main.order-success-page:has(.order-success-steps) {padding:8px 8px calc(8px + env(safe-area-inset-bottom));align-items:flex-start}
+  .order-success-page .order-success-card:has(.order-success-steps) {min-width:0;padding:12px;overflow-wrap:anywhere}
+  .order-success-card:has(.order-success-steps) h1 {font-size:1.35rem;line-height:1.15}
+  .order-success-card .order-success-number,.order-success-card p.order-success-saved {margin:4px 0;line-height:1.25}
+  .order-success-card .store-checkout-context--success {margin:4px 0;padding:5px 8px}
+  .order-success-card .order-success-steps {margin:6px 0;gap:4px}
+  .order-success-card .order-success-steps>* {min-width:0;padding:6px 2px;line-height:1.25}
+  .order-success-card:has(.order-success-steps) .order-success-payment {display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:4px 0 8px}
+  .order-success-card .order-success-payment .order-success-total {margin:0}
+  .order-success-card .pix-confirmation-box {margin:0 0 6px;padding:8px;min-width:0}
+  .order-success-card .order-success-qr {margin-top:4px}
+  .order-success-card .order-success-qr summary {min-height:36px}
+  .order-success-card .order-success-next {padding:10px 8px;white-space:normal}
+  .order-success-card .receipt-destination {min-width:0;padding:8px}
+  .order-success-card .receipt-destination :is(select,button,a) {min-width:0;max-width:100%;white-space:normal}
+  .order-success-card .order-success-notifications {margin-top:6px;padding:6px}
+}

@@ -190,7 +190,7 @@ test('checkout incorporado mantém menu inferior livre e uma única navegação 
  await embedded.getByRole('button',{name:/Retirada Buscar/}).click();
  await embedded.getByLabel('Nome',{exact:true}).fill('Cliente visitante');
  await embedded.getByLabel(/WhatsApp \/ telefone/).fill('11999999999');
- const actions=embedded.locator('.checkout-step-actions:visible').first();
+ const actions=embedded.locator('.checkout-step-actions').filter({has:page.getByRole('button',{name:/Continuar/})});
  await expect(actions).toBeVisible();
  await expect(actions).toHaveCSS('position','static');
  await actions.getByRole('button',{name:/Continuar/}).click();

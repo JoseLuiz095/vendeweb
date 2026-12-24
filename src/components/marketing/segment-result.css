@@ -1,0 +1,7 @@
+.vw-demo-result{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between;border:1px solid #abcdbd;border-radius:16px;padding:14px;color:#124437;background:#ecfaf3;overflow-wrap:anywhere;grid-column:1/-1}
+.vw-demo-result>div{flex:1 1 14rem;min-width:0}
+.vw-demo-result a.sales-cta-primary{white-space:normal;max-width:100%;text-align:center}
+@media(prefers-reduced-motion:no-preference){
+ .vw-demo-result{animation:vwDemoIn 180ms ease-out}
+ @keyframes vwDemoIn{from{opacity:.3;transform:translateY(4px)}}
+}
