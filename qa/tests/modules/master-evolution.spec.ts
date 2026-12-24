@@ -69,10 +69,10 @@ test('divulgação seleciona ramo e monta material, links e condições reais',a
   await page.route('**/rest/v1/food_platform_settings?*',r=>r.fulfill({json:[{id:1,demo_enabled:true,demo_duration_days:30,demo_warning_days:5}]}));
   await page.goto('/admin-master/expansao');
   await page.getByLabel('Segmento de destino').selectOption('printing3d');
-  await page.getByLabel('Canal',{exact:true}).selectOption('video');
+  await page.getByRole('combobox',{name:'Canal'}).selectOption('video');
   await expect(page.getByLabel('Texto pronto para divulgar')).toHaveValue(/Roteiro curto/);
   await expect(page.getByLabel('Texto pronto para divulgar')).toHaveValue(/30 dias/);
   await expect(page.getByLabel('URL gerada para divulgação')).toHaveValue(/segment=printing3d.*#demonstracao/);
-  await page.getByLabel('Destino',{exact:true}).selectOption('signup');
+  await page.getByRole('combobox',{name:'Destino',exact:true}).selectOption('signup');
   await expect(page.getByLabel('URL gerada para divulgação')).toHaveValue(/\/cadastro\?.*segment=printing3d.*plan=DEMO/);
 });
