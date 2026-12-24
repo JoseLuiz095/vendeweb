@@ -1,3 +1,4 @@
+import PartnershipReport from './PartnershipReport';
 import { useEffect, useState } from 'react';
 import { campaignVisitsReport, type CampaignVisits } from './campaignVisitsApi';
 import { downloadCsv } from '../utils/exportCsv';
@@ -65,6 +66,7 @@ export default function CampaignVisitsPanel({ store }: { store: string }) {
         <label>Campanha<select aria-label="Filtrar campanha" value={campaign} onChange={e=>setCampaign(e.target.value)}><option value="">Todas</option>{result.items.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
         <button className="secondary-button" type="button" disabled={!rows.length} onClick={exportReport}>Baixar relatório CSV</button>
       </div>}
+      {campaign&&rows.length===1&&<PartnershipReport key={campaign} item={rows[0]} from={from} to={to}/>}
       {rows.length ? <ul className="business-record-list">
         {rows.map((item) => <li key={item.id}>
           <strong>{item.title}</strong>
