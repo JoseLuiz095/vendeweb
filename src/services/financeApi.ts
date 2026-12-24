@@ -56,6 +56,12 @@ export const financeApi={
     const path=input.id?`food_financial_entries?id=eq.${encodeURIComponent(input.id)}&store_id=eq.${encodeURIComponent(input.storeId)}&select=${ENTRY_SELECT}`:`food_financial_entries?select=${ENTRY_SELECT}`;
     const rows=await restFetch<EntryRow[]>(path,{method:input.id?'PATCH':'POST',body,prefer:'return=representation'});return mapEntry(rows[0]);
   },
+  async receiveManual(entry:FinancialEntry, amount:number, method:string, day:string){
+    if(isDemoMode)throw new Error('Disponível na loja ativa.');
+    await restFetch<unknown>('rpc/food_receive_manual_income_v1',{method:'POST',body:{
+      p_store:entry.storeId,p_entry:entry.id,p_expected:entry.amount,p_received:amount,p_method:method,p_day:day,
+    }});
+  },
   async markPurchasePaid(storeId:string,entryId:string):Promise<void>{
     if(isDemoMode)throw new Error('A quitação exige o modo conectado ao Supabase.');
     const rows=await restFetch<EntryRow[]>(`food_financial_entries?id=eq.${encodeURIComponent(entryId)}&store_id=eq.${encodeURIComponent(storeId)}&source=eq.purchase&status=eq.pending&select=${ENTRY_SELECT}`,{
