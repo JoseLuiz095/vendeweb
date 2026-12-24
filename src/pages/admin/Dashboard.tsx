@@ -140,10 +140,10 @@ export default function Dashboard(){
 
     </div>
     {isAdminShortcutAvailable("/admin/gestao-comercial", access) && <CommercialPendingActions key={settings.id} storeId={settings.id} timezone={timezone || "America/Sao_Paulo"} />}
-    <div className="dashboard-home__details">
+    <div className="dashboard-home__details" aria-label="Recursos avançados e gestão da loja">
       {['food','confectionery'].includes(segment.id) && !access.limited && (
         <details className="admin-card dashboard-home__disclosure">
-          <summary><ChefHat size={19} aria-hidden="true"/><span>Produção e entregas</span><ChevronDown size={17} aria-hidden="true"/></summary>
+          <summary><ChefHat size={19} aria-hidden="true"/><span>Produção e entregas (ficha técnica e lotes)</span><ChevronDown size={17} aria-hidden="true"/></summary>
           <FoodProductionPlanner key={settings.id} store={settings.id} orders={orders} timezone={timezone}/>
         </details>
       )}

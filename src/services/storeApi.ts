@@ -17,6 +17,17 @@ import { optimizeImageForUpload } from '../utils/imageUpload';
 
 export type ProductCommercialUpdate = Partial<Pick<Product, 'price' | 'promotionalPrice' | 'availabilityStatus' | 'active'>>;
 
+export class BatchOrderStatusError extends Error {
+  succeededIds: string[];
+  failures: Array<{ orderId: string; message: string }>;
+  constructor(message: string, succeededIds: string[], failures: Array<{ orderId: string; message: string }>) {
+    super(message);
+    this.name = 'BatchOrderStatusError';
+    this.succeededIds = succeededIds;
+    this.failures = failures;
+  }
+}
+
 export class StorefrontUnavailableError extends Error {
   storeName: string;
   constructor(storeName: string) {
@@ -1259,9 +1270,9 @@ export const storeApi = {
 
   /**
    * Atualiza vários pedidos em uma ação do painel. O demo grava uma vez e,
-   * no Supabase, as alterações são disparadas em paralelo para evitar que o
-   * operador precise esperar um reload entre cada pedido. O StoreContext faz
-   * apenas um reload ao final da operação.
+   * no Supabase, tenta em lote; se um pedido falhar por regra de negócio
+   * (ex.: antecedência P0001), separa as atualizações válidas das bloqueadas
+   * para não travar o restante e identificar exatamente qual pedido falhou.
    */
   async updateOrderStatuses(updates: Array<{ orderId: string; status: Order['status'] }>, storeId?: string): Promise<void> {
     const normalized = updates.filter((item) => item.orderId && item.status);
@@ -1281,19 +1292,45 @@ export const storeApi = {
     const storeFilter = storeId ? `&store_id=eq.${encode(storeId)}` : '';
     const uniqueStatuses = new Set(normalized.map((item) => item.status));
     if (uniqueStatuses.size === 1) {
-      const rows = await restFetch<OrderRow[]>(
-        `food_orders?id=in.(${normalized.map((item) => encode(item.orderId)).join(',')})${storeFilter}&select=*`,
-        { method: 'PATCH', body: { status: normalized[0].status }, prefer: 'return=representation' },
-      );
-      if (rows.length !== normalized.length) throw new Error('Um ou mais pedidos não puderam ser atualizados. Atualize a tela e tente novamente.');
-      return;
+      try {
+        const rows = await restFetch<OrderRow[]>(
+          `food_orders?id=in.(${normalized.map((item) => encode(item.orderId)).join(',')})${storeFilter}&select=*`,
+          { method: 'PATCH', body: { status: normalized[0].status }, prefer: 'return=representation' },
+        );
+        if (rows.length !== normalized.length) throw new Error('Um ou mais pedidos não puderam ser atualizados. Atualize a tela e tente novamente.');
+        return;
+      } catch (bulkError) {
+        if (normalized.length === 1) throw bulkError;
+      }
     }
 
-    const results = await Promise.all(normalized.map((item) => restFetch<OrderRow[]>(
-      `food_orders?id=eq.${encode(item.orderId)}${storeFilter}&select=*`,
-      { method: 'PATCH', body: { status: item.status }, prefer: 'return=representation' },
-    )));
-    if (results.some((rows) => !rows.length)) throw new Error('Um ou mais pedidos não puderam ser atualizados. Atualize a tela e tente novamente.');
+    const settled = await Promise.allSettled(normalized.map(async (item) => {
+      const rows = await restFetch<OrderRow[]>(
+        `food_orders?id=eq.${encode(item.orderId)}${storeFilter}&select=*`,
+        { method: 'PATCH', body: { status: item.status }, prefer: 'return=representation' },
+      );
+      if (!rows.length) throw new Error('Pedido não encontrado ou sem permissão.');
+      return item.orderId;
+    }));
+
+    const succeededIds: string[] = [];
+    const failures: Array<{ orderId: string; message: string }> = [];
+    settled.forEach((result, index) => {
+      const orderId = normalized[index].orderId;
+      if (result.status === 'fulfilled') {
+        succeededIds.push(orderId);
+      } else {
+        const message = result.reason instanceof Error ? result.reason.message : 'Não foi possível atualizar este pedido.';
+        failures.push({ orderId, message });
+      }
+    });
+
+    if (failures.length) {
+      const summary = failures.length === 1
+        ? failures[0].message
+        : `${failures.length} pedido(s) bloqueado(s) na atualização em lote.`;
+      throw new BatchOrderStatusError(summary, succeededIds, failures);
+    }
   },
 
   async markOrderWhatsAppClicked(orderId:string):Promise<void>{
