@@ -50,8 +50,12 @@ export default defineConfig({
           }
 
           if (moduleId.includes('/@supabase/')) return 'supabase-vendor';
-
           if (moduleId.includes('/qrcode/')) return 'qr-tools';
+          if (moduleId.includes('/three/') || moduleId.includes('/three-slicer/')) return 'three-vendor';
+          if (moduleId.includes('/pdfjs-dist/') || moduleId.includes('/@react-pdf/')) return 'pdf-vendor';
+          if (moduleId.includes('/tesseract.js/')) return 'ocr-vendor';
+          if (moduleId.includes('/recharts/')) return 'charts-vendor';
+          if (moduleId.includes('/fabric/')) return 'canvas-vendor';
           return undefined;
         },
       },

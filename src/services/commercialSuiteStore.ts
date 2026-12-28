@@ -77,6 +77,9 @@ export type ServiceOrder = {
   responsible?: string;
   serviceDueDate?: string;
   checklist?: Record<'scope' | 'execution' | 'delivery', boolean>;
+  paid?: boolean;
+  paidAt?: string;
+  paymentMethod?: 'pix' | 'cash' | 'card';
   deliveredAt?: string;
   createdAt: string;
   updatedAt: string;
@@ -110,6 +113,7 @@ export type CreditInstallment = {
   amount: number;
   status: 'pending' | 'paid';
   paidAt?: string;
+  paymentMethod?: 'pix' | 'cash' | 'card';
 };
 
 export type CreditAccount = {
@@ -568,4 +572,81 @@ export function nextSequentialCode(prefix: string, existingCount: number): strin
 
 export function createVoucherCode(): string {
   return `VT-${createId().slice(0, 6).toUpperCase()}`;
+}
+
+export type CommercialReceiveInput = {
+  originKind: 'service_order' | 'credit_installment';
+  originId: string;
+  installmentNumber?: number;
+  amount: number;
+  method: 'pix' | 'cash' | 'card';
+  day?: string;
+};
+
+/**
+ * Atomically marks a Service Order or Credit Installment as paid and creates
+ * the corresponding income entry in `food_financial_entries` via `food_commercial_receive_v1`.
+ */
+export async function receiveCommercialOrigin(
+  storeId: string,
+  input: CommercialReceiveInput,
+): Promise<{ suite: CommercialSuiteData; idempotent: boolean; financialEntryId?: string }> {
+  const paidAt = new Date().toISOString();
+  const day = input.day || paidAt.slice(0, 10);
+  if (isDemoMode || !isSupabaseConfigured) {
+    const suite = updateCommercialSuite(storeId, (cur) => {
+      if (input.originKind === 'service_order') {
+        return {
+          ...cur,
+          serviceOrders: cur.serviceOrders.map((os) =>
+            os.id === input.originId
+              ? { ...os, paid: true, paidAt, paymentMethod: input.method, updatedAt: paidAt }
+              : os,
+          ),
+        };
+      }
+      return {
+        ...cur,
+        creditAccounts: cur.creditAccounts.map((acc) =>
+          acc.id === input.originId
+            ? {
+                ...acc,
+                installments: acc.installments.map((inst) =>
+                  inst.number === input.installmentNumber && inst.status === 'pending'
+                    ? { ...inst, status: 'paid', paidAt, paymentMethod: input.method }
+                    : inst,
+                ),
+              }
+            : acc,
+        ),
+      };
+    });
+    return { suite, idempotent: false };
+  }
+
+  const expectedRevision = getKnownRevision(storeId);
+  const res = await restFetch<{
+    idempotent?: boolean;
+    financial_entry_id?: string;
+    revision?: number;
+  }>('rpc/food_commercial_receive_v1', {
+    method: 'POST',
+    body: {
+      p_store: storeId,
+      p_origin_kind: input.originKind,
+      p_origin_id: input.originId,
+      p_installment_number: input.installmentNumber ?? 0,
+      p_amount: Math.round(input.amount * 100) / 100,
+      p_method: input.method,
+      p_day: day,
+      p_expected_revision: expectedRevision,
+    },
+  });
+
+  const suite = await syncCommercialSuiteFromServer(storeId);
+  return {
+    suite,
+    idempotent: Boolean(res?.idempotent),
+    financialEntryId: res?.financial_entry_id,
+  };
 }

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useStore } from '../../contexts/StoreContext';
 import { useToast } from '../../contexts/ToastContext';
 import { loadCommercialSuite, syncCommercialSuiteFromServer, updateCommercialSuite, type CashRegisterSession } from '../../services/commercialSuiteStore';
+import { summarizeCashSessionSales } from '../../utils/cashRegisterSummary';
 import { currency } from '../../utils/format';
 import { createId } from '../../utils/id';
 import { openThermalPrintWindow } from '../../utils/thermalPrintHtml';
@@ -24,24 +25,9 @@ export default function CashRegisterTab() {
   const session = suite.cashSession;
 
   const salesSummary = useMemo(() => {
-    if (!session) return { pix: 0, cash: 0, card: 0, confirm: 0, total: 0, count: 0 };
-    const startMs = new Date(session.openedAt).getTime();
-    const closedMs = session.closedAt ? new Date(session.closedAt).getTime() : 0;
-    const valid = orders.filter((o) => {
-      if (o.status === 'cancelled' || o.paymentStatus !== 'paid') return false;
-      const paidMs = new Date(o.paymentReceivedAt || o.createdAt).getTime();
-      return paidMs >= startMs && (!closedMs || paidMs <= closedMs);
-    });
-    const byMethod = { pix: 0, cash: 0, card: 0, confirm: 0 };
-    for (const o of valid) {
-      byMethod[o.paymentMethod] = (byMethod[o.paymentMethod] || 0) + Number(o.total || 0);
-    }
-    return {
-      ...byMethod,
-      total: byMethod.pix + byMethod.cash + byMethod.card + byMethod.confirm,
-      count: valid.length,
-    };
-  }, [orders, session]);
+    if (!session) return { pix: 0, cash: 0, card: 0, confirm: 0, creditReceived: 0, creditCount: 0, serviceOrdersReceived: 0, serviceOrdersCount: 0, total: 0, count: 0 };
+    return summarizeCashSessionSales(orders, suite.creditAccounts || [], session.openedAt, session.closedAt, suite.serviceOrders || []);
+  }, [orders, suite.creditAccounts, suite.serviceOrders, session]);
 
   const drawerExpectedCash = useMemo(() => {
     if (!session) return 0;
@@ -140,6 +126,7 @@ export default function CashRegisterTab() {
       <div class="hr"></div>
       <div class="row"><span>PIX</span><span>${currency.format(s.expectedByMethod?.pix ?? salesSummary.pix)}</span></div>
       <div class="row"><span>Cartão</span><span>${currency.format(s.expectedByMethod?.card ?? salesSummary.card)}</span></div>
+      <div class="row"><span>Crediário recebido</span><span>${currency.format(s.expectedByMethod?.credit ?? salesSummary.creditReceived)}</span></div>
       ${s.closingNote ? `<div class="hr"></div><div class="small">Obs: ${s.closingNote}</div>` : ''}
       <div class="cut">Conferência interna · VendeWeb</div>
     `;
@@ -186,6 +173,8 @@ export default function CashRegisterTab() {
               <article className="ops-kpi-card is-ok"><span>Esperado na gaveta</span><strong>{currency.format(drawerExpectedCash)}</strong></article>
               <article className="ops-kpi-card is-info"><span>PIX ({salesSummary.count} ped.)</span><strong>{currency.format(salesSummary.pix)}</strong></article>
               <article className="ops-kpi-card is-info"><span>Cartão</span><strong>{currency.format(salesSummary.card)}</strong></article>
+              <article className="ops-kpi-card is-info"><span>Crediário ({salesSummary.creditCount} parc.)</span><strong>{currency.format(salesSummary.creditReceived)}</strong></article>
+              <article className="ops-kpi-card is-info"><span>O.S. ({salesSummary.serviceOrdersCount})</span><strong>{currency.format(salesSummary.serviceOrdersReceived)}</strong></article>
             </div>
 
             <form className="form-grid" onSubmit={addMovement} style={{ marginTop: 12 }}>
