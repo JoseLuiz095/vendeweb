@@ -22,16 +22,19 @@ import { copyText } from '../../utils/clipboard';
 import { getStoreReadiness } from '../../utils/storeReadiness';
 import { publicStorefrontPath, publicStorefrontUrl } from '../../utils/storefrontRoute';
 import { getBusinessSegment } from '../../segments/businessSegments';
+import { createId } from '../../utils/id';
+import { buildSegmentStarterEntities } from '../../utils/segmentStarterCatalog';
 import { useAuth } from '../../contexts/AuthContext';
 import { useBusinessStatus } from '../../platform/useBusinessStatus';
 
 export default function Onboarding() {
-  const { settings, categories, products, deliveryZones, orders, loading, error, reloadAdmin } = useStore();
+  const { settings, categories, products, deliveryZones, orders, loading, error, reloadAdmin, saveCategory, saveProduct } = useStore();
   const { showToast } = useToast();
   const {membership}=useAuth();
   const {state:business,error:businessError}=useBusinessStatus(membership?.storeId||'');
   const [storeQrCode, setStoreQrCode] = useState('');
   const [storeQrCodeError, setStoreQrCodeError] = useState('');
+  const [creatingStarter, setCreatingStarter] = useState(false);
   const publicPath = publicStorefrontPath(settings.slug);
   const publicUrl = publicStorefrontUrl(settings.slug);
   const segment = getBusinessSegment(settings.visualTheme);
@@ -84,6 +87,23 @@ export default function Onboarding() {
     }
   };
 
+  const createStarterCatalog = async () => {
+    if (creatingStarter || !settings.id) return;
+    setCreatingStarter(true);
+    try {
+      const { category, products: starterItems } = buildSegmentStarterEntities(settings.id, segment.id, createId, categories.length + 1);
+      await saveCategory(category, { preserveDraft: true });
+      for (const item of starterItems) {
+        await saveProduct(item, { isNew: true });
+      }
+      showToast(`3 itens modelo de ${segment.label} criados! Você pode editar ou remover quando quiser.`, 'success');
+    } catch {
+      showToast('Não foi possível criar os exemplos agora. Tente novamente.', 'error');
+    } finally {
+      setCreatingStarter(false);
+    }
+  };
+
   return <>
     <div className="admin-page-title onboarding-title">
       <div>
@@ -118,6 +138,17 @@ export default function Onboarding() {
       <section className="admin-card"><span className="eyebrow">REGRAS DO NEGÓCIO</span><h2>{business?.profile?'Segmento configurado no servidor':'Conclua a configuração do segmento'}</h2><p>{business?.profile?`${getBusinessSegment(business.profile.primary_segment).label}: os módulos e as permissões são verificados no servidor. Abra a operação para cadastrar clientes, serviços e compromissos quando habilitados.`:businessError||'Escolha o segmento principal para aplicar os recursos iniciais e solicitar módulos complementares ao Master.'}</p><div className="onboarding-title__actions"><Link className="secondary-button" to="/admin/negocio">Segmento e permissões</Link>{business?.profile&&!membership?.limitedAccess&&<Link className="primary-button" to="/admin/operacao">Abrir operação</Link>}</div></section>
       <section className="admin-card onboarding-checklist">
         <div className="admin-card__header"><div><span className="eyebrow">ETAPA 1</span><h2>Configuração obrigatória</h2></div><ClipboardCheck size={22}/></div>
+        {products.length === 0 && !membership?.limitedAccess && (
+          <div className="ops-alert-row" style={{ marginBottom: 12 }}>
+            <div>
+              <strong>Catálogo vazio em {segment.label}?</strong>
+              <p>Crie 1 categoria e 3 itens de exemplo do seu ramo para testar a vitrine rapidamente.</p>
+            </div>
+            <button type="button" className="secondary-button compact-button" disabled={creatingStarter} onClick={() => void createStarterCatalog()}>
+              {creatingStarter ? 'Criando exemplos...' : 'Criar 3 exemplos do ramo'}
+            </button>
+          </div>
+        )}
         <div className="onboarding-step-list">
           {readiness.steps.map((step) => <Link key={step.key} to={step.to} className={step.ready ? 'is-done' : ''}>
             {step.ready ? <CheckCircle2 size={21}/> : <Circle size={21}/>} 

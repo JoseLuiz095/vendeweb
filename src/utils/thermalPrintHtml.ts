@@ -369,3 +369,30 @@ export function openTableQrPrintWindow(
   });
   return true;
 }
+
+export type ThermalDeliveryLabelInput = {
+  storeName: string;
+  orderNumber: number | string;
+  recipientName: string;
+  recipientPhone?: string;
+  addressText?: string;
+  scheduledLabel?: string;
+  cardMessage?: string;
+  notes?: string;
+};
+
+/** Builds a 58mm/80mm thermal delivery/gift label for any segment. */
+export function buildDeliveryLabelThermalHtml(input: ThermalDeliveryLabelInput): string {
+  return `
+    <div class="center bold">${esc(input.storeName)}</div>
+    <div class="center small">ETIQUETA DE ENTREGA · PEDIDO #${esc(input.orderNumber)}</div>
+    <div class="hr"></div>
+    <div><strong>Destinatário:</strong> ${esc(input.recipientName)}</div>
+    ${input.recipientPhone ? `<div><strong>Contato:</strong> ${esc(input.recipientPhone)}</div>` : ''}
+    ${input.scheduledLabel ? `<div><strong>Quando:</strong> ${esc(input.scheduledLabel)}</div>` : ''}
+    ${input.addressText ? `<div class="hr"></div><div><strong>Endereço:</strong><br/>${esc(input.addressText)}</div>` : ''}
+    ${input.cardMessage ? `<div class="hr"></div><div><strong>Mensagem / Cartão:</strong><br/>${esc(input.cardMessage)}</div>` : ''}
+    ${input.notes ? `<div class="hr"></div><div class="small"><strong>Obs:</strong> ${esc(input.notes)}</div>` : ''}
+    <div class="cut">VendeWeb · Conferência de entrega</div>
+  `;
+}

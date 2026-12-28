@@ -7,6 +7,7 @@ import { useToast } from '../../../contexts/ToastContext';
 import {
   loadCommercialSuite,
   nextSequentialCode,
+  receiveCommercialOrigin,
   syncCommercialSuiteFromServer,
   updateCommercialSuite,
   type CreditAccount,
@@ -92,22 +93,33 @@ export default function CreditAndCarneTab() {
     showToast(`Crediário ${contract.contractNumber} criado!`, 'success');
   };
 
-  const payInstallment = (accountId: string, instNumber: number) => {
-    const updated = updateCommercialSuite(settings.id, (cur) => ({
-      ...cur,
-      creditAccounts: cur.creditAccounts.map((acc) =>
-        acc.id === accountId
-          ? {
-              ...acc,
-              installments: acc.installments.map((inst) =>
-                inst.number === instNumber && inst.status === 'pending' ? { ...inst, status: 'paid', paidAt: new Date().toISOString() } : inst,
-              ),
-            }
-          : acc,
-      ),
-    }));
-    setSuite(updated);
-    showToast(`Parcela ${instNumber} baixada como paga!`, 'success');
+  const [payingKey, setPayingKey] = useState('');
+  const [receiveMethod, setReceiveMethod] = useState<'pix' | 'cash' | 'card'>('pix');
+
+  const payInstallment = async (accountId: string, instNumber: number, amount: number) => {
+    const key = `${accountId}:${instNumber}`;
+    if (payingKey === key) return;
+    setPayingKey(key);
+    try {
+      const result = await receiveCommercialOrigin(settings.id, {
+        originKind: 'credit_installment',
+        originId: accountId,
+        installmentNumber: instNumber,
+        amount,
+        method: receiveMethod,
+      });
+      setSuite(result.suite);
+      showToast(
+        result.idempotent
+          ? `Parcela ${instNumber} já estava registrada como paga.`
+          : `Parcela ${instNumber} baixada e lançada no Financeiro!`,
+        'success',
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Não foi possível registrar o pagamento da parcela.', 'error');
+    } finally {
+      setPayingKey('');
+    }
   };
 
   const printCarne = (acc: CreditAccount) => {
@@ -184,8 +196,22 @@ export default function CreditAndCarneTab() {
                       <div className="ops-toolbar" style={{ margin: 0 }}>
                         {inst.status === 'pending' ? (
                           <>
-                            <button type="button" className="primary-button compact-button" onClick={() => payInstallment(acc.id, inst.number)}>
-                              <CheckCircle2 size={14} />Receber
+                            <select
+                              aria-label={`Forma de pagamento parcela ${inst.number}`}
+                              value={receiveMethod}
+                              onChange={(e) => setReceiveMethod(e.target.value as 'pix' | 'cash' | 'card')}
+                            >
+                              <option value="pix">PIX</option>
+                              <option value="cash">Dinheiro</option>
+                              <option value="card">Cartão</option>
+                            </select>
+                            <button
+                              type="button"
+                              className="primary-button compact-button"
+                              disabled={payingKey === `${acc.id}:${inst.number}`}
+                              onClick={() => void payInstallment(acc.id, inst.number, inst.amount)}
+                            >
+                              <CheckCircle2 size={14} />{payingKey === `${acc.id}:${inst.number}` ? 'Registrando...' : 'Receber'}
                             </button>
                             {acc.customerPhone && (
                               <a

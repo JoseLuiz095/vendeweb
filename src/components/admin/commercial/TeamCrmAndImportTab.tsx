@@ -1,16 +1,17 @@
-import { Cake, Download, FileSpreadsheet, MessageCircle, Plus, RotateCcw, StickyNote, Users } from 'lucide-react';
+import { Cake, Download, FileSpreadsheet, MessageCircle, Plus, RotateCcw, Search, StickyNote, Users } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useStore } from '../../../contexts/StoreContext';
 import { useToast } from '../../../contexts/ToastContext';
 import { loadCommercialSuite, saveCommercialSuite, syncCommercialSuiteFromServer, updateCommercialSuite } from '../../../services/commercialSuiteStore';
 import { financeApi } from '../../../services/financeApi';
+import { buildCustomer360Profiles, filterCustomer360Profiles } from '../../../utils/customer360';
 import { currency } from '../../../utils/format';
 import { createId } from '../../../utils/id';
 import { parseSpreadsheetText } from '../../../utils/spreadsheetImport';
 import { getWhatsAppUrl } from '../../../utils/whatsapp';
 
 export default function TeamCrmAndImportTab() {
-  const { settings, dataMode } = useStore();
+  const { settings, orders, dataMode } = useStore();
   const { showToast } = useToast();
   const [suite, setSuite] = useState(() => loadCommercialSuite(settings.id));
   useEffect(() => {
@@ -28,6 +29,23 @@ export default function TeamCrmAndImportTab() {
   const [expDesc, setExpDesc] = useState('');
   const [expAmount, setExpAmount] = useState('');
   const [expDueDay, setExpDueDay] = useState('10');
+  const [customerSearch, setCustomerSearch] = useState('');
+
+  const customer360List = useMemo(
+    () =>
+      filterCustomer360Profiles(
+        buildCustomer360Profiles({
+          orders,
+          crmCustomers: suite.customers,
+          serviceOrders: suite.serviceOrders,
+          quotes: suite.quotes,
+          creditAccounts: suite.creditAccounts,
+          agenda: suite.agenda,
+        }),
+        customerSearch,
+      ).slice(0, 12),
+    [orders, suite.customers, suite.serviceOrders, suite.quotes, suite.creditAccounts, suite.agenda, customerSearch],
+  );
 
   const currentMonth = new Date().getMonth() + 1;
   const birthdays = useMemo(
@@ -275,6 +293,54 @@ export default function TeamCrmAndImportTab() {
             </div>
           ))}
         </div>
+      </section>
+
+      <section className="admin-card">
+        <div className="admin-card__header">
+          <div>
+            <h2>Visão 360° de Clientes</h2>
+            <p>Consolida pedidos, O.S., orçamentos, crediário e agenda sem mesclar homônimos sem telefone/documento.</p>
+          </div>
+          <Search size={20} />
+        </div>
+        <input
+          type="search"
+          value={customerSearch}
+          onChange={(e) => setCustomerSearch(e.target.value)}
+          placeholder="Buscar por nome, telefone ou CPF/CNPJ..."
+          aria-label="Buscar cliente na visão 360"
+          style={{ width: '100%', marginBottom: 10 }}
+        />
+        {customer360List.length === 0 ? (
+          <p className="analytics-empty">Nenhum cliente encontrado para este filtro.</p>
+        ) : (
+          <div className="ops-stack">
+            {customer360List.map((c) => {
+              const waMessage = c.overdueCreditAmount > 0
+                ? `Olá ${c.name}, tudo bem? Passando para lembrar da parcela em aberto de ${currency.format(c.overdueCreditAmount)} na ${settings.name}.`
+                : `Olá ${c.name}, tudo bem? Aqui é da ${settings.name}. Posso te ajudar com um novo pedido ou atendimento?`;
+              return (
+                <article key={c.key} className="ops-alert-row">
+                  <div>
+                    <strong>{c.name}</strong>
+                    {c.phone ? ` · ${c.phone}` : ''}
+                    <p>
+                      {c.ordersCount} pedido(s) ({currency.format(c.totalSpent)}) · {c.serviceOrdersCount} O.S. · {c.quotesCount} orçamento(s)
+                      {c.openCreditAmount > 0 ? ` · Crediário aberto: ${currency.format(c.openCreditAmount)}` : ''}
+                      {c.overdueCreditAmount > 0 ? ` (Vencido: ${currency.format(c.overdueCreditAmount)})` : ''}
+                      {c.nextAgendaAt ? ` · Próx. agenda: ${new Date(c.nextAgendaAt).toLocaleDateString('pt-BR')}` : ''}
+                    </p>
+                  </div>
+                  {c.phone && (
+                    <a className="secondary-button compact-button" href={getWhatsAppUrl(c.phone, waMessage)} target="_blank" rel="noreferrer">
+                      <MessageCircle size={14} />WhatsApp
+                    </a>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       <section className="admin-card">
