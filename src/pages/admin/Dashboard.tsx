@@ -154,6 +154,9 @@ export default function Dashboard(){
     </div>
     {isAdminShortcutAvailable("/admin/gestao-comercial", access) && <CommercialPendingActions key={settings.id} storeId={settings.id} timezone={timezone || "America/Sao_Paulo"} />}
     <div className="dashboard-home__details" aria-label="Recursos avançados e gestão da loja">
+      <div className="dashboard-home__details-heading">
+        <span className="eyebrow">GESTÃO E RECURSOS AVANÇADOS</span>
+      </div>
       {['food','confectionery'].includes(segment.id) && !access.limited && (
         <details className="admin-card dashboard-home__disclosure">
           <summary><ChefHat size={19} aria-hidden="true"/><span>Produção e entregas (ficha técnica e lotes)</span><ChevronDown size={17} aria-hidden="true"/></summary>
