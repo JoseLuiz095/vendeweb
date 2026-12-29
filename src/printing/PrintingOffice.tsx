@@ -745,8 +745,8 @@ export default function PrintingOffice({
               </div>
             </PrintingMaterials>
           )}
-          {section === 'partnership' && office.snapshot && (
-            <PrintingPartnership storeId={settings.id} items={office.snapshot.items} />
+          {section === 'partnership' && (
+            <PrintingPartnership storeId={settings.id} items={office.snapshot?.items || []} />
           )}
         </>
       )}

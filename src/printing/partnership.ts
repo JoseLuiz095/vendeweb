@@ -1,5 +1,12 @@
 // shared_future / printing3d — regras puras do módulo Sociedade (sem I/O, testáveis com Node).
-import type { FinancialEntry, InventoryItem, InventoryMovement } from '../types';
+import type {
+  FinancialEntry,
+  InventoryItem,
+  InventoryMovement,
+  Order,
+  OrderPartnerSplitLine,
+  OrderPartnerSplitSnapshot,
+} from '../types';
 
 export type Partner = {
   id: string;
@@ -11,14 +18,41 @@ export type Partner = {
   active: boolean;
   sort_order: number;
 };
-export type PartnershipSettings = { enabled: boolean; company_reserve_bps: number };
+
+export type PartnershipSplitMode = 'monthly_profit' | 'order_revenue';
+
+export type PartnershipSettings = {
+  enabled: boolean;
+  company_reserve_bps: number;
+  split_mode?: PartnershipSplitMode;
+  filament_allowance_bps?: number;
+};
+
+export const DEFAULT_ORDER_SPLIT_CONFIG = {
+  split_mode: 'order_revenue' as const,
+  partner_share_bps: 2500, // 25% Sócio 1 e 25% Sócio 2
+  company_reserve_bps: 3000, // 30% Empresa
+  filament_allowance_bps: 2000, // 20% Ajuda de custo de filamento para quem imprimiu
+};
+
 /** inventory_item_id -> partner_id. Itens ausentes são compartilhados. */
 export type MaterialOwners = Record<string, string>;
 
-export function shareTotals(partners: Pick<Partner, 'share_bps' | 'active'>[], reserveBps: number) {
+export function shareTotals(
+  partners: Pick<Partner, 'share_bps' | 'active'>[],
+  reserveBps: number,
+  filamentAllowanceBps = 0,
+  splitMode: PartnershipSplitMode = 'monthly_profit',
+) {
   const partnersBps = partners.filter((p) => p.active).reduce((n, p) => n + (p.share_bps || 0), 0);
-  const total = partnersBps + (reserveBps || 0);
-  return { partnersBps, total, ok: total === 10000, over: total > 10000 };
+  const effectiveFilamentBps = splitMode === 'order_revenue' ? Math.max(0, filamentAllowanceBps || 0) : 0;
+  const total = partnersBps + (reserveBps || 0) + effectiveFilamentBps;
+  return {
+    partnersBps,
+    total,
+    ok: total === 10000,
+    over: total > 10000,
+  };
 }
 
 /** Itens visíveis para um sócio: os dele + os compartilhados (sem dono). */
@@ -107,6 +141,270 @@ export function buildPartnershipReport(input: {
   ];
 
   return { month, revenueCents, partnerMaterialCents, sharedCents, otherExpenseCents, purchasesCents, profitCents, reserveCents, partners: settlements, dre };
+}
+
+/**
+ * Divisão determinística por pedido (ex.: 25% Sócio 1, 25% Sócio 2, 30% Empresa, 20% filamento p/ quem imprimiu).
+ * Usa método do maior resto (Hamilton) quando a soma dos percentuais fecha 100% (10000 bps), garantindo
+ * soma exata em centavos igual a `totalCents` sem perda de arredondamento.
+ */
+export function splitOrderRevenue(input: {
+  totalCents: number;
+  partners: Partner[];
+  reserveBps: number;
+  filamentAllowanceBps: number;
+  printedByPartnerId: string;
+  mode?: PartnershipSplitMode;
+}): OrderPartnerSplitSnapshot {
+  const mode = input.mode || 'order_revenue';
+  const totalCents = Math.max(0, Math.round(input.totalCents || 0));
+  const activePartners = input.partners
+    .filter((p) => p.active)
+    .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  const printer = activePartners.find((p) => p.id === input.printedByPartnerId);
+  if (!printer) {
+    throw new Error('Selecione um sócio ativo que realizou a impressão do pedido.');
+  }
+
+  const reserveBps = Math.max(0, Math.round(input.reserveBps || 0));
+  const filamentBps = mode === 'order_revenue' ? Math.max(0, Math.round(input.filamentAllowanceBps || 0)) : 0;
+  const sumBps = reserveBps + filamentBps + activePartners.reduce((sum, p) => sum + Math.max(0, p.share_bps || 0), 0);
+
+  type Bucket = {
+    type: 'company' | 'filament' | 'partner';
+    id: string;
+    label: string;
+    bps: number;
+    priority: number;
+    sortOrder: number;
+    baseCents: number;
+    rem: number;
+    finalCents: number;
+  };
+
+  const buckets: Bucket[] = [
+    { type: 'company', id: 'company', label: 'Empresa', bps: reserveBps, priority: 1, sortOrder: -1, baseCents: 0, rem: 0, finalCents: 0 },
+    { type: 'filament', id: 'filament', label: printer.name, bps: filamentBps, priority: 2, sortOrder: -1, baseCents: 0, rem: 0, finalCents: 0 },
+    ...activePartners.map((p) => ({
+      type: 'partner' as const,
+      id: p.id,
+      label: p.name,
+      bps: Math.max(0, p.share_bps || 0),
+      priority: 3,
+      sortOrder: p.sort_order,
+      baseCents: 0,
+      rem: 0,
+      finalCents: 0,
+    })),
+  ];
+
+  if (sumBps === 10000) {
+    let baseSum = 0;
+    for (const b of buckets) {
+      const scaled = totalCents * b.bps;
+      b.baseCents = Math.floor(scaled / 10000);
+      b.rem = scaled % 10000;
+      b.finalCents = b.baseCents;
+      baseSum += b.baseCents;
+    }
+    const extra = Math.max(0, totalCents - baseSum);
+    const ranked = [...buckets].sort(
+      (a, b) => b.rem - a.rem || a.priority - b.priority || a.sortOrder - b.sortOrder || a.id.localeCompare(b.id),
+    );
+    for (let i = 0; i < extra && i < ranked.length; i += 1) {
+      ranked[i].finalCents += 1;
+    }
+  } else {
+    for (const b of buckets) {
+      b.finalCents = Math.round((totalCents * b.bps) / 10000);
+    }
+  }
+
+  const companyCents = buckets.find((b) => b.type === 'company')?.finalCents ?? 0;
+  const filamentAllowanceCents = buckets.find((b) => b.type === 'filament')?.finalCents ?? 0;
+  const partnerLines: OrderPartnerSplitLine[] = buckets
+    .filter((b) => b.type === 'partner')
+    .map((b) => {
+      const printed = b.id === printer.id;
+      const filamentCents = printed ? filamentAllowanceCents : 0;
+      return {
+        partner_id: b.id,
+        name: b.label,
+        share_bps: b.bps,
+        base_cents: b.finalCents,
+        filament_cents: filamentCents,
+        total_cents: b.finalCents + filamentCents,
+        printed,
+      };
+    });
+
+  return {
+    mode,
+    total_cents: totalCents,
+    printed_by_partner_id: printer.id,
+    printed_by_partner_name: printer.name,
+    company_reserve_bps: reserveBps,
+    company_cents: companyCents,
+    filament_allowance_bps: filamentBps,
+    filament_allowance_cents: filamentAllowanceCents,
+    partners: partnerLines,
+  };
+}
+
+export type OrderRevenuePartnerRow = {
+  partnerId: string;
+  name: string;
+  shareBps: number;
+  printedOrdersCount: number;
+  baseShareCents: number;
+  filamentAllowanceCents: number;
+  toReceiveCents: number;
+};
+
+export type OrderRevenuePartnershipReport = {
+  month: string;
+  totalReceivedCents: number;
+  splitOrdersCount: number;
+  splitRevenueCents: number;
+  unassignedPaidCount: number;
+  unassignedPaidCents: number;
+  pendingOrdersCount: number;
+  pendingOrdersCents: number;
+  companyCents: number;
+  filamentAllowanceCents: number;
+  partners: OrderRevenuePartnerRow[];
+  dre: DreLine[];
+};
+
+const orderCompetencyMonth = (order: Pick<Order, 'paymentReceivedAt' | 'printedAt' | 'createdAt'>) =>
+  (order.paymentReceivedAt || order.printedAt || order.createdAt || '').slice(0, 7);
+
+export function buildOrderRevenuePartnershipReport(input: {
+  month: string;
+  orders: Pick<
+    Order,
+    'id' | 'total' | 'status' | 'paymentStatus' | 'paymentReceivedAt' | 'printedAt' | 'createdAt' | 'printedByPartnerId' | 'partnerSplitSnapshot'
+  >[];
+  partners: Partner[];
+  reserveBps: number;
+  filamentAllowanceBps: number;
+}): OrderRevenuePartnershipReport {
+  const activePartners = input.partners.filter((p) => p.active).sort((a, b) => a.sort_order - b.sort_order);
+  const byPartner = new Map<string, OrderRevenuePartnerRow>(
+    activePartners.map((p) => [
+      p.id,
+      {
+        partnerId: p.id,
+        name: p.name,
+        shareBps: p.share_bps,
+        printedOrdersCount: 0,
+        baseShareCents: 0,
+        filamentAllowanceCents: 0,
+        toReceiveCents: 0,
+      },
+    ]),
+  );
+
+  let totalReceivedCents = 0;
+  let splitOrdersCount = 0;
+  let splitRevenueCents = 0;
+  let unassignedPaidCount = 0;
+  let unassignedPaidCents = 0;
+  let pendingOrdersCount = 0;
+  let pendingOrdersCents = 0;
+  let companyCents = 0;
+  let filamentAllowanceCents = 0;
+
+  for (const order of input.orders) {
+    if (order.status === 'cancelled') continue;
+    if (orderCompetencyMonth(order) !== input.month) continue;
+    const orderCents = cents(order.total);
+
+    if (order.paymentStatus !== 'paid') {
+      pendingOrdersCount += 1;
+      pendingOrdersCents += orderCents;
+      continue;
+    }
+
+    totalReceivedCents += orderCents;
+    let snapshot = order.partnerSplitSnapshot;
+    if (!snapshot && order.printedByPartnerId && byPartner.has(order.printedByPartnerId)) {
+      snapshot = splitOrderRevenue({
+        totalCents: orderCents,
+        partners: activePartners,
+        reserveBps: input.reserveBps,
+        filamentAllowanceBps: input.filamentAllowanceBps,
+        printedByPartnerId: order.printedByPartnerId,
+        mode: 'order_revenue',
+      });
+    }
+
+    if (!snapshot) {
+      unassignedPaidCount += 1;
+      unassignedPaidCents += orderCents;
+      continue;
+    }
+
+    splitOrdersCount += 1;
+    splitRevenueCents += snapshot.total_cents;
+    companyCents += snapshot.company_cents;
+    filamentAllowanceCents += snapshot.filament_allowance_cents;
+
+    for (const line of snapshot.partners) {
+      const existing = byPartner.get(line.partner_id) ?? {
+        partnerId: line.partner_id,
+        name: line.name,
+        shareBps: line.share_bps,
+        printedOrdersCount: 0,
+        baseShareCents: 0,
+        filamentAllowanceCents: 0,
+        toReceiveCents: 0,
+      };
+      if (line.printed) existing.printedOrdersCount += 1;
+      existing.baseShareCents += line.base_cents;
+      existing.filamentAllowanceCents += line.filament_cents;
+      existing.toReceiveCents += line.total_cents;
+      byPartner.set(line.partner_id, existing);
+    }
+  }
+
+  const partners = [...byPartner.values()];
+  const dre: DreLine[] = [
+    { key: 'revenue', label: 'Faturamento recebido com divisão', cents: splitRevenueCents, kind: 'revenue' },
+    {
+      key: 'filament',
+      label: `Ajuda de custo de filamento (${input.filamentAllowanceBps / 100}% para quem imprimiu)`,
+      cents: filamentAllowanceCents,
+      kind: 'split',
+    },
+    {
+      key: 'company',
+      label: `Reserva da empresa (${input.reserveBps / 100}%)`,
+      cents: companyCents,
+      kind: 'split',
+    },
+    ...partners.map((p) => ({
+      key: 'partner:' + p.partnerId,
+      label: `Total de ${p.name} (cota ${p.shareBps / 100}% + filamento)`,
+      cents: p.toReceiveCents,
+      kind: 'split' as const,
+    })),
+  ];
+
+  return {
+    month: input.month,
+    totalReceivedCents,
+    splitOrdersCount,
+    splitRevenueCents,
+    unassignedPaidCount,
+    unassignedPaidCents,
+    pendingOrdersCount,
+    pendingOrdersCents,
+    companyCents,
+    filamentAllowanceCents,
+    partners,
+    dre,
+  };
 }
 
 /** Prévia por peça: como o lucro unitário se divide. */
