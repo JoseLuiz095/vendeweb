@@ -1,8 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Layers3, Printer, Plus, Trash2, Users } from 'lucide-react';
+import { Layers3, Printer, Plus, Sparkles, Trash2, Users } from 'lucide-react';
 import type { InventoryItem } from '../types';
 import { partnershipApi, type PartnershipData } from './partnershipApi';
-import { shareTotals, type Partner } from './partnership';
+import {
+  DEFAULT_ORDER_SPLIT_CONFIG,
+  shareTotals,
+  splitOrderRevenue,
+  type Partner,
+  type PartnershipSplitMode,
+} from './partnership';
+import { currency } from '../utils/format';
 import { SmoothCollapse } from '../components/ui/MotionPrimitives';
 
 export default function PrintingPartnership({
@@ -19,7 +26,7 @@ export default function PrintingPartnership({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [draft, setDraft] = useState({ name: '', sharePct: '45', printerLabel: '', watts: '200', machineReaisHour: '1.50' });
+  const [draft, setDraft] = useState({ name: '', sharePct: '25', printerLabel: '', watts: '200', machineReaisHour: '1.50' });
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -42,7 +49,10 @@ export default function PrintingPartnership({
   if (loading && !data) return <p role="status">Carregando configuração de sociedade…</p>;
   if (!data) return error ? <p role="alert" className="p3-error">{error}</p> : null;
 
-  const totals = shareTotals(data.partners, data.settings.company_reserve_bps);
+  const splitMode: PartnershipSplitMode = data.settings.split_mode || 'monthly_profit';
+  const filamentAllowanceBps = data.settings.filament_allowance_bps ?? DEFAULT_ORDER_SPLIT_CONFIG.filament_allowance_bps;
+  const totals = shareTotals(data.partners, data.settings.company_reserve_bps, filamentAllowanceBps, splitMode);
+  const activePartners = data.partners.filter((p) => p.active);
   const activeItems = items.filter((i) => i.active);
 
   const toggleEnabled = async (enabled: boolean) => {
@@ -60,14 +70,132 @@ export default function PrintingPartnership({
     }
   };
 
+  const changeSplitMode = async (nextMode: PartnershipSplitMode) => {
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const nextFilamentBps =
+        nextMode === 'order_revenue'
+          ? Math.min(
+              filamentAllowanceBps,
+              Math.max(0, 10000 - totals.partnersBps - data.settings.company_reserve_bps),
+            )
+          : filamentAllowanceBps;
+      await partnershipApi.saveSettings(storeId, {
+        ...data.settings,
+        split_mode: nextMode,
+        filament_allowance_bps: nextFilamentBps,
+      });
+      await load();
+      setNotice(
+        nextMode === 'order_revenue'
+          ? 'Divisão automática por pedido ativada.'
+          : 'Modo de divisão mensal pelo lucro líquido ativado.',
+      );
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const applyDefaultOrderPreset = async () => {
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      // Primeiro zera ajuda de filamento no modo atual para não ultrapassar 100% durante os ajustes individuais.
+      await partnershipApi.saveSettings(storeId, {
+        ...data.settings,
+        enabled: true,
+        split_mode: 'monthly_profit',
+        company_reserve_bps: 0,
+        filament_allowance_bps: 0,
+      });
+
+      const currentActive = data.partners.filter((p) => p.active);
+      if (currentActive.length === 0) {
+        await partnershipApi.savePartner(storeId, {
+          name: 'Sócio 1',
+          share_bps: DEFAULT_ORDER_SPLIT_CONFIG.partner_share_bps,
+          printer_label: 'Impressora 1',
+          printer_watts: 200,
+          machine_cents_hour: 150,
+          active: true,
+          sort_order: 0,
+        });
+        await partnershipApi.savePartner(storeId, {
+          name: 'Sócio 2',
+          share_bps: DEFAULT_ORDER_SPLIT_CONFIG.partner_share_bps,
+          printer_label: 'Impressora 2',
+          printer_watts: 200,
+          machine_cents_hour: 150,
+          active: true,
+          sort_order: 1,
+        });
+      } else if (currentActive.length === 1) {
+        await partnershipApi.savePartner(storeId, {
+          ...currentActive[0],
+          share_bps: DEFAULT_ORDER_SPLIT_CONFIG.partner_share_bps,
+        });
+        await partnershipApi.savePartner(storeId, {
+          name: 'Sócio 2',
+          share_bps: DEFAULT_ORDER_SPLIT_CONFIG.partner_share_bps,
+          printer_label: 'Impressora 2',
+          printer_watts: 200,
+          machine_cents_hour: 150,
+          active: true,
+          sort_order: data.partners.length,
+        });
+      } else {
+        for (let i = 0; i < currentActive.length; i += 1) {
+          const share = i < 2 ? DEFAULT_ORDER_SPLIT_CONFIG.partner_share_bps : 0;
+          await partnershipApi.savePartner(storeId, { ...currentActive[i], share_bps: share });
+        }
+      }
+
+      await partnershipApi.saveSettings(storeId, {
+        enabled: true,
+        split_mode: 'order_revenue',
+        company_reserve_bps: DEFAULT_ORDER_SPLIT_CONFIG.company_reserve_bps,
+        filament_allowance_bps: DEFAULT_ORDER_SPLIT_CONFIG.filament_allowance_bps,
+      });
+
+      await load();
+      setNotice('Padrão 25% Sócio 1 · 25% Sócio 2 · 30% Empresa · 20% Filamento aplicado.');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const saveReserve = async (pct: number) => {
     const bps = Math.max(0, Math.min(10000, Math.round(pct * 100)));
+    if (bps === data.settings.company_reserve_bps) return;
     setBusy(true);
     setError('');
     try {
       await partnershipApi.saveSettings(storeId, { ...data.settings, company_reserve_bps: bps });
       await load();
-      setNotice('Reserva da empresa atualizada.');
+      setNotice('Percentual da empresa atualizado.');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveFilamentAllowance = async (pct: number) => {
+    const bps = Math.max(0, Math.min(10000, Math.round(pct * 100)));
+    if (bps === filamentAllowanceBps) return;
+    setBusy(true);
+    setError('');
+    try {
+      await partnershipApi.saveSettings(storeId, { ...data.settings, split_mode: 'order_revenue', filament_allowance_bps: bps });
+      await load();
+      setNotice('Ajuda de custo de filamento atualizada.');
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -93,7 +221,7 @@ export default function PrintingPartnership({
         active: true,
         sort_order: data.partners.length,
       });
-      setDraft({ name: '', sharePct: '45', printerLabel: '', watts: '200', machineReaisHour: '1.50' });
+      setDraft({ name: '', sharePct: '25', printerLabel: '', watts: '200', machineReaisHour: '1.50' });
       await load();
       setNotice('Sócio adicionado.');
     } catch (e) {
@@ -143,13 +271,25 @@ export default function PrintingPartnership({
     }
   };
 
+  const sampleOrderSplit =
+    splitMode === 'order_revenue' && activePartners.length > 0
+      ? splitOrderRevenue({
+          totalCents: 10000,
+          partners: activePartners,
+          reserveBps: data.settings.company_reserve_bps,
+          filamentAllowanceBps,
+          printedByPartnerId: activePartners[0].id,
+          mode: 'order_revenue',
+        })
+      : null;
+
   return (
     <section id="sociedade" className="p3-panel" aria-label="Sociedade, impressoras e divisão de lucro">
       <div className="p3-section-heading">
         <div>
           <span className="p3-eyebrow">SOCIEDADE (OPCIONAL)</span>
           <h2>
-            <Users size={18} aria-hidden="true" /> Sócios, impressoras e insumos
+            <Users size={18} aria-hidden="true" /> Sócios, impressoras e divisão por pedido
           </h2>
         </div>
         <label className="module-check">
@@ -168,10 +308,44 @@ export default function PrintingPartnership({
 
       {data.settings.enabled && (
         <>
+          <div className="p3-partnership-mode-bar">
+            <div className="p3-chips" role="group" aria-label="Modelo de divisão da sociedade">
+              <button
+                type="button"
+                aria-pressed={splitMode === 'order_revenue'}
+                disabled={busy}
+                onClick={() => {
+                  if (splitMode !== 'order_revenue') void changeSplitMode('order_revenue');
+                }}
+              >
+                Divisão por pedido (faturamento)
+              </button>
+              <button
+                type="button"
+                aria-pressed={splitMode === 'monthly_profit'}
+                disabled={busy}
+                onClick={() => {
+                  if (splitMode !== 'monthly_profit') void changeSplitMode('monthly_profit');
+                }}
+              >
+                Divisão mensal por lucro líquido
+              </button>
+            </div>
+            <button
+              type="button"
+              className="secondary-button"
+              disabled={busy}
+              onClick={() => void applyDefaultOrderPreset()}
+            >
+              <Sparkles size={15} aria-hidden="true" /> Aplicar padrão 25% + 25% + 30% + 20%
+            </button>
+          </div>
+
           <div className="module-grid">
             <label>
-              Reserva da empresa para custos/investimento (%)
+              {splitMode === 'order_revenue' ? 'Parte da empresa por pedido (%)' : 'Reserva da empresa para custos/investimento (%)'}
               <input
+                key={`reserve:${data.settings.company_reserve_bps}`}
                 type="number"
                 min="0"
                 max="100"
@@ -180,7 +354,21 @@ export default function PrintingPartnership({
                 onBlur={(e) => void saveReserve(Number(e.target.value))}
               />
             </label>
-            <div aria-live="polite">
+            {splitMode === 'order_revenue' && (
+              <label>
+                Ajuda de custo de filamento p/ quem imprimiu (%)
+                <input
+                  key={`filament:${filamentAllowanceBps}`}
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.5"
+                  defaultValue={filamentAllowanceBps / 100}
+                  onBlur={(e) => void saveFilamentAllowance(Number(e.target.value))}
+                />
+              </label>
+            )}
+            <div aria-live="polite" className="p3-share-status">
               <strong>Total distribuído: {(totals.total / 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%</strong>
               <p>
                 {totals.ok
@@ -192,6 +380,26 @@ export default function PrintingPartnership({
             </div>
           </div>
 
+          {sampleOrderSplit && (
+            <div className="p3-split-preview" aria-label="Simulação automática em um pedido de R$ 100,00">
+              <strong>Simulação em pedido de {currency.format(100)} (impresso por {sampleOrderSplit.printed_by_partner_name}):</strong>
+              <div className="p3-split-chips">
+                {sampleOrderSplit.partners.map((line) => (
+                  <span key={line.partner_id} className={'p3-split-chip' + (line.printed ? ' is-printer' : '')}>
+                    {line.name}: <strong>{currency.format(line.total_cents / 100)}</strong>
+                    <small>
+                      ({line.share_bps / 100}%{line.filament_cents > 0 ? ` + ${sampleOrderSplit.filament_allowance_bps / 100}% filamento` : ''})
+                    </small>
+                  </span>
+                ))}
+                <span className="p3-split-chip is-company">
+                  Empresa: <strong>{currency.format(sampleOrderSplit.company_cents / 100)}</strong>
+                  <small>({sampleOrderSplit.company_reserve_bps / 100}%)</small>
+                </span>
+              </div>
+            </div>
+          )}
+
           {data.partners.length > 0 && (
             <div className="p3-batch-table-wrap">
               <table className="p3-batch-table">
@@ -199,7 +407,7 @@ export default function PrintingPartnership({
                   <tr>
                     <th>Sócio</th>
                     <th>Impressora</th>
-                    <th>Lucro (%)</th>
+                    <th>{splitMode === 'order_revenue' ? 'Cota (%)' : 'Lucro (%)'}</th>
                     <th>Potência (W)</th>
                     <th>Máquina (R$/h)</th>
                     <th />
@@ -210,6 +418,7 @@ export default function PrintingPartnership({
                     <tr key={p.id}>
                       <td>
                         <input
+                          key={`name:${p.id}:${p.name}`}
                           aria-label={`Nome de ${p.name}`}
                           defaultValue={p.name}
                           onBlur={(e) => {
@@ -221,6 +430,7 @@ export default function PrintingPartnership({
                       </td>
                       <td>
                         <input
+                          key={`printer:${p.id}:${p.printer_label}`}
                           aria-label={`Impressora de ${p.name}`}
                           defaultValue={p.printer_label}
                           onBlur={(e) => {
@@ -230,6 +440,7 @@ export default function PrintingPartnership({
                       </td>
                       <td>
                         <input
+                          key={`share:${p.id}:${p.share_bps}`}
                           type="number"
                           min="0"
                           max="100"
@@ -244,6 +455,7 @@ export default function PrintingPartnership({
                       </td>
                       <td>
                         <input
+                          key={`watts:${p.id}:${p.printer_watts}`}
                           type="number"
                           min="0"
                           aria-label={`Watts de ${p.name}`}
@@ -256,6 +468,7 @@ export default function PrintingPartnership({
                       </td>
                       <td>
                         <input
+                          key={`mach:${p.id}:${p.machine_cents_hour}`}
                           type="number"
                           min="0"
                           step="0.01"

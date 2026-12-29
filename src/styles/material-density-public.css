@@ -210,3 +210,8 @@
 .vw-material-density .login-page .login-form-title h2 {
   font-size: clamp(1.55rem, 1.25rem + 1vw, 1.85rem);
 }
+
+.vw-material-density .login-page .login-access-actions {
+  gap: var(--density-gap);
+  margin-block-start: var(--density-section);
+}

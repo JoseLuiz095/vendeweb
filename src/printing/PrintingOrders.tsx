@@ -4,7 +4,7 @@ import {buildPixPayloadWithAmount} from '../utils/pix';
 import {orderSchedulePresentation} from '../utils/orderSchedulePresentation';
 import {useState,useRef,useEffect,useMemo} from 'react';
 import {useLocation,useNavigate} from 'react-router-dom';
-import {Plus,Search,PackageCheck,Clock3,ArrowRight,ShoppingBag,MessageCircle} from 'lucide-react';
+import {Plus,Search,PackageCheck,Clock3,ArrowRight,ShoppingBag,MessageCircle,Users,Printer} from 'lucide-react';
 import {useStore} from '../contexts/StoreContext';
 import {OrderDetailsModal} from '../components/admin/OrderDetailsModal';
 import {WhatsAppOrderImportPanel,type WhatsAppOrderImportApplyPayload} from '../components/admin/WhatsAppOrderImportPanel';
@@ -15,6 +15,8 @@ import {atOrderStockLocation,isProductPaused,manualOrderStockShortfalls,manualOr
 import {useDefaultOrderStock} from '../hooks/useDefaultOrderStock';
 import type {Order,ManualOrderInput,ManualOrderItemInput,CreateOrderResult,StoreSettings} from '../types';
 import {orderLane,orderStageLabels} from './officeModel';
+import {DEFAULT_ORDER_SPLIT_CONFIG,splitOrderRevenue} from './partnership';
+import {partnershipApi,type PartnershipData} from './partnershipApi';
 import PrintingDialog from './PrintingDialog';
 type OrderLine = { id: string; quantity: number; options: ManualOrderItemInput['options'] };
 const emptyOrderLine = (): OrderLine => ({id: '', quantity: 1, options: []});
@@ -61,12 +63,22 @@ export default function PrintingOrders(){
  return <PrintingOrdersScreen key={settings.id}/>;
 }
 
-function PrintingOrdersScreen(){
+ function PrintingOrdersScreen(){
  const store=useStore();const {orders,products,settings}=store;
  const navigate=useNavigate();
  const [pixOrder, setPixOrder] = useState<(Pick<CreateOrderResult, 'orderNumber' | 'total'> & {storeId: string})>();
  const location=useLocation(),queue=new URLSearchParams(location.search).get('queue');
  const [query,setQuery]=useState(''),[payment,setPayment]=useState('all'),[history,setHistory]=useState(false),[selected,setSelected]=useState<Order>(),[receive,setReceive]=useState<Order>(),[ack,setAck]=useState(false),[create,setCreate]=useState(false),[waOpen,setWaOpen]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ const [partnership,setPartnership]=useState<PartnershipData>();
+ const [finishingOrderId,setFinishingOrderId]=useState<string|null>(null);
+ const [finishingTargetStatus,setFinishingTargetStatus]=useState<Order['status']>('ready');
+ const [selectedPartnerId,setSelectedPartnerId]=useState('');
+ useEffect(()=>{
+  if(!settings.id)return;
+  let active=true;
+  void partnershipApi.load(settings.id).then(data=>{if(active)setPartnership(data);}).catch(()=>{/* opcional: não bloqueia pedidos */});
+  return ()=>{active=false;};
+ },[settings.id]);
  useEffect(()=>{setPayment(queue==='payment'?'pending':'all');setHistory(false);},[queue,location.key]);
  const [draft,setDraft]=useState({name:'',phone:'',scheduled:'',method:'pix' as ManualOrderInput['paymentMethod'],fulfillment:'pickup' as 'pickup'|'delivery',source:'other' as ManualOrderInput['source'],notes:''});
  const [lines,setLines]=useState<OrderLine[]>([emptyOrderLine()]);const lock=useRef(false),requestKeys=useRef(new Map<string,string>());
@@ -142,17 +154,46 @@ function PrintingOrdersScreen(){
   setNotice('Dados do WhatsApp preenchidos! Confira as peças e salve o pedido.');
  };
  const run=async(fn:()=>Promise<unknown>)=>{if(lock.current)return false;lock.current=true;setBusy(true);setError('');try{await fn();setNotice('Pedido atualizado.');return true;}catch(e){setError((e as Error).message);return false;}finally{setBusy(false);lock.current=false;}};
+ const activePartners=useMemo(()=>partnership?.settings.enabled?partnership.partners.filter(p=>p.active).sort((a,b)=>a.sort_order-b.sort_order):[],[partnership]);
+ const requiresPartnerOnReady=Boolean(partnership?.settings.enabled&&activePartners.length>0);
+ const openPartnerSelector=(order:Order,targetStatus:Order['status'])=>{
+  setError('');
+  setNotice('');
+  setFinishingOrderId(order.id);
+  setFinishingTargetStatus(targetStatus);
+  const currentActive=activePartners.some(p=>p.id===order.printedByPartnerId)?order.printedByPartnerId:'';
+  setSelectedPartnerId(currentActive||activePartners[0]?.id||'');
+ };
+ const confirmPartnerCompletion=async(order:Order)=>{
+  if(!selectedPartnerId||!partnership)return;
+  const partner=activePartners.find(p=>p.id===selectedPartnerId);
+  if(!partner){setError('Escolha um sócio ativo para finalizar a impressão.');return;}
+  const splitMode=partnership.settings.split_mode||'order_revenue';
+  const filamentAllowanceBps=partnership.settings.filament_allowance_bps??DEFAULT_ORDER_SPLIT_CONFIG.filament_allowance_bps;
+  const splitSnapshot=splitOrderRevenue({
+   totalCents:Math.round((order.total||0)*100),
+   partners:activePartners,
+   reserveBps:partnership.settings.company_reserve_bps,
+   filamentAllowanceBps,
+   printedByPartnerId:partner.id,
+   mode:splitMode,
+  });
+  if(await run(()=>store.completePrintingOrder(order.id,partner.id,finishingTargetStatus,{partnerName:partner.name,splitSnapshot}))){
+   setFinishingOrderId(null);
+   setNotice(`Pedido #${order.orderNumber} finalizado para entrega por ${partner.name}.`);
+  }
+ };
  const future=(order:Order)=>Boolean(orderSchedulePresentation(order,Date.now(),settings.openingSchedule.timezone)?.future);
  const shown=orders.filter(o=>(queue==='fulfillment'?o.paymentStatus==='paid'&&!future(o):queue==='scheduled'?o.paymentStatus==='paid'&&future(o):true)&&(history?orderLane(o)==='history':orderLane(o)!=='history')&&(payment==='all'||payment==='paid'&&o.paymentStatus==='paid'||payment==='pending'&&o.paymentStatus!=='paid')&&(!query||[String(o.orderNumber),o.customerName,o.customerPhone,...(o.items||[]).map(i=>i.productName)].some(v=>v?.toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR')))));
  const lanes=history?[['history','Histórico']]:[['new','Novos e confirmados'],['production','Em produção'],['delivery','Prontos e em entrega']];
  const next=(o:Order):Order['status']|null=>({received:'confirmed',confirmed:'preparing',preparing:'ready',ready:o.deliveryType==='delivery'?'out_for_delivery':'picked_up',out_for_delivery:'delivered'} as Partial<Record<Order['status'],Order['status']>>)[o.status]||null;
  const queueLabel=({payment:'Conferir recebimentos',fulfillment:'Preparar e separar',scheduled:'Conferir agendados'} as Record<string,string>)[queue||''];
  const clearQueue=()=>{const params=new URLSearchParams(location.search);params.delete('queue');navigate({pathname:location.pathname,search:params.toString()?'?'+params.toString():''});};
- const nextLabel:Partial<Record<Order['status'],string>>={received:'Confirmar pedido',confirmed:'Marcar em produção',preparing:'Marcar como pronto',ready:'Avançar entrega',out_for_delivery:'Confirmar entrega'};
+ const nextLabel:Partial<Record<Order['status'],string>>={received:'Confirmar pedido',confirmed:'Marcar em produção',preparing:requiresPartnerOnReady?'Finalizar p/ entrega':'Marcar como pronto',ready:'Avançar entrega',out_for_delivery:'Confirmar entrega'};
  return <>{queueLabel&&<div className="p3-active-queue" role="status"><span>Fila: <strong>{queueLabel}</strong></span><button type="button" className="secondary-button" onClick={clearQueue}>Ver todos os pedidos</button></div>}<div className="p3-toolbar" data-tour="orders-toolbar"><label className="p3-search"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Número, cliente ou peça" aria-label="Buscar pedido de impressão"/></label><button type="button" className="secondary-button" onClick={()=>{setCreate(true);setWaOpen(true);setError('');}}><MessageCircle size={17}/>Colar WhatsApp / Print</button><button className="primary-button" onClick={()=>{setCreate(true);setWaOpen(false);setError('');}}><Plus size={17}/>Registrar pedido</button><button className="secondary-button" disabled={busy} onClick={()=>void run(()=>store.reloadOrders())}>Atualizar pedidos</button></div>
  <div className="p3-filters"><div className="p3-chips"><button aria-pressed={!history} onClick={()=>setHistory(false)}>Em andamento</button><button aria-pressed={history} onClick={()=>setHistory(true)}>Entregues e cancelados</button></div><label>Recebimento<select value={payment} onChange={e=>setPayment(e.target.value)}><option value="all">Todos os pagamentos</option><option value="pending">A receber</option><option value="paid">Recebidos</option></select></label><span>{shown.length} pedidos carregados neste filtro</span></div>
  {error&&!create&&!receive&&<p className="p3-error" role="alert">{error}</p>}{notice&&<p className="p3-success" role="status">{notice}</p>}
- <div className={'p3-board '+(history?'p3-board-single':'')} data-tour="orders-board">{lanes.map(([id,label])=><section className="p3-lane" key={id}><header><h2>{label}</h2><span>{shown.filter(o=>orderLane(o)===id).length}</span></header>{shown.filter(o=>orderLane(o)===id).map(o=><article className="p3-order-card" key={o.id}><div className="p3-row"><strong>#{o.orderNumber}</strong><span className={'p3-badge '+(o.paymentStatus==='paid'?'is-green':'is-amber')}>{o.paymentStatus==='paid'?'Recebido':'A receber'}</span></div><h3>{o.customerName}</h3><p>{o.items?.map(i=>i.quantity+'× '+i.productName).join(' · ')||'Abra os detalhes para conferir as peças.'}</p><span className="p3-meta"><Clock3 size={14}/>{o.scheduledFor?new Date(o.scheduledFor).toLocaleString('pt-BR'):'Prazo a combinar'}</span>{o.inventoryStatus==='awaiting_restock'&&<span className="p3-badge is-amber">Aguardando reposição</span>}<div className="p3-row"><span>{orderStageLabels[o.status]}</span><strong>{currency.format(o.total)}</strong></div><button className="p3-text-button" onClick={()=>setSelected(o)}>Ver pedido e arquivos da conversa</button>{o.paymentMethod === 'pix' && o.paymentStatus !== 'paid' && o.status !== 'cancelled' && <button type="button" className="secondary-button" onClick={()=>setPixOrder(o)}>Gerar Pix com valor</button>}{next(o)&&<button className="secondary-button" disabled={busy} onClick={()=>void run(()=>store.updateOrderStatus(o.id,next(o)!))}>{nextLabel[o.status]}<ArrowRight size={15}/></button>}{(o.status==='received'||o.status==='confirmed')&&<button type="button" className="p3-text-button" disabled={busy} onClick={()=>{if(window.confirm(`Cancelar o pedido #${o.orderNumber}?`))void run(()=>store.updateOrderStatus(o.id,'cancelled'));}}>Cancelar pedido</button>}{o.paymentStatus!=='paid'&&o.status!=='cancelled'&&<button className="p3-text-button" disabled={busy} onClick={()=>{setReceive(o);setAck(false);setError('');}}>Conferir recebimento</button>}</article>)}{!shown.some(o=>orderLane(o)===id)&&<div className="p3-lane-empty"><PackageCheck size={24}/><p>Nenhum pedido nesta etapa.</p></div>}</section>)}</div>
+ <div className={'p3-board '+(history?'p3-board-single':'')} data-tour="orders-board">{lanes.map(([id,label])=><section className="p3-lane" key={id}><header><h2>{label}</h2><span>{shown.filter(o=>orderLane(o)===id).length}</span></header>{shown.filter(o=>orderLane(o)===id).map(o=>{const nextStatus=next(o);const isSelectingPartner=finishingOrderId===o.id;const previewSplit=isSelectingPartner&&partnership&&selectedPartnerId&&activePartners.some(p=>p.id===selectedPartnerId)?splitOrderRevenue({totalCents:Math.round((o.total||0)*100),partners:activePartners,reserveBps:partnership.settings.company_reserve_bps,filamentAllowanceBps:partnership.settings.filament_allowance_bps??DEFAULT_ORDER_SPLIT_CONFIG.filament_allowance_bps,printedByPartnerId:selectedPartnerId,mode:partnership.settings.split_mode||'order_revenue'}):null;return <article className="p3-order-card" key={o.id}><div className="p3-row"><strong>#{o.orderNumber}</strong><span className={'p3-badge '+(o.paymentStatus==='paid'?'is-green':'is-amber')}>{o.paymentStatus==='paid'?'Recebido':'A receber'}</span></div><h3>{o.customerName}</h3><p>{o.items?.map(i=>i.quantity+'× '+i.productName).join(' · ')||'Abra os detalhes para conferir as peças.'}</p><span className="p3-meta"><Clock3 size={14}/>{o.scheduledFor?new Date(o.scheduledFor).toLocaleString('pt-BR'):'Prazo a combinar'}</span>{o.inventoryStatus==='awaiting_restock'&&<span className="p3-badge is-amber">Aguardando reposição</span>}<div className="p3-row"><span>{orderStageLabels[o.status]}</span><strong>{currency.format(o.total)}</strong></div>{(o.printedByPartnerName||o.partnerSplitSnapshot)&&<div className="p3-order-split-summary"><div className="p3-row"><span className="p3-badge"><Printer size={12} aria-hidden="true"/> Impresso por {o.printedByPartnerName||o.partnerSplitSnapshot?.printed_by_partner_name}</span>{requiresPartnerOnReady&&o.status!=='cancelled'&&!isSelectingPartner&&<button type="button" className="p3-text-button" disabled={busy} onClick={()=>openPartnerSelector(o,o.status)}>Alterar sócio</button>}</div>{o.partnerSplitSnapshot&&<small>{o.partnerSplitSnapshot.partners.map(p=>`${p.name}: ${currency.format(p.total_cents/100)}${p.filament_cents>0?' (c/ filamento)':''}`).join(' · ')} · Empresa: {currency.format(o.partnerSplitSnapshot.company_cents/100)}</small>}</div>}{requiresPartnerOnReady&&!o.printedByPartnerId&&['ready','out_for_delivery','delivered','picked_up'].includes(o.status)&&!isSelectingPartner&&<button type="button" className="secondary-button" disabled={busy} onClick={()=>openPartnerSelector(o,o.status)}><Users size={15} aria-hidden="true"/>Definir quem imprimiu</button>}{isSelectingPartner&&<section className="p3-partner-select-card" aria-label={`Selecionar sócio do pedido #${o.orderNumber}`}><strong><Users size={15} aria-hidden="true"/> Quem imprimiu este pedido?</strong><small>Selecione o sócio para finalizar para entrega e calcular a ajuda de custo de filamento.</small><div className="p3-partner-options" role="radiogroup" aria-label="Sócio que imprimiu">{activePartners.map(partner=><button type="button" role="radio" aria-checked={selectedPartnerId===partner.id} key={partner.id} className={'p3-partner-option'+(selectedPartnerId===partner.id?' is-selected':'')} onClick={()=>setSelectedPartnerId(partner.id)}><span><strong>{partner.name}</strong><small>{partner.printer_label||'Impressora própria'}</small></span><span className="p3-badge">+{((partnership?.settings.filament_allowance_bps??DEFAULT_ORDER_SPLIT_CONFIG.filament_allowance_bps)/100)}% filamento</span></button>)}</div>{previewSplit&&<div className="p3-split-preview" aria-live="polite"><small>Divisão deste pedido ({currency.format(previewSplit.total_cents/100)}):</small><div className="p3-split-chips">{previewSplit.partners.map(line=><span key={line.partner_id} className={'p3-split-chip'+(line.printed?' is-printer':'')}>{line.name}: <strong>{currency.format(line.total_cents/100)}</strong></span>)}<span className="p3-split-chip is-company">Empresa: <strong>{currency.format(previewSplit.company_cents/100)}</strong></span></div></div>}<div className="p3-row"><button type="button" className="primary-button" disabled={busy||!selectedPartnerId} onClick={()=>void confirmPartnerCompletion(o)}>Confirmar pronto para entrega</button><button type="button" className="p3-text-button" disabled={busy} onClick={()=>setFinishingOrderId(null)}>Cancelar</button></div></section>}<button className="p3-text-button" onClick={()=>setSelected(o)}>Ver pedido e arquivos da conversa</button>{o.paymentMethod === 'pix' && o.paymentStatus !== 'paid' && o.status !== 'cancelled' && <button type="button" className="secondary-button" onClick={()=>setPixOrder(o)}>Gerar Pix com valor</button>}{nextStatus&&!isSelectingPartner&&<button className="secondary-button" disabled={busy} onClick={()=>{if(requiresPartnerOnReady&&(o.status==='preparing'||((nextStatus==='out_for_delivery'||nextStatus==='picked_up')&&!o.printedByPartnerId))){openPartnerSelector(o,nextStatus);return;}void run(()=>store.updateOrderStatus(o.id,nextStatus));}}>{nextLabel[o.status]}<ArrowRight size={15}/></button>}{(o.status==='received'||o.status==='confirmed')&&<button type="button" className="p3-text-button" disabled={busy} onClick={()=>{if(window.confirm(`Cancelar o pedido #${o.orderNumber}?`))void run(()=>store.updateOrderStatus(o.id,'cancelled'));}}>Cancelar pedido</button>}{o.paymentStatus!=='paid'&&o.status!=='cancelled'&&<button className="p3-text-button" disabled={busy} onClick={()=>{setReceive(o);setAck(false);setError('');}}>Conferir recebimento</button>}</article>;})}{!shown.some(o=>orderLane(o)===id)&&<div className="p3-lane-empty"><PackageCheck size={24}/><p>Nenhum pedido nesta etapa.</p></div>}</section>)}</div>
  <p className="p3-footnote">Alterar o andamento não confirma pagamento nem registra consumo de filamento. Os lotes e seus arquivos ficam na Fila de impressão.</p>
  {selected&&<OrderDetailsModal order={orders.find(o=>o.id===selected.id)||selected} products={products} settings={settings} saving={busy} onClose={()=>setSelected(undefined)} onSave={async input=>{if(await run(()=>store.updateOrderDetails(selected.id,input)))setSelected(undefined);}}/>}
  {receive&&<PrintingDialog title="Conferir recebimento" busy={busy} close={()=>setReceive(undefined)}><p>Pedido #{receive.orderNumber} · {receive.customerName}</p><h3>{currency.format(receive.total)}</h3><p>{receive.paymentMethod === 'pix' ? 'Confira o valor e o pagador no extrato do banco antes de confirmar o Pix.' : 'Confira o crédito na conta do lojista antes da confirmação manual.'} A aprovação do projeto e a entrega são etapas separadas.</p><label className="p3-check"><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/>Conferi o recebimento deste valor</label>{error&&<p role="alert">{error}</p>}<button className="primary-button" disabled={busy||!ack} onClick={async()=>{if(await run(()=>store.confirmOrderPayment(receive.id)))setReceive(undefined);}}>Confirmar recebimento manual</button></PrintingDialog>}

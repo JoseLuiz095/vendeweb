@@ -2,7 +2,7 @@ import {ChevronDown, Search} from 'lucide-react';
 import {operationIcon} from './operationIcons';
 import {getSegmentPlaybook} from '../../segments/segmentPlaybooks';
 import SalesNextSteps from '../../workbench/SalesNextSteps';
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {getBusinessSegment} from '../../segments/businessSegments';
 import {visibleAdminShortcuts,type AdminShortcutAccess} from '../../segments/adminShortcutPolicy';
 import {Link} from 'react-router-dom';
@@ -10,6 +10,13 @@ import {moduleIsActive,type BusinessStatus} from '../../platform/api';
 import {useStore} from '../../contexts/StoreContext';
 import {useAuth} from '../../contexts/AuthContext';
 import {planHasFeature} from '../../utils/plan';
+import {
+  ADMIN_ACCESS_MODE_EVENT,
+  ADMIN_ACCESS_MODE_KEY,
+  isRouteVisibleInAccessMode,
+  readAdminAccessMode,
+  type AdminAccessMode,
+} from '../../utils/adminAccessMode';
 import './admin-routine-actions.css';
 import RoutineWorkspace from '../../workbench/RoutineWorkspace';
 import { SmoothCollapse } from '../ui/MotionPrimitives';
@@ -18,6 +25,22 @@ export default function AdminRoutineActions({business,access:providedAccess}:{bu
  const {settings,planUsage,products}=useStore();const {membership}=useAuth();
  const access=providedAccess||{segment:getBusinessSegment(business?.profile?.primary_segment||settings.visualTheme).id,role:membership?.role,limited:Boolean(membership?.limitedAccess),finance:planHasFeature(planUsage.plan,'finance'),analytics:planHasFeature(planUsage.plan,'analytics'),counterSales:false,support:false,tracksStock:products.some(p=>p.trackStock),printingOffice:false,modules:business?.modules.filter(m=>m.effective).map(m=>m.code)||[]};
  const [query,setQuery]=useState('');const [expanded,setExpanded]=useState(false);
+ const [accessMode,setAccessMode]=useState<AdminAccessMode>(()=>readAdminAccessMode());
+ useEffect(()=>{
+  const onMode=(event:Event)=>{
+   const detail=(event as CustomEvent<AdminAccessMode>).detail;
+   setAccessMode(detail==='simplified'?'simplified':'detailed');
+  };
+  const onStorage=(event:StorageEvent)=>{
+   if(event.key===ADMIN_ACCESS_MODE_KEY)setAccessMode(readAdminAccessMode());
+  };
+  window.addEventListener(ADMIN_ACCESS_MODE_EVENT,onMode);
+  window.addEventListener('storage',onStorage);
+  return()=>{
+   window.removeEventListener(ADMIN_ACCESS_MODE_EVENT,onMode);
+   window.removeEventListener('storage',onStorage);
+  };
+ },[]);
  const students=['personal','fitness'].includes(business?.profile?.primary_segment||'');
  const actions=visibleAdminShortcuts([
   ...(business?.profile?.primary_segment==='rentals'&&moduleIsActive(business,'rentals')&&!membership?.limitedAccess&&['owner','admin','manager'].includes(membership?.role||'')?[{label:'Reservas e equipamentos',detail:'Datas, disponibilidade e devoluções',to:'/admin/modulos?tab=rentals'}]:[]),
@@ -44,10 +67,11 @@ export default function AdminRoutineActions({business,access:providedAccess}:{bu
   ]:[]),
   ...(products.some(p=>p.trackStock)?[{label:'Estoque e locais',detail:'Saldos, reservas e transferências',to:'/admin/estoque'}]:[]),
   {label:'Configurações da loja',detail:'Contatos, horários e pagamentos',to:'/admin/configuracoes'},
- ],access);
+ ],access).filter(action=>isRouteVisibleInAccessMode(action.to,accessMode,access));
  const normalize=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
  const words=normalize(query).trim().split(/\s+/);
- const playbookActions=visibleAdminShortcuts(getSegmentPlaybook(access.segment).quickActions,access);
+ const playbookActions=visibleAdminShortcuts(getSegmentPlaybook(access.segment).quickActions,access)
+  .filter(action=>isRouteVisibleInAccessMode(action.to,accessMode,access));
  const byRoute=new Map(actions.map(action=>[action.to,action]));
  const segmentActions=playbookActions.map(({to,label,hint})=>byRoute.get(to) ?? {to,label,detail:hint});
  const ordered=[...new Map([...segmentActions,...actions].map(action=>[action.to,action])).values()];

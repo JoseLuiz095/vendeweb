@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useLocation } from 'react-router-dom';
 import { StorefrontUnavailableError, storeApi, type ProductCommercialUpdate } from '../services/storeApi';
 import { seedAddons, seedCategories, seedDeliveryZones, seedPlan, seedProducts, seedSettings } from '../data/seed';
-import type { Addon, Category, DeliveryZone, ManualOrderInput, Order, OrderDetailsUpdate, PlanUsage, Product, ProductImage, StoreSettings } from '../types';
+import type { Addon, Category, DeliveryZone, ManualOrderInput, Order, OrderDetailsUpdate, OrderPartnerSplitSnapshot, PlanUsage, Product, ProductImage, StoreSettings } from '../types';
 import { useAuth } from './AuthContext';
 import { storeBasePathFromPath, storeSlugFromPath } from '../utils/storefrontRoute';
 import { isFoodWebMarketingRoot } from '../lib/config';
@@ -51,6 +51,7 @@ type StoreContextValue = {
   returnReceiptToReceivable: (orderId:string)=>Promise<void>;
   updateOrderStatus: (orderId: string, status: Order['status']) => Promise<void>;
   updateOrderStatuses: (updates: Array<{ orderId: string; status: Order['status'] }>) => Promise<void>;
+  completePrintingOrder: (orderId: string, partnerId: string, nextStatus?: Order['status'], options?: { partnerName?: string; splitSnapshot?: OrderPartnerSplitSnapshot }) => Promise<void>;
 };
 
 const defaultPlanUsage: PlanUsage = { plan: seedPlan, productCount: seedProducts.length, activeProductCount: seedProducts.filter((product) => product.active).length, canCreateProduct: true, canActivateProduct: true };
@@ -247,8 +248,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [authLoading, user, membership, adminScope, snapshotScope, settings.id]);
 
   const runAdminMutation = useCallback(async <T,>(operation: () => Promise<T>, refresh: 'admin' | 'orders' | 'none' = 'admin') => {
-    assertAdminScope();
+    const storeId = assertAdminScope();
     const result = await operation();
+    storeApi.invalidateAdminCache(storeId);
     notifyStoreChange();
     if (activeScopeRef.current === adminScope) {
       // Uma leitura iniciada antes da gravação não pode prevalecer nem ser
@@ -292,6 +294,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     updateProductStock: async (productId, input) => {
       const storeId = assertAdminScope();
       const updated = await storeApi.updateProductStock(storeId, productId, input);
+      storeApi.invalidateAdminCache(storeId);
       notifyStoreChange();
       if (activeScopeRef.current !== adminScope) return;
       ++loadVersionRef.current;
@@ -328,6 +331,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     returnReceiptToReceivable: async (orderId) => {assertAdminScope();await runAdminMutation(()=>storeApi.returnReceiptToReceivable(orderId),'orders');},
     updateOrderStatus: async (orderId, status) => { const storeId = assertAdminScope(); await runAdminMutation(() => storeApi.updateOrderStatus(orderId, status, storeId), 'orders'); },
     updateOrderStatuses: async (updates) => { const storeId = assertAdminScope(); await runAdminMutation(() => storeApi.updateOrderStatuses(updates, storeId), 'orders'); },
+    completePrintingOrder: async (orderId, partnerId, nextStatus = 'ready', options) => {
+      const storeId = assertAdminScope();
+      await runAdminMutation(() => storeApi.completePrintingOrder(orderId, partnerId, nextStatus, storeId, options), 'orders');
+    },
   }), [products,categories,addons,deliveryZones,settings,orders,planUsage,loading,error,storeUnavailable,unavailableStoreName,reloadPublic,reloadAdmin,reloadOrders,applySnapshot,storeBasePath,publicStoreSlug,hasCurrentSnapshot,hasCurrentLoad,dataScope,adminScope,assertAdminScope,runAdminMutation]);
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

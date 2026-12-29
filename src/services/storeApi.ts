@@ -6,7 +6,7 @@ import { invokePublicFunction, restFetch, storageDelete, storageUpload, Supabase
 import { seedAddons, seedCategories, seedDeliveryZones, seedOrders, seedPlan, seedProducts, seedSettings } from '../data/seed';
 import type {
   Addon, CartItem, Category, CheckoutData, CheckoutSecurityContext, CreateOrderResult, DeliveryZone,
-  ManualOrderInput, OptionGroup, OptionItem, Order, OrderDetailsUpdate, OrderItem, OrderItemOption, PaymentMethod, Plan, PlanUsage, Product, ProductImage, StoreSettings,
+  ManualOrderInput, OptionGroup, OptionItem, Order, OrderDetailsUpdate, OrderItem, OrderItemOption, OrderPartnerSplitSnapshot, PaymentMethod, Plan, PlanUsage, Product, ProductImage, StoreSettings,
 } from '../types';
 import { roundMoney, slugify } from '../utils/format';
 import { formatOpeningSchedule, normalizeOpeningSchedule } from '../utils/storeHours';
@@ -115,6 +115,7 @@ type OrderRow = {
   payment_status?: 'pending'|'paid' | null; payment_received_at?: string | null; payment_confirmed_by?: string | null;
   needs_change?: boolean | null; change_for?: number | string | null; change_amount?: number | string | null; scheduled_for?: string | null;
   preparation_estimate_minutes?: number | null; inventory_status?: Order['inventoryStatus'] | null; source?: Order['source'] | null; customer_instagram?: string | null; acquisition_source?: Order['acquisitionSource'] | null; whatsapp_clicked_at: string | null; created_at: string;
+  printed_by_partner_id?: string | null; printed_by_partner_name?: string | null; printed_at?: string | null; partner_split_snapshot?: OrderPartnerSplitSnapshot | null;
 };
 
 type OrderItemRow = {
@@ -138,7 +139,7 @@ const ADMIN_ORDER_SELECT = [
   'payment_method', 'subtotal', 'total', 'status', 'payment_status', 'payment_received_at', 'payment_reported_by_customer',
   'payment_confirmed_by', 'needs_change', 'change_for', 'change_amount', 'scheduled_for',
   'preparation_estimate_minutes', 'inventory_status', 'source', 'customer_instagram', 'acquisition_source',
-  'whatsapp_clicked_at', 'created_at',
+  'whatsapp_clicked_at', 'created_at', 'printed_by_partner_id', 'printed_by_partner_name', 'printed_at', 'partner_split_snapshot',
 ].join(',');
 const ADMIN_ORDER_ITEM_SELECT = 'id,order_id,product_id,product_name,quantity,unit_price,variant_name,variant_price_delta,item_total,addons,party_package_weight_grams,created_at';
 const ADMIN_ORDER_OPTION_SELECT = 'id,order_item_id,group_name,option_name,option_kind,price_delta,quantity,created_at';
@@ -275,6 +276,10 @@ const mapOrder = (row: OrderRow): Order => ({
   paymentStatus: row.payment_status === 'paid' ? 'paid' : 'pending', paymentReceivedAt: row.payment_received_at || undefined, paymentConfirmedBy: row.payment_confirmed_by || undefined,
   needsChange: row.needs_change ?? undefined, changeFor: row.change_for == null ? undefined : toNumber(row.change_for), changeAmount: row.change_amount == null ? undefined : toNumber(row.change_amount),
   scheduledFor: row.scheduled_for || undefined, preparationEstimateMinutes: row.preparation_estimate_minutes ?? undefined, inventoryStatus: row.inventory_status || undefined, source: row.source || 'site', customerInstagram: row.customer_instagram || undefined, acquisitionSource: row.acquisition_source || undefined, whatsappClickedAt: row.whatsapp_clicked_at || undefined, createdAt: row.created_at,
+  printedByPartnerId: row.printed_by_partner_id || undefined,
+  printedByPartnerName: row.printed_by_partner_name || undefined,
+  printedAt: row.printed_at || undefined,
+  partnerSplitSnapshot: row.partner_split_snapshot || undefined,
 });
 
 const normalizeOrderItemOptionKind = (value: string): OrderItemOption['optionKind'] => {
@@ -423,15 +428,33 @@ const loadPublicSnapshotFromRpc = async (slug: string, hostname: string): Promis
 // Esta consulta é reutilizada pelo carregamento completo e pela atualização
 // silenciosa da tela de pedidos, evitando baixar novamente todas as imagens e
 // estruturas do cardápio a cada ciclo de acompanhamento da operação.
+const IN_FILTER_CHUNK_SIZE = 80;
+const fetchInChunks = async <T>(ids: string[], fetchChunk: (chunkIds: string[]) => Promise<T[]>): Promise<T[]> => {
+  if (!ids.length) return [];
+  if (ids.length <= IN_FILTER_CHUNK_SIZE) return fetchChunk(ids);
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += IN_FILTER_CHUNK_SIZE) {
+    chunks.push(ids.slice(i, i + IN_FILTER_CHUNK_SIZE));
+  }
+  const results = await Promise.all(chunks.map(fetchChunk));
+  return results.flat();
+};
+
+const adminSnapshotRequests = new Map<string, Promise<StoreSnapshot>>();
+
 const loadAdminOrders = async (storeId: string): Promise<Order[]> => {
   const orderRows = await restFetchProjected<OrderRow>('food_orders', ADMIN_ORDER_SELECT, `&store_id=eq.${encode(storeId)}&order=created_at.desc&limit=100`);
   if (!orderRows.length) return [];
 
   const orderIds = orderRows.map((order) => order.id);
-  const itemRows = await restFetchProjected<OrderItemRow>('food_order_items', ADMIN_ORDER_ITEM_SELECT, `&order_id=${encode(inFilter(orderIds))}&order=created_at.asc`).catch(() => [] as OrderItemRow[]);
+  const itemRows = await fetchInChunks(orderIds, (chunkIds) =>
+    restFetchProjected<OrderItemRow>('food_order_items', ADMIN_ORDER_ITEM_SELECT, `&order_id=${encode(inFilter(chunkIds))}&order=created_at.asc`),
+  ).catch(() => [] as OrderItemRow[]);
   const itemIds = itemRows.map((item) => item.id);
   const optionRows = itemIds.length
-    ? await restFetchProjected<OrderItemOptionRow>('food_order_item_options', ADMIN_ORDER_OPTION_SELECT, `&order_item_id=${encode(inFilter(itemIds))}&order=created_at.asc`).catch(() => [] as OrderItemOptionRow[])
+    ? await fetchInChunks(itemIds, (chunkIds) =>
+        restFetchProjected<OrderItemOptionRow>('food_order_item_options', ADMIN_ORDER_OPTION_SELECT, `&order_item_id=${encode(inFilter(chunkIds))}&order=created_at.asc`),
+      ).catch(() => [] as OrderItemOptionRow[])
     : [];
 
   const itemsByOrder = new Map<string, OrderItemRow[]>();
@@ -459,9 +482,13 @@ const loadSnapshotFromSupabase = async (slugOrId: string, admin = false): Promis
   const stores = await restFetchProjected<StoreRow>('food_stores', admin ? '*' : PUBLIC_STORE_SELECT, `&${storeFilter}&limit=1`);
   if (!stores.length) throw new Error('Loja não encontrada ou sem permissão.');
   const settings = mapStore(stores[0]);
-  // Plano não depende do catálogo. Começamos a consulta enquanto o restante
-  // do painel carrega, reduzindo uma etapa de rede na abertura do admin.
+  // Plano e pedidos não dependem do catálogo. Começamos ambos em paralelo
+  // enquanto categorias/produtos/imagens/opções carregam, eliminando etapas
+  // sequenciais de rede na abertura pós-login do painel.
   const planUsagePromise = admin ? loadPlanUsage(settings.id, 0, 0) : null;
+  const ordersPromise = admin ? loadAdminOrders(settings.id) : null;
+  planUsagePromise?.catch(() => undefined);
+  ordersPromise?.catch(() => undefined);
   // Categorias, produtos, zonas e adicionais são independentes. Em vez de
   // esperar cada consulta em sequência, carregamos o primeiro bloco em
   // paralelo para reduzir o tempo de abertura do painel/vitrine.
@@ -506,7 +533,7 @@ const loadSnapshotFromSupabase = async (slugOrId: string, admin = false): Promis
   const products = buildProducts(productRows, imageRows, optionGroupRows, optionItemRows, optionLinks, variantRows, addons, addonLinks);
   const activeProductCount = products.filter((product) => product.active).length;
   const [orders, loadedPlanUsage] = await Promise.all([
-    admin ? loadAdminOrders(settings.id) : Promise.resolve([] as Order[]),
+    ordersPromise || Promise.resolve([] as Order[]),
     planUsagePromise || Promise.resolve({ plan:seedPlan, productCount:0, activeProductCount:0, canCreateProduct:true, canActivateProduct:true }),
   ]);
   const planUsage: PlanUsage = {
@@ -566,8 +593,23 @@ export const storeApi = {
     return { ...db, categories:db.categories.filter((category) => category.active), products:db.products.filter((product) => product.active && activeCategoryIds.has(product.categoryId)), deliveryZones:db.deliveryZones.filter((zone) => zone.active).sort((a,b) => a.sortOrder - b.sortOrder), orders:[] };
   },
 
-  async loadAdmin(storeId: string) { return isDemoMode ? readDemo() : loadSnapshotFromSupabase(storeId, true); },
+  async loadAdmin(storeId: string) {
+    if (isDemoMode) return readDemo();
+    const inFlight = adminSnapshotRequests.get(storeId);
+    if (inFlight) return clone(await inFlight);
+    const request = loadSnapshotFromSupabase(storeId, true);
+    adminSnapshotRequests.set(storeId, request);
+    try {
+      return clone(await request);
+    } finally {
+      if (adminSnapshotRequests.get(storeId) === request) adminSnapshotRequests.delete(storeId);
+    }
+  },
   async loadAdminOrders(storeId: string) { return isDemoMode ? readDemo().orders : loadAdminOrders(storeId); },
+  invalidateAdminCache(storeId?: string) {
+    if (storeId) adminSnapshotRequests.delete(storeId);
+    else adminSnapshotRequests.clear();
+  },
   invalidatePublicCache() { publicSnapshotCache.clear(); },
   async resetDemo() { const db = createDemoDb(); writeDemo(db); return db; },
 
@@ -1266,6 +1308,41 @@ export const storeApi = {
     const storeFilter=storeId?`&store_id=eq.${encode(storeId)}`:'';
     const rows=await restFetch<OrderRow[]>(`food_orders?id=eq.${encode(orderId)}${storeFilter}&select=*`,{method:'PATCH',body:{status},prefer:'return=representation'});
     if(!rows.length)throw new Error('Pedido não encontrado ou sem permissão para atualização.');
+  },
+
+  async completePrintingOrder(
+    orderId: string,
+    partnerId: string,
+    nextStatus: Order['status'] = 'ready',
+    storeId?: string,
+    options?: { partnerName?: string; splitSnapshot?: OrderPartnerSplitSnapshot },
+  ): Promise<void> {
+    if (isDemoMode) {
+      const db = readDemo();
+      const index = db.orders.findIndex((order) => order.id === orderId && (!storeId || order.storeId === storeId));
+      if (index < 0) throw new Error('Pedido não encontrado.');
+      const current = db.orders[index];
+      db.orders[index] = {
+        ...current,
+        status: nextStatus,
+        printedByPartnerId: partnerId,
+        printedByPartnerName: options?.partnerName || options?.splitSnapshot?.printed_by_partner_name || current.printedByPartnerName,
+        printedAt: current.printedAt || new Date().toISOString(),
+        partnerSplitSnapshot: options?.splitSnapshot ?? current.partnerSplitSnapshot,
+      };
+      writeDemo(db);
+      return;
+    }
+    if (!storeId) throw new Error('Loja não selecionada.');
+    await restFetch<unknown>('rpc/food_complete_printing_order_v1', {
+      method: 'POST',
+      body: {
+        p_store_id: storeId,
+        p_order_id: orderId,
+        p_partner_id: partnerId,
+        p_next_status: nextStatus,
+      },
+    });
   },
 
   /**

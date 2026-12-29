@@ -62,6 +62,7 @@
     "test:counter-sales": "node scripts/counter-sales-db-test.mjs && node --test scripts/counter-sales-pix-test.mjs",
     "qa:counter-sales": "npm exec --prefix qa -- playwright test --config qa/counter-sales.config.ts",
     "test:simple-stock": "node scripts/stock-simple-mode-db-test.mjs",
+    "test:access-mode": "node --test scripts/admin-access-mode-test.mjs",
     "test:demo-provision": "node --test scripts/demo-provisioning-handler-test.mjs",
     "test:cart": "node scripts/cart-availability-test.mjs",
     "qa:quick-purchase": "npm --prefix qa run test:quick-purchase",

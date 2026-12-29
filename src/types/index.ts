@@ -588,7 +588,33 @@ export type Order = {
   acquisitionSource?: 'instagram' | 'whatsapp' | 'google' | 'indicacao' | 'outro';
   whatsappClickedAt?: string;
   createdAt: string;
+  printedByPartnerId?: string;
+  printedByPartnerName?: string;
+  printedAt?: string;
+  partnerSplitSnapshot?: OrderPartnerSplitSnapshot;
   items?: OrderItem[];
+};
+
+export type OrderPartnerSplitLine = {
+  partner_id: string;
+  name: string;
+  share_bps: number;
+  base_cents: number;
+  filament_cents: number;
+  total_cents: number;
+  printed: boolean;
+};
+
+export type OrderPartnerSplitSnapshot = {
+  mode: 'monthly_profit' | 'order_revenue';
+  total_cents: number;
+  printed_by_partner_id: string;
+  printed_by_partner_name: string;
+  company_reserve_bps: number;
+  company_cents: number;
+  filament_allowance_bps: number;
+  filament_allowance_cents: number;
+  partners: OrderPartnerSplitLine[];
 };
 
 export type OrderDetailsUpdate = {
