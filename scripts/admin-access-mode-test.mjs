@@ -188,15 +188,19 @@ test('prefetchSimplifiedRoutes pré-carrega apenas os chunks principais de cada 
   assert.deepEqual(called, ['dashboard', 'beauty', 'settings']);
 });
 
-test('telas e serviços contêm os ganchos de Modo Simplificado, Login e aceleração pós-login', () => {
+test('telas e serviços contêm os ganchos de Modo Simplificado, Login, paginação de 10 pedidos e aceleração pós-login', () => {
   const login = readFileSync('src/pages/admin/Login.tsx', 'utf8');
   const layout = readFileSync('src/layouts/AdminLayout.tsx', 'utf8');
   const dashboard = readFileSync('src/pages/admin/Dashboard.tsx', 'utf8');
   const routine = readFileSync('src/components/admin/AdminRoutineActions.tsx', 'utf8');
   const storeApi = readFileSync('src/services/storeApi.ts', 'utf8');
+  const orders = readFileSync('src/pages/admin/Orders.tsx', 'utf8');
+  const printingOrders = readFileSync('src/printing/PrintingOrders.tsx', 'utf8');
 
-  assert.match(login, /Modo Simplificado \(Principais telas\)/);
-  assert.match(login, /Modo Detalhado \(Todas as telas\)/);
+  assert.match(login, /role="radiogroup"/);
+  assert.match(login, /Modo Simplificado/);
+  assert.match(login, /Modo Detalhado/);
+  assert.match(login, /Entrar no painel/);
   assert.match(login, /prefetchAdminEntry/);
 
   assert.match(layout, /admin-access-mode-toggle/);
@@ -207,6 +211,9 @@ test('telas e serviços contêm os ganchos de Modo Simplificado, Login e acelera
   assert.match(dashboard, /dashboard-simplified-note/);
   assert.match(dashboard, /isRouteVisibleInAccessMode/);
   assert.match(routine, /isRouteVisibleInAccessMode/);
-  assert.match(storeApi, /const ordersPromise = admin \? loadAdminOrders\(settings\.id\) : null/);
+  assert.match(storeApi, /ADMIN_ORDERS_PAGE_SIZE = 10/);
+  assert.match(storeApi, /loadAdminOrdersPage\(settings\.id, \{ limit: ADMIN_ORDERS_PAGE_SIZE, offset: 0 \}\)/);
   assert.match(storeApi, /adminSnapshotRequests/);
+  assert.match(orders, /Mais pedidos/);
+  assert.match(printingOrders, /Mais pedidos/);
 });

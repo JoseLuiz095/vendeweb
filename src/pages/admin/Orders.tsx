@@ -144,7 +144,7 @@ const newManualOrder = (): Omit<ManualOrderInput, 'items'> => ({
 });
 
 export default function OrdersAdmin() {
-  const { orders, products, loading, error, reloadAdmin, reloadOrders, updateOrderStatus, updateOrderStatuses, updateOrderDetails, confirmOrderPayment, returnReceiptToReceivable, createManualOrder, settings } = useStore();
+  const { orders, hasMoreOrders, loadingMoreOrders, loadMoreOrders, products, loading, error, reloadAdmin, reloadOrders, updateOrderStatus, updateOrderStatuses, updateOrderDetails, confirmOrderPayment, returnReceiptToReceivable, createManualOrder, settings } = useStore();
   const { membership, mode } = useAuth();
   const segment = getBusinessSegment(settings.visualTheme).id;
   const floristOperator = segment === 'florist' && membership?.storeId === settings.id &&
@@ -1230,6 +1230,22 @@ export default function OrdersAdmin() {
         >
           {historyOrders.length ? renderOrderCollection(historyOrders, 'Histórico de pedidos') : <div className="orders-collection-empty"><CheckCircle2 size={18}/>Nenhum pedido finalizado com estes filtros.</div>}
         </SmoothCollapse>}
+
+        {hasMoreOrders && (
+          <div className="orders-load-more">
+            <button
+              type="button"
+              className="secondary-button"
+              disabled={loadingMoreOrders}
+              aria-busy={loadingMoreOrders}
+              onClick={() => void loadMoreOrders()}
+            >
+              <RefreshCw size={15} className={loadingMoreOrders ? 'spin' : ''} aria-hidden="true" />
+              <span>{loadingMoreOrders ? 'Carregando mais pedidos...' : 'Mais pedidos'}</span>
+            </button>
+            <small>{orders.length} pedidos carregados</small>
+          </div>
+        )}
 
     </section>}
     {queue!=='kitchen'&&<PickupPointOrderSummary key={settings.id} storeId={settings.id} orders={orders} products={products} onOpenOrder={setDetailsOrderId}/>}

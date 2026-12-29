@@ -1,5 +1,4 @@
 import InterfaceRecovery from './components/ui/InterfaceRecovery';
-import { MotionConfig } from 'motion/react';
 import { lazy as reactLazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 
@@ -134,7 +133,7 @@ export function CanonicalPlatformBoundary({ children }: { children: ReactNode })
 }
 
 export default function App() {
-  return <MotionConfig reducedMotion="user"><InterfaceRecovery><Suspense fallback={fallback}><Routes>
+  return <InterfaceRecovery><Suspense fallback={fallback}><Routes>
     <Route path="/fitness/:storeId/treinos" element={<FitnessStudentPortal/>} />
     <Route path="/fitness/:storeId" element={import.meta.env.DEV?<FitnessAccess/>:<Navigate to="/" replace/>} />
     <Route path="/profissional" element={<ProfessionalPortal />} />
@@ -214,7 +213,7 @@ export default function App() {
 
     <Route path="/404" element={<NotFound/>}/>
     <Route path="*" element={<NotFound />} />
-  </Routes></Suspense></InterfaceRecovery></MotionConfig>;
+  </Routes></Suspense></InterfaceRecovery>;
 }
 
 
