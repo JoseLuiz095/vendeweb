@@ -6,6 +6,7 @@ import { AuthProvider } from './contexts/AuthContext';
 import { CartProvider } from './contexts/CartContext';
 import { StoreProvider } from './contexts/StoreContext';
 import { ToastProvider } from './contexts/ToastContext';
+import InterfaceRecovery from './components/ui/InterfaceRecovery';
 import { installGlobalInteractionTelemetry } from './services/interactionTelemetry';
 import { startInstallCapture } from './services/pwaInstall';
 import './styles.css';
@@ -19,7 +20,7 @@ startInstallCapture();
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    void navigator.serviceWorker.register('/sw.js?v=20261022-pwa2', { scope: '/', updateViaCache: 'none' }).catch(() => {
+    void navigator.serviceWorker.register('/sw.js?v=20261229-pwa3', { scope: '/', updateViaCache: 'none' }).catch(() => {
       // O app continua funcionando normalmente mesmo sem o modo instalável.
     });
   });
@@ -43,17 +44,19 @@ function OpeningReady({ children }: { children: ReactNode }) {
 createRoot(root).render(
   <StrictMode>
     <OpeningReady><BrowserRouter>
-      {isPaymentPage ? <Suspense fallback={<main role="status">Conferindo pagamento…</main>}><OrderPayment/></Suspense> : <CanonicalPlatformBoundary>
-        <ToastProvider>
-          <AuthProvider>
-            <StoreProvider>
-              <CartProvider>
-                <App />
-              </CartProvider>
-            </StoreProvider>
-          </AuthProvider>
-        </ToastProvider>
-      </CanonicalPlatformBoundary>}
+      <InterfaceRecovery>
+        {isPaymentPage ? <Suspense fallback={<main role="status">Conferindo pagamento…</main>}><OrderPayment/></Suspense> : <CanonicalPlatformBoundary>
+          <ToastProvider>
+            <AuthProvider>
+              <StoreProvider>
+                <CartProvider>
+                  <App />
+                </CartProvider>
+              </StoreProvider>
+            </AuthProvider>
+          </ToastProvider>
+        </CanonicalPlatformBoundary>}
+      </InterfaceRecovery>
     </BrowserRouter></OpeningReady>
   </StrictMode>,
 );
