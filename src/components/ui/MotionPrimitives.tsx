@@ -279,7 +279,19 @@ export function SmoothCollapse({
   const contentId = useId();
   const isControlled = controlledOpen !== undefined;
   const isOpen = isControlled ? controlledOpen : uncontrolledOpen;
-  const heading = title ?? summary;
+  const heading =
+    title !== undefined
+      ? typeof title === 'string' && summary !== undefined && summary !== title
+        ? (
+          <span className="vw-collapse__trigger-copy">
+            <strong>{title}</strong>
+            <small>{summary}</small>
+          </span>
+        )
+        : typeof title === 'string'
+          ? <strong>{title}</strong>
+          : title
+      : summary;
 
   const setOpen = (next: boolean) => {
     if (!isControlled) setUncontrolledOpen(next);
@@ -321,6 +333,7 @@ export function SmoothCollapse({
               : { height: 0, opacity: 0 }
           }
           transition={{ duration: reduce ? 0 : 0.2, ease: EASE }}
+          aria-hidden={!isOpen || undefined}
           inert={!isOpen ? true : undefined}
         >
           <div className={`vw-collapse__inner${bodyClassName ? ` ${bodyClassName}` : ''}`}>

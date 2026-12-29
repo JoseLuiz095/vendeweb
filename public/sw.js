@@ -100,7 +100,7 @@ self.addEventListener('fetch', event => {
   if (request.cache === 'no-store') return;
 
   if (request.mode === 'navigate') {
-    event.respondWith(fetchWithTimeout(request).catch(async () =>
+    event.respondWith(fetchWithTimeout(request, 20000).catch(async () =>
       (await matchCache(CACHE_NAME, '/index.html')) || offlineResponse(true)));
     return;
   }

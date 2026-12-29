@@ -38,8 +38,26 @@ export default class InterfaceRecovery extends Component<{children: ReactNode}, 
     const {fatal, loadFailed} = this.state;
     const isAdmin = typeof window !== 'undefined' && /^\/admin(?:\/|-master(?:\/|$)|$)/.test(window.location.pathname);
     return <>
-      {(fatal || loadFailed) && <section className="admin-card interface-recovery" role="alert" aria-label="Recuperar interface" style={{padding:'20px',fontFamily:'system-ui, sans-serif',maxWidth:'520px',margin:'24px auto'}}>
-        <h2>Não foi possível carregar parte da tela</h2>
+      {(fatal || loadFailed) && <section
+        className="admin-card interface-recovery"
+        role="alert"
+        aria-label="Recuperar interface"
+        style={{
+          position: 'fixed',
+          inset: 'auto 12px 90px',
+          zIndex: 12000,
+          maxWidth: '520px',
+          marginInline: 'auto',
+          padding: '20px',
+          borderRadius: '14px',
+          border: '1px solid #d5dbe6',
+          background: '#ffffff',
+          color: '#18203d',
+          fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+          boxShadow: '0 8px 40px #18203d40',
+        }}
+      >
+        <h2 style={{ fontSize: '1.1rem', marginTop: 0 }}>Não foi possível carregar parte da tela</h2>
         <p>Confira sua conexão. A página também pode estar usando arquivos de uma versão anterior.</p>
         <p>Recarregar pode descartar alterações ainda não salvas. Copie o que conseguir antes de continuar.</p>
         <div style={{display:'flex',flexWrap:'wrap',gap:'8px',marginTop:'12px'}}>

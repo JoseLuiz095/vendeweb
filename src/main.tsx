@@ -6,6 +6,7 @@ import { AuthProvider } from './contexts/AuthContext';
 import { CartProvider } from './contexts/CartContext';
 import { StoreProvider } from './contexts/StoreContext';
 import { ToastProvider } from './contexts/ToastContext';
+import InterfaceRecovery from './components/ui/InterfaceRecovery';
 import { installGlobalInteractionTelemetry } from './services/interactionTelemetry';
 import { startInstallCapture } from './services/pwaInstall';
 import './styles.css';
@@ -43,17 +44,19 @@ function OpeningReady({ children }: { children: ReactNode }) {
 createRoot(root).render(
   <StrictMode>
     <OpeningReady><BrowserRouter>
-      {isPaymentPage ? <Suspense fallback={<main role="status">Conferindo pagamento…</main>}><OrderPayment/></Suspense> : <CanonicalPlatformBoundary>
-        <ToastProvider>
-          <AuthProvider>
-            <StoreProvider>
-              <CartProvider>
-                <App />
-              </CartProvider>
-            </StoreProvider>
-          </AuthProvider>
-        </ToastProvider>
-      </CanonicalPlatformBoundary>}
+      <InterfaceRecovery>
+        {isPaymentPage ? <Suspense fallback={<main role="status">Conferindo pagamento…</main>}><OrderPayment/></Suspense> : <CanonicalPlatformBoundary>
+          <ToastProvider>
+            <AuthProvider>
+              <StoreProvider>
+                <CartProvider>
+                  <App />
+                </CartProvider>
+              </StoreProvider>
+            </AuthProvider>
+          </ToastProvider>
+        </CanonicalPlatformBoundary>}
+      </InterfaceRecovery>
     </BrowserRouter></OpeningReady>
   </StrictMode>,
 );
