@@ -20,17 +20,36 @@ export default class InterfaceRecovery extends Component<{children: ReactNode}, 
   componentDidMount() { window.addEventListener('vite:preloadError', this.onPreloadError); }
   componentWillUnmount() { window.removeEventListener('vite:preloadError', this.onPreloadError); }
   componentDidCatch() { this.report(); }
+  private clearStaleShellAndGo = async (targetPath?: string) => {
+    try {
+      if ('caches' in window) {
+        const keys = await window.caches.keys();
+        await Promise.all(keys.filter((key) => /^(?:foodweb|vendeweb)-/.test(key)).map((key) => window.caches.delete(key)));
+      }
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((reg) => reg.update().catch(() => undefined)));
+      }
+    } catch { /* segue com recarregamento normal */ }
+    if (targetPath) window.location.assign(targetPath);
+    else window.location.reload();
+  };
   render() {
     const {fatal, loadFailed} = this.state;
+    const isAdmin = typeof window !== 'undefined' && /^\/admin(?:\/|-master(?:\/|$)|$)/.test(window.location.pathname);
     return <>
-      {(fatal || loadFailed) && <section className="admin-card interface-recovery" role="alert" aria-label="Recuperar interface">
+      {(fatal || loadFailed) && <section className="admin-card interface-recovery" role="alert" aria-label="Recuperar interface" style={{padding:'20px',fontFamily:'system-ui, sans-serif',maxWidth:'520px',margin:'24px auto'}}>
         <h2>Não foi possível carregar parte da tela</h2>
         <p>Confira sua conexão. A página também pode estar usando arquivos de uma versão anterior.</p>
         <p>Recarregar pode descartar alterações ainda não salvas. Copie o que conseguir antes de continuar.</p>
-        <button type="button" className="secondary-button" onClick={() => {
-          if (window.confirm('Recarregar a página? Alterações ainda não salvas podem ser perdidas.')) window.location.reload();
-        }}>Recarregar interface</button>
-        {!fatal && <button type="button" className="secondary-button" onClick={() => this.setState({loadFailed: false})}>Continuar nesta tela</button>}
+        <div style={{display:'flex',flexWrap:'wrap',gap:'8px',marginTop:'12px'}}>
+          <button type="button" className="secondary-button" style={{minHeight:'44px',padding:'8px 14px',cursor:'pointer'}} onClick={() => {
+            if (!fatal && !window.confirm('Recarregar a página? Alterações ainda não salvas podem ser perdidas.')) return;
+            void this.clearStaleShellAndGo();
+          }}>Recarregar interface</button>
+          {fatal && isAdmin && <button type="button" className="secondary-button" style={{minHeight:'44px',padding:'8px 14px',cursor:'pointer'}} onClick={() => void this.clearStaleShellAndGo('/admin/login')}>Ir para o login</button>}
+          {!fatal && <button type="button" className="secondary-button" style={{minHeight:'44px',padding:'8px 14px',cursor:'pointer'}} onClick={() => this.setState({loadFailed: false})}>Continuar nesta tela</button>}
+        </div>
       </section>}
       {!fatal && this.props.children}
     </>;

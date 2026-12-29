@@ -19,7 +19,7 @@ startInstallCapture();
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    void navigator.serviceWorker.register('/sw.js?v=20261022-pwa2', { scope: '/', updateViaCache: 'none' }).catch(() => {
+    void navigator.serviceWorker.register('/sw.js?v=20261229-pwa3', { scope: '/', updateViaCache: 'none' }).catch(() => {
       // O app continua funcionando normalmente mesmo sem o modo instalável.
     });
   });
