@@ -412,6 +412,7 @@ export default function AdminLayout() {
         <div className="admin-sidebar__bottom">
           {installPrompt && <button onClick={() => void installAdminApp()}><Smartphone size={18} /><span className="admin-sidebar-text">Instalar app no celular</span></button>}
           {platformAdmin && <a href="/admin-master"><LayoutDashboard size={18} /><span className="admin-sidebar-text">Admin Master</span></a>}
+          <button type="button" onClick={() => void logout()}><LogOut size={18} /><span className="admin-sidebar-text">Sair da conta</span></button>
         </div>
       </aside>
 
