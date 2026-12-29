@@ -12,9 +12,9 @@
 .p3-quote-section legend{display:flex;align-items:center;gap:8px;padding:0 7px;font-weight:700;font-size:.95rem;color:#42496b}
 .p3-quote label small{font-weight:400;color:#69748a;font-size:.77rem;line-height:1.5}
 .p3-quote-tool{border:1px solid #dce1eb;border-radius:10px;margin:12px 0;padding:14px}
-.p3-quote-tool>summary{display:flex;gap:12px;align-items:center;color:#454b8d;padding:4px 0}
-.p3-quote-tool>summary span{display:grid;gap:5px;flex:1}.p3-quote-tool>summary:after{content:'+';font-size:1.3rem}.p3-quote-tool[open]>summary:after{content:'−'}
-.p3-quote-tool>summary small{font-size:.8rem;font-weight:400;line-height:1.5;color:#657086}
+.p3-quote-tool>summary,.p3-quote-tool>.vw-collapse__trigger{display:flex;gap:12px;align-items:center;color:#454b8d;padding:4px 0}
+.p3-quote-tool>summary span,.p3-quote-tool>.vw-collapse__trigger span{display:grid;gap:5px;flex:1}.p3-quote-tool>summary:after,.p3-quote-tool>.vw-collapse__trigger:after{content:'+';font-size:1.3rem}.p3-quote-tool[open]>summary:after,.p3-quote-tool.is-open>.vw-collapse__trigger:after{content:'−'}
+.p3-quote-tool>summary small,.p3-quote-tool>.vw-collapse__trigger small{font-size:.8rem;font-weight:400;line-height:1.5;color:#657086}
 .p3-quote-tool .module-card{border:0;box-shadow:none;padding:0;background:transparent}.p3-quote-tool h2{font-size:1rem}
 .p3-quote-note{display:flex;align-items:flex-start;gap:9px;background:#f4f6fb;border-left:3px solid #8b91c4;padding:12px 14px;font-size:.82rem;border-radius:4px}.p3-quote-note svg{flex:none;margin-top:3px}
 .p3-quote-review{background:#f6f7fb;border:1px solid #dfe3ef;padding:16px;border-radius:10px;margin:12px 0 20px}.p3-quote-review h4{margin:0;font-size:1rem}.p3-quote-review p{margin:8px 0}
