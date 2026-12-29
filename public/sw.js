@@ -100,7 +100,7 @@ self.addEventListener('fetch', event => {
   if (request.cache === 'no-store') return;
 
   if (request.mode === 'navigate') {
-    event.respondWith(fetchWithTimeout(request, 20000).catch(async () =>
+    event.respondWith(fetchWithTimeout(request, 30000).catch(async () =>
       (await matchCache(CACHE_NAME, '/index.html')) || offlineResponse(true)));
     return;
   }
@@ -115,14 +115,14 @@ self.addEventListener('fetch', event => {
         const cached = await matchCache(RUNTIME_CACHE, request);
         if (cached) return cached;
         try {
-          const response = await fetchWithTimeout(request);
+          const response = await fetch(request);
           if (!response.headers.get('content-type')?.includes('text/html')) await cacheResponse(RUNTIME_CACHE, request, response);
           return response;
         } catch { return offlineResponse(); }
       })());
       return;
     }
-    const refresh = fetchWithTimeout(request).then(async response => {
+    const refresh = fetch(request).then(async response => {
       // Evita gravar fallback HTML da SPA no lugar de um bundle ou imagem.
       if (!response.headers.get('content-type')?.includes('text/html')) await cacheResponse(RUNTIME_CACHE, request, response);
       return response;
