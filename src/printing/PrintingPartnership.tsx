@@ -271,14 +271,21 @@ export default function PrintingPartnership({
     }
   };
 
+  const [simBoth, setSimBoth] = useState(false);
+  const simPartnerIds =
+    simBoth && activePartners.length >= 2
+      ? [activePartners[0].id, activePartners[1].id]
+      : activePartners[0]
+        ? [activePartners[0].id]
+        : [];
   const sampleOrderSplit =
-    splitMode === 'order_revenue' && activePartners.length > 0
+    splitMode === 'order_revenue' && simPartnerIds.length > 0
       ? splitOrderRevenue({
           totalCents: 10000,
           partners: activePartners,
           reserveBps: data.settings.company_reserve_bps,
           filamentAllowanceBps,
-          printedByPartnerId: activePartners[0].id,
+          printedByPartnerIds: simPartnerIds,
           mode: 'order_revenue',
         })
       : null;
@@ -382,13 +389,29 @@ export default function PrintingPartnership({
 
           {sampleOrderSplit && (
             <div className="p3-split-preview" aria-label="Simulação automática em um pedido de R$ 100,00">
-              <strong>Simulação em pedido de {currency.format(100)} (impresso por {sampleOrderSplit.printed_by_partner_name}):</strong>
+              <div className="p3-row">
+                <strong>Simulação em pedido de {currency.format(100)} (impresso por {sampleOrderSplit.printed_by_partner_name}):</strong>
+                {activePartners.length >= 2 && (
+                  <div className="p3-chips">
+                    <button type="button" aria-pressed={!simBoth} onClick={() => setSimBoth(false)}>
+                      1 sócio imprimiu
+                    </button>
+                    <button type="button" aria-pressed={simBoth} onClick={() => setSimBoth(true)}>
+                      Os 2 imprimiram
+                    </button>
+                  </div>
+                )}
+              </div>
               <div className="p3-split-chips">
                 {sampleOrderSplit.partners.map((line) => (
                   <span key={line.partner_id} className={'p3-split-chip' + (line.printed ? ' is-printer' : '')}>
                     {line.name}: <strong>{currency.format(line.total_cents / 100)}</strong>
                     <small>
-                      ({line.share_bps / 100}%{line.filament_cents > 0 ? ` + ${sampleOrderSplit.filament_allowance_bps / 100}% filamento` : ''})
+                      ({line.share_bps / 100}%
+                      {line.filament_cents > 0
+                        ? ` + ${(sampleOrderSplit.filament_allowance_bps / 100 / Math.max(1, sampleOrderSplit.printed_by_partner_ids?.length || 1)).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}% filamento`
+                        : ''}
+                      )
                     </small>
                   </span>
                 ))}

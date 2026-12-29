@@ -118,7 +118,7 @@ type OrderRow = {
   payment_status?: 'pending'|'paid' | null; payment_received_at?: string | null; payment_confirmed_by?: string | null;
   needs_change?: boolean | null; change_for?: number | string | null; change_amount?: number | string | null; scheduled_for?: string | null;
   preparation_estimate_minutes?: number | null; inventory_status?: Order['inventoryStatus'] | null; source?: Order['source'] | null; customer_instagram?: string | null; acquisition_source?: Order['acquisitionSource'] | null; whatsapp_clicked_at: string | null; created_at: string;
-  printed_by_partner_id?: string | null; printed_by_partner_name?: string | null; printed_at?: string | null; partner_split_snapshot?: OrderPartnerSplitSnapshot | null;
+  printed_by_partner_id?: string | null; printed_by_partner_ids?: string[] | null; printed_by_partner_name?: string | null; printed_at?: string | null; partner_split_snapshot?: OrderPartnerSplitSnapshot | null;
 };
 
 type OrderItemRow = {
@@ -142,7 +142,7 @@ const ADMIN_ORDER_SELECT = [
   'payment_method', 'subtotal', 'total', 'status', 'payment_status', 'payment_received_at', 'payment_reported_by_customer',
   'payment_confirmed_by', 'needs_change', 'change_for', 'change_amount', 'scheduled_for',
   'preparation_estimate_minutes', 'inventory_status', 'source', 'customer_instagram', 'acquisition_source',
-  'whatsapp_clicked_at', 'created_at', 'printed_by_partner_id', 'printed_by_partner_name', 'printed_at', 'partner_split_snapshot',
+  'whatsapp_clicked_at', 'created_at', 'printed_by_partner_id', 'printed_by_partner_ids', 'printed_by_partner_name', 'printed_at', 'partner_split_snapshot',
 ].join(',');
 const ADMIN_ORDER_ITEM_SELECT = 'id,order_id,product_id,product_name,quantity,unit_price,variant_name,variant_price_delta,item_total,addons,party_package_weight_grams,created_at';
 const ADMIN_ORDER_OPTION_SELECT = 'id,order_item_id,group_name,option_name,option_kind,price_delta,quantity,created_at';
@@ -280,6 +280,11 @@ const mapOrder = (row: OrderRow): Order => ({
   needsChange: row.needs_change ?? undefined, changeFor: row.change_for == null ? undefined : toNumber(row.change_for), changeAmount: row.change_amount == null ? undefined : toNumber(row.change_amount),
   scheduledFor: row.scheduled_for || undefined, preparationEstimateMinutes: row.preparation_estimate_minutes ?? undefined, inventoryStatus: row.inventory_status || undefined, source: row.source || 'site', customerInstagram: row.customer_instagram || undefined, acquisitionSource: row.acquisition_source || undefined, whatsappClickedAt: row.whatsapp_clicked_at || undefined, createdAt: row.created_at,
   printedByPartnerId: row.printed_by_partner_id || undefined,
+  printedByPartnerIds: Array.isArray(row.printed_by_partner_ids) && row.printed_by_partner_ids.length > 0
+    ? row.printed_by_partner_ids
+    : row.printed_by_partner_id
+      ? [row.printed_by_partner_id]
+      : undefined,
   printedByPartnerName: row.printed_by_partner_name || undefined,
   printedAt: row.printed_at || undefined,
   partnerSplitSnapshot: row.partner_split_snapshot || undefined,
@@ -1356,11 +1361,13 @@ export const storeApi = {
 
   async completePrintingOrder(
     orderId: string,
-    partnerId: string,
+    partnerIds: string | string[],
     nextStatus: Order['status'] = 'ready',
     storeId?: string,
     options?: { partnerName?: string; splitSnapshot?: OrderPartnerSplitSnapshot },
   ): Promise<void> {
+    const ids = Array.from(new Set((Array.isArray(partnerIds) ? partnerIds : [partnerIds]).filter(Boolean)));
+    if (!ids.length) throw new Error('Selecione ao menos um sócio que imprimiu o pedido.');
     if (isDemoMode) {
       const db = readDemo();
       const index = db.orders.findIndex((order) => order.id === orderId && (!storeId || order.storeId === storeId));
@@ -1369,7 +1376,8 @@ export const storeApi = {
       db.orders[index] = {
         ...current,
         status: nextStatus,
-        printedByPartnerId: partnerId,
+        printedByPartnerId: ids[0],
+        printedByPartnerIds: ids,
         printedByPartnerName: options?.partnerName || options?.splitSnapshot?.printed_by_partner_name || current.printedByPartnerName,
         printedAt: current.printedAt || new Date().toISOString(),
         partnerSplitSnapshot: options?.splitSnapshot ?? current.partnerSplitSnapshot,
@@ -1383,8 +1391,9 @@ export const storeApi = {
       body: {
         p_store_id: storeId,
         p_order_id: orderId,
-        p_partner_id: partnerId,
+        p_partner_id: ids[0],
         p_next_status: nextStatus,
+        p_partner_ids: ids,
       },
     });
   },
