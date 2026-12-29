@@ -320,7 +320,7 @@ async function mockMasterStore(page: Page) {
   await expect(page.getByRole('heading', { name: 'Lojas e assinaturas', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Gerenciar', exact: true }).click();
   const modal = page.locator('.master-modal');
-  await modal.locator('summary', { hasText: 'Segmento da loja:' }).click();
+  await modal.locator('.vw-collapse__trigger', { hasText: 'Segmento da loja:' }).click();
   await modal.getByText('Impressão 3D e personalizados', { exact: true }).click();
   await expect(modal.getByRole('radio', { name: /Impressão 3D e personalizados/ })).toBeChecked();
   return { ...backend, credentials, modal, restWrites };
@@ -341,7 +341,7 @@ test('persistência RPC: Master salva segmento ao confirmar sem alterar preço o
 
 test('persistência REST: salvar credenciais no Master não publica o ramo ainda não salvo', async ({ page }) => {
   const { settingsWrites, credentials, modal, businessWrites } = await mockMasterStore(page);
-  await modal.locator('summary', { hasText: 'Alterar e-mail ou senha do lojista' }).click();
+  await modal.locator('.vw-collapse__trigger', { hasText: 'Alterar e-mail ou senha do lojista' }).click();
   await modal.getByRole('textbox', { name: /^E-mail de acesso/ }).fill('lojista.atualizado@gmail.com');
   await modal.getByRole('button', { name: 'Salvar e-mail / senha', exact: true }).click();
   await expect(page.getByText('E-mail de acesso atualizado.', { exact: true })).toBeVisible();

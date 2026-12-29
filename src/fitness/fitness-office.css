@@ -26,7 +26,7 @@
 .fo-quick-item span{display:grid;gap:2px;min-width:0}
 .fo-quick-item small{color:#596e60;font-size:.78rem;overflow-wrap:anywhere}
 .fo-quick-subaction{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:8px 12px;border:1px solid #bdcfc1;border-radius:9px;color:#245b48;font-weight:700;text-decoration:none;font-size:.82rem}
-.fo-checklist summary{font-size:.95rem}
+.fo-checklist summary,.fo-checklist .vw-collapse__trigger{font-size:.95rem}
 .fo-checklist__list{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:10px}
 .fo-checklist__list li{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--fo-line)}
 .fo-checklist__list li>span{display:inline-flex;align-items:center;gap:8px;font-size:.88rem}

@@ -3,6 +3,7 @@ import { dashboardErrorMessage } from '../utils/dashboardErrors';
 import PrintingQueuePlanner from './PrintingQueuePlanner';
 import SalesNextSteps from '../workbench/SalesNextSteps';
 import WorkspaceTour from '../workbench/WorkspaceTour';
+import { SmoothCollapse } from '../components/ui/MotionPrimitives';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import {
@@ -497,8 +498,7 @@ export default function PrintingOffice({
               </section>
 
               <SalesNextSteps business={business} />
-              <details className="p3-overview-details">
-                <summary>Entenda cada área da oficina em 10 segundos</summary>
+              <SmoothCollapse className="p3-overview-details" variant="bare" title="Entenda cada área da oficina em 10 segundos">
                 <div className="p3-flow p3-today-guide" aria-label="Fluxo de trabalho da oficina">
                   <Link to={printingSections.costs.path}>
                     <Calculator aria-hidden="true" />
@@ -538,7 +538,7 @@ export default function PrintingOffice({
                     <p>Avançar produção não confirma Pix automaticamente: confira recebimentos na coluna de pagamentos para manter o caixa confiável.</p>
                   </div>
                 </div>
-              </details>
+              </SmoothCollapse>
             </>
           )}
 
@@ -609,7 +609,7 @@ export default function PrintingOffice({
               )}
 
                 <div className="p3-cost-sidebar">
-                  <details className="p3-builder-disclosure" open={builderOpen} onToggle={e=>setBuilderOpen(e.currentTarget.open)}><summary>Produto ou orçamento <ChevronDown size={16} aria-hidden="true"/></summary>
+                  <SmoothCollapse className="p3-builder-disclosure" variant="bare" open={builderOpen} onOpenChange={setBuilderOpen} keepMounted title="Produto ou orçamento">
                   <CalculatorProductBuilder
                     key={`${settings.id}:${calcSessionKey}`}
                     snapshot={calcSnapshot}
@@ -624,11 +624,8 @@ export default function PrintingOffice({
                     onOpenMakerWorld={(prefill) => setMakerPrefill(prefill)}
                     onResetAll={() => resetCalculatorSession(true)}
                   />
-                  </details>
-                  <details className="p3-panel p3-cost-tips">
-                    <summary>
-                      <strong>Guia rápido: STL, Estoque vs. Sob encomenda</strong>
-                    </summary>
+                  </SmoothCollapse>
+                  <SmoothCollapse className="p3-panel p3-cost-tips" variant="bare" title={<strong>Guia rápido: STL, Estoque vs. Sob encomenda</strong>}>
                     <ol className="p3-instructions">
                       <li>
                         <strong>Valide o projeto em STL (3D):</strong> abra o <code>.stl</code> para girar a peça na tela
@@ -648,7 +645,7 @@ export default function PrintingOffice({
                         <em>Calculadora</em>) para limpar toda a simulação sem recarregar a página.
                       </li>
                     </ol>
-                  </details>
+                  </SmoothCollapse>
                 </div>
               </div>
             </>

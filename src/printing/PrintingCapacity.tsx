@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { restFetch, SupabaseHttpError } from '../lib/supabaseRest';
 import { hoursTotal, type PrintJob } from '../modules/printing3d';
+import { SmoothCollapse } from '../components/ui/MotionPrimitives';
 
 type Day = {
   day: string;
@@ -97,10 +98,7 @@ export default function PrintingCapacity({ store, jobs }: { store: string; jobs:
     data && data.hours != null && data.hours > 0 ? Math.min(100, Math.round((data.used_hours / data.hours) * 100)) : 0;
 
   return (
-    <details className="p3-panel">
-      <summary>
-        <strong>Conferir capacidade e planejar o dia</strong>
-      </summary>
+    <SmoothCollapse className="p3-panel" variant="bare" title={<strong>Conferir capacidade e planejar o dia</strong>}>
       <p>
         Informe as horas de máquina disponíveis da oficina e encaixe os lotes existentes. É uma previsão para revisão, sem garantir prazo,
         alterar preço ou registrar consumo automaticamente.
@@ -228,6 +226,6 @@ export default function PrintingCapacity({ store, jobs }: { store: string; jobs:
           ))}
         </>
       )}
-    </details>
+    </SmoothCollapse>
   );
 }

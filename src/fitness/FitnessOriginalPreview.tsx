@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { SmoothCollapse } from '../components/ui/MotionPrimitives';
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import { ChevronLeft, ChevronRight, Minus, Plus, X } from 'lucide-react';
 import { nutritionDocumentsApi, type NutritionDocument } from '../services/fitnessNutritionDocumentsApi';
@@ -103,6 +104,6 @@ export function FitnessOriginalPreview({ store, item, manager, token, close }: {
       {document && <canvas ref={canvas} role="img" style={{ visibility: rendering || error ? 'hidden' : undefined }} aria-label={`Página ${pageNumber} de ${document.numPages} de ${item.title}`}/>}
       {image && <img src={image} alt={`Ficha original: ${item.title}, fornecida por ${item.author_name}`} onError={() => setError('A imagem não pôde ser exibida. Baixe o original para conferir o arquivo.')}/>}
     </div>
-    {document && <details className="fitness-document-text"><summary>Ler texto desta página</summary>{rendering ? <p>Preparando texto…</p> : text ? <p>{text}</p> : <p>Não há texto extraível nesta página. Consulte a apresentação no original.</p>}<small>Texto extraído do PDF para facilitar a leitura. Consulte a apresentação e as imagens no original.</small></details>}
+    {document && <SmoothCollapse className="fitness-document-text" variant="bare" title="Ler texto desta página">{rendering ? <p>Preparando texto…</p> : text ? <p>{text}</p> : <p>Não há texto extraível nesta página. Consulte a apresentação no original.</p>}<small>Texto extraído do PDF para facilitar a leitura. Consulte a apresentação e as imagens no original.</small></SmoothCollapse>}
   </section>;
 }

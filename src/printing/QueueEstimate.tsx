@@ -1,5 +1,6 @@
 import {useState} from 'react';
 import {hoursTotal,type PrintJob} from '../modules/printing3d';
+import { SmoothCollapse } from '../components/ui/MotionPrimitives';
 
 export default function QueueEstimate({jobs}:{jobs:PrintJob[]}){
  const [start,setStart]=useState('');
@@ -12,8 +13,7 @@ export default function QueueEstimate({jobs}:{jobs:PrintJob[]}){
  const minutes=Math.ceil(durations.reduce((total,h)=>total+h*60,0))+Number(extra);
  const otherFinish=new Date(Date.parse(alternative)+minutes*60000);
  const finish=new Date(Date.parse(start)+minutes*60000);
- return <details>
-   <summary>Simular prazo de impressão</summary>
+ return <SmoothCollapse variant="bare" title="Simular prazo de impressão">
    <p>Selecione trabalhos compatíveis com a mesma máquina. A simulação usa o tempo integral dos lotes, sem pausas automáticas. Para uma impressão em andamento, use o horário em que a máquina ficará livre.</p>
    <label>Máquina livre em (horário deste dispositivo)<input style={{maxWidth:'100%',minWidth:0}} type="datetime-local" value={start} onChange={e=>setStart(e.target.value)}/></label>
    {jobs.filter(j=>j.status==='waiting').map(j=><label style={{display:'flex',alignItems:'center',gap:8}} key={j.id}>
@@ -28,5 +28,5 @@ export default function QueueEstimate({jobs}:{jobs:PrintJob[]}){
      <p>Outra máquina · {otherFinish.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})} · {Number(otherFinish)===Number(finish)?'mesmo prazo':Math.abs(Number(otherFinish)-Number(finish))/60000+' min '+(otherFinish<finish?'antes':'depois')}</p>
      <small>Comparação para máquinas compatíveis com o mesmo tempo de impressão. Confira material e disponibilidade antes de prometer a entrega.</small>
    </div>}
- </details>;
+ </SmoothCollapse>;
 }

@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { AnimatedReveal } from '../../components/ui/MotionPrimitives';
 import { ConversationThread } from '../../components/conversation/ConversationThread';
 import { customerConversation, orderConversationEnabled } from '../../services/orderConversationApi';
 import '../../pages/store/order-payment.css';
@@ -22,7 +23,7 @@ export default function CustomerConversation(){
   const [token]=useState(takeToken);
   const load=useCallback(()=>customerConversation(token),[token]);
   const send=useCallback((message:string,requestId:string)=>customerConversation(token,message,requestId),[token]);
-  return <main className="order-payment-page"><section className="order-payment-card"><span>VendeWeb · Conversa</span><h1>Conversa com a loja</h1>
+  return <main className="order-payment-page"><AnimatedReveal><section className="order-payment-card"><span>VendeWeb · Conversa</span><h1>Conversa com a loja</h1>
     {!orderConversationEnabled?<p role="status">Conversa indisponível nesta instalação.</p>:!token?<p role="alert">Link incompleto. Solicite um novo link à loja.</p>:<><p>Este link é pessoal. Não compartilhe com outras pessoas.</p><ConversationThread load={load} send={send} refreshKey={token}/></>}
-  </section></main>;
+  </section></AnimatedReveal></main>;
 }

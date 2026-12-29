@@ -6,6 +6,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } 
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ImageWithFallback } from '../../components/ui/ImageWithFallback';
 import { LoadingState } from '../../components/ui/AsyncState';
+import { SmoothCollapse } from '../../components/ui/MotionPrimitives';
 import { FloatingSaveBar } from '../../components/admin/FloatingSaveBar';
 import { inventoryApi } from '../../services/inventoryApi';
 import type { InventoryItem } from '../../types';
@@ -202,6 +203,7 @@ export default function ProductForm() {
   const persistedId = useRef<string | undefined>(undefined);
   const projectIds = useRef(projectSaveIds());
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+  const [optionGroupsOpen, setOptionGroupsOpen] = useState(() => product.optionGroups.length > 0);
   const [externalSource, setExternalSource] = useState<ExternalModel>();
   const [externalReviewOpen, setExternalReviewOpen] = useState(false);
   const printingEdit = businessProfile.id === 'printing3d' && (!business?.profile || business.profile.primary_segment === 'printing3d') && Boolean(existing);
@@ -231,14 +233,17 @@ export default function ProductForm() {
     const source = existing || duplicateSource;
     setFiles([]);
     if (source) {
-      setProduct(productForEditor(existing || createProductCopy(source, products)));
+      const nextProduct = productForEditor(existing || createProductCopy(source, products));
+      setProduct(nextProduct);
       setPartyConfig(source.partyOrderConfig || readPartyConfig(source.optionGroups));
       // Comece recolhido para que o cadastro seja escaneável no celular;
       // o lojista abre apenas o grupo que deseja editar.
       setOpenGroups({});
+      setOptionGroupsOpen(nextProduct.optionGroups.length > 0);
     } else {
       setProduct(makeInitialProduct());
       setPartyConfig(defaultPartyConfig());
+      setOptionGroupsOpen(false);
     }
   }, [editorKey, id, existing, duplicateId, duplicateSource, products, settings.id, businessProfile.id]);
 
@@ -354,7 +359,7 @@ export default function ProductForm() {
       return;
     }
     const groupError = validateGroups();
-    if (groupError) { const section = document.querySelector<HTMLDetailsElement>('#product-option-groups'); if (section) section.open = true; showToast(groupError, 'error'); return; }
+    if (groupError) { setOptionGroupsOpen(true); showToast(groupError, 'error'); return; }
 
     if (calculationDraft) {
       try { calculationPrice(calculationDraft); }
@@ -587,8 +592,13 @@ export default function ProductForm() {
         {printingEdit && <ProductCalculationEditor state={calculationState} draft={calculationDraft}
           onChange={data => setCalculationEdit(data ? {key: editorKey, data} : undefined)}
           onUsePrice={price => update('price', price)}/>}
-        <details className="catalog-disclosure">
-          <summary><strong>Descrição e divulgação</strong><span>Descrição, promoção, código interno e visual sem foto</span></summary>
+        <SmoothCollapse
+          className="catalog-disclosure"
+          variant="bare"
+          keepMounted
+          title="Descrição e divulgação"
+          summary="Descrição, promoção, código interno e visual sem foto"
+        >
           <div className="catalog-disclosure__body"><div className="form-grid">
           <label>Código interno<input value={product.internalCode || ''} onChange={(event) => update('internalCode', event.target.value)} placeholder={businessProfile.id === 'rentals' ? 'Ex.: PULA01' : 'Ex.: XB001'}/></label>
           <label className="full product-emoji-field-v060"><span>Visual sem foto</span><div className="product-emoji-input-v060"><input value={product.visualEmoji || ''} onChange={(event) => update('visualEmoji', event.target.value.slice(0, 16))} placeholder={foodPresentation ? 'Ex.: 🍔' : businessProfile.id === 'rentals' ? 'Ex.: 🎪' : 'Ex.: 📦'}/><div className="product-emoji-picker-v060" role="group" aria-label="Sugestões de emoji">{emojiChoices.map((emoji) => <button type="button" key={emoji} className={product.visualEmoji === emoji ? 'selected' : ''} onClick={() => update('visualEmoji', emoji)}>{emoji}</button>)}</div></div><small>Se o produto não tiver imagem, a VendeWeb usa este emoji no {businessProfile.catalogLabel.toLowerCase()}.</small></label>
@@ -597,10 +607,15 @@ export default function ProductForm() {
         </div>
 
           </div>
-        </details>
+        </SmoothCollapse>
 
-        <details className="catalog-disclosure">
-          <summary><strong>{businessProfile.id === 'printing3d' ? 'Pedidos da peça' : businessProfile.id === 'rentals' ? 'Regras e agenda de locação' : 'Eventos e personalização'}</strong><span>{partyConfig.enabled ? `Encomenda por peso · mínimo ${partyConfig.minimumPackages} pacote(s)` : businessProfile.id === 'printing3d' ? 'Status inicial ao registrar pedido' : businessProfile.id === 'rentals' ? 'Montagem, instalação e status inicial ao receber agendamento' : 'Preparo, status inicial e encomendas por peso'}</span></summary>
+        <SmoothCollapse
+          className="catalog-disclosure"
+          variant="bare"
+          keepMounted
+          title={businessProfile.id === 'printing3d' ? 'Pedidos da peça' : businessProfile.id === 'rentals' ? 'Regras e agenda de locação' : 'Eventos e personalização'}
+          summary={partyConfig.enabled ? `Encomenda por peso · mínimo ${partyConfig.minimumPackages} pacote(s)` : businessProfile.id === 'printing3d' ? 'Status inicial ao registrar pedido' : businessProfile.id === 'rentals' ? 'Montagem, instalação e status inicial ao receber agendamento' : 'Preparo, status inicial e encomendas por peso'}
+        >
           <div className="catalog-disclosure__body"><div className="form-grid">
           {businessProfile.id !== 'printing3d' && <label>{businessProfile.id === 'rentals' ? 'Tempo adicional de montagem/instalação (min)' : 'Tempo adicional de preparo (min)'}<input type="number" min="0" step="1" value={product.preparationTimeMinutes} onChange={(event) => update('preparationTimeMinutes', Number(event.target.value))}/></label>}
           <label>Status inicial do pedido<select value={product.defaultOrderStatus || 'received'} onChange={(event) => update('defaultOrderStatus', event.target.value as Product['defaultOrderStatus'])}><option value="received">Recebido</option><option value="confirmed">Confirmado</option><option value="preparing">{businessProfile.id === 'rentals' ? 'Em montagem / separação' : businessProfile.id === 'printing3d' ? 'Em produção' : 'Em preparo'}</option><option value="ready">Pronto</option><option value="out_for_delivery">{businessProfile.id === 'rentals' ? 'Saiu para instalação' : 'Saiu para entrega'}</option></select><small>Usado como sugestão em lançamentos deste produto. Pedidos existentes não são alterados.</small></label>
@@ -615,10 +630,18 @@ export default function ProductForm() {
             </div>}
           </div>}
           </div></div>
-        </details>
+        </SmoothCollapse>
 
-        <details id="product-option-groups" className="catalog-disclosure" open={product.optionGroups.length > 0 || undefined}>
-          <summary><strong>{businessProfile.id === 'printing3d' ? 'Especificações e opções da peça' : 'Opções do produto'}</strong><span>{product.optionGroups.length ? `${product.optionGroups.length} grupo(s) de personalização` : businessProfile.id === 'printing3d' ? 'Cor, material, escala e acabamento para o cliente escolher' : 'Tamanhos, escolhas e adicionais, quando necessários'}</span></summary>
+        <SmoothCollapse
+          id="product-option-groups"
+          className="catalog-disclosure"
+          variant="bare"
+          open={optionGroupsOpen}
+          onOpenChange={setOptionGroupsOpen}
+          keepMounted
+          title={businessProfile.id === 'printing3d' ? 'Especificações e opções da peça' : 'Opções do produto'}
+          summary={product.optionGroups.length ? `${product.optionGroups.length} grupo(s) de personalização` : businessProfile.id === 'printing3d' ? 'Cor, material, escala e acabamento para o cliente escolher' : 'Tamanhos, escolhas e adicionais, quando necessários'}
+        >
           <div className="catalog-disclosure__body">
         <div className="subform-section">
           <div className="subform-title"><div><span className="eyebrow">PERSONALIZAÇÃO</span><h3>Grupos de opções</h3><p className="muted">{foodPresentation ? 'Configure tamanho, ponto de preparo, adicionais e remoções.' : businessProfile.id === 'florist' ? 'Configure tamanho do arranjo, embalagem e cartão do presente.' : businessProfile.id === 'printing3d' ? 'Configure material, cor e acabamento da peça.' : 'Configure tamanhos, cores, escolhas e serviços adicionais.'}</p></div><button type="button" className="secondary-button" onClick={addGroup}><Plus size={16}/>Adicionar grupo</button></div>
@@ -669,7 +692,7 @@ export default function ProductForm() {
         </div>
 
           </div>
-        </details>
+        </SmoothCollapse>
 
         <div className="subform-section"><div className="subform-title"><div><span className="eyebrow">IMAGENS</span><h3>Galeria do produto</h3></div><span className="muted">{totalImages}/{imageLimit ?? '∞'} imagens</span></div><p className="product-media-note-v060">Imagem tem prioridade. Sem imagem cadastrada, o emoji escolhido acima aparece automaticamente para o cliente.</p><label className="upload-drop"><ImagePlus size={24}/><strong>Selecionar imagens</strong><span>JPG, PNG ou WEBP · até 5 MB cada</span><input type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={(event) => selectFiles(event.target.files)}/></label>{files.length > 0 && <div className="pending-files">{files.map((file, index) => <span key={`${file.name}-${index}`}>{file.name}<button type="button" onClick={() => setFiles((current) => current.filter((_, itemIndex) => itemIndex !== index))}><X size={14}/></button></span>)}</div>}{product.images.length > 0 && <div className="image-admin-grid">{product.images.map((image) => <article key={image.id} className={image.isPrimary ? 'is-primary' : ''}><ImageWithFallback src={image.url} alt={image.altText || product.name}/><div><button type="button" onClick={() => void primary(image)} title="Definir como principal"><Star size={16}/>{image.isPrimary ? 'Principal' : 'Tornar principal'}</button><button type="button" onClick={() => void removeImage(image)} title="Excluir imagem"><Trash2 size={16}/></button></div></article>)}</div>}</div>
       </section>

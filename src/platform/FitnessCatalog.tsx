@@ -12,6 +12,7 @@ import { storefrontPath } from '../utils/storefrontRoute';
 import { normalizeText } from '../utils/text';
 import { fitnessOffersApi, type FitnessOffer } from '../services/fitnessOffersApi';
 import { FitnessPilotExamples } from './FitnessPilotExamples';
+import { SmoothCollapse } from '../components/ui/MotionPrimitives';
 import './fitness.css';
 
 type CatalogProps = { products: Product[]; categories: Category[]; query?: string; visible?: boolean };
@@ -55,10 +56,9 @@ export function FitnessCatalog({ products, categories, query = '', visible: show
       <div className="fitness-catalog-filters" role="group" aria-label="Categorias de produtos"><button type="button" aria-pressed={categoryId === 'all'} onClick={() => setCategoryId('all')}>Todos</button>{visibleCategories.map(category => <button type="button" key={category.id} aria-pressed={categoryId === category.id} onClick={() => setCategoryId(category.id)}>{category.name}</button>)}</div>
       {visible.length ? <div className="fitness-catalog-grid">{visible.map(product => <Link className="fitness-catalog-card" key={product.id} to={storefrontPath(storeBasePath, `/produto/${product.slug}`)}><ProductMedia src={product.imageUrl} imageCount={product.images.length} alt={product.name}/><span>{visibleCategories.find(category => category.id === product.categoryId)?.name}</span><h3>{product.name}</h3><p>{product.description}</p><strong>{product.price > 0 ? currency.format(product.promotionalPrice ?? product.price) : 'Preço não informado'}</strong><small>Ver detalhes</small></Link>)}</div> : <p role="status" className="business-muted">Nenhum produto corresponde à busca. Tente outro termo ou categoria.</p>}
     </> : <p role="status" className="business-muted">Produtos físicos ainda não publicados nesta loja.</p>}
-    <details className="fitness-examples-disclosure" open={query ? true : undefined}>
-      <summary><span>Conheça os exemplos</span><small>Veja como são as fichas e demonstrações de exercícios</small></summary>
+    <SmoothCollapse className="fitness-examples-disclosure" variant="bare" open={query ? true : undefined} title="Conheça os exemplos" summary="Veja como são as fichas e demonstrações de exercícios">
       <FitnessPilotExamples query={query}/>
-    </details>
+    </SmoothCollapse>
   </section>;
 }
 

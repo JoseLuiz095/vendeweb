@@ -4,6 +4,7 @@ import { FitnessNutritionExample } from './FitnessNutritionExample';
 import { FitnessMovement } from './FitnessMovement';
 import { fitnessExerciseIllustrations, fitnessIllustrationGroups } from './fitnessExerciseIllustrationLibrary';
 import { fitnessMovementGroups, fitnessMovementLibrary } from './fitnessMovementLibrary';
+import { SmoothCollapse } from '../components/ui/MotionPrimitives';
 import './fitness.css';
 
 const programs = [
@@ -93,7 +94,7 @@ export function FitnessPilotExamples({ query = '' }: { query?: string }) {
         {filtered.map(program => <article className="fitness-example-program" key={program.level}>
           <div className="fitness-example-program-top"><span className={'fitness-level fitness-level--' + program.tone}>{program.level}</span><strong>Exemplo fictício</strong></div>
           <h3>{program.title}</h3><p>{program.focus}</p><small>{program.muscles} · {program.equipment}</small>
-          <details><summary>Ver exercícios de exemplo</summary><ol>{program.exercises.map(item => <li key={item.name}><strong>{item.name}</strong><span>{item.dose}</span><small>Alternativa: {item.alternative}</small></li>)}</ol></details>
+          <SmoothCollapse variant="bare" title="Ver exercícios de exemplo"><ol>{program.exercises.map(item => <li key={item.name}><strong>{item.name}</strong><span>{item.dose}</span><small>Alternativa: {item.alternative}</small></li>)}</ol></SmoothCollapse>
         </article>)}
       </div>
       <div className="fitness-demo-motion">

@@ -6,6 +6,7 @@ import { restFetch } from '../lib/supabaseRest';
 import { businessApi, type BusinessRecord } from './api';
 import { fitnessApi, type FitnessWorkout } from '../services/fitnessApi';
 import { fitnessOffersApi, type FitnessOffer, type FitnessOfferInput, type FitnessOfferKind, type FitnessOfferOrder } from '../services/fitnessOffersApi';
+import { SmoothCollapse } from '../components/ui/MotionPrimitives';
 
 const kindLabels: Record<FitnessOfferKind, string> = {
   workout: 'Ficha digital', assessment: 'Avaliação física', combo: 'Avaliação + ficha',
@@ -139,12 +140,12 @@ export function FitnessOffersAdmin({ store, offersOnly=false }: { store: string;
       <p className="fitness-wide business-muted">Campos com * são obrigatórios. O servidor também confere os requisitos de publicação, como módulo, profissional e condições do serviço.</p>
       <label>Entrega<select value={draft.delivery_mode||'ready'} onChange={e=>setDraft({...draft,delivery_mode:e.target.value as 'ready'|'personalized'})}><option value="ready">Ficha pronta aprovada</option><option value="personalized">Revisão individual após compra/atendimento</option></select></label>
       <label>Condições e prazo de entrega<textarea maxLength={2000} value={draft.delivery_terms||''} onChange={e=>setDraft({...draft,delivery_terms:e.target.value})}/></label>
-      <details className="fitness-wide"><summary>Detalhes de modalidade, local e agendamento</summary><div className="business-form-grid">
+      <SmoothCollapse className="fitness-wide" variant="bare" title="Detalhes de modalidade, local e agendamento"><div className="business-form-grid">
       <label>Modalidade<select value={draft.modality||'onsite'} onChange={e=>setDraft({...draft,modality:e.target.value as 'onsite'|'online'})}><option value="onsite">Presencial</option><option value="online">Online</option></select></label>
       <label>Unidade/endereço ou instrução de acesso online<input maxLength={500} value={draft.location_label||''} onChange={e=>setDraft({...draft,location_label:e.target.value})}/></label>
       <label>Instruções de chegada<textarea maxLength={1000} value={draft.arrival_instructions||''} onChange={e=>setDraft({...draft,arrival_instructions:e.target.value})}/></label>
       <label>Antecedência mínima (minutos)<input type="number" min="0" max="10080" value={draft.lead_minutes??60} onChange={e=>setDraft({...draft,lead_minutes:Number(e.target.value)})}/></label>
-      </div></details>
+      </div></SmoothCollapse>
       <label className="fitness-check"><input type="checkbox" checked={draft.published} onChange={e => setDraft({ ...draft, published: e.target.checked })}/><span>Revisar e publicar a oferta. Sem marcar, ela será salva como rascunho.</span></label>
       {reviewing && draft.published && <section className="fitness-wide business-message" aria-live="polite" aria-label="Revisão da oferta"><h3>Revise antes de publicar</h3><p><strong>{draft.name}</strong> · {kindLabels[draft.kind]} · {money(cents(price))}</p><p>Responsável: {availableStaff.find(person => person.user_id === draft.professional_user_id)?.name || 'Não selecionado'}</p>{needsWorkout && <p>Ficha: {approvedWorkouts.find(item => item.id === draft.workout_id)?.title || 'Não selecionada'}</p>}{needsService && <p>Serviço: {String(activeServices.find(item => item.id === draft.service_id)?.name || 'Não selecionado')}</p>}<p>Entrega: {draft.delivery_mode === 'personalized' ? 'Revisão individual após compra/atendimento' : 'Ficha pronta aprovada'}. {draft.delivery_terms || 'Condições de entrega não informadas.'}</p><p>Modalidade: {draft.modality === 'online' ? 'Online' : 'Presencial'} · Local/acesso: {draft.location_label || 'Não informado'} · Antecedência: {draft.lead_minutes ?? 60} minutos</p><p>Chegada: {draft.arrival_instructions || 'Não informada'}</p><p>{draft.description}</p><p>Confira os dados. O servidor verificará se a oferta pode ser publicada.</p><button type="button" className="secondary-button" onClick={() => setReviewing(false)}>Voltar à edição</button></section>}
       <div className="business-actions"><button className="primary-button" disabled={busy}>{busy ? 'Salvando…' : draft.published ? reviewing ? 'Confirmar publicação' : 'Revisar oferta' : draft.id ? 'Salvar alterações' : 'Salvar rascunho'}</button>{draft.id && <button type="button" className="secondary-button" onClick={() => { setDraft(blank); setPrice(''); setReviewing(false); }}>Cancelar edição</button>}</div>

@@ -10,6 +10,7 @@ import {
 import { restFetch } from '../../lib/supabaseRest';
 import { stockLocationsApi, type ProductLocationStock } from '../../services/stockLocationsApi';
 import type { Order, Product } from '../../types';
+import { SmoothCollapse } from '../ui/MotionPrimitives';
 import './pickup-point-order-summary.css';
 
 type Props = { storeId: string; orders: Order[]; products: Product[]; onOpenOrder: (id: string) => void };
@@ -67,8 +68,11 @@ function orderCaption(order: PickupOrderSummaryOrder) {
 }
 
 function PointBreakdown({ point, orders, onOpenOrder }: { point: PickupOrderSummaryPoint; orders: Order[]; onOpenOrder: (id: string) => void }) {
-  return <details className="pickup-point-order-summary__breakdown">
-    <summary><ShoppingCart size={17}/> {quantity(point.orderCount)} pedido(s) · {quantity(point.orderedQuantity)} produto(s) · {currency.format(point.productValue)}</summary>
+  return <SmoothCollapse
+    className="pickup-point-order-summary__breakdown"
+    variant="bare"
+    title={<span className="vw-inline-icon"><ShoppingCart size={17}/> {quantity(point.orderCount)} pedido(s) · {quantity(point.orderedQuantity)} produto(s) · {currency.format(point.productValue)}</span>}
+  >
     <h4>Pedidos</h4>
     {point.orders.length > 0
       ? <div className="pickup-point-order-summary__orders">
@@ -85,7 +89,7 @@ function PointBreakdown({ point, orders, onOpenOrder }: { point: PickupOrderSumm
         </article>)}
       </div>
       : <p className="pickup-point-order-summary__empty">Nenhum pedido neste período.</p>}
-  </details>;
+  </SmoothCollapse>;
 }
 
 function StockComparison({ pointId, points, balances, error, products, physical, setPhysical }: { pointId: string; points: PickupPoint[]; balances: ProductLocationStock[] | null; error: string; products: Product[]; physical: Record<string, string>; setPhysical: React.Dispatch<React.SetStateAction<Record<string, string>>> }) {
@@ -94,7 +98,12 @@ function StockComparison({ pointId, points, balances, error, products, physical,
   if (error) return <p role="alert">{error}</p>;
   if (!balances) return <p role="status">Carregando estoque digital…</p>;
   const rows = balances.filter(balance => balance.location_id === locationId);
-  return <details className="pickup-point-order-summary__comparison"><summary><SlidersHorizontal size={17}/> Conferir estoque</summary>
+  return <SmoothCollapse
+    className="pickup-point-order-summary__comparison"
+    variant="bare"
+    keepMounted
+    title={<span className="vw-inline-icon"><SlidersHorizontal size={17}/> Conferir estoque</span>}
+  >
     <p>O saldo digital é atual, independentemente do período dos pedidos. Informe a contagem física; a diferença não altera o estoque.</p>
     {rows.length ? rows.map(balance => {
       const product = products.find(item => item.id === balance.product_id);
@@ -104,7 +113,7 @@ function StockComparison({ pointId, points, balances, error, products, physical,
       const valid = value.trim() !== '' && Number.isFinite(number) && number >= 0;
       return <div className="pickup-comparison-row" key={key}><strong>{product?.name || 'Produto indisponível'}</strong><span>Digital: {quantity(balance.stock_quantity)}{balance.stock_reserved_quantity ? ' · Reservado: ' + quantity(balance.stock_reserved_quantity) : ''}</span><label>Contagem física<input type="number" min="0" step="1" value={value} onChange={event => setPhysical(current => ({ ...current, [key]: event.target.value }))}/></label><span>{valid ? (number === balance.stock_quantity ? 'Quantidades iguais' : 'Diferença: ' + quantity(number - balance.stock_quantity)) : 'Aguardando contagem'}</span></div>;
     }) : <p>Não há saldos cadastrados para este estoque.</p>}
-  </details>;
+  </SmoothCollapse>;
 }
 
 export default function PickupPointOrderSummary({ storeId, orders, products, onOpenOrder }: Props) {
@@ -163,13 +172,22 @@ export default function PickupPointOrderSummary({ storeId, orders, products, onO
 
   if (points && points.length === 0) return null;
   if (!points && !pointsError) return null;
-  return <details id="pickup-point-order-summary" className="admin-card pickup-point-order-summary" open={open} onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary className="pickup-point-order-summary__toggle"><PackageCheck size={20}/><span><strong>Conferência dos pontos de retirada</strong><small>Estoque e pedidos para revisão</small></span></summary>
+  return <SmoothCollapse
+    id="pickup-point-order-summary"
+    className="admin-card pickup-point-order-summary"
+    variant="bare"
+    open={open}
+    onOpenChange={setOpen}
+    keepMounted
+    triggerClassName="pickup-point-order-summary__toggle"
+    title={<span className="vw-inline-icon"><PackageCheck size={20}/><strong>Conferência dos pontos de retirada</strong></span>}
+    summary="Estoque e pedidos para revisão"
+  >
     {pointsError && <p role="alert">{pointsError}</p>}
     {open && points && <>
     <div className="pickup-summary-toolbar">
       <span>{from === to ? from.split('-').reverse().join('/') : from.split('-').reverse().join('/') + ' a ' + to.split('-').reverse().join('/')}</span>
-      <details className="pickup-point-order-summary__filter-toggle"><summary><CalendarDays size={16}/> Período</summary><div className="pickup-point-order-summary__filters"><label><span>De</span><input type="date" value={from} onChange={event => setFrom(event.target.value)}/></label><label><span>Até</span><input type="date" value={to} onChange={event => setTo(event.target.value)}/></label></div></details>
+      <SmoothCollapse className="pickup-point-order-summary__filter-toggle" variant="bare" keepMounted title={<span className="vw-inline-icon"><CalendarDays size={16}/> Período</span>}><div className="pickup-point-order-summary__filters"><label><span>De</span><input type="date" value={from} onChange={event => setFrom(event.target.value)}/></label><label><span>Até</span><input type="date" value={to} onChange={event => setTo(event.target.value)}/></label></div></SmoothCollapse>
       <button type="button" className="pickup-toolbar-action" disabled={loading} onClick={() => { setCleared(false); setRefreshKey(value => value + 1); setStockRefresh(value => value + 1); }}><RefreshCw size={16}/> {loading ? 'Atualizando…' : 'Atualizar'}</button>
       <button type="button" className="pickup-toolbar-action" disabled={loading || cleared || !report} onClick={() => { setCleared(true); setPhysical({}); }}>Limpar visualização</button>
     </div>
@@ -180,8 +198,14 @@ export default function PickupPointOrderSummary({ storeId, orders, products, onO
     {!loading && !error && report && !cleared && <>
       {report.points.length > 0
         ? <div className="pickup-point-order-summary__points">
-          {report.points.map(point => <details key={point.pickupLocationId || 'no-point'} className="pickup-summary-point">
-            <summary><span><strong>{point.name}</strong><small>{quantity(point.orderCount)} pedido(s) · {quantity(point.orderedQuantity)} produto(s)</small></span><b>{currency.format(point.productValue)}</b></summary>
+          {report.points.map(point => <SmoothCollapse
+            key={point.pickupLocationId || 'no-point'}
+            className="pickup-summary-point"
+            variant="bare"
+            title={point.name}
+            summary={`${quantity(point.orderCount)} pedido(s) · ${quantity(point.orderedQuantity)} produto(s)`}
+            badge={currency.format(point.productValue)}
+          >
             <div className="pickup-summary-point__body">
               {point.products.length > 0 ? <div className="pickup-summary-products" aria-label={`Produtos de ${point.name}`}>{point.products.map((product, index) => {
                 const catalogProduct = products.find(item => item.id === product.productId);
@@ -194,10 +218,10 @@ export default function PickupPointOrderSummary({ storeId, orders, products, onO
               {point.orderCount > 0 && <PointBreakdown point={point} orders={orders} onOpenOrder={onOpenOrder}/>}
               {point.pickupLocationId && <StockComparison pointId={point.pickupLocationId} points={points} balances={balances} error={balancesError} products={products} physical={physical} setPhysical={setPhysical}/>}
             </div>
-          </details>)}
+          </SmoothCollapse>)}
         </div>
         : <p className="pickup-point-order-summary__empty">Nenhum ponto de retirada cadastrado.</p>}
     </>}
     </>}
-  </details>;
+  </SmoothCollapse>;
 }

@@ -15,7 +15,9 @@
 }
 .vw-rapid-admin .vw-order-preparation { margin: 0 0 10px; padding: 0 10px; }
 .vw-order-preparation > summary,
-.vw-catalog-plan > summary {
+.vw-catalog-plan > summary,
+.vw-order-preparation > .vw-collapse__trigger,
+.vw-catalog-plan > .vw-collapse__trigger {
   min-height: 44px;
   display: flex;
   align-items: center;
@@ -25,10 +27,12 @@
 }
 .vw-order-preparation > summary::-webkit-details-marker,
 .vw-catalog-plan > summary::-webkit-details-marker { display: none; }
-.vw-order-preparation > summary strong { flex: 1; }
+.vw-order-preparation > summary strong,
+.vw-order-preparation .vw-collapse__trigger-title strong { flex: 1; }
 .vw-order-preparation[open] > summary > svg:last-child,
 .vw-catalog-plan[open] > summary > svg:last-child { transform: rotate(180deg); }
-.vw-rapid-admin .vw-order-preparation[open] { padding-bottom: 10px; }
+.vw-rapid-admin .vw-order-preparation[open],
+.vw-rapid-admin .vw-order-preparation.is-open { padding-bottom: 10px; }
 .vw-rapid-admin .finance-summary-band-v4 { gap: 6px; }
 .vw-rapid-admin .finance-summary-band-v4 > div {
   padding: 9px 10px;
@@ -66,9 +70,9 @@
   border-radius: 8px;
   font-size: .84rem;
 }
-.vw-catalog-plan > summary { justify-content: space-between; }
-.vw-catalog-plan > p { margin: 0 0 8px; }
-.vw-catalog-plan > summary strong { color: #9a3412; }
+.vw-catalog-plan > summary,.vw-catalog-plan > .vw-collapse__trigger { justify-content: space-between; }
+.vw-catalog-plan > p,.vw-catalog-plan .vw-collapse__inner > p { margin: 0 0 8px; }
+.vw-catalog-plan > summary strong,.vw-catalog-plan .vw-collapse__trigger-title strong { color: #9a3412; }
 .vw-catalog-thumbnail,
 .vw-catalog-photo {
   width: 52px;

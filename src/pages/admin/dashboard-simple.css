@@ -1,6 +1,6 @@
-.dashboard-indicators>summary,.dashboard-readiness-details>summary{cursor:pointer;font-weight:700;min-height:44px;line-height:1.4;align-content:center}
-.dashboard-indicators[open]>summary,.dashboard-readiness-details[open]>summary{margin-bottom:16px}
-.dashboard-indicators>summary:focus-visible,.dashboard-readiness-details>summary:focus-visible{outline:3px solid var(--color-primary,#206c60);outline-offset:3px;border-radius:6px}
+.dashboard-indicators>summary,.dashboard-readiness-details>summary,.dashboard-indicators>.vw-collapse__trigger,.dashboard-readiness-details>.vw-collapse__trigger{cursor:pointer;font-weight:700;min-height:44px;line-height:1.4;align-content:center}
+.dashboard-indicators[open]>summary,.dashboard-readiness-details[open]>summary,.dashboard-indicators.is-open>.vw-collapse__trigger,.dashboard-readiness-details.is-open>.vw-collapse__trigger{margin-bottom:16px}
+.dashboard-indicators>summary:focus-visible,.dashboard-readiness-details>summary:focus-visible,.dashboard-indicators>.vw-collapse__trigger:focus-visible,.dashboard-readiness-details>.vw-collapse__trigger:focus-visible{outline:3px solid var(--color-primary,#206c60);outline-offset:3px;border-radius:6px}
 .dashboard-readiness-details .store-readiness{margin:0;padding:0;border:0;box-shadow:none}
 @media(max-width:600px){.dashboard-today-grid{grid-template-columns:1fr}.quick-actions .quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.quick-actions .quick-grid>a{min-width:0;align-items:flex-start;padding:12px}.quick-actions .quick-grid strong,.quick-actions .quick-grid span{overflow-wrap:anywhere}}
 

@@ -4,6 +4,7 @@ import '../styles/workspace-finish.css';
 import '../styles/admin-mobile-rapid.css';
 import '../styles/admin-routine-motion.css';
 import {NavFolder} from '../components/admin/NavFolder';
+import { SmoothCollapse } from '../components/ui/MotionPrimitives';
 import { MessageCircle } from 'lucide-react';
 import { customerSupportEnabled } from '../services/customerSupportApi';
 import FitnessOfficeGate from '../fitness/FitnessOfficeGate';
@@ -473,14 +474,16 @@ function RoutineLinks({items,scope}:{items:{to:string;label:string}[];scope:stri
   }
   return <div style={{display:'flex',flexWrap:'wrap',alignItems:'center',gap:8,marginBottom:10}}>
     {visible.map(path=><Link key={path} to={path} className="secondary-button">{available.get(path)}</Link>)}
-    <details style={{maxWidth:'100%'}}>
-      <summary style={{cursor:'pointer',padding:8}}>★ {visible.length?'Editar atalhos':'Fixar atalhos na tela inicial'}</summary>
+    <SmoothCollapse
+      variant="bare"
+      title={`★ ${visible.length ? 'Editar atalhos' : 'Fixar atalhos na tela inicial'}`}
+    >
       <p>Escolha até quatro tarefas para este dispositivo.</p>
       {temporary&&<p role="status">Preferências válidas só nesta tela.</p>}
       <div style={{display:'flex',flexWrap:'wrap',gap:8}}>
         {Array.from(available,([path,label])=><button type="button" key={path} disabled={visible.length>=4&&!visible.includes(path)}
           aria-pressed={visible.includes(path)} className={visible.includes(path)?'primary-button':'secondary-button'} onClick={()=>toggle(path)}>{label}</button>)}
       </div>
-    </details>
+    </SmoothCollapse>
   </div>;
 }

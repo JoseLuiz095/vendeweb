@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState, type CSSProperties } from 'react';
 import { LoadingState } from '../../components/ui/AsyncState';
+import { SmoothCollapse } from '../../components/ui/MotionPrimitives';
 import { loadPublicLanding, type LandingPlan, type PublicLanding } from '../../services/landingApi';
 import { currency } from '../../utils/format';
 import { ExistingValueSection } from '../../components/marketing/ExistingValueSection';
@@ -331,19 +332,23 @@ export default function Landing() {
 
         <CommercialModules />
 
-        <details
+        <SmoothCollapse
           className="commercial-deep-demo sales-shell"
-          onToggle={(event) => setDeepDemoOpen(event.currentTarget.open)}
-        >
-          <summary>
-            <span>
+          variant="bare"
+          open={deepDemoOpen}
+          onOpenChange={setDeepDemoOpen}
+          title={
+            <span className="vw-inline-icon">
               <UtensilsIcon />
               Quer explorar o fluxo completo de alimentação?
             </span>
-            <strong>
+          }
+          badge={
+            <span className="vw-inline-icon">
               Abrir demonstração detalhada <ArrowRight size={17} />
-            </strong>
-          </summary>
+            </span>
+          }
+        >
           <div className="commercial-demo-context">
             <span className="commercial-eyebrow">DO CARDÁPIO À OPERAÇÃO</span>
             <p>
@@ -366,7 +371,7 @@ export default function Landing() {
               />
             </Suspense>
           )}
-        </details>
+        </SmoothCollapse>
 
         <section id="lojas" className="sales-stores sales-stores-v43">
           <div className="sales-shell">

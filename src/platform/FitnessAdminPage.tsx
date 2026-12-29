@@ -14,6 +14,7 @@ import { FitnessOffersAdmin } from './FitnessOffersAdmin';
 import './business.css';
 import './fitness.css';
 import { FitnessNutrition } from './FitnessNutrition';
+import { SmoothCollapse } from '../components/ui/MotionPrimitives';
 
 const weekDays = ['Domingo','Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado'];
 const toUtc = (local: string) => local ? new Date(local).toISOString() : '';
@@ -213,7 +214,7 @@ export default function FitnessAdminPage({embeddedArea}:{embeddedArea?:'agenda-f
     {!embeddedArea&&moduleIsActive(business,'training')&&<div id="treinos" hidden={area!=='treinos'}><FitnessWorkouts key={store} store={store} professional={professional}/></div>}
     {!embeddedArea&&moduleIsActive(business,'training')&&<div hidden={area!=='ofertas-fitness'} id="ofertas-fitness"><FitnessOffersAdmin store={store}/></div>}
     {!embeddedArea&&moduleIsActive(business,'nutrition')&&<div id="nutricao" hidden={area!=='nutricao'}><FitnessNutrition key={store} store={store} editor/></div>}
-    <details hidden={area!=='agenda-fitness'} id="configuracoes-agenda" className="business-card" open={agendaSettingsOpen} onToggle={event=>setAgendaSettingsOpen(event.currentTarget.open)}><summary>Configurar disponibilidade e bloqueios</summary><div className="fitness-admin-grid">
+    <div hidden={area!=='agenda-fitness'} id="configuracoes-agenda"><SmoothCollapse className="business-card" variant="bare" open={agendaSettingsOpen} onOpenChange={setAgendaSettingsOpen} keepMounted title="Configurar disponibilidade e bloqueios"><div className="fitness-admin-grid">
       <section className="business-card">
         <h2>Disponibilidade semanal</h2><InfoHint label="Sobre Disponibilidade semanal">Defina o fuso local. O intervalo entre sessões é aplicado pelo servidor.</InfoHint>
         <form className="business-form-grid" onSubmit={saveWindow}>
@@ -238,7 +239,7 @@ export default function FitnessAdminPage({embeddedArea}:{embeddedArea?:'agenda-f
         </form>
         {status?.blocks.length?<ul className="fitness-records">{status.blocks.map(item=><li key={item.id}><strong>{dateTime(item.starts_at)} a {dateTime(item.ends_at)}</strong><span>{item.reason}</span><div className="fitness-appointment-actions"><button type="button" className="secondary-button" disabled={busy} onClick={()=>editBlock(item)}>Editar</button><button type="button" className="secondary-button" disabled={busy} onClick={()=>deleteBlock(item)}>Remover</button></div></li>)}</ul>:<p className="business-muted">Nenhum bloqueio registrado.</p>}
       </section>
-    </div></details>
+    </div></SmoothCollapse></div>
     <section hidden={area!=='ofertas-fitness'} className="business-card"><h2>Publicar acompanhamento</h2><InfoHint label="Sobre Publicar acompanhamento">Cadastre o serviço no painel antes de publicá-lo. Nenhuma cobrança é feita pela agenda.</InfoHint><form className="business-form-grid" onSubmit={publish}><label>Serviço<select required value={serviceId} onChange={e=>{setServiceId(e.target.value);setPriceConfirmed(false);const term=status?.terms.find(item=>item.service_id===e.target.value);setCancelPolicy(term?.cancel_policy||'');setReschedulePolicy(term?.reschedule_policy||'');setCancelBefore((term?.cancel_before_minutes||1440)/60);}}><option value="">Selecione</option>{services.filter(item=>item.active!==false&&item.kind==='training').map(item=><option value={item.id} key={item.id}>{String(item.name)} · {money(item.price_cents)}</option>)}</select></label><div className="fitness-price">{selectedService?<><strong>Preço registrado: {money(selectedService.price_cents)}</strong><span>{isPublished?'Publicado':'Não publicado'}</span></>:<span>Selecione um serviço de treino ativo.</span>}</div><label className="fitness-wide">Regra de cancelamento<textarea required maxLength={1000} value={cancelPolicy} onChange={e=>setCancelPolicy(e.target.value)} placeholder="Informe a regra definida pelo negócio."/></label><label className="fitness-wide">Regra de reagendamento<textarea required maxLength={1000} value={reschedulePolicy} onChange={e=>setReschedulePolicy(e.target.value)} placeholder="Informe a regra definida pelo negócio."/></label><label>Antecedência mínima para cancelar (horas)<input required type="number" min="0" max="168" value={cancelBefore} onChange={e=>setCancelBefore(Number(e.target.value))}/></label><label className="fitness-check"><input type="checkbox" checked={priceConfirmed} onChange={e=>setPriceConfirmed(e.target.checked)}/><span>Conferi o preço deste serviço com o responsável.</span></label><div className="business-actions"><button className="primary-button" disabled={busy||!professional||!selectedService||!priceConfirmed}>Publicar condições</button></div></form></section>
     {moduleIsActive(business,'training')&&<section hidden={area!=='alunos-fitness'} id="alunos-fitness" className="business-card" aria-labelledby="fitness-student-sessions-title">
       <h2 id="fitness-student-sessions-title">Alunos e sessões Fitness</h2>

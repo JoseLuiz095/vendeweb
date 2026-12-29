@@ -1,4 +1,5 @@
 import { useAuth } from '../contexts/AuthContext';
+import { AnimatedDrawer,AnimatedTabs,SmoothCollapse } from '../components/ui/MotionPrimitives';
 import WorkspaceList from '../workbench/WorkspaceList';
 import { useEffect,useMemo,useRef,useState,type FormEvent } from 'react';
 import {useOfficeSearchParams} from './useOfficeSearchParams';
@@ -134,7 +135,7 @@ export function FitnessOfficePeople({store,clients,authorized,authorizationError
  const intakeSummary=intakePreview&&isIntakeFilled(intakePreview)?summarizeIntake(intakePreview):null;
  return <div className="fo-stack">{(error||failure)&&<OfficeError message={error?'Não foi possível consultar as pessoas desta loja.':failure} retry={()=>void reload()}/>} {notice&&<p role="status">{notice}</p>}
  {selected&&<><button type="button" className="fo-back" onClick={()=>choose(null)}>← Voltar às pessoas</button><div className="fo-person-heading"><span className="fo-avatar" aria-hidden="true">{String(selected.name||'A').slice(0,1)}</span><div><h2>{String(selected.name||'Aluno')}</h2><p>{[selected.email,selected.phone].filter(Boolean).map(String).join(' · ')||'Contato não informado'}</p></div><span className="fo-badge">{selected.active===false?'Arquivado':'Cadastro ativo'}</span><Link className="secondary-button" to={`/admin/operacao?tab=clients&legacy=1&edit=${encodeURIComponent(selected.id)}&returnTo=${encodeURIComponent('/admin/fitness/pessoas?'+params.toString())}`}>Editar cadastro desta pessoa</Link></div>
- <nav className="fo-tabs" aria-label="Áreas da pessoa">{[['overview','Resumo'],['intake','Ficha de cadastro'],...(training?[['evolution','Evolução do treino'],['training-assessment','Avaliação de treino']]:[]),...(nutrition?[['nutrition-assessment','Avaliação nutricional']]:[]),...(commercial?[['nutrition-documents','Fichas da nutricionista'],['contracts','Contratações']]:[])].map(([id,label])=><button key={id} type="button" aria-pressed={tab===id} onClick={()=>{if(draft&&id!==tab&&!window.confirm('Descartar a avaliação não salva?'))return;setDraft(false);setTab(id);}}>{label}</button>)}</nav>
+ <AnimatedTabs className="fo-tabs" ariaLabel="Áreas da pessoa" layoutId={`fitness-person-tabs-${store}-${selected.id}`} value={tab} onChange={id=>{if(draft&&id!==tab&&!window.confirm('Descartar a avaliação não salva?'))return;setDraft(false);setTab(id);}} items={[['overview','Resumo'],['intake','Ficha de cadastro'],...(training?[['evolution','Evolução do treino'],['training-assessment','Avaliação de treino']]:[]),...(nutrition?[['nutrition-assessment','Avaliação nutricional']]:[]),...(commercial?[['nutrition-documents','Fichas da nutricionista'],['contracts','Contratações']]:[])].map(([id,label])=>({id,label}))}/>
  {tab==='overview'&&<div className="fo-columns">
   <section className="fo-panel fo-stack">
    <h2>Continue o atendimento</h2>
@@ -177,8 +178,8 @@ export function FitnessOfficePeople({store,clients,authorized,authorizationError
  {tab==='nutrition-documents'&&commercial&&<FitnessNutritionDocuments key={selected.id} store={store} client={selected.id} linkedClients={linked?[{client_id:selected.id,name:String(selected.name||'Aluno')}]:linkedClients} manager/>}
  {tab==='contracts'&&commercial&&<FitnessOfficeContracts clients={clients} store={store} orders={orders} reload={reload} client={selected.id} active={active}/>}
  </>}<div hidden={Boolean(selected)} className="fo-stack"><div className="fo-toolbar"><label>Buscar pessoa<input type="search" value={query} onChange={e=>{setQuery(e.target.value);try{sessionStorage.setItem(searchScope,e.target.value)}catch{/* Search remains usable when browser storage is unavailable. */}}} placeholder="Nome, e-mail ou telefone"/></label>{commercial&&!ordersError&&<label>Pagamento nas contratações<select aria-label="Pagamento nas contratações" value={financialFilter} onChange={e=>setFinancialFilter(e.target.value)}><option value="all">Todos</option><option value="pending">A conferir</option><option value="paid">Recebido</option></select></label>}<button type="button" className="primary-button" aria-expanded={form} onClick={()=>setForm(v=>!v)}>Cadastrar pessoa</button></div>
- {form&&<form className="fo-panel fo-stack" onSubmit={save}>
-  <h2>Cadastro de aluno</h2>
+ <AnimatedDrawer open={form} onOpenChange={(next)=>{if(!next&&!busy){registrationAttempt.current=null;setForm(false);}}} title="Cadastro de aluno" eyebrow="Pessoas e alunos" description="Cadastre a pessoa para vincular acesso, treinos e contratações." size="sm" busy={busy}>
+ <form className="fo-stack" onSubmit={save}>
   <label>Nome<input autoFocus name="name" required minLength={2} maxLength={120}/></label>
   <div className="fo-fields">
    <label>E-mail<input type="email" name="email" maxLength={200}/></label>
@@ -190,10 +191,11 @@ export function FitnessOfficePeople({store,clients,authorized,authorizationError
    {areas?.training&&<button className="secondary-button" value="training" disabled={busy}>Salvar e preparar treino</button>}
    <button type="button" className="secondary-button" disabled={busy} onClick={()=>{registrationAttempt.current=null;setForm(false);}}>Cancelar</button>
   </div>
- </form>}
+ </form>
+ </AnimatedDrawer>
  {commercial&&ordersError&&<p role="status">Pagamentos indisponíveis. A busca continua disponível.</p>}
  <section className="fo-panel">{!rows.length&&!error?<OfficeEmpty title={query||financialFilter!=='all'?'Nenhuma pessoa encontrada':'Comece pelo primeiro aluno'}>{query||financialFilter!=='all'?'Altere a busca ou os filtros.':'Cadastre a pessoa; o vínculo de acesso será conferido separadamente.'}</OfficeEmpty>:<WorkspaceList label="Pessoas consultadas da loja" items={rows} getId={client=>client.id} sorts={[{id:'name',label:'Nome',value:client=>String(client.name||'').toLocaleLowerCase('pt-BR')},{id:'active',label:'Cadastro ativo',kind:'number',value:client=>client.active===false?0:1}]} renderItem={client=>{const contracts=purchases.get(client.id)||[];const pending=contracts.filter(o=>o.state==='pending').length;const received=contracts.filter(o=>o.state==='paid').length;return <article className="fo-row fo-people-row" key={client.id}><span className="fo-avatar" aria-hidden="true">{String(client.name||'A').slice(0,1)}</span><div><strong>{String(client.name||'Pessoa cadastrada')}</strong><small>{[client.email,client.phone].filter(Boolean).map(String).join(' · ')||'Sem contato informado'}</small>{commercial&&!ordersError&&<small>{pending} pagamento(s) a conferir · {received} recebido(s)</small>}</div><span className="fo-badge">{client.active===false?'Arquivado':'Ativo'}</span><button type="button" className="secondary-button" onClick={()=>choose(client.id)}>Abrir atendimento</button></article>}}/>}</section>
- <details className="fo-panel"><summary>Edição e histórico do cadastro</summary><Link className="secondary-button" to="/admin/operacao?tab=clients&legacy=1">Editar e arquivar cadastros existentes</Link></details>
+ <SmoothCollapse className="fo-panel" variant="bare" title="Edição e histórico do cadastro"><Link className="secondary-button" to="/admin/operacao?tab=clients&legacy=1">Editar e arquivar cadastros existentes</Link></SmoothCollapse>
  </div>
  </div>;
 }

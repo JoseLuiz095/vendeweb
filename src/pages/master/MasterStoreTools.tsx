@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { SmoothCollapse } from '../../components/ui/MotionPrimitives';
 import { Link } from 'react-router-dom';
 import { restFetch } from '../../lib/supabaseRest';
 import { loadAnalyticsReport } from '../../services/analyticsApi';
@@ -148,16 +149,16 @@ export function MasterStoreTools({
       </div>
     </section>
 
-    <details className="operational-details"><summary>Endereço da loja</summary>
+    <SmoothCollapse className="operational-details" variant="bare" title="Endereço da loja">
       <p>O endereço padrão é usado nos links da VendeWeb. A troca não altera o domínio próprio.</p>
       <label>Novo endereço da loja<input value={slug} maxLength={80} onChange={event => setSlug(slugify(event.target.value))} /></label>
       <p>Atual: /{store.slug} · Novo: /{slug || 'nome-da-loja'}</p>
       <p>Links antigos deixam de funcionar após a alteração. Atualize os endereços divulgados pela loja.</p>
       <button type="button" className="secondary-button" disabled={busy || locked || slug === store.slug || !slug} onClick={() => void saveSlug()}>{busy ? 'Salvando endereço…' : 'Alterar endereço'}</button>
       {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
-    </details>
+    </SmoothCollapse>
 
-    <details className="operational-details"><summary>Indicadores de vendas da loja</summary>
+    <SmoothCollapse className="operational-details" variant="bare" title="Indicadores de vendas da loja">
       <p>Confira pedidos criados no período e etapas da visita para identificar onde os clientes encontram dificuldades.</p>
       <label>Período<select value={days} disabled={loading} onChange={event => { setDays(Number(event.target.value)); setReport(null); setPaid(null); }}><option value={7}>Últimos 7 dias</option><option value={30}>Últimos 30 dias</option><option value={90}>Últimos 90 dias</option></select></label>
       <button type="button" className="secondary-button" disabled={loading} onClick={() => void load()}>{loading ? 'Carregando…' : 'Consultar indicadores'}</button>
@@ -174,6 +175,6 @@ export function MasterStoreTools({
         <h4>Produtos vistos sem venda</h4>
         {report.viewedNotSold.length ? <ul>{report.viewedNotSold.map(product => <li key={product.productId}>{product.name}: {product.views} visualizações</li>)}</ul> : <p>Sem produtos nessa situação no período.</p>}
       </div>}
-    </details>
+    </SmoothCollapse>
   </>;
 }

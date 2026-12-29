@@ -12,6 +12,7 @@ import { fitnessStudentAuthMethods, fitnessStudentMfaFactor, type FitnessStudent
 import { getFitnessStudentAuthClient } from '../../lib/fitnessStudentAuth';
 import { isFitnessStoreId } from '../../services/fitnessAccessApi';
 import { fitnessApi, type FitnessStudentAccess } from '../../services/fitnessApi';
+import { SmoothCollapse } from '../../components/ui/MotionPrimitives';
 import '../../platform/fitness.css';
 
 const messageOf = (error: unknown) => error instanceof Error ? error.message : 'Não foi possível concluir. Tente novamente.';
@@ -369,7 +370,7 @@ export default function FitnessStudentPortal() {
       {notice && !(workspaceReady&&notice.startsWith('Entrada autorizada')) && <p role="status" className="auth-security-note">{notice}</p>}
       {error && <div role="alert" className="form-error">{error}</div>}
       <section id="fitness-account-help" className="auth-security-note" aria-label="Recuperação da conta Fitness">
-        {workspaceReady?<details><summary>Ajuda com minha conta</summary><p>A recuperação de senha é assistida. Procure o responsável pela loja para encaminhar ao suporte. Confirme sua identidade e nunca envie senhas ou códigos. Para trocar de aparelho, saia do Fitness no anterior ou solicite a liberação da sessão.</p></details>:<><strong>Precisa recuperar sua conta?</strong>
+        {workspaceReady?<SmoothCollapse variant="bare" title="Ajuda com minha conta"><p>A recuperação de senha é assistida. Procure o responsável pela loja para encaminhar ao suporte. Confirme sua identidade e nunca envie senhas ou códigos. Para trocar de aparelho, saia do Fitness no anterior ou solicite a liberação da sessão.</p></SmoothCollapse>:<><strong>Precisa recuperar sua conta?</strong>
         <p>A recuperação de senha é assistida nesta etapa. Procure o responsável pela loja para encaminhar a solicitação ao suporte da plataforma, que confirmará sua identidade. A conta pode ser usada em outras lojas e serviços; seus dados e permissões precisam ser preservados. Nunca envie sua senha ou códigos de acesso em mensagens. Se precisa apenas trocar de aparelho, saia do Fitness no aparelho anterior ou solicite a liberação da sessão.</p></>}
       </section>
       <Link className="back-link" to="/">Voltar ao VendeWeb</Link>

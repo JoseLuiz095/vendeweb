@@ -7,6 +7,7 @@ import { externalModelsApi } from './externalModels';
 import { SupabaseHttpError } from '../lib/supabaseRest';
 import { productProjectsApi, type ProductCostInput, type ProductCostRevision } from './productProjects';
 import './product-calculation.css';
+import { SmoothCollapse } from '../components/ui/MotionPrimitives';
 
 type SavedCalculation = { calculation: ProductCostInput; revision?: ProductCostRevision };
 type CalculationState = { key: string; loading: boolean; error?: string; saved?: SavedCalculation };
@@ -105,10 +106,11 @@ export function ProductCalculationEditor({state, draft, onChange, onUsePrice}: {
   state: ReturnType<typeof useProductCalculation>; draft?: ProductCostInput;
   onChange: (value: ProductCostInput | undefined) => void; onUsePrice: (price: number) => void;
 }) {
+  const [additionalOpen, setAdditionalOpen] = useState(false);
   const data = draft || state.saved?.calculation;
   let price: ReturnType<typeof calculationPrice> | undefined;
   if (data) try { price = calculationPrice(data); } catch { /* show validation on save */ }
-  return <section className="p3-product-calculation" aria-label="Dados de impressão e custos">
+  return <section className="p3-product-calculation" aria-label="Dados de impressão e custos" onInvalidCapture={() => setAdditionalOpen(true)}>
     <h3>Impressão e custos</h3>
     {state.loading ? <p role="status">Carregando cálculo salvo…</p> : state.error ? <p role="alert">{state.error} <button type="button" className="secondary-button" onClick={state.reload}>Tentar novamente</button></p> : <>
       {data ? <CalculationSummary data={data} revision={!draft ? state.saved?.revision : undefined}/> : <p>Nenhum cálculo registrado. Os dados de impressão ainda não foram informados.</p>}
@@ -124,12 +126,12 @@ export function ProductCalculationEditor({state, draft, onChange, onUsePrice}: {
           <label>Ciclos de impressão<input type="number" required min="1" max={draft.quantity || 1} step="1" value={Number.isFinite(draft.cycles) ? draft.cycles : ''} onChange={e=>onChange({...draft,cycles:e.target.valueAsNumber})}/></label>
           <label>Urgência (%)<input type="number" required min="0" max="100" step="any" value={Number.isFinite(draft.urgency_bps) ? draft.urgency_bps!/100 : ''} onChange={e=>onChange({...draft,urgency_bps:Math.round(e.target.valueAsNumber*100)})}/></label>
         </div>
-        <details className="p3-calculation-additional" onInvalidCapture={event => {event.currentTarget.open = true;}}><summary>Custos adicionais e taxas</summary><div className="p3-calculation-fields">
+        <SmoothCollapse className="p3-calculation-additional" variant="bare" open={additionalOpen} onOpenChange={setAdditionalOpen} keepMounted title="Custos adicionais e taxas"><div className="p3-calculation-fields">
           {fields.filter(field => additionalFields.has(field.key)).map(({key,label,factor}) => <div key={key}>
             <label>{label}<input type="number" min="0" step="any" required={key in blankCalculation().inputs} value={Number.isFinite(draft.inputs[key]) ? draft.inputs[key]! / (factor || 1) : ''} onChange={event => { const inputs = {...draft.inputs}; if (event.target.value === '' && !(key in blankCalculation().inputs)) delete inputs[key]; else inputs[key] = event.target.valueAsNumber * (factor || 1); onChange({...draft, inputs}); }}/></label>
             {hasBasis(key) && <label>Base de {label}<select aria-label={`Base de ${label}`} value={draft.basis[key] || 'piece'} onChange={event => onChange({...draft, basis: {...draft.basis, [key]: event.target.value as 'piece'|'batch'|'cycle'}})}>{Object.entries(basisLabels).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>}
           </div>)}
-        </div></details>
+        </div></SmoothCollapse>
         <div className="p3-row"><button type="button" className="secondary-button" disabled={!price} onClick={()=>price && onUsePrice(price.suggestedCents/100)}>Usar preço sugerido</button><button type="button" className="secondary-button" onClick={()=>onChange(undefined)}>Descartar mudanças do cálculo</button></div>
       </> : <button type="button" className="secondary-button" onClick={()=>onChange(data ? structuredClone(data) : blankCalculation())}>{data ? 'Editar cálculo' : 'Informar cálculo'}</button>}
     </>}

@@ -1,6 +1,7 @@
 import {useState} from 'react';
 import type {CampaignVisits} from './campaignVisitsApi';
 import {currency} from '../utils/format';
+import { SmoothCollapse } from '../components/ui/MotionPrimitives';
 
 type Props={item:CampaignVisits['items'][number];from:string;to:string};
 const dateLabel=(value:string)=>value.split('-').reverse().join('/');
@@ -50,8 +51,7 @@ export default function PartnershipReport({item,from,to}:Props){
    }
    add('p',reach?'Alcance informado pelo criador · '+Number(reach).toLocaleString('pt-BR')+' · '+source.trim():'Alcance social indisponível.');
  };
- return <details className="business-card">
-   <summary>Preparar relatório privado ou mídia kit</summary>
+ return <SmoothCollapse className="business-card" variant="bare" keepMounted title="Preparar relatório privado ou mídia kit">
    <p>O relatório inclui receita da campanha selecionada. O mídia kit mostra apenas a apresentação, a validade e o alcance informado. Revise antes de compartilhar.</p>
    <div className="business-form-grid">
     <label>Alcance opcional<input inputMode="numeric" maxLength={10} value={reach} onChange={e=>setReach(e.target.value)}/></label>
@@ -67,5 +67,5 @@ export default function PartnershipReport({item,from,to}:Props){
    <button type="button" className="secondary-button" disabled={!canExport||!title.trim()||!description.trim()||until<today} onClick={()=>print(true)}>Abrir mídia kit</button>
    <p>Use a impressão da prévia para salvar em PDF. Estes campos são temporários e serão limpos ao trocar a campanha ou o período.</p>
    {error&&<p role="alert">{error}</p>}
- </details>;
+ </SmoothCollapse>;
 }

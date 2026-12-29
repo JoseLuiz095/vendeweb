@@ -1,5 +1,6 @@
 import { InfoHint } from '../../components/ui/InfoHint';
-import { Ban, CalendarDays, CheckCircle2, RefreshCw, ReceiptText, X } from 'lucide-react';
+import { AnimatedDrawer, AnimatedTabPanel, AnimatedTabs } from '../../components/ui/MotionPrimitives';
+import { Ban, CalendarDays, CheckCircle2, RefreshCw, ReceiptText } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useToast } from '../../contexts/ToastContext';
 import { ErrorState, LoadingState } from '../../components/ui/AsyncState';
@@ -23,6 +24,7 @@ export default function MasterPayments(){
   const[loadError,setLoadError]=useState('');
   const[rejecting,setRejecting]=useState<SubscriptionPayment|null>(null);
   const[rejectReason,setRejectReason]=useState('');
+  const[statusFilter,setStatusFilter]=useState<'all'|'waiting'|'paid'|'rejected'>('all');
 
   const load=async()=>{
     setLoading(true);
@@ -39,6 +41,13 @@ export default function MasterPayments(){
     paid:payments.filter((payment)=>payment.status==='paid').length,
     rejected:payments.filter((payment)=>payment.status==='rejected').length,
   }),[payments]);
+
+  const visiblePayments=useMemo(()=>payments.filter((payment)=>{
+    if(statusFilter==='waiting')return payment.status==='pending'||payment.status==='proof_sent';
+    if(statusFilter==='paid')return payment.status==='paid';
+    if(statusFilter==='rejected')return payment.status==='rejected';
+    return true;
+  }),[payments,statusFilter]);
 
   const confirm=async(payment:SubscriptionPayment)=>{
     const action=payment.paymentIntent==='plan_change'
@@ -84,8 +93,24 @@ export default function MasterPayments(){
     <section className="master-payment-summary-v046"><span><strong>{stats.waiting}</strong><small>Aguardando decisão</small></span><span><strong>{stats.paid}</strong><small>Pagamentos confirmados</small></span><span><strong>{stats.rejected}</strong><small>Não renovados</small></span></section>
 
     <section className="admin-card billing-payment-table"><div className="section-heading"><div><span className="eyebrow">PIX + WHATSAPP</span><h2>Histórico de cobranças</h2><InfoHint label="Sobre Histórico de cobranças">A VendeWeb não confirma mensalidades sozinha. A decisão permanece sob controle do Admin Master.</InfoHint></div><ReceiptText size={21}/></div>
-      {loading?<div role="status"><LoadingState label="Carregando cobranças…"/></div>:loadError?<div role="alert"><ErrorState message={loadError} onRetry={()=>void load()}/></div>:payments.length===0?<p>Nenhuma cobrança registrada.</p>:<div className="food-master-payment-list-v046">
-        {payments.map((payment)=><article key={payment.id} className="food-master-payment-card-v046">
+      {!loading && !loadError && payments.length > 0 && (
+        <div className="ops-toolbar">
+          <AnimatedTabs
+            ariaLabel="Filtrar cobranças por situação"
+            layoutId="master-payments-filter"
+            value={statusFilter}
+            onChange={(id)=>setStatusFilter(id as typeof statusFilter)}
+            items={[
+              {id:'all',label:'Todas',badge:payments.length},
+              {id:'waiting',label:'Aguardando',badge:stats.waiting},
+              {id:'paid',label:'Confirmadas',badge:stats.paid},
+              {id:'rejected',label:'Não renovadas',badge:stats.rejected},
+            ]}
+          />
+        </div>
+      )}
+      {loading?<div role="status"><LoadingState label="Carregando cobranças…"/></div>:loadError?<div role="alert"><ErrorState message={loadError} onRetry={()=>void load()}/></div>:visiblePayments.length===0?<p>{payments.length===0?'Nenhuma cobrança registrada.':'Nenhuma cobrança nesta situação.'}</p>:<AnimatedTabPanel tabKey={statusFilter}><div className="food-master-payment-list-v046">
+        {visiblePayments.map((payment)=><article key={payment.id} className="food-master-payment-card-v046">
           <div className="food-payment-status-v046"><ReceiptText/><div><span>{payment.storeName||payment.storeId}</span><h2>{payment.paymentIntent==='plan_change'?`${payment.previousPlanName||'Plano atual'} → ${payment.planName||'Novo plano'}`:payment.planName||'Renovação mensal'}</h2></div><b className={`status-${payment.status}`}>{statusLabel(payment)}</b></div>
           <div className="food-payment-admin-meta-v046">
             <span>Valor <strong>{currency.format(payment.amount)}</strong></span>
@@ -104,9 +129,27 @@ export default function MasterPayments(){
             {payment.proofRequired&&payment.status!=='proof_sent'&&<small className="master-payment-proof-note-r69">A confirmação fica disponível assim que o comprovante for informado pelo lojista.</small>}
           </div>}
         </article>)}
-      </div>}
+      </div></AnimatedTabPanel>}
     </section>
 
-    {rejecting&&<div className="modal-overlay"><div className="master-modal master-payment-reject-modal-v046"><button type="button" className="modal-close" onClick={()=>setRejecting(null)}><X/></button><span className="eyebrow">DECISÃO DO FINANCEIRO</span><h2>{rejecting.paymentIntent==='plan_change'?'Negar alteração de plano':'Registrar mensalidade não renovada'}</h2><InfoHint>A data de vencimento da assinatura não será avançada. Se ela estiver vencida, o lojista verá o alerta vermelho no painel.</InfoHint><label>Motivo<textarea value={rejectReason} onChange={(event)=>setRejectReason(event.target.value)} placeholder="Ex.: crédito não identificado, comprovante inválido ou renovação não realizada."/></label><div className="master-modal-actions"><button className="secondary-button" onClick={()=>setRejecting(null)}>Cancelar</button><button className="primary-button danger-primary-v046" disabled={busy===rejecting.id||rejectReason.trim().length<5} onClick={()=>void reject()}><Ban size={16}/>{busy===rejecting.id?'Registrando...':'Confirmar não renovação'}</button></div></div></div>}
+    <AnimatedDrawer
+      open={Boolean(rejecting)}
+      onOpenChange={(next)=>{if(!next&&busy!==rejecting?.id)setRejecting(null)}}
+      title={rejecting?(rejecting.paymentIntent==='plan_change'?'Negar alteração de plano':'Registrar mensalidade não renovada'):''}
+      eyebrow="Decisão do financeiro"
+      size="sm"
+      side="center"
+      busy={Boolean(rejecting&&busy===rejecting.id)}
+      closeLabel="Fechar janela de decisão"
+    >
+      {rejecting && <div className="master-modal--drawer">
+        <InfoHint>A data de vencimento da assinatura não será avançada. Se ela estiver vencida, o lojista verá o alerta vermelho no painel.</InfoHint>
+        <label>Motivo<textarea rows={4} value={rejectReason} onChange={(event)=>setRejectReason(event.target.value)} placeholder="Ex.: crédito não identificado, comprovante inválido ou renovação não realizada."/></label>
+        <div className="master-modal-actions">
+          <button type="button" className="secondary-button" disabled={busy===rejecting.id} onClick={()=>setRejecting(null)}>Cancelar</button>
+          <button type="button" className="primary-button danger-primary-v046" disabled={busy===rejecting.id||rejectReason.trim().length<5} onClick={()=>void reject()}><Ban size={16}/>{busy===rejecting.id?'Registrando...':'Confirmar não renovação'}</button>
+        </div>
+      </div>}
+    </AnimatedDrawer>
   </>;
 }

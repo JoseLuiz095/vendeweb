@@ -80,7 +80,7 @@
   min-inline-size: 0;
 }
 
-.vw-material-density .admin-shell :is(.admin-sidebar nav a, .admin-mobile-menu, .admin-share-store-button, .admin-topbar__store-link, .primary-button, .secondary-button, .compact-button, .row-actions a, .row-actions button, .orders-priority-nav button, details > summary) {
+.vw-material-density .admin-shell :is(.admin-sidebar nav a, .admin-mobile-menu, .admin-share-store-button, .admin-topbar__store-link, .primary-button, .secondary-button, .compact-button, .row-actions a, .row-actions button, .orders-priority-nav button, details > summary, .vw-collapse__trigger, .vw-compact-actions__trigger) {
   min-block-size: var(--density-target);
 }
 
@@ -88,31 +88,31 @@
   min-inline-size: var(--density-target);
 }
 
-.vw-material-density .admin-shell :is(.admin-secondary-details, .ops-disclosure, .finance-extra-actions, .plan-comparison-details, .analytics-operational-details, .conversion-actions, .vw-density-details) > summary {
+.vw-material-density .admin-shell :is(.admin-secondary-details, .ops-disclosure, .finance-extra-actions, .plan-comparison-details, .analytics-operational-details, .conversion-actions, .vw-density-details) > :is(summary, .vw-collapse__trigger) {
   align-content: center;
   cursor: pointer;
 }
 
-.vw-material-density .admin-shell .vw-density-details > summary {
+.vw-material-density .admin-shell .vw-density-details > :is(summary, .vw-collapse__trigger) {
   font-weight: 650;
 }
 
-.vw-material-density .admin-shell .vw-density-details[open] > summary {
+.vw-material-density .admin-shell .vw-density-details:is([open], .is-open) > :is(summary, .vw-collapse__trigger) {
   margin-block-end: var(--density-gap);
 }
 
 .vw-material-density :is(.admin-shell, .store-layout, .auth-recovery-page, .login-page, .self-signup-page, .order-payment-page, .order-success-page, .module-public, .business-public)
-  :is(a, button, input, select, textarea, summary):focus-visible {
+  :is(a, button, input, select, textarea, summary, .vw-collapse__trigger, .vw-compact-actions__trigger):focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .vw-material-density :is(.vw-density-details > summary, .admin-secondary-details > summary, .module-tabs button, .beauty-tabs button, .master-client-filters button) {
+  .vw-material-density :is(.vw-density-details > :is(summary, .vw-collapse__trigger), .admin-secondary-details > :is(summary, .vw-collapse__trigger), .module-tabs button, .beauty-tabs button, .master-client-filters button) {
     transition: background-color var(--density-motion), border-color var(--density-motion);
   }
 
-  .vw-material-density :is(.vw-density-details > summary, .admin-secondary-details > summary):hover {
+  .vw-material-density :is(.vw-density-details > :is(summary, .vw-collapse__trigger), .admin-secondary-details > :is(summary, .vw-collapse__trigger)):hover {
     background-color: var(--food-admin-accent-soft, #f8f5f2);
   }
 }

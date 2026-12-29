@@ -101,9 +101,10 @@ test('trocar segmento zera dados locais e a prévia funciona em 320px com movime
   await expect(page.locator('.lab-cart')).toHaveCount(0);
   await expect(page.locator('.lab-screen')).toHaveCSS('animation-name', 'none');
   await expect(page.locator('.commercial-modules-v2__heading h2')).toHaveCSS('color', 'rgb(42, 66, 45)');
-  const moduleDetails = page.locator('.commercial-modules-v2__grid details').first();
-  await moduleDetails.locator('summary').click();
-  await expect(moduleDetails).toHaveAttribute('open', '');
+  const moduleDetails = page.locator('.commercial-modules-v2__grid .vw-collapse').first();
+  const moduleTrigger = moduleDetails.locator(':scope > .vw-collapse__trigger');
+  await moduleTrigger.click();
+  await expect(moduleTrigger).toHaveAttribute('aria-expanded', 'true');
   await page.getByRole('button', { name: 'Visualizar mobile', exact: true }).click();
   await expect(page.locator('.lab-device')).toHaveClass(/lab-device--mobile/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2)).toBe(true);

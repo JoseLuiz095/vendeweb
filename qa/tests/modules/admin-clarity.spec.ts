@@ -16,7 +16,7 @@ for (const width of [320, 390, 768, 1366]) test(`admin enxuto e ajuda acessível
   await page.goto('/admin/analytics');
   await page.getByText('Valores dos pedidos e conversão', { exact: true }).click();
   await expect(page.getByText('317 de 1000 sessões geraram pedido')).toBeVisible();
-  await page.locator('summary').filter({ hasText: /^Jornada de compra$/ }).click();
+  await page.locator('.vw-collapse__trigger').filter({ hasText: /^Jornada de compra$/ }).click();
   const journey = page.getByRole('region', { name: 'Resumo visual da jornada' });
   await expect(journey).toContainText('1000');
   await expect(journey).toContainText('317');
@@ -30,10 +30,11 @@ for (const width of [320, 390, 768, 1366]) test(`admin enxuto e ajuda acessível
   expect(box && box.x >= 0 && box.x + box.width <= width).toBeTruthy();
   await page.keyboard.press('Escape');
   await expect(note).toBeHidden();
-  await expect(page.locator('.analytics-operational-details')).not.toHaveAttribute('open');
-  await page.locator('.analytics-operational-details > summary').click({ position: { x: 20, y: 20 } });
+  const operationalTrigger = page.locator('.analytics-operational-details > .vw-collapse__trigger');
+  await expect(operationalTrigger).toHaveAttribute('aria-expanded', 'false');
+  await operationalTrigger.click({ position: { x: 20, y: 20 } });
   await expect(page.getByRole('heading', { name: 'Pedidos por dia da semana', exact: true })).toHaveCount(1);
-  await page.locator('.analytics-operational-details > summary').click({ position: { x: 20, y: 20 } });
+  await operationalTrigger.click({ position: { x: 20, y: 20 } });
   await page.getByRole('heading', { name: 'Desempenho comercial', exact: true }).click();
   await page.screenshot({ path: info.outputPath(`analytics-${width}.png`), fullPage: true });
   for (const [route] of [['categorias', 'Categorias'], ['entregas', 'Áreas de entrega'], ['produtos', 'Catálogo'], ['configuracoes', 'Configurações'], ['financeiro', 'Financeiro'], ['plano', 'Meu plano']]) {
@@ -67,7 +68,7 @@ test('editar categoria preserva detalhes recolhidos no envio', async ({ page }) 
   await page.goto('/admin/categorias');
   await page.locator('.category-modern-list button[title="Editar"]').first().click();
   await expect(page.getByLabel('Nome', { exact: true })).toHaveValue('Doces');
-  await expect(page.locator('.category-form details')).not.toHaveAttribute('open');
+  await expect(page.locator('.category-form .vw-collapse__trigger')).toHaveAttribute('aria-expanded', 'false');
   await page.getByLabel('Nome', { exact: true }).fill('Doces da loja');
   await page.getByRole('button', { name: 'Salvar alterações', exact: true }).click();
   await expect.poll(() => writes.filter(w => w.url.endsWith('/food_categories')).length).toBeGreaterThan(0);

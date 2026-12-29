@@ -1,4 +1,5 @@
 import { InfoHint } from '../../components/ui/InfoHint';
+import { SmoothCollapse } from '../../components/ui/MotionPrimitives';
 import { AlertCircle, AlertTriangle, Building2, CalendarClock, CircleDollarSign, Clock3, CreditCard, Gift, PackageX, Power, RefreshCw, Store, TrendingUp, UsersRound } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -32,6 +33,7 @@ const trialExpired=(value?:string)=>Boolean(value)&&new Date(value as string).ge
 export default function MasterDashboard(){
   const[toolSearch,setToolSearch]=useState('');
   const[segmentSearch,setSegmentSearch]=useState('');
+  const[followupOpen,setFollowupOpen]=useState(false);
   const[stats,setStats]=useState<PlatformDashboardStats|null>(null);
   const[stores,setStores]=useState<PlatformStoreSummary[]>([]);
   const[settings,setSettings]=useState<PlatformSettings>(DEFAULT_PLATFORM_SETTINGS);
@@ -73,6 +75,7 @@ export default function MasterDashboard(){
   const pendingPlanChanges=useMemo(()=>pendingPayments.filter((payment)=>payment.paymentIntent==='plan_change'),[pendingPayments]);
   const overdueStores=useMemo(()=>stores.filter((store)=>store.planCode!=='DEMO'&&store.billingMode!=='complimentary'&&store.subscriptionStatus!=='cancelled'&&store.nextDueDate&&(daysUntilBillingDate(store.nextDueDate)??0)<0),[stores]);
   const recentErrors=useMemo(()=>{const since=Date.now()-86_400_000;return events.filter((event)=>event.result==='error'&&new Date(event.createdAt).getTime()>=since)},[events]);
+  useEffect(()=>{if(introductoryStores.length>0||upcomingBilling.length>0)setFollowupOpen(true);},[introductoryStores.length,upcomingBilling.length]);
 
   if(error)return <div role="alert"><ErrorState message={error} onRetry={()=>void load()}/></div>;
   if(!stats)return <div role="status"><LoadingState label="Carregando gestão da plataforma..."/></div>;
@@ -133,21 +136,21 @@ export default function MasterDashboard(){
       <input id="master-tool-search" type="search" value={toolSearch} onChange={event=>setToolSearch(event.target.value)} placeholder="Ex.: loja, pagamento ou suporte" />
       <div className="master-tool-links">{masterTools.filter(tool=>!toolSearch.trim() ? ['/admin-master/lojas','/admin-master/solicitacoes','/admin-master/pagamentos','/admin-master/diagnostico','/admin-master/indicadores','/admin-master/expansao'].includes(tool.to) : normalizeSearch(`${tool.label} ${tool.description} ${tool.keywords}`).includes(normalizeSearch(toolSearch))).map(tool=><Link key={tool.to} to={tool.to}><strong>{tool.label}</strong><span>{tool.description}</span></Link>)}</div>
       {toolSearch.trim() && !masterTools.some(tool=>normalizeSearch(`${tool.label} ${tool.description} ${tool.keywords}`).includes(normalizeSearch(toolSearch))) && <p role="status">Nenhuma ferramenta encontrada. Tente outro termo.</p>}
-      {!toolSearch.trim() && <details className="master-tool-more"><summary>Ver todas as ferramentas</summary><div className="master-tool-links">{masterTools.filter(tool=>!['/admin-master/lojas','/admin-master/solicitacoes','/admin-master/pagamentos','/admin-master/diagnostico','/admin-master/indicadores','/admin-master/expansao'].includes(tool.to)).map(tool=><Link key={tool.to} to={tool.to}><strong>{tool.label}</strong><span>{tool.description}</span></Link>)}</div></details>}
+      {!toolSearch.trim() && <SmoothCollapse className="master-tool-more" variant="bare" title="Ver todas as ferramentas"><div className="master-tool-links">{masterTools.filter(tool=>!['/admin-master/lojas','/admin-master/solicitacoes','/admin-master/pagamentos','/admin-master/diagnostico','/admin-master/indicadores','/admin-master/expansao'].includes(tool.to)).map(tool=><Link key={tool.to} to={tool.to}><strong>{tool.label}</strong><span>{tool.description}</span></Link>)}</div></SmoothCollapse>}
     </section>
 
-    <details className="operational-details master-report-details" open><summary>Indicadores e relatórios comerciais</summary>
+    <SmoothCollapse className="operational-details master-report-details" variant="bare" defaultOpen title="Indicadores e relatórios comerciais">
     <div className="stat-grid master-stat-grid">{cards.map(({label,value,icon:Icon})=><article className="stat-card" key={label}><div className="stat-icon"><Icon size={20}/></div><span>{label}</span><strong>{value}</strong></article>)}</div>
     <div className="master-commercial-grid">
       <section className="admin-card master-commercial-summary"><span className="eyebrow">RECEITA RECORRENTE</span><h2>{currency.format(annualRecurringRevenue)} / ano</h2><InfoHint>ARR projetado a partir do MRR atual. Valores de setup não entram nesta projeção.</InfoHint><div><span>MRR atual</span><strong>{currency.format(stats.monthlyRecurringRevenue)}</strong></div><div><span>Clientes pagantes</span><strong>{payingStores.length}</strong></div><div><span>Ticket mensal médio</span><strong>{currency.format(averageRevenue)}</strong></div></section>
       <section className="admin-card"><div className="admin-card__header"><div><span className="eyebrow">MIX COMERCIAL</span><h2>Clientes por plano</h2></div><Store size={21}/></div>{planDistribution.length?<div className="master-plan-distribution">{planDistribution.map(([plan,count])=><div key={plan}><span>{plan}</span><strong>{count}</strong></div>)}</div>:<p className="analytics-empty">Ainda não há clientes pagantes ativos.</p>}</section>
     </div>
 
-    </details>
+    </SmoothCollapse>
 
     {trialWarnings.length>0&&<section className="admin-card master-trial-alerts"><div className="admin-card__header"><div><span className="eyebrow">OPORTUNIDADE DE CONVERSÃO</span><h2>Demonstrações próximas do vencimento</h2></div><AlertTriangle size={23}/></div><p>Priorize contato comercial antes do encerramento automático. O aviso considera os {settings.demoWarningDays} dias definidos na plataforma.</p><div className="trial-alert-list">{trialWarnings.map((store)=>{const days=daysUntil(store.expiresAt);return <Link key={store.id} to={`/admin-master/lojas?q=${encodeURIComponent(store.name)}`}><div><strong>{store.name}</strong><span>{store.ownerEmail||'Responsável sem e-mail'} · {store.activeProductCount} produtos ativos</span></div><b>{days===0?'Vence hoje':days===1?'Vence amanhã':`${days} dias`}</b></Link>})}</div></section>}
 
-    <details className="operational-details master-followup-details" open={introductoryStores.length>0||upcomingBilling.length>0}><summary>Acompanhamento de lojas e vencimentos</summary>
+    <SmoothCollapse className="operational-details master-followup-details" variant="bare" open={followupOpen} onOpenChange={setFollowupOpen} title="Acompanhamento de lojas e vencimentos">
     {introductoryStores.length>0&&<section className="admin-card master-intro-summary"><div className="admin-card__header"><div><span className="eyebrow">ACORDOS DE ENTRADA</span><h2>Cortesias em andamento</h2><p>{introductoryStores.length} {introductoryStores.length===1?'loja usa':'lojas usam'} o plano sem mensalidade até a data combinada. A receita começa no primeiro vencimento.</p></div><Gift size={23}/></div><div className="master-action-list">{introductoryStores.slice(0,8).map(store=><Link key={store.id} to={`/admin-master/lojas?q=${encodeURIComponent(store.name)}`}><div><strong>{store.name}</strong><span>{currency.format(store.billingAmount||0)}/mês após a cortesia</span></div><b>{new Date(`${store.introFirstChargeOn}T12:00:00`).toLocaleDateString('pt-BR')}</b></Link>)}</div></section>}
 
     <div className="master-commercial-grid">
@@ -155,7 +158,7 @@ export default function MasterDashboard(){
       <section className="admin-card"><div className="admin-card__header"><div><span className="eyebrow">COBRANÇA</span><h2>Vencimentos nos próximos 7 dias</h2></div><CalendarClock size={22}/></div>{upcomingBilling.length?<div className="master-action-list">{upcomingBilling.slice(0,8).map((store)=><Link key={store.id} to={`/admin-master/lojas?q=${encodeURIComponent(store.name)}`}><div><strong>{store.name}</strong><span>{store.planName||'Plano'} · {currency.format(store.billingAmount||0)}</span></div><b>{(daysUntilBillingDate(store.nextDueDate)??0)===0?'Hoje':`${daysUntilBillingDate(store.nextDueDate)??0}d`}</b></Link>)}</div>:<p className="analytics-empty">Nenhum vencimento cadastrado para os próximos 7 dias.</p>}</section>
     </div>
 
-    </details>
+    </SmoothCollapse>
 
     {stats.storesSuspended>0&&<section className="admin-card master-status-note"><AlertTriangle size={20}/><div><strong>{stats.storesSuspended} {stats.storesSuspended===1?'loja suspensa':'lojas suspensas'}</strong><span>Os dados continuam preservados, mas vitrine e painel do cliente permanecem bloqueados até a reativação.</span></div></section>}
   </>;

@@ -3,6 +3,7 @@ import { Layers3, Printer, Plus, Trash2, Users } from 'lucide-react';
 import type { InventoryItem } from '../types';
 import { partnershipApi, type PartnershipData } from './partnershipApi';
 import { shareTotals, type Partner } from './partnership';
+import { SmoothCollapse } from '../components/ui/MotionPrimitives';
 
 export default function PrintingPartnership({
   storeId,
@@ -284,10 +285,7 @@ export default function PrintingPartnership({
             </div>
           )}
 
-          <details className="print-cost-group" open={data.partners.length === 0}>
-            <summary>
-              <Printer size={16} aria-hidden="true" /> Adicionar sócio e impressora
-            </summary>
+          <SmoothCollapse className="print-cost-group" variant="bare" defaultOpen={data.partners.length === 0} title={<><Printer size={16} aria-hidden="true" /> Adicionar sócio e impressora</>}>
             <div className="module-grid">
               <label>
                 Nome do sócio
@@ -313,13 +311,10 @@ export default function PrintingPartnership({
             <button type="button" className="primary-button" disabled={busy} onClick={() => void addPartner()}>
               <Plus size={16} aria-hidden="true" /> Adicionar sócio
             </button>
-          </details>
+          </SmoothCollapse>
 
           {activeItems.length > 0 && data.partners.length > 0 && (
-            <details className="print-cost-group">
-              <summary>
-                <Layers3 size={16} aria-hidden="true" /> Vincular filamentos e insumos por sócio ({activeItems.length})
-              </summary>
+            <SmoothCollapse className="print-cost-group" variant="bare" title={<><Layers3 size={16} aria-hidden="true" /> Vincular filamentos e insumos por sócio ({activeItems.length})</>}>
               <p>Filamentos pertencem a um sócio; sacolas, argolas e embalagens ficam como compartilhados.</p>
               <div className="module-grid">
                 {activeItems.map((item) => (
@@ -340,7 +335,7 @@ export default function PrintingPartnership({
                   </label>
                 ))}
               </div>
-            </details>
+            </SmoothCollapse>
           )}
         </>
       )}

@@ -1,4 +1,5 @@
 import {segmentTasks} from '../../components/marketing/segmentTasks';
+import { SmoothCollapse } from '../../components/ui/MotionPrimitives';
 import { Copy, Layers, Megaphone, RefreshCw, Rocket } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -119,10 +120,12 @@ export default function CommercialExpansion() {
       </div>
     </section>
 
-    <details className="admin-card ops-disclosure" open>
-      <summary>
-        <span><Layers size={16} aria-hidden="true" /> Modelos de negócio prontos ({BUSINESS_SEGMENTS.length} ramos)</span>
-      </summary>
+    <SmoothCollapse
+      className="admin-card ops-disclosure"
+      variant="card"
+      defaultOpen
+      title={<span><Layers size={16} aria-hidden="true" /> Modelos de negócio prontos ({BUSINESS_SEGMENTS.length} ramos)</span>}
+    >
       <div className="ops-table-responsive">
         <table className="master-indicators-table">
           <thead>
@@ -158,7 +161,7 @@ export default function CommercialExpansion() {
           </tbody>
         </table>
       </div>
-    </details>
+    </SmoothCollapse>
 
     <section className="admin-card" aria-labelledby="expansion-campaigns-title">
       <div className="admin-card__header">

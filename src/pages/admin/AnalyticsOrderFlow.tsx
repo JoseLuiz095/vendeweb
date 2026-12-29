@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { SmoothCollapse } from '../../components/ui/MotionPrimitives';
 import type { Order, OrderStatus } from '../../types';
 import { formatOrderNumber } from '../../utils/orderConfirmation';
 import './analytics-order-flow.css';
@@ -17,8 +18,11 @@ export default function AnalyticsOrderFlow({ orders, refresh }: { orders: Order[
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 60_000); return () => window.clearInterval(timer); }, []);
   const { activeCount, pastScheduleCount, sorted } = summarizeRecentOrders(orders, now);
   async function update() { setUpdating(true); setError(''); try { await refresh(); setNow(Date.now()); } catch { setError('Não foi possível atualizar os pedidos. Tente novamente.'); } finally { setUpdating(false); } }
-  return <details className="admin-card analytics-flow">
-    <summary><span><strong>Pedidos em andamento</strong><small>Pedidos recentes · {activeCount} em andamento{orders.length >= 100 ? ' nos 100 carregados' : ''}</small></span><span aria-hidden="true">⌄</span></summary>
+  return <SmoothCollapse
+    className="admin-card analytics-flow"
+    variant="bare"
+    title={<span><strong>Pedidos em andamento</strong><small>Pedidos recentes · {activeCount} em andamento{orders.length >= 100 ? ' nos 100 carregados' : ''}</small></span>}
+  >
     <div className="analytics-flow__body">
       <p>Entre os {orders.length} pedidos recentes carregados, {pastScheduleCount} {pastScheduleCount === 1 ? 'passou' : 'passaram'} do horário agendado. A lista pode não incluir pedidos mais antigos.</p>
       {sorted.length ? <ul>{sorted.slice(0, 3).map(order => {
@@ -30,5 +34,5 @@ export default function AnalyticsOrderFlow({ orders, refresh }: { orders: Order[
       {error && <p role="alert">{error}</p>}
       <div className="analytics-flow__actions"><button type="button" onClick={() => void update()} disabled={updating}>{updating ? 'Atualizando…' : 'Atualizar'}</button><Link to="/admin/pedidos">Ver todos os pedidos →</Link></div>
     </div>
-  </details>;
+  </SmoothCollapse>;
 }

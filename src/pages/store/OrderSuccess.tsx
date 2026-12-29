@@ -1,4 +1,5 @@
 import ReceiptDestination from '../../components/ReceiptDestination';
+import { AnimatedTabPanel, SmoothCollapse } from '../../components/ui/MotionPrimitives';
 import { ArrowLeft, Banknote, Bell, CheckCircle2, CreditCard, MessageCircle, QrCode, Share2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
@@ -153,6 +154,7 @@ export default function OrderSuccess() {
 
         {isPix && <nav className="order-success-steps" aria-label="Etapas do pagamento PIX">{pixStep === 'receipt' ? <button type="button" className="is-done" onClick={() => setPixStep('payment')} aria-label="Voltar para os dados do PIX">1. Pagar com PIX</button> : <span className="is-current" aria-current="step">1. Pagar com PIX</span>}<span className={pixStep === 'receipt' ? 'is-current' : ''} aria-current={pixStep === 'receipt' ? 'step' : undefined}>2. Enviar comprovante</span></nav>}
 
+        <AnimatedTabPanel tabKey={isPix ? pixStep : 'default'}>
         {(!isPix || pixStep === 'payment') && <>
 
         <div className="order-success-payment">
@@ -187,7 +189,7 @@ export default function OrderSuccess() {
           <div className="pix-confirmation-box">
             <span className="pix-key-label">{isPixCopyPaste ? 'PIX Copia e Cola · valor automático' : `Chave PIX · ${confirmation.pixKeyType || 'Chave cadastrada'}`}</span>
             <PixCopyButton key={pixValue} value={pixValue} label={isPixCopyPaste ? 'Código Pix' : 'Chave Pix'} compact/>
-          {hasPixPayload && <details className="order-success-qr"><summary>Prefiro pagar com QR Code</summary><div className="pix-qr-code"><span className="pix-key-label">QR Code PIX · valor preenchido</span>{pixQrCode ? <img src={pixQrCode} alt={`QR Code PIX no valor de ${currency.format(confirmation.total)}`} /> : <small>Gerando QR Code…</small>}<small>Escaneie com o aplicativo do banco.</small>{pixQrCode && <button type="button" className="secondary-button pix-share-button" disabled={sharingPix} onClick={() => void handleSharePix()}><Share2 size={16}/>{sharingPix ? 'Preparando...' : 'Compartilhar QR Code + texto'}</button>}</div></details>}
+          {hasPixPayload && <SmoothCollapse className="order-success-qr" variant="bare" title="Prefiro pagar com QR Code"><div className="pix-qr-code"><span className="pix-key-label">QR Code PIX · valor preenchido</span>{pixQrCode ? <img src={pixQrCode} alt={`QR Code PIX no valor de ${currency.format(confirmation.total)}`} /> : <small>Gerando QR Code…</small>}<small>Escaneie com o aplicativo do banco.</small>{pixQrCode && <button type="button" className="secondary-button pix-share-button" disabled={sharingPix} onClick={() => void handleSharePix()}><Share2 size={16}/>{sharingPix ? 'Preparando...' : 'Compartilhar QR Code + texto'}</button>}</div></SmoothCollapse>}
             {confirmation.pixReceiver && <small>Recebedor: {confirmation.pixReceiver}</small>}
           </div>
         )}
@@ -209,10 +211,14 @@ export default function OrderSuccess() {
         </>}
 
         {isPix && pixStep === 'receipt' && <section className="order-success-receipt-step" aria-label="Etapa de envio do comprovante"><ReceiptDestination requireReceiptToken receiptToken={confirmation.receiptToken} key={confirmation.orderId} storeId={confirmation.storeId} pointId={confirmation.receiptPickupLocationId} legacyPhone={confirmation.storeWhatsapp} message={whatsappMessage} onOpen={handleWhatsAppClick}/><div className={`whatsapp-sync-state is-${whatsappMarkState}`} aria-live="polite">{whatsappMarkState === 'sending' && <span>Registrando a abertura do WhatsApp…</span>}{whatsappMarkState === 'done' && <span>A abertura do WhatsApp foi registrada no pedido.</span>}{whatsappMarkState === 'error' && <span>O pedido está salvo, mas não foi possível registrar a abertura da conversa.</span>}</div></section>}
+        </AnimatedTabPanel>
 
         {(!isPix || pixStep === 'receipt') && customerNotificationState !== 'unsupported' && (
-          <details className={`customer-order-notifications order-success-notifications is-${customerNotificationState}`}>
-            <summary><Bell size={18} /><strong>{customerNotificationState === 'enabled' ? 'Notificações autorizadas' : 'Receber avisos deste pedido'}</strong></summary>
+          <SmoothCollapse
+            className={`customer-order-notifications order-success-notifications is-${customerNotificationState}`}
+            variant="bare"
+            title={<><Bell size={18} /><strong>{customerNotificationState === 'enabled' ? 'Notificações autorizadas' : 'Receber avisos deste pedido'}</strong></>}
+          >
             {customerNotificationState === 'enabled' ? (
               <p>Este aparelho está pronto para receber os avisos do pedido quando a loja disponibilizar o acompanhamento por notificações.</p>
             ) : customerNotificationState === 'blocked' ? (
@@ -226,7 +232,7 @@ export default function OrderSuccess() {
                 <small>O aviso automático de mudanças de status ainda depende da ativação desse acompanhamento pela loja.</small>
               </>
             )}
-          </details>
+          </SmoothCollapse>
         )}
 
         {hasWhatsApp && !isPix && <a

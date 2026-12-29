@@ -6,6 +6,7 @@ import type {Order,InventoryItem,ProductRecipe,ProductRecipeItem} from '../types
 import {inventoryApi} from '../services/inventoryApi';
 import {addDays,dayKey,productionQueue,ingredientForecast,recordedRecipeConsumption} from './pilotOperations';
 import './pilot-operations.css';
+import { SmoothCollapse } from '../components/ui/MotionPrimitives';
 const fmt=(n:number)=>n.toLocaleString('pt-BR',{maximumFractionDigits:3});
 
 function RecordedConsumption({store,orderKey,items}:{store:string;orderKey:string;items:InventoryItem[]}){
@@ -80,20 +81,18 @@ export default function FoodProductionPlanner({store,orders,timezone}:{store:str
           <p>Receita: {fmt(row.quantity)} {row.item.unit} · estoque atual: {fmt(row.item.currentQuantity)} {row.item.unit}</p>
           {row.item.currentQuantity < row.item.reorderPoint && <p>Estoque abaixo do mínimo cadastrado.</p>}
         </div></article>)}</div>
-        {forecast.unresolved > 0 && <details className="pilot-alert">
-          <summary>Conferir ficha, opções ou unidade ({forecast.unresolved})</summary>
+        {forecast.unresolved > 0 && <SmoothCollapse className="pilot-alert" variant="bare" title={`Conferir ficha, opções ou unidade (${forecast.unresolved})`}>
           <ul>{forecast.unresolvedRows.map(row => <li key={JSON.stringify([row.productId || row.name, row.details])}>
             {row.name}{row.details && ` · ${row.details}`} · {fmt(row.quantity)} un. pedidas
           </li>)}</ul>
-        </details>}
+        </SmoothCollapse>}
         {snapshot && <RecordedConsumption key={store+':'+orderKey} store={store} orderKey={orderKey} items={snapshot.items}/>}
         <Link to="/admin/estoque?visao=produtos" className="text-link">Conferir estoque e fichas →</Link>
       </>}
   </div>}
-  <details onToggle={event => { if (event.currentTarget.open) setPurchasesOpened(true); }}>
-    <summary>Compras da produção</summary>
+  <SmoothCollapse variant="bare" open={purchasesOpened} onOpenChange={setPurchasesOpened} title="Compras da produção">
     {purchasesOpened && <ProductionPurchases store={store} orders={orders} timezone={timezone} />}
-  </details>
+  </SmoothCollapse>
   <p className="pilot-note">Visão agregada dos pedidos carregados no painel, sem separar pontos de estoque; os pedidos de eventos e as movimentações de estoque mantêm seus fluxos próprios.</p>
  </section>;
 }

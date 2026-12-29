@@ -11,6 +11,7 @@ import { useModalAccessibility } from '../useModalAccessibility';
 import { copyText } from '../../utils/clipboard';
 import { downloadQrImage, sharePixQrImage } from '../../utils/pixShare';
 import { getBusinessSegment } from '../../segments/businessSegments';
+import { SmoothCollapse } from '../ui/MotionPrimitives';
 
 export function AdminStoreShare() {
   const { settings, categories } = useStore();
@@ -87,7 +88,7 @@ export function AdminStoreShare() {
         {target.error&&<div role="alert"><p>{target.error}</p><button type="button" className="secondary-button" onClick={target.retry}>Tentar carregar pontos</button></div>}
         {target.point&&<p>Retirada em <strong>{target.point.name}</strong>. A disponibilidade será confirmada no pedido.</p>}
         {qrCode ? <img className="admin-store-share-card__qr" src={qrCode} alt={`QR Code de ${targetName}`} /> : <div className="admin-store-share-card__qr-placeholder">Gerando QR Code…</div>}
-        {target.point && !target.loading && !target.error && <details className="pickup-poster-disclosure"><summary>Gerar panfleto do ponto</summary><PickupPoster key={`${settings.id}:${target.point.id}`} settings={settings} point={target.point} url={shareUrl} categories={categories} /></details>}
+        {target.point && !target.loading && !target.error && <SmoothCollapse className="pickup-poster-disclosure" variant="bare" title="Gerar panfleto do ponto"><PickupPoster key={`${settings.id}:${target.point.id}`} settings={settings} point={target.point} url={shareUrl} categories={categories} /></SmoothCollapse>}
         <div className="admin-store-share-card__link"><input ref={linkRef} aria-label="Link para compartilhar" readOnly value={shareUrl} onClick={event=>event.currentTarget.select()}/><button type="button" className="secondary-button compact-button" disabled={target.loading} onClick={() => void copyLink()}><Copy size={15} />{copied?'Copiado':'Copiar link'}</button></div>
         {copied&&<p role="status">Link copiado.</p>}
         <div className="admin-store-share-card__actions">

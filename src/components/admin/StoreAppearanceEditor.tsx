@@ -2,6 +2,7 @@ import {useId,useRef,useState} from 'react';
 import type {StoreVisualTheme} from '../../types';
 import {APPEARANCE_COLORS,editAppearance,type AppearanceColor} from '../../utils/appearanceEditor';
 import './store-appearance-editor.css';
+import { SmoothCollapse } from '../ui/MotionPrimitives';
 
 type Props={theme:StoreVisualTheme;saved:StoreVisualTheme;name:string;tagline:string;examples:string[];disabled?:boolean;onChange:(theme:StoreVisualTheme)=>void};
 export default function StoreAppearanceEditor({theme,saved,name,tagline,examples,disabled,onChange}:Props){
@@ -29,6 +30,6 @@ export default function StoreAppearanceEditor({theme,saved,name,tagline,examples
    <button {...target('borderColor')} className="appearance-preview__border" style={{borderColor:theme.borderColor}}>Editar bordas e divisórias</button>
   </div>
   <p className="appearance-editor__notice">Prévia ilustrativa. As alterações só são publicadas ao salvar as configurações.</p>
-  <details><summary>Ajustes avançados de todas as cores</summary><fieldset disabled={disabled} className="appearance-editor__advanced">{APPEARANCE_COLORS.map(([key,title])=><label key={key}>{title}<input type="color" value={theme[key]} onChange={e=>change(key,e.target.value)}/></label>)}<label>Arredondamento dos cards (px)<input type="number" min={8} max={32} value={theme.radius} onChange={e=>onChange({...theme,radius:Number(e.target.value)})}/></label></fieldset></details>
+  <SmoothCollapse variant="card" keepMounted title="Ajustes avançados de todas as cores"><fieldset disabled={disabled} className="appearance-editor__advanced">{APPEARANCE_COLORS.map(([key,title])=><label key={key}>{title}<input type="color" value={theme[key]} onChange={e=>change(key,e.target.value)}/></label>)}<label>Arredondamento dos cards (px)<input type="number" min={8} max={32} value={theme.radius} onChange={e=>onChange({...theme,radius:Number(e.target.value)})}/></label></fieldset></SmoothCollapse>
  </section>;
 }

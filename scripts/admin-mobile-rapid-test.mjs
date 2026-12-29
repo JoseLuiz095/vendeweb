@@ -36,11 +36,11 @@ for(const [route,icon] of [
 ]) assert.equal(operationIcon(route),icon,route);
 
 const {CompactActions}=load('src/components/admin/CompactActions.tsx');
-const markup=renderToStaticMarkup(React.createElement(CompactActions,{label:'Mais op��es de produto'},React.createElement('button',null,'Excluir')));
-assert.match(markup,/<details class="vw-compact-actions">/);
-assert.match(markup,/<summary aria-label="Mais op��es de produto">/);
+const markup=renderToStaticMarkup(React.createElement(CompactActions,{label:'Mais opções de produto'},React.createElement('button',null,'Excluir')));
+assert.match(markup,/<div class="vw-compact-actions">/);
+assert.match(markup,/<button[^>]+aria-expanded="false"[^>]+aria-label="Mais opções de produto"/);
 assert.match(markup,/<button>Excluir<\/button>/);
-assert.doesNotMatch(markup,/<details[^>]+\bopen\b/);
+assert.doesNotMatch(markup,/is-open/);
 
 for(const layout of ['AdminLayout','MasterLayout']){
   const content=source('src/layouts/'+layout+'.tsx');

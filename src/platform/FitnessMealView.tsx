@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Meal } from '../services/fitnessNutritionApi';
 import '../fitness/fitness-didactic-mobile.css';
+import { SmoothCollapse } from '../components/ui/MotionPrimitives';
 
 export const weightStates = { raw:'Cru', cooked:'Cozido', prepared:'Preparado', not_applicable:'Não se aplica' };
 const foodIcon = (name:string) => {
@@ -37,7 +38,7 @@ export function FitnessMealView({meal, compact=false, mealDone=false, onToggleDo
         {altOpen && <div className="fitness-meal-alt-box"><strong>Pode trocar por:</strong> {item.alternatives}</div>}
       </>}
     </div>;})}</div>
-    {(meal.instructions||meal.seasonings)&&<details><summary>Preparo e temperos</summary>{meal.instructions&&<p>{meal.instructions}</p>}{meal.seasonings&&<p>{meal.seasonings}</p>}</details>}
+    {(meal.instructions||meal.seasonings)&&<SmoothCollapse variant="bare" title="Preparo e temperos">{meal.instructions&&<p>{meal.instructions}</p>}{meal.seasonings&&<p>{meal.seasonings}</p>}</SmoothCollapse>}
     {onToggleDone && <button type="button" className={`${mealDone ? 'secondary-button' : 'primary-button'} fitness-meal-done-btn`} aria-pressed={mealDone} onClick={onToggleDone}>{mealDone ? '✓ Refeição concluída hoje' : '✓ Fiz esta refeição'}</button>}
   </article>;
   const compatible=meal.items.length>0&&meal.items.every(item=>item.unit==='g'&&item.weight_state===meal.items[0].weight_state&&item.weight_state!=='not_applicable');
@@ -52,11 +53,11 @@ export function FitnessMealView({meal, compact=false, mealDone=false, onToggleDo
           return <g key={index}>{count===1?<circle cx="110" cy="110" r="90" fill="currentColor" fillOpacity=".08"/>:<path d={`M110 110L${x} ${y}A90 90 0 ${b-a>Math.PI?1:0} 1 ${ex} ${ey}Z`} fill="currentColor" fillOpacity={index%2 ? '.14':'.06'} stroke="currentColor"/>}<text x={110+55*Math.cos(mid)} y={115+55*Math.sin(mid)} textAnchor="middle" fill="currentColor">{index+1}</text></g>;
         })}
       </svg>
-      <ol>{meal.items.map((item,index)=>{const illustration=foodIllustration(item.name,item.weight_state);return <li key={index}>{illustration?<span aria-hidden="true" className={`fitness-food-image fitness-food-image--${illustration}`}/>:<span aria-hidden="true" className="fitness-food-icon">{foodIcon(item.name)}</span>} <strong>{item.name}</strong> — {item.amount} {item.unit==='unit'?'unidade(s)':item.unit} · {weightStates[item.weight_state]}<br/>{item.group} · {item.household_measure}{item.alternatives&&<details><summary>Substituições aprovadas</summary><p>{item.alternatives}</p></details>}</li>})}</ol>
+      <ol>{meal.items.map((item,index)=>{const illustration=foodIllustration(item.name,item.weight_state);return <li key={index}>{illustration?<span aria-hidden="true" className={`fitness-food-image fitness-food-image--${illustration}`}/>:<span aria-hidden="true" className="fitness-food-icon">{foodIcon(item.name)}</span>} <strong>{item.name}</strong> — {item.amount} {item.unit==='unit'?'unidade(s)':item.unit} · {weightStates[item.weight_state]}<br/>{item.group} · {item.household_measure}{item.alternatives&&<SmoothCollapse variant="bare" title="Substituições aprovadas"><p>{item.alternatives}</p></SmoothCollapse>}</li>})}</ol>
     </div>
     {compatible?<p>Soma das massas informadas: {meal.items.reduce((sum,item)=>sum+item.amount,0).toLocaleString('pt-BR')} g ({weightStates[meal.items[0].weight_state].toLowerCase()}). O peso total não substitui a orientação profissional.</p>:<p>Sem soma de massas: unidades ou estados não são compatíveis.</p>}
     <p className="business-muted">Imagens ilustrativas; as áreas do prato não representam gramas nem proporções recomendadas.</p>
-    {(meal.instructions||meal.seasonings)&&<details><summary>Preparo e temperos</summary>{meal.instructions&&<p><strong>Preparo:</strong> {meal.instructions}</p>}{meal.seasonings&&<p><strong>Temperos prescritos:</strong> {meal.seasonings}</p>}</details>}
+    {(meal.instructions||meal.seasonings)&&<SmoothCollapse variant="bare" title="Preparo e temperos">{meal.instructions&&<p><strong>Preparo:</strong> {meal.instructions}</p>}{meal.seasonings&&<p><strong>Temperos prescritos:</strong> {meal.seasonings}</p>}</SmoothCollapse>}
   </article>;
 }
 

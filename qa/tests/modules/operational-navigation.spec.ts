@@ -11,7 +11,7 @@ for (const width of [390, 1366]) {
     const modal = page.getByRole('dialog', { name: store.name });
     await expect(modal.getByLabel('Plano', { exact: true })).toBeInViewport();
     await expect(modal.getByPlaceholder('Deixe vazio para manter a atual')).toBeHidden();
-    const disclosure = modal.locator('summary', { hasText: 'Alterar e-mail ou senha do lojista' });
+    const disclosure = modal.locator('.vw-collapse__trigger', { hasText: 'Alterar e-mail ou senha do lojista' });
     await disclosure.focus();
     await page.keyboard.press('Enter');
     await expect(modal.getByPlaceholder('Deixe vazio para manter a atual')).toBeVisible();
@@ -35,11 +35,11 @@ test('Master prioriza pendências e abre a loja indicada pelo dashboard', async 
   // React StrictMode invokes mount effects twice in the Vite test environment.
   expect(directoryRequests).toHaveLength(2);
   await expect(page.getByText('MRR estimado', { exact: true })).toBeHidden();
-  await page.locator('summary', { hasText: 'Indicadores e relatórios comerciais' }).click();
+  await page.locator('.vw-collapse__trigger', { hasText: 'Indicadores e relatórios comerciais' }).click();
   await expect(page.getByText('MRR estimado', { exact: true })).toBeVisible();
-  await page.locator('summary', { hasText: 'Indicadores e relatórios comerciais' }).click();
+  await page.locator('.vw-collapse__trigger', { hasText: 'Indicadores e relatórios comerciais' }).click();
   await page.screenshot({ path: testInfo.outputPath('master-dashboard-depois.png'), fullPage: true });
-  await page.locator('summary', { hasText: 'Acompanhamento de lojas e vencimentos' }).click();
+  await page.locator('.vw-collapse__trigger', { hasText: 'Acompanhamento de lojas e vencimentos' }).click();
   await page.locator('.master-action-list').getByRole('link', { name: /Doce Lua/ }).first().click();
   await expect(page).toHaveURL(/q=Doce/);
   await expect(page.getByLabel('Buscar lojas')).toHaveValue(store.name);

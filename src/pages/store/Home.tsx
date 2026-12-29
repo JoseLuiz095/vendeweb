@@ -8,6 +8,7 @@ import { normalizeText } from '../../utils/text';
 import { ProductCard } from '../../components/ProductCard';
 import { StoreHeader } from '../../components/StoreHeader';
 import { ErrorState, LoadingState } from '../../components/ui/AsyncState';
+import { SmoothCollapse } from '../../components/ui/MotionPrimitives';
 import { useStore } from '../../contexts/StoreContext';
 import { trackPublicEvent } from '../../services/analyticsApi';
 import { currency } from '../../utils/format';
@@ -117,7 +118,7 @@ function StorefrontHome(){
   if(eventMode)return <EventBudgetPage storeName={settings.name} products={activeProducts} returnSearch={catalogParams.toString()} pointSelection={pointSelection} renderProduct={product=>productCard(product,categories.find(category=>category.id===product.categoryId))}/>;
 
   const orderGuide = <>
-      <details className="food-order-guide"><summary>Informações para comprar</summary><section className="food-order-summary"><div><Truck size={17}/><strong>{settings.deliveryEnabled&&settings.pickupEnabled?'Delivery ou retirada':settings.deliveryEnabled?'Delivery':'Retirada'}</strong><span>{settings.minimumOrder>0?`Pedido mínimo ${currency.format(settings.minimumOrder)}`:'Sem pedido mínimo'}</span></div><div><Sparkles size={17}/><strong>{traditionalPresentation?'Peça em poucos minutos':'Escolha com tranquilidade'}</strong><span>{traditionalPresentation?'Personalize e finalize online':'Confira os detalhes de cada item'}</span></div></section></details>
+      <SmoothCollapse className="food-order-guide" variant="bare" title="Informações para comprar"><section className="food-order-summary"><div><Truck size={17}/><strong>{settings.deliveryEnabled&&settings.pickupEnabled?'Delivery ou retirada':settings.deliveryEnabled?'Delivery':'Retirada'}</strong><span>{settings.minimumOrder>0?`Pedido mínimo ${currency.format(settings.minimumOrder)}`:'Sem pedido mínimo'}</span></div><div><Sparkles size={17}/><strong>{traditionalPresentation?'Peça em poucos minutos':'Escolha com tranquilidade'}</strong><span>{traditionalPresentation?'Personalize e finalize online':'Confira os detalhes de cada item'}</span></div></section></SmoothCollapse>
   </>;
 
   return <>

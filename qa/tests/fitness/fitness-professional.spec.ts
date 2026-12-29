@@ -71,7 +71,7 @@ for(const width of [320,390,768,1366])test(`Premium: avaliação visual sem perd
  await expect(page.locator('.fp-hero')).toBeVisible();
  const audit=await new AxeBuilder({page}).include('.fp-hero').withRules(['color-contrast']).analyze();expect(audit.violations).toEqual([]);
  await page.screenshot({path:testInfo.outputPath('personal-hoje.png'),animations:'disabled'});
- await page.locator('.fp-help summary').click();
+ await page.locator('.fp-help .vw-collapse__trigger').click();
  await page.locator('.fp-help').getByRole('button',{name:/Registrar avaliação/}).click();
  await page.getByRole('combobox',{name:'Aluno autorizado',exact:true}).selectOption(student);
  await page.getByRole('button',{name:'Nova avaliação',exact:true}).click();
@@ -94,7 +94,7 @@ for(const width of [320,390,768,1366])test(`Premium: avaliação visual sem perd
 test('Premium: nutricionista mantém plano como rascunho e tem resumo em tempo real',async({page},testInfo)=>{
  await page.setViewportSize({width:390,height:900});await professional(page,'nutrition');await page.goto('/profissional');
  await expect(page.locator('.fp-hero')).toBeVisible();await page.screenshot({path:testInfo.outputPath('nutricionista-hoje.png'),animations:'disabled'});
- await page.locator('.fp-help summary').click();
+ await page.locator('.fp-help .vw-collapse__trigger').click();
  await page.locator('.fp-help').getByRole('button',{name:/Preparar plano/}).click();
  await page.getByRole('button',{name:'Novo rascunho alimentar'}).click();
  const summary=page.getByRole('complementary',{name:'Resumo do plano alimentar'});

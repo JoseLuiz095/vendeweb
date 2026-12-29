@@ -15,7 +15,7 @@ test('agenda mostra registros reais da resposta e separa configuração no celul
   await agenda.getByLabel('Consultar dia').fill('2099-01-06');
   await expect(agenda).toContainText('Nenhum atendimento neste dia');
   await agenda.getByRole('link', { name: 'Disponibilidade e bloqueios' }).click();
-  await expect(page.locator('#configuracoes-agenda')).toHaveAttribute('open', '');
+  await expect(page.locator('#configuracoes-agenda .vw-collapse__trigger').first()).toHaveAttribute('aria-expanded', 'true');
   await expect(page.locator('#configuracoes-agenda .business-form-grid').first()).toHaveCSS('display', 'grid');
   await page.getByRole('button', { name: 'Abrir menu' }).click();
   await expect(page.getByRole('dialog', { name: 'Menu do negócio' })).toBeVisible();
