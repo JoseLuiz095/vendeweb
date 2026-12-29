@@ -18,6 +18,34 @@ const isPaymentPage = /^\/pagamento\/pix\/?$/.test(window.location.pathname);
 if (!isPaymentPage) installGlobalInteractionTelemetry();
 startInstallCapture();
 
+function recoverMissingStylesheets() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  const verify = () => {
+    const hasRootVars = Boolean(getComputedStyle(document.documentElement).getPropertyValue('--ink').trim());
+    if (hasRootVars) return;
+    const links = Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"][href*="/assets/build/"]'));
+    for (const link of links) {
+      try {
+        if (link.sheet && link.sheet.cssRules.length > 0) continue;
+      } catch {
+        continue;
+      }
+      const retry = document.createElement('link');
+      retry.rel = 'stylesheet';
+      retry.href = link.href;
+      if (link.crossOrigin) retry.crossOrigin = link.crossOrigin;
+      retry.onerror = () => {
+        window.dispatchEvent(new Event('vite:preloadError'));
+      };
+      link.replaceWith(retry);
+    }
+  };
+  if (document.readyState === 'complete') verify();
+  else window.addEventListener('load', verify, { once: true });
+}
+
+if (import.meta.env.PROD) recoverMissingStylesheets();
+
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     void navigator.serviceWorker.register('/sw.js?v=20261229-pwa4', { scope: '/', updateViaCache: 'none' }).then((reg) => {
