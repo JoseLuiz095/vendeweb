@@ -43,12 +43,17 @@
   .admin-access-mode-toggle__short { display: inline; }
 }
 
-@media (max-width: 360px) {
+@media (max-width: 520px) {
   .admin-access-mode-toggle {
-    padding: 0 7px;
-    gap: 4px;
-    font-size: .68rem;
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    min-height: 40px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 50%;
   }
+  .admin-access-mode-toggle__short { display: none; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
