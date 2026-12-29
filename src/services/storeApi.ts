@@ -423,15 +423,33 @@ const loadPublicSnapshotFromRpc = async (slug: string, hostname: string): Promis
 // Esta consulta é reutilizada pelo carregamento completo e pela atualização
 // silenciosa da tela de pedidos, evitando baixar novamente todas as imagens e
 // estruturas do cardápio a cada ciclo de acompanhamento da operação.
+const IN_FILTER_CHUNK_SIZE = 80;
+const fetchInChunks = async <T>(ids: string[], fetchChunk: (chunkIds: string[]) => Promise<T[]>): Promise<T[]> => {
+  if (!ids.length) return [];
+  if (ids.length <= IN_FILTER_CHUNK_SIZE) return fetchChunk(ids);
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += IN_FILTER_CHUNK_SIZE) {
+    chunks.push(ids.slice(i, i + IN_FILTER_CHUNK_SIZE));
+  }
+  const results = await Promise.all(chunks.map(fetchChunk));
+  return results.flat();
+};
+
+const adminSnapshotRequests = new Map<string, Promise<StoreSnapshot>>();
+
 const loadAdminOrders = async (storeId: string): Promise<Order[]> => {
   const orderRows = await restFetchProjected<OrderRow>('food_orders', ADMIN_ORDER_SELECT, `&store_id=eq.${encode(storeId)}&order=created_at.desc&limit=100`);
   if (!orderRows.length) return [];
 
   const orderIds = orderRows.map((order) => order.id);
-  const itemRows = await restFetchProjected<OrderItemRow>('food_order_items', ADMIN_ORDER_ITEM_SELECT, `&order_id=${encode(inFilter(orderIds))}&order=created_at.asc`).catch(() => [] as OrderItemRow[]);
+  const itemRows = await fetchInChunks(orderIds, (chunkIds) =>
+    restFetchProjected<OrderItemRow>('food_order_items', ADMIN_ORDER_ITEM_SELECT, `&order_id=${encode(inFilter(chunkIds))}&order=created_at.asc`),
+  ).catch(() => [] as OrderItemRow[]);
   const itemIds = itemRows.map((item) => item.id);
   const optionRows = itemIds.length
-    ? await restFetchProjected<OrderItemOptionRow>('food_order_item_options', ADMIN_ORDER_OPTION_SELECT, `&order_item_id=${encode(inFilter(itemIds))}&order=created_at.asc`).catch(() => [] as OrderItemOptionRow[])
+    ? await fetchInChunks(itemIds, (chunkIds) =>
+        restFetchProjected<OrderItemOptionRow>('food_order_item_options', ADMIN_ORDER_OPTION_SELECT, `&order_item_id=${encode(inFilter(chunkIds))}&order=created_at.asc`),
+      ).catch(() => [] as OrderItemOptionRow[])
     : [];
 
   const itemsByOrder = new Map<string, OrderItemRow[]>();
@@ -459,9 +477,13 @@ const loadSnapshotFromSupabase = async (slugOrId: string, admin = false): Promis
   const stores = await restFetchProjected<StoreRow>('food_stores', admin ? '*' : PUBLIC_STORE_SELECT, `&${storeFilter}&limit=1`);
   if (!stores.length) throw new Error('Loja não encontrada ou sem permissão.');
   const settings = mapStore(stores[0]);
-  // Plano não depende do catálogo. Começamos a consulta enquanto o restante
-  // do painel carrega, reduzindo uma etapa de rede na abertura do admin.
+  // Plano e pedidos não dependem do catálogo. Começamos ambos em paralelo
+  // enquanto categorias/produtos/imagens/opções carregam, eliminando etapas
+  // sequenciais de rede na abertura pós-login do painel.
   const planUsagePromise = admin ? loadPlanUsage(settings.id, 0, 0) : null;
+  const ordersPromise = admin ? loadAdminOrders(settings.id) : null;
+  planUsagePromise?.catch(() => undefined);
+  ordersPromise?.catch(() => undefined);
   // Categorias, produtos, zonas e adicionais são independentes. Em vez de
   // esperar cada consulta em sequência, carregamos o primeiro bloco em
   // paralelo para reduzir o tempo de abertura do painel/vitrine.
@@ -506,7 +528,7 @@ const loadSnapshotFromSupabase = async (slugOrId: string, admin = false): Promis
   const products = buildProducts(productRows, imageRows, optionGroupRows, optionItemRows, optionLinks, variantRows, addons, addonLinks);
   const activeProductCount = products.filter((product) => product.active).length;
   const [orders, loadedPlanUsage] = await Promise.all([
-    admin ? loadAdminOrders(settings.id) : Promise.resolve([] as Order[]),
+    ordersPromise || Promise.resolve([] as Order[]),
     planUsagePromise || Promise.resolve({ plan:seedPlan, productCount:0, activeProductCount:0, canCreateProduct:true, canActivateProduct:true }),
   ]);
   const planUsage: PlanUsage = {
@@ -566,8 +588,23 @@ export const storeApi = {
     return { ...db, categories:db.categories.filter((category) => category.active), products:db.products.filter((product) => product.active && activeCategoryIds.has(product.categoryId)), deliveryZones:db.deliveryZones.filter((zone) => zone.active).sort((a,b) => a.sortOrder - b.sortOrder), orders:[] };
   },
 
-  async loadAdmin(storeId: string) { return isDemoMode ? readDemo() : loadSnapshotFromSupabase(storeId, true); },
+  async loadAdmin(storeId: string) {
+    if (isDemoMode) return readDemo();
+    const inFlight = adminSnapshotRequests.get(storeId);
+    if (inFlight) return clone(await inFlight);
+    const request = loadSnapshotFromSupabase(storeId, true);
+    adminSnapshotRequests.set(storeId, request);
+    try {
+      return clone(await request);
+    } finally {
+      if (adminSnapshotRequests.get(storeId) === request) adminSnapshotRequests.delete(storeId);
+    }
+  },
   async loadAdminOrders(storeId: string) { return isDemoMode ? readDemo().orders : loadAdminOrders(storeId); },
+  invalidateAdminCache(storeId?: string) {
+    if (storeId) adminSnapshotRequests.delete(storeId);
+    else adminSnapshotRequests.clear();
+  },
   invalidatePublicCache() { publicSnapshotCache.clear(); },
   async resetDemo() { const db = createDemoDb(); writeDemo(db); return db; },
 

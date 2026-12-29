@@ -1,6 +1,6 @@
 import { setDiagnosticStore } from '../lib/requestDiagnostics';
 import { confirmPasswordChange } from '../utils/confirmPasswordChange';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { isDemoMode } from '../lib/config';
 import { getSupabaseClient, supabaseClientOrNull } from '../lib/supabase';
 import { restFetch, updateAuthenticatedPassword } from '../lib/supabaseRest';
@@ -51,6 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [mfaLevel, setMfaLevel] = useState<MfaLevel>(demoAuthenticated ? 'aal2' : null);
   const [loading, setLoading] = useState(!isDemoMode);
   const [error, setError] = useState('');
+  const accessInFlightRef = useRef<{ key: string; promise: Promise<LoadedAccess> } | null>(null);
 
   useEffect(() => {
     setDiagnosticStore(membership?.storeId);
@@ -58,6 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [membership?.storeId]);
 
   const clearAccess = useCallback(() => {
+    accessInFlightRef.current = null;
     setDiagnosticStore(undefined);
     setUser(null);
     setMembership(null);
@@ -76,51 +78,65 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const loadAccess = useCallback(async (authUser: AuthUser, preferredStoreId = ''): Promise<LoadedAccess> => {
-    const [adminRows, memberRows] = await Promise.all([
-      restFetch<PlatformAdminRow[]>(`food_platform_admins?select=*&user_id=eq.${encodeURIComponent(authUser.id)}&active=eq.true&limit=1`),
-      restFetch<StoreUserRow[]>(`food_store_users?select=*&user_id=eq.${encodeURIComponent(authUser.id)}&active=eq.true&order=id.asc`),
-    ]);
-
-    const adminRow = adminRows[0];
-    const nextPlatformAdmin: PlatformAdmin | null = adminRow
-      ? { id: adminRow.id, userId: adminRow.user_id, name: adminRow.name, active: adminRow.active }
-      : null;
-    setPlatformAdmin(nextPlatformAdmin);
-
-    const eligibleRows = memberRows.filter((row) => ['owner', 'admin'].includes(row.role));
-    let nextMemberships: Membership[] = [];
-    if (eligibleRows.length) {
-      const ids = eligibleRows.map((row) => row.store_id).join(',');
-      const stores = await restFetch<StoreRow[]>(`food_stores?select=id,name,active,access_status,approval_status&id=in.(${ids})&order=name.asc`);
-      const byId = new Map(stores.map((store) => [store.id, store]));
-      nextMemberships = eligibleRows.flatMap((row) => {
-        const store = byId.get(row.store_id);
-        if (!store?.active) return [];
-        const pendingWorkspace = store.approval_status === 'pending';
-        if ((store.access_status ?? 'online') !== 'online' && !pendingWorkspace) return [];
-        return [{
-          id: row.id,
-          storeId: row.store_id,
-          role: row.role,
-          active: row.active,
-          storeName: store.name,
-          mustChangePassword: Boolean(row.must_change_password),
-          approvalStatus: store.approval_status || 'approved',
-          limitedAccess: store.approval_status === 'pending' && (store.access_status ?? 'online') !== 'online',
-        }];
-      }).sort((a, b) => (a.storeName || '').localeCompare(b.storeName || '', 'pt-BR'));
+    const requestKey = `${authUser.id}:${preferredStoreId}`;
+    if (accessInFlightRef.current?.key === requestKey) {
+      return accessInFlightRef.current.promise;
     }
 
-    const storedStoreId = preferredStoreId || readSelectedStore(authUser.id);
-    const nextMembership = nextMemberships.find((item) => item.storeId === storedStoreId) ?? nextMemberships[0] ?? null;
-    if (nextMembership) saveSelectedStore(authUser.id, nextMembership.storeId);
-    setMemberships(nextMemberships);
-    setMembership(nextMembership);
+    const request = (async (): Promise<LoadedAccess> => {
+      const [adminRows, memberRows] = await Promise.all([
+        restFetch<PlatformAdminRow[]>(`food_platform_admins?select=*&user_id=eq.${encodeURIComponent(authUser.id)}&active=eq.true&limit=1`),
+        restFetch<StoreUserRow[]>(`food_store_users?select=*&user_id=eq.${encodeURIComponent(authUser.id)}&active=eq.true&order=id.asc`),
+      ]);
 
-    if (nextPlatformAdmin) await refreshMfaLevel();
-    else setMfaLevel(null);
+      const adminRow = adminRows[0];
+      const nextPlatformAdmin: PlatformAdmin | null = adminRow
+        ? { id: adminRow.id, userId: adminRow.user_id, name: adminRow.name, active: adminRow.active }
+        : null;
+      setPlatformAdmin(nextPlatformAdmin);
 
-    return { memberships: nextMemberships, membership: nextMembership, platformAdmin: nextPlatformAdmin };
+      const eligibleRows = memberRows.filter((row) => ['owner', 'admin'].includes(row.role));
+      let nextMemberships: Membership[] = [];
+      if (eligibleRows.length) {
+        const ids = eligibleRows.map((row) => row.store_id).join(',');
+        const stores = await restFetch<StoreRow[]>(`food_stores?select=id,name,active,access_status,approval_status&id=in.(${ids})&order=name.asc`);
+        const byId = new Map(stores.map((store) => [store.id, store]));
+        nextMemberships = eligibleRows.flatMap((row) => {
+          const store = byId.get(row.store_id);
+          if (!store?.active) return [];
+          const pendingWorkspace = store.approval_status === 'pending';
+          if ((store.access_status ?? 'online') !== 'online' && !pendingWorkspace) return [];
+          return [{
+            id: row.id,
+            storeId: row.store_id,
+            role: row.role,
+            active: row.active,
+            storeName: store.name,
+            mustChangePassword: Boolean(row.must_change_password),
+            approvalStatus: store.approval_status || 'approved',
+            limitedAccess: store.approval_status === 'pending' && (store.access_status ?? 'online') !== 'online',
+          }];
+        }).sort((a, b) => (a.storeName || '').localeCompare(b.storeName || '', 'pt-BR'));
+      }
+
+      const storedStoreId = preferredStoreId || readSelectedStore(authUser.id);
+      const nextMembership = nextMemberships.find((item) => item.storeId === storedStoreId) ?? nextMemberships[0] ?? null;
+      if (nextMembership) saveSelectedStore(authUser.id, nextMembership.storeId);
+      setMemberships(nextMemberships);
+      setMembership(nextMembership);
+
+      if (nextPlatformAdmin) await refreshMfaLevel();
+      else setMfaLevel(null);
+
+      return { memberships: nextMemberships, membership: nextMembership, platformAdmin: nextPlatformAdmin };
+    })().finally(() => {
+      if (accessInFlightRef.current?.promise === request) {
+        accessInFlightRef.current = null;
+      }
+    });
+
+    accessInFlightRef.current = { key: requestKey, promise: request };
+    return request;
   }, [refreshMfaLevel]);
 
   const refreshAccess = useCallback(async () => {

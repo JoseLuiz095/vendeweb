@@ -4,3 +4,55 @@
 }
 
 .dashboard-grid--single{grid-template-columns:minmax(0,1fr)}
+
+.admin-access-mode-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 11px;
+  border: 1px solid var(--food-admin-line, #d7e0da);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--food-admin-text, #22352b);
+  font: inherit;
+  font-size: .74rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.admin-access-mode-toggle.is-simplified {
+  background: var(--food-admin-accent-soft, #eef6f0);
+  border-color: var(--food-admin-accent, #25634f);
+  color: var(--food-admin-accent, #1d5744);
+}
+.admin-access-mode-toggle:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.admin-access-mode-toggle__short { display: none; }
+
+@media (max-width: 760px) {
+  .admin-access-mode-toggle {
+    min-height: 40px;
+    padding: 0 9px;
+    font-size: .72rem;
+  }
+  .admin-access-mode-toggle__full { display: none; }
+  .admin-access-mode-toggle__short { display: inline; }
+}
+
+@media (max-width: 360px) {
+  .admin-access-mode-toggle {
+    padding: 0 7px;
+    gap: 4px;
+    font-size: .68rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .admin-access-mode-toggle {
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  }
+}
