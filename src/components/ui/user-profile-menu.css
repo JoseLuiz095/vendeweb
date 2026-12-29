@@ -260,7 +260,11 @@
   .admin-user.user-profile-trigger {
     padding: 3px;
     gap: 0;
-    min-height: 40px;
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    position: relative;
+    z-index: 2;
   }
 
   .admin-user.user-profile-trigger .user-profile-trigger__chevron {

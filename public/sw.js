@@ -1,5 +1,5 @@
-const CACHE_NAME = 'vendeweb-shell-v2';
-const RUNTIME_CACHE = 'vendeweb-runtime-v2';
+const CACHE_NAME = 'vendeweb-shell-v3';
+const RUNTIME_CACHE = 'vendeweb-runtime-v3';
 const VENDEWEB_ICON = '/assets/vendeweb-icon-192.png';
 const VENDEWEB_BADGE = '/assets/vendeweb-badge-96.png';
 const STATIC_ASSET = /^\/assets\/[^?#]+\.(?:js|css|woff2?|png|jpe?g|webp|avif|svg|ico)$/i;
@@ -22,14 +22,14 @@ const cacheResponse = async (cacheName, request, response) => {
   } catch { /* modo privado, armazenamento cheio ou cache desativado */ }
 };
 
-const fetchWithTimeout = async (request, timeoutMs = 8000) => {
+const fetchWithTimeout = async (request, timeoutMs = 15000) => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try { return await fetch(request, { signal: controller.signal }); } finally { clearTimeout(timer); }
 };
 
 const offlineResponse = (navigation = false) => new Response(navigation
-  ? '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VendeWeb · Sem conexão</title><main><h1>Você está sem conexão</h1><p>Conecte-se à internet e tente novamente. Pedidos e pagamentos precisam de conexão para serem confirmados.</p><a href="/admin">Tentar novamente</a></main></html>'
+  ? '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VendeWeb · Sem conexão</title><main style="font-family:system-ui,sans-serif;padding:24px;max-width:480px;margin:auto"><h1>Você está sem conexão</h1><p>Conecte-se à internet e tente novamente. Pedidos e pagamentos precisam de conexão para serem confirmados.</p><a href="/admin">Tentar novamente</a></main></html>'
   : '', { status: 503, headers: { 'Content-Type': navigation ? 'text/html; charset=utf-8' : 'text/plain', 'Cache-Control': 'no-store' } });
 
 const notificationUrl = (value, fallback = DEFAULT_NOTIFICATION_PATH) => {
