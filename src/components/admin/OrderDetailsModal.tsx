@@ -3,7 +3,9 @@ import { orderConversationEnabled } from '../../services/orderConversationApi';
 import { restFetch } from '../../lib/supabaseRest';
 import { CreditCard, FileText, MapPin, Pencil, Printer, Save, Store, Truck, X, Minus, Plus, Trash2, Ban, History } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { motion } from 'motion/react';
 import { useModalAccessibility } from '../useModalAccessibility';
+import { SmoothCollapse } from '../ui/MotionPrimitives';
 import type { Order, OrderDetailsUpdate, OrderItem, Product, StoreSettings } from '../../types';
 import './order-details-mobile.css';
 import './delivery-route.css';
@@ -174,8 +176,8 @@ export function OrderDetailsModal({ order, products, settings, onClose, onSave, 
     }
   };
 
-  return <div className="modal-overlay order-details-modal-overlay" role="presentation">
-    <section ref={dialogRef} tabIndex={-1} className="master-modal master-modal--wide order-details-modal" role="dialog" aria-modal="true" aria-labelledby="order-details-title">
+  return <motion.div className="modal-overlay order-details-modal-overlay" role="presentation" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.16 }}>
+    <motion.section ref={dialogRef} tabIndex={-1} className="master-modal master-modal--wide order-details-modal" role="dialog" aria-modal="true" aria-labelledby="order-details-title" initial={{ opacity: 0, y: 12, scale: 0.985 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}>
       <button type="button" className="modal-close" aria-label="Fechar detalhes do pedido" onClick={onClose} disabled={saving || cancelling}><X /></button>
       <div className="order-details-modal__header">
         <div>
@@ -205,14 +207,22 @@ export function OrderDetailsModal({ order, products, settings, onClose, onSave, 
       {order.deliveryType === 'delivery' && (mapUrl ? <div className="delivery-route__actions"><a className="secondary-button" href={mapUrl} target="_blank" rel="noopener noreferrer">Abrir endereço no Maps</a><a className="secondary-button" href={deliveryWhatsAppUrl(deliveryMessage)} target="_blank" rel="noopener noreferrer">Compartilhar entrega no WhatsApp</a></div> : <p>Endereço insuficiente para abrir no Maps.</p>)}
 
       <section className="order-details-modal__section order-stock-audit">
-        <button type="button" className="order-stock-audit__toggle" aria-expanded={auditOpen} onClick={()=>setAuditOpen(value=>!value)}><History size={17}/> Estoque deste pedido <span>{auditOpen?'Ocultar':'Ver movimentos'}</span></button>
-        {auditOpen&&<div className="order-stock-audit__body">
-          <p>Local de saída: <strong>{audit?.locations.find(location=>location.id===order.stockLocationId)?.name||'Estoque principal da loja'}</strong>. A baixa ocorre ao concluir a entrega ou retirada.</p>
-          {auditLoading?<p>Consultando movimentações…</p>:auditError?<p role="alert">{auditError} <button type="button" onClick={()=>{setAuditOpen(false);setTimeout(()=>setAuditOpen(true),0);}}>Tentar novamente</button></p>:<>
-            {audit?.items.map((item,index)=><p key={index}><strong>{item.product_name}</strong> · {item.quantity} pedido(s) · {item.inventory_reserved_quantity} reservado(s)</p>)}
-            {audit?.movements.length?<ul>{audit.movements.map((movement,index)=><li key={index}><strong>{movement.event_type==='sale'?'Saída':movement.event_type==='return'?'Devolução':movement.event_type}</strong> {movement.event_type==='sale'?'-':'+'}{movement.quantity} {audit.items.find(item=>item.product_id===movement.product_id)?.product_name||'produto'} · {audit.locations.find(location=>location.id===movement.location_id)?.name||'Local não encontrado'} · {formatDateTimeBR(movement.created_at)}</li>)}</ul>:<small>Sem saída física registrada. Reservas são exibidas pelo saldo atual dos itens; alterações anteriores de reserva não possuem histórico individual.</small>}
-          </>}
-        </div>}
+        <SmoothCollapse
+          variant="bare"
+          open={auditOpen}
+          onOpenChange={setAuditOpen}
+          triggerClassName="order-stock-audit__toggle"
+          title={<span className="vw-inline-icon"><History size={17}/> Estoque deste pedido</span>}
+          badge={auditOpen ? 'Ocultar' : 'Ver movimentos'}
+        >
+          <div className="order-stock-audit__body">
+            <p>Local de saída: <strong>{audit?.locations.find(location=>location.id===order.stockLocationId)?.name||'Estoque principal da loja'}</strong>. A baixa ocorre ao concluir a entrega ou retirada.</p>
+            {auditLoading?<p>Consultando movimentações…</p>:auditError?<p role="alert">{auditError} <button type="button" onClick={()=>{setAuditOpen(false);setTimeout(()=>setAuditOpen(true),0);}}>Tentar novamente</button></p>:<>
+              {audit?.items.map((item,index)=><p key={index}><strong>{item.product_name}</strong> · {item.quantity} pedido(s) · {item.inventory_reserved_quantity} reservado(s)</p>)}
+              {audit?.movements.length?<ul>{audit.movements.map((movement,index)=><li key={index}><strong>{movement.event_type==='sale'?'Saída':movement.event_type==='return'?'Devolução':movement.event_type}</strong> {movement.event_type==='sale'?'-':'+'}{movement.quantity} {audit.items.find(item=>item.product_id===movement.product_id)?.product_name||'produto'} · {audit.locations.find(location=>location.id===movement.location_id)?.name||'Local não encontrado'} · {formatDateTimeBR(movement.created_at)}</li>)}</ul>:<small>Sem saída física registrada. Reservas são exibidas pelo saldo atual dos itens; alterações anteriores de reserva não possuem histórico individual.</small>}
+            </>}
+          </div>
+        </SmoothCollapse>
       </section>
 
       {editing ? <section className="order-details-modal__section">
@@ -277,8 +287,8 @@ export function OrderDetailsModal({ order, products, settings, onClose, onSave, 
           }).then((blob) => downloadPdfBlob(blob, `pedido-${formatOrderNumber(order.orderNumber)}.pdf`));
         }}><FileText size={16} />PDF + PIX</button>{order.paymentStatus !== 'paid' && order.status !== 'cancelled' && onCancelOrder && <button type="button" className="order-details-modal__cancel-button" onClick={() => void cancelOrder()} disabled={cancelling}><Ban size={16}/>{cancelling ? 'Cancelando...' : 'Cancelar pedido'}</button>}{canEdit && <button type="button" className="primary-button" onClick={() => setEditing(true)}><Pencil size={16} />Editar pedido</button>}</>}
       </div>
-    </section>
-  </div>;
+    </motion.section>
+  </motion.div>;
 }
 
 function paymentLabel(order: Order) {

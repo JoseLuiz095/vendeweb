@@ -5,6 +5,7 @@ import { resolveOrderPayment, type OrderPayment as Payment } from '../../service
 import PixCopyButton from '../../components/PixCopyButton';
 import { currency } from '../../utils/format';
 import { formatOrderNumber } from '../../utils/orderConfirmation';
+import { SmoothCollapse } from '../../components/ui/MotionPrimitives';
 import './order-payment.css';
 
 export default function OrderPayment() {
@@ -52,7 +53,7 @@ export default function OrderPayment() {
         <strong className="order-payment-total">{currency.format(payment.total!)}</strong>
         <p>Recebedor: <strong>{payment.receiver || payment.storeName}</strong>. Confira os dados no banco antes de pagar.</p>
         <PixCopyButton key={payment.pixPayload} value={payment.pixPayload!} compact/>
-        {qr&&<details className="order-payment-qr"><summary>Prefiro pagar com QR Code</summary><img src={qr} alt={'QR Code Pix no valor de '+currency.format(payment.total!)} width="260" height="260"/></details>}
+        {qr&&<SmoothCollapse className="order-payment-qr" variant="bare" title="Prefiro pagar com QR Code"><img src={qr} alt={'QR Code Pix no valor de '+currency.format(payment.total!)} width="260" height="260"/></SmoothCollapse>}
         <small>Link válido até {new Date(payment.expiresAt!).toLocaleString('pt-BR')}.</small>
         <ReceiptDestination destinations={payment.receiptDestinations??{mode:'unavailable',contacts:[]}} message={receiptMessage}/>
       </> : <p role="status">{payment.status === 'paid' ? payment.paymentReportedByCustomer

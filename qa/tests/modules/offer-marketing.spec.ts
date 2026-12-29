@@ -13,9 +13,9 @@ for(const width of [320,390,768,1366])test(`divulgação deriva do produto e exi
  await page.setViewportSize({width,height:900});await catalog(page);
  const card=page.locator('.products-mobile-card').filter({hasText:'Brigadeiro teste'});
  await expect(card).toBeVisible();
- const more=card.locator('details.vw-compact-actions');
- await expect(more).not.toHaveAttribute('open');
- await more.locator('summary').click();
+ const more=card.locator('.vw-compact-actions');
+ await expect(more.locator('.vw-compact-actions__trigger')).toHaveAttribute('aria-expanded','false');
+ await more.locator('.vw-compact-actions__trigger').click();
  await card.getByRole('button',{name:'Divulgar Brigadeiro teste',exact:true}).click();
  const dialog=page.getByRole('dialog',{name:'Divulgar oferta da loja',exact:true});
  await expect(dialog).toBeVisible();await expect(dialog.getByRole('img',{name:'Prévia Feed de Brigadeiro teste',exact:true})).toBeVisible();
@@ -36,6 +36,6 @@ for(const width of [320,390,768,1366])test(`divulgação deriva do produto e exi
 test('divulgação opcional não aparece quando o módulo está desabilitado',async({page})=>{
  await catalog(page,false);
  const card=page.locator('.products-mobile-card').filter({hasText:'Brigadeiro teste'});
- await card.locator('details.vw-compact-actions > summary').click();
+ await card.locator('.vw-compact-actions__trigger').click();
  await expect(card.getByRole('button',{name:'Divulgar Brigadeiro teste',exact:true})).toHaveCount(0);
 });

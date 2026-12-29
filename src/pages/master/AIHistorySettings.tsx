@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { SmoothCollapse } from '../../components/ui/MotionPrimitives';
 import { getSupabaseClient } from '../../lib/supabase';
 import { BUSINESS_SEGMENTS } from '../../segments/businessSegments';
 import { platformApi } from '../../services/platformApi';
@@ -101,8 +102,7 @@ export default function AIHistorySettings() {
       {!stats && !error && <p role="status">Carregando histórico…</p>}
     </section>
 
-    <details className="admin-card ops-disclosure">
-      <summary>Governança comercial e limites de referência por plano ({plans.length} plano(s))</summary>
+    <SmoothCollapse className="admin-card ops-disclosure" variant="card" title={`Governança comercial e limites de referência por plano (${plans.length} plano(s))`}>
       <p>Referência de operação comercial da IA por plano com isolamento estrito por loja e bloqueio automático de dados pessoais (PII).</p>
       {plans.length ? (
         <div className="ops-table-responsive">
@@ -128,10 +128,9 @@ export default function AIHistorySettings() {
           </table>
         </div>
       ) : <p className="analytics-empty">Planos não carregados nesta consulta.</p>}
-    </details>
+    </SmoothCollapse>
 
-    <details className="admin-card ops-disclosure">
-      <summary>Assistentes especializados por ramo ({BUSINESS_SEGMENTS.length} segmentos)</summary>
+    <SmoothCollapse className="admin-card ops-disclosure" variant="card" title={`Assistentes especializados por ramo (${BUSINESS_SEGMENTS.length} segmentos)`}>
       <p>Cada loja recebe sugestões e contexto alinhados ao seu segmento principal sem expor dados de outros estabelecimentos.</p>
       <div className="ops-table-responsive">
         <table className="master-indicators-table">
@@ -153,6 +152,6 @@ export default function AIHistorySettings() {
           </tbody>
         </table>
       </div>
-    </details>
+    </SmoothCollapse>
   </>;
 }

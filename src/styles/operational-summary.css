@@ -122,7 +122,8 @@
   font-weight: 400;
 }
 
-.ops-disclosure > summary {
+.ops-disclosure > summary,
+.ops-disclosure > .vw-collapse__trigger {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -148,7 +149,8 @@
   transform: rotate(180deg);
 }
 
-.ops-disclosure[open] > summary {
+.ops-disclosure[open] > summary,
+.ops-disclosure.is-open > .vw-collapse__trigger {
   margin-bottom: 12px;
   padding-bottom: 8px;
   border-bottom: 1px solid #e4ece6;

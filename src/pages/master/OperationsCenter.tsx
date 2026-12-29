@@ -1,4 +1,5 @@
 import { Activity, AlertTriangle, CheckCircle2, CloudCog, HeartPulse, RefreshCw, ShieldCheck, Sparkles, Wrench } from 'lucide-react';
+import { AnimatedTabPanel, AnimatedTabs, SmoothCollapse } from '../../components/ui/MotionPrimitives';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ErrorState, LoadingState } from '../../components/ui/AsyncState';
@@ -106,44 +107,48 @@ export default function OperationsCenter() {
         <article className={`ops-kpi-card ${health.criticalCount > 0 ? 'is-danger' : 'is-ok'}`}><span>Críticas</span><strong>{health.criticalCount}</strong></article>
       </div>
       <div className="ops-toolbar">
-        {([['all', 'Todas'], ['critical', 'Críticas'], ['attention', 'Atenção'], ['healthy', 'Saudáveis']] as const).map(([key, label]) => (
-          <button key={key} type="button" className={healthFilter === key ? 'primary-button compact-button' : 'secondary-button compact-button'} onClick={() => setHealthFilter(key)}>
-            {label}
-          </button>
-        ))}
+        <AnimatedTabs
+          ariaLabel="Filtrar lojas por situação operacional"
+          layoutId="master-ops-health-filter"
+          value={healthFilter}
+          onChange={(id) => setHealthFilter(id as typeof healthFilter)}
+          items={([['all', 'Todas'], ['critical', 'Críticas'], ['attention', 'Atenção'], ['healthy', 'Saudáveis']] as const).map(([id, label]) => ({ id, label }))}
+        />
       </div>
-      {filteredAssessments.length ? (
-        <div className="ops-table-responsive">
-          <table className="master-indicators-table">
-            <thead>
-              <tr>
-                <th scope="col">Loja</th>
-                <th scope="col">Ramo</th>
-                <th scope="col">Score</th>
-                <th scope="col">Situação</th>
-                <th scope="col">Motivos detectados</th>
-                <th scope="col">Ação</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredAssessments.slice(0, 20).map((item) => {
-                const tone = item.level === 'healthy' ? 'is-ok' : item.level === 'attention' ? 'is-warn' : 'is-danger';
-                const label = item.level === 'healthy' ? 'Saudável' : item.level === 'attention' ? 'Atenção' : 'Crítica';
-                return (
-                  <tr key={item.storeId}>
-                    <th scope="row">{item.storeName}</th>
-                    <td>{item.segmentLabel}</td>
-                    <td>{item.score}/100</td>
-                    <td><span className={`ops-pill ${tone}`}>{label}</span></td>
-                    <td>{item.issues.length ? item.issues.join(' · ') : 'Sem pendências'}</td>
-                    <td><Link className="secondary-button compact-button" to={`/admin-master/lojas?q=${encodeURIComponent(item.storeName)}`}>Abrir ficha</Link></td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      ) : <p className="analytics-empty">Nenhuma loja neste filtro.</p>}
+      <AnimatedTabPanel tabKey={healthFilter}>
+        {filteredAssessments.length ? (
+          <div className="ops-table-responsive">
+            <table className="master-indicators-table">
+              <thead>
+                <tr>
+                  <th scope="col">Loja</th>
+                  <th scope="col">Ramo</th>
+                  <th scope="col">Score</th>
+                  <th scope="col">Situação</th>
+                  <th scope="col">Motivos detectados</th>
+                  <th scope="col">Ação</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredAssessments.slice(0, 20).map((item) => {
+                  const tone = item.level === 'healthy' ? 'is-ok' : item.level === 'attention' ? 'is-warn' : 'is-danger';
+                  const label = item.level === 'healthy' ? 'Saudável' : item.level === 'attention' ? 'Atenção' : 'Crítica';
+                  return (
+                    <tr key={item.storeId}>
+                      <th scope="row">{item.storeName}</th>
+                      <td>{item.segmentLabel}</td>
+                      <td>{item.score}/100</td>
+                      <td><span className={`ops-pill ${tone}`}>{label}</span></td>
+                      <td>{item.issues.length ? item.issues.join(' · ') : 'Sem pendências'}</td>
+                      <td><Link className="secondary-button compact-button" to={`/admin-master/lojas?q=${encodeURIComponent(item.storeName)}`}>Abrir ficha</Link></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : <p className="analytics-empty">Nenhuma loja neste filtro.</p>}
+      </AnimatedTabPanel>
     </section>
 
     <section className="admin-card" aria-labelledby="master-integrations-title">
@@ -174,8 +179,11 @@ export default function OperationsCenter() {
         </article>
       </div>
       {readiness.length > 0 && (
-        <details className="ops-disclosure">
-          <summary>Dependências estruturais no banco ({readiness.filter(i => i.ready).length}/{readiness.length} prontas)</summary>
+        <SmoothCollapse
+          className="ops-disclosure"
+          variant="bare"
+          title={`Dependências estruturais no banco (${readiness.filter(i => i.ready).length}/${readiness.length} prontas)`}
+        >
           <ul>
             {readiness.map((item) => (
               <li key={item.code}>
@@ -184,14 +192,15 @@ export default function OperationsCenter() {
               </li>
             ))}
           </ul>
-        </details>
+        </SmoothCollapse>
       )}
     </section>
 
-    <details className="admin-card ops-disclosure">
-      <summary>
-        <span><Wrench size={16} aria-hidden="true" /> Controle de funcionalidades e adoção por segmento ({overview.bySegment.length} ramos ativos)</span>
-      </summary>
+    <SmoothCollapse
+      className="admin-card ops-disclosure"
+      variant="card"
+      title={<span><Wrench size={16} aria-hidden="true" /> Controle de funcionalidades e adoção por segmento ({overview.bySegment.length} ramos ativos)</span>}
+    >
       <p>Distribuição atual dos segmentos cadastrados para liberar módulos piloto com segurança antes da abertura geral.</p>
       <div className="ops-table-responsive">
         <table className="master-indicators-table">
@@ -224,6 +233,6 @@ export default function OperationsCenter() {
         <Link className="secondary-button compact-button" to="/admin-master/modulos"><Activity size={16} />Módulos opcionais</Link>
         <Link className="secondary-button compact-button" to="/admin-master/ia"><Sparkles size={16} />Governança de IA</Link>
       </div>
-    </details>
+    </SmoothCollapse>
   </div>;
 }

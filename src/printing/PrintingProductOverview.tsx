@@ -9,6 +9,7 @@ import { createId } from '../utils/id';
 import { orderStageLabels } from './officeModel';
 import PrintingDialog from './PrintingDialog';
 import { CalculationSummary, CalculationParameters, useProductCalculation } from './ProductCalculation';
+import { SmoothCollapse } from '../components/ui/MotionPrimitives';
 
 type Adjustment = {id: string; quantity_delta: number; reason: string; created_at: string};
 type LocationMovement = {id: string; movement_type: string; quantity: number; from_location_id?: string; to_location_id?: string; reason?: string; created_at: string};
@@ -107,7 +108,7 @@ export default function PrintingProductOverview({productId, close, embedded = fa
       {calculation.loading ? <p role="status">Carregando cálculo salvo…</p> : calculation.error ? <p role="alert">{calculation.error} <button type="button" className="secondary-button" onClick={calculation.reload}>Tentar novamente</button></p> : calculation.saved ? <>
         <CalculationSummary data={calculation.saved.calculation} revision={calculation.saved.revision}/>
         {!calculation.saved.revision && <p>Referência do modelo importado, por peça.</p>}
-        <details><summary>Todos os parâmetros do cálculo</summary><CalculationParameters data={calculation.saved.calculation}/></details>
+        <SmoothCollapse variant="bare" title="Todos os parâmetros do cálculo"><CalculationParameters data={calculation.saved.calculation}/></SmoothCollapse>
       </> : <p>Nenhum cálculo registrado para esta peça.</p>}
     </section>
     {product.trackStock ? <section>

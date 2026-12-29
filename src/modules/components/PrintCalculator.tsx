@@ -3,10 +3,10 @@ import PrintProfileTotals from '../../printing/PrintProfileTotals';
 import type { ProjectAppearance } from '../printImport';
 import '../../discovery/catalog-discovery.css';
 import { InfoHint } from '../../components/ui/InfoHint';
+import { SmoothCollapse } from '../../components/ui/MotionPrimitives';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   CheckCircle2,
-  ChevronDown,
   ChevronRight,
   X,
   Disc3,
@@ -155,10 +155,9 @@ function CalculatorDisclosure({ enabled, label, icon, children }: {
 }) {
   if (!enabled) return children;
   return (
-    <details className="p3-calc-disclosure">
-      <summary>{icon}<span>{label}</span><ChevronDown size={16} aria-hidden="true" /></summary>
+    <SmoothCollapse className="p3-calc-disclosure" variant="bare" title={<>{icon}<span>{label}</span></>}>
       <div>{children}</div>
-    </details>
+    </SmoothCollapse>
   );
 }
 
@@ -1024,10 +1023,13 @@ export default function PrintCalculator({
     invalidateCalibrationReview();
   };
   const calibrationControls = (
-    <details className="p3-inspector-detail">
-      <summary>Ajustes de tempo e filamento{hasCalibration && !measuredInputs
+    <SmoothCollapse
+      className="p3-inspector-detail"
+      variant="bare"
+      title={`Ajustes de tempo e filamento${hasCalibration && !measuredInputs
         ? ` · +${formatPercent(calibration.time_bps / 100)} tempo · +${formatPercent(calibration.filament_bps / 100)} filamento`
-        : ''}</summary>
+        : ''}`}
+    >
       <div className="p3-inspector-grid">
         <label>Tempo extra (%)<input type="number" min="0" max="100" step=".01" value={calibration.time_bps / 100}
           onChange={event => changeCalibration('time_bps', event.target.value)} /></label>
@@ -1042,7 +1044,7 @@ export default function PrintCalculator({
       </label>}
       <small>Compare o total medido com o total do fatiador. Se 100 g previstos consumirem 108 g, informe 8% de filamento extra.</small>
       {simplifiedView && (selectedPrinterId && storeId && initialFavorites !== undefined) && <small>Use a estrela da impressora para guardar os ajustes como padrão da loja.</small>}
-    </details>
+    </SmoothCollapse>
   );
   const printerPreset=PRINTER_PRESETS.find(p=>p.id===selectedPrinterId);
   const filamentPreset=FILAMENT_PRESETS.find(p=>p.id===selectedFilamentPresetId);
@@ -1079,11 +1081,11 @@ export default function PrintCalculator({
               <small><strong>{powerMaterialLabel[powerMaterial]}</strong> · {powerMode==='manual'?'Medição personalizada':currentPowerReference.kind==='manufacturer'?'Referência do fabricante':currentPowerReference.kind==='measurement'?'Teste independente':currentPowerReference.kind==='estimate'?'Estimativa térmica':'Sem referência específica'} {currentPowerReference.watts!==null&&`· ${currentPowerReference.watts} W`}</small>
               {powerMaterial!=='unknown'&&currentPowerReference.watts===null&&<small role="status">{currentPowerReference.note} Informe potência medida.</small>}
               {powerMode==='manual'&&currentPowerReference.watts!==null&&<button type="button" className="button" onClick={restoreReferencePower}>Usar referência ({currentPowerReference.watts} W)</button>}
-              {currentPowerReference.watts!==null&&<details className="p3-inspector-detail"><summary>Base da potência</summary><small>{currentPowerReference.note} {currentPowerReference.source&&<a href={currentPowerReference.source} target="_blank" rel="noreferrer">Fonte</a>}. Temperatura e ambiente alteram o consumo.</small></details>}
+              {currentPowerReference.watts!==null&&<SmoothCollapse className="p3-inspector-detail" variant="bare" title="Base da potência"><small>{currentPowerReference.note} {currentPowerReference.source&&<a href={currentPowerReference.source} target="_blank" rel="noreferrer">Fonte</a>}. Temperatura e ambiente alteram o consumo.</small></SmoothCollapse>}
             </div>}
             <small>Energia {moduleMoney(hourly.energyCents)}/h · Reserva {moduleMoney(hourly.machineCents)}/h · Total <strong>{moduleMoney(hourly.totalCents)}/h</strong></small>
             {calibrationControls}
-            <details className="p3-inspector-detail"><summary>Calcular reposição e manutenção</summary>
+            <SmoothCollapse className="p3-inspector-detail" variant="bare" title="Calcular reposição e manutenção">
               <div className="p3-inspector-grid">
                 <label>Valor da impressora (R$)<input type="number" min="0" step=".01" value={printerValue} onChange={e=>setPrinterValue(e.target.value)}/></label>
                 <label>Vida útil estimada (horas)<input type="number" min="1" step="1" value={usefulHours} onChange={e=>setUsefulHours(e.target.value)}/></label>
@@ -1091,11 +1093,11 @@ export default function PrintCalculator({
               </div>
               <button type="button" className="button" disabled={combinedRate||estimatedDepreciation===null||!Number.isFinite(estimatedDepreciation)} onClick={()=>change('machine_cents_hour',depreciationCentsHour((Number(printerValue)+Number(maintenanceValue))*100,Number(usefulHours)),'Valor e manutenção ÷ vida útil estimada')}>{estimatedDepreciation!==null&&Number.isFinite(estimatedDepreciation)?'Usar '+moduleMoney(estimatedDepreciation)+'/h de reserva da máquina':'Calcular depreciação'}</button>
               {printerPreset&&printerValue&&<button type="button" className="button" disabled={combinedRate} onClick={()=>{const maintenance=Number(printerValue)*.1;setUsefulHours('3000');setMaintenanceValue(String(maintenance));change('machine_cents_hour',depreciationCentsHour((Number(printerValue)+maintenance)*100,3000),'Cenário cauteloso');}}>Cenário cauteloso</button>}
-            </details>
-            <details className="p3-inspector-detail"><summary>Forma de cálculo e fontes</summary>
+            </SmoothCollapse>
+            <SmoothCollapse className="p3-inspector-detail" variant="bare" title="Forma de cálculo e fontes">
               <div role="group" aria-label="Forma de calcular o custo da impressora" className="p3-segmented-modes print-calculator-modes"><button type="button" className="button" aria-pressed={combinedRate} onClick={()=>setMachineRateMode(true)}>Custo completo</button><button type="button" className="button" aria-pressed={!combinedRate} onClick={()=>setMachineRateMode(false)}>Energia + desgaste</button></div>
               {printerPreset&&<small>{printerPreset.note} {printerPreset.sourceUrl&&<a href={printerPreset.sourceUrl} target="_blank" rel="noreferrer">Consumo</a>} {printerPreset.priceUrl&&<a href={printerPreset.priceUrl} target="_blank" rel="noreferrer">Preço</a>}</small>}
-            </details>
+            </SmoothCollapse>
           </div>
         </>}
         {activeInspector==='filament' && <>
@@ -1107,16 +1109,16 @@ export default function PrintCalculator({
             <label>Custo do filamento por grama (R$)<input type="number" min="0" step=".001" value={known.has('cents_per_gram')?costs.cents_per_gram/100:''} onChange={e=>{setSelectedStockItemId('');change('cents_per_gram',Number(e.target.value)*100);if(e.target.value==='')setKnown(k=>{const n=new Set(k);n.delete('cents_per_gram');return n;});}}/></label>
             {kiloPriceEquivalent&&<small>{kiloPriceEquivalent}/kg</small>}
             {powerMaterial!=='unknown'&&selectedFilamentPresetId&&powerMaterialFor(selectedFilamentPresetId)!==powerMaterial&&<small role="status">Material do projeto: {powerMaterialLabel[powerMaterial]}. Confira o preço do filamento.</small>}
-            <details className="p3-inspector-detail"><summary>Calcular pelo rolo / estoque</summary>
+            <SmoothCollapse className="p3-inspector-detail" variant="bare" title="Calcular pelo rolo / estoque">
               {stockFilaments.length>0&&<label>Usar material do estoque<select value={selectedStockItemId} onChange={e=>{const item=stockFilaments.find(i=>i.id===e.target.value);if(item)selectStockFilament(item);}}><option value="">Selecione o material</option>{stockFilaments.map(i=><option key={i.id} value={i.id}>{i.name}</option>)}</select></label>}
               <div className="p3-inspector-grid"><label>Preço pago no rolo (R$)<input type="number" min="0" step=".01" value={rollPrice} onChange={e=>setRollPrice(e.target.value)}/></label><label>Peso líquido (g)<input type="number" min=".001" step="any" value={rollGrams} onChange={e=>setRollGrams(e.target.value)}/></label></div>
               <button type="button" className="button" disabled={rollPrice===''} onClick={()=>{try{setSelectedStockItemId('');change('cents_per_gram',spoolCostPerGram(Number(rollPrice),Number(rollGrams)),'Preço do rolo ÷ peso líquido');setInputError('');}catch(e){setInputError((e as Error).message);}}}>Usar custo deste rolo</button>
-            </details>
+            </SmoothCollapse>
           </div>
         </>}
         {activeInspector==='energy' && <div className="p3-selected-config">
           <div className="p3-selected-config-head"><strong>Tarifa da loja</strong>{!combinedRate&&favorite('energy','manual',{energy_cents_kwh:costs.energy_cents_kwh},'tarifa de energia')}</div>
-          {combinedRate?<small>A energia já está incluída no custo completo da máquina. Edite a forma de cálculo na impressora.</small>:<><label>Tarifa de energia (R$/kWh)<input type="number" min="0" step=".00001" value={costs.energy_cents_kwh/100} onChange={e=>change('energy_cents_kwh',Number(e.target.value)*100)}/></label><small>{sources.energy_cents_kwh} · {moduleMoney(hourly.energyCents)}/h</small><details className="p3-inspector-detail"><summary>Consultar tarifa por cidade</summary><EnergyTariffPicker city={locationCity} state={locationState} onApply={(rate,source)=>change('energy_cents_kwh',rate,source)}/></details></>}
+          {combinedRate?<small>A energia já está incluída no custo completo da máquina. Edite a forma de cálculo na impressora.</small>:<><label>Tarifa de energia (R$/kWh)<input type="number" min="0" step=".00001" value={costs.energy_cents_kwh/100} onChange={e=>change('energy_cents_kwh',Number(e.target.value)*100)}/></label><small>{sources.energy_cents_kwh} · {moduleMoney(hourly.energyCents)}/h</small><SmoothCollapse className="p3-inspector-detail" variant="bare" title="Consultar tarifa por cidade"><EnergyTariffPicker city={locationCity} state={locationState} onApply={(rate,source)=>change('energy_cents_kwh',rate,source)}/></SmoothCollapse></>}
         </div>}
         {activeInspector==='margin'&&<div className="p3-selected-config"><div className="p3-selected-config-head"><strong>Margem de venda</strong>{favorite('margin','manual',{margin_bps:costs.margin_bps},'margem')}</div><label>Margem sobre venda (%)<input type="number" min="0" step=".01" value={costs.margin_bps/100} onChange={e=>change('margin_bps',Number(e.target.value)*100)}/></label><div className="p3-inline-margin-chips">{MARGIN_PRESETS.map(p=><button key={p.bps} type="button" className="p3-mini-chip" aria-pressed={costs.margin_bps===p.bps} onClick={()=>change('margin_bps',p.bps)}>{p.bps/100}%</button>)}</div></div>}
         {activeInspector==='extras'&&<>
@@ -1184,14 +1186,19 @@ export default function PrintCalculator({
         </fieldset>
       )}
 
-      <details className="print-cost-group p3-calc-accordion">
-        <summary>
-          <span className="p3-calc-accordion__title">
-            <Package size={16} aria-hidden="true" />
-            <span>2. Calcular o custo pelo rolo ou estoque</span>
-          </span>
-          <small>{kiloPriceEquivalent ? `Atual: ${kiloPriceEquivalent}/kg` : 'Converta o valor pago no carretel'}</small>
-        </summary>
+      <SmoothCollapse
+        className="print-cost-group p3-calc-accordion"
+        variant="bare"
+        title={
+          <div className="p3-calc-accordion__header-row">
+            <span className="p3-calc-accordion__title">
+              <Package size={16} aria-hidden="true" />
+              <span>2. Calcular o custo pelo rolo ou estoque</span>
+            </span>
+            <small>{kiloPriceEquivalent ? `Atual: ${kiloPriceEquivalent}/kg` : 'Converta o valor pago no carretel'}</small>
+          </div>
+        }
+      >
         <div className="p3-calc-accordion__body">
           {stockFilaments.length > 0 && (
             <label>
@@ -1264,7 +1271,7 @@ export default function PrintCalculator({
             Se o fatiador mostrar a purga ou a torre separadamente, some esse peso ao filamento da mesma base (peça, lote ou ciclo).
           </p>
         </div>
-      </details>
+      </SmoothCollapse>
 
       <div className="p3-quick-assist-box" aria-label="Atalhos rápidos de preenchimento">
         {stockFilaments.length > 0 && (
@@ -1315,10 +1322,11 @@ export default function PrintCalculator({
           </div>
         </div>
 
-        <details className="p3-more-presets">
-          <summary>
-            <Zap size={15} aria-hidden="true" /> {simplifiedView ? 'Atalhos de taxas e margem' : 'Atalhos de impressora, canal de venda e margem'}
-          </summary>
+        <SmoothCollapse
+          className="p3-more-presets"
+          variant="bare"
+          title={<><Zap size={15} aria-hidden="true" /> {simplifiedView ? 'Atalhos de taxas e margem' : 'Atalhos de impressora, canal de venda e margem'}</>}
+        >
           <div className="p3-more-presets__body">
             {!simplifiedView && (
             <div className="p3-preset-section">
@@ -1379,7 +1387,7 @@ export default function PrintCalculator({
               </div>
             </div>
           </div>
-        </details>
+        </SmoothCollapse>
       </div>
 
       <fieldset className="print-cost-group p3-calc-group">
@@ -1410,7 +1418,7 @@ export default function PrintCalculator({
                 <div className="p3-favorite-row"><label>Tarifa de energia (R$/kWh)
                   <input type="number" min="0" step="0.00001" value={costs.energy_cents_kwh / 100} onChange={e => change('energy_cents_kwh', Number(e.target.value) * 100)} />
                 </label></div>
-                {simplifiedView && <details className="p3-batch-details"><summary>Consultar tarifa por cidade</summary><EnergyTariffPicker city={locationCity} state={locationState} onApply={(rate,source)=>change('energy_cents_kwh',rate,source)}/></details>}
+                {simplifiedView && <SmoothCollapse className="p3-batch-details" variant="bare" title="Consultar tarifa por cidade"><EnergyTariffPicker city={locationCity} state={locationState} onApply={(rate,source)=>change('energy_cents_kwh',rate,source)}/></SmoothCollapse>}
               </div>
               <div className="p3-calc-field-wrap p3-cost-field-colored" style={{borderInlineStartColor:PRINT_COST_COLORS.machine}}>
                 <label>Depreciação e manutenção (R$/h)
@@ -1421,8 +1429,7 @@ export default function PrintCalculator({
             </>
           )}
         </div>
-        {!combinedRate && <details className="p3-batch-details">
-          <summary>{simplifiedView ? 'Calcular reposição e manutenção' : 'Não sei a depreciação por hora'}</summary>
+        {!combinedRate && <SmoothCollapse className="p3-batch-details" variant="bare" title={simplifiedView ? 'Calcular reposição e manutenção' : 'Não sei a depreciação por hora'}>
           <div className="module-grid p3-calc-inputs-grid">
             <label>Valor da impressora (R$)<input type="number" min="0" step="0.01" placeholder="3100" value={printerValue} onChange={e => setPrinterValue(e.target.value)} /></label>
             <label>Vida útil estimada (horas)<input type="number" min="1" step="1" placeholder="5000" value={usefulHours} onChange={e => setUsefulHours(e.target.value)} /></label>
@@ -1434,7 +1441,7 @@ export default function PrintCalculator({
             onClick={() => change('machine_cents_hour', depreciationCentsHour((Number(printerValue) + Number(maintenanceValue)) * 100, Number(usefulHours)), 'Valor e manutenção ÷ vida útil estimada')}>
             {estimatedDepreciation !== null && Number.isFinite(estimatedDepreciation) ? 'Usar ' + moduleMoney(estimatedDepreciation) + '/h de reserva da máquina' : 'Calcular depreciação'}
           </button>
-        </details>}
+        </SmoothCollapse>}
         {!simplifiedView && calibrationControls}
         <div className="p3-calc-kpis" aria-live="polite">
           {!combinedRate && <article><span>Energia / hora</span><strong>{moduleMoney(hourly.energyCents)}</strong></article>}
@@ -1470,8 +1477,7 @@ export default function PrintCalculator({
         </div>
       )}
 
-      <details className="p3-sources-disclosure">
-        <summary>Conferir origem de todos os parâmetros de custo</summary>
+      <SmoothCollapse className="p3-sources-disclosure" variant="bare" title="Conferir origem de todos os parâmetros de custo">
         <dl className="print-cost-breakdown">
           {fields.map((f) => (
             <div key={f.key}>
@@ -1480,7 +1486,7 @@ export default function PrintCalculator({
             </div>
           ))}
         </dl>
-      </details>
+      </SmoothCollapse>
 
       {simplifiedView && saveDefaultsControl}
       </CalculatorDisclosure>
@@ -1617,18 +1623,24 @@ export default function PrintCalculator({
       )}
 
       {allowImport && (!unifiedImport || calculatorFile?.kind === 'sliced') && (
-        <details className="print-cost-group p3-calc-accordion" open={unifiedImport || undefined}>
-          <summary>
-            <span className="p3-calc-accordion__title">
-              <Layers3 size={16} aria-hidden="true" />
-              <span>{unifiedImport ? 'Mesa fatiada · tempo e material' : '1. Preencher pelo arquivo do projeto'}</span>
-            </span>
-            <small>
-              {imported
-                ? `Importado · rateado por ${units} un.`
-                : 'Opcional · leia .3mf fatiado ou .gcode do Bambu Studio'}
-            </small>
-          </summary>
+        <SmoothCollapse
+          className="print-cost-group p3-calc-accordion"
+          variant="bare"
+          open={unifiedImport || undefined}
+          title={
+            <div className="p3-calc-accordion__header-row">
+              <span className="p3-calc-accordion__title">
+                <Layers3 size={16} aria-hidden="true" />
+                <span>{unifiedImport ? 'Mesa fatiada · tempo e material' : '1. Preencher pelo arquivo do projeto'}</span>
+              </span>
+              <small>
+                {imported
+                  ? `Importado · rateado por ${units} un.`
+                  : 'Opcional · leia .3mf fatiado ou .gcode do Bambu Studio'}
+              </small>
+            </div>
+          }
+        >
           <div className="p3-calc-accordion__body">
             <div className="p3-import-plate-row">
               <label>
@@ -1676,7 +1688,7 @@ export default function PrintCalculator({
               }}
             />
           </div>
-        </details>
+        </SmoothCollapse>
       )}
       </CalculatorDisclosure>
 
@@ -2014,7 +2026,7 @@ export default function PrintCalculator({
             onSave={productionComparison.onSave}
             saveBusy={productionComparison.saveBusy}
           />}
-          {simplifiedView && activeInspector==='advanced' && <section ref={inspectorRef} className="p3-inspector-card" aria-label="Ferramentas avançadas"><details open><summary>Ferramentas avançadas</summary>{advancedSettings}</details></section>}
+          {simplifiedView && activeInspector==='advanced' && <section ref={inspectorRef} className="p3-inspector-card" aria-label="Ferramentas avançadas"><SmoothCollapse variant="bare" defaultOpen title="Ferramentas avançadas">{advancedSettings}</SmoothCollapse></section>}
           {simplifiedView && hasLoss && <p className="print-loss-warning" role="status">Preço abaixo dos custos e taxas.</p>}
           {showBatch && !simplifiedView && !visualInsights && (
             <section className="p3-cost-composition" aria-label="Composição do preço por peça">
@@ -2189,8 +2201,7 @@ export default function PrintCalculator({
                 </section>
               )}
 
-              <details className="p3-batch-details">
-                <summary>Composição detalhada, {hasSharedCosts ? 'lote informado' : 'simulação de lote'} e ponto de equilíbrio</summary>
+              <SmoothCollapse className="p3-batch-details" variant="bare" title={`Composição detalhada, ${hasSharedCosts ? 'lote informado' : 'simulação de lote'} e ponto de equilíbrio`}>
                 <dl className="print-cost-breakdown">
                   {([
                     ['Filamento', result.price.filamentCents, 'filament'],
@@ -2254,7 +2265,7 @@ export default function PrintCalculator({
                       : 'Defina um lucro unitário positivo para calcular quantas peças cobrem o investimento.'}
                   </p>
                 </div>
-              </details>
+              </SmoothCollapse>
             </CalculatorDisclosure>
           )}
 

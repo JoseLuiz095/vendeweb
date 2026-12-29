@@ -3,6 +3,7 @@ import type { PickupPoint } from './usePickupAvailability';
 import type { PointAvailability } from './usePickupAvailability';
 import { canScheduleStockShortage } from '../../utils/cartAvailability';
 import type { Product } from '../../types';
+import { SmoothCollapse } from '../../components/ui/MotionPrimitives';
 import './pickup-point.css';
 
 type Props = {
@@ -29,7 +30,7 @@ export function PickupPointSelector({ points, value, onChange, loading, error, i
   return <div className={`store-point-selector${compact ? ' store-point-selector--compact' : ''}`}>
     {selected ? <>
       <div className="store-point-context" role="status"><MapPin size={18} aria-hidden="true"/><span><strong>{identifiedByQr ? 'Local identificado' : 'Ponto escolhido'}: {selected.name}</strong>{selected.address && <small>{selected.address}</small>}</span></div>
-      {showChange ? <div className="store-point-change">{selection}<small>Ao trocar o ponto, a disponibilidade será consultada no novo local.</small></div> : <details className="store-point-change" key={selected.id}><summary>Trocar ponto</summary>{selection}</details>}
+      {showChange ? <div className="store-point-change">{selection}<small>Ao trocar o ponto, a disponibilidade será consultada no novo local.</small></div> : <SmoothCollapse className="store-point-change" variant="bare" key={selected.id} title="Trocar ponto">{selection}</SmoothCollapse>}
     </> : !loading && !error && points.length ? selection : null}
     {loading && <small role="status">Consultando pontos de retirada…</small>}
     {error && <small role="alert">{error}</small>}

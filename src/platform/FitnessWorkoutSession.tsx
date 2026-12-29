@@ -12,6 +12,7 @@ import { parseTargetReps } from '../fitness/workoutQuickPresets';
 import './fitnessStudentSession.css';
 import '../fitness/fitness-premium.css';
 import '../fitness/fitness-didactic-mobile.css';
+import { SmoothCollapse } from '../components/ui/MotionPrimitives';
 
 /** Timers are local; authenticated student results are confirmed by the scoped server API. */
 export function FitnessWorkoutSession({ workout, store, token, studentUserId }: { workout: FitnessWorkout; store?:string; token?:string; studentUserId?:string }) {
@@ -247,7 +248,7 @@ export function FitnessWorkoutSession({ workout, store, token, studentUserId }: 
     <div className="fitness-session-focus">
       {current<visible.length-1&&<p className="fp-next-exercise"><strong>A seguir:</strong> {visible[current+1].name}</p>}
       <h4 ref={exerciseHeading} tabIndex={-1}>{exercise.name}</h4>
-      <details key={exercise.id}><summary>Ver demonstração do exercício</summary><FitnessMovement kind={exercise.media_key}/></details>
+      <SmoothCollapse key={exercise.id} variant="bare" title="Ver demonstração do exercício"><FitnessMovement kind={exercise.media_key}/></SmoothCollapse>
       <dl className="fitness-session-metrics"><div><dt>Séries</dt><dd>{exercise.sets}</dd></div><div><dt>Repetições</dt><dd>{exercise.repetitions}</dd></div><div><dt>Descanso</dt><dd>{exercise.rest_seconds}<small> s</small></dd></div></dl>
       <p className="fitness-session-load"><strong>Carga/esforço</strong><span>{exercise.load_or_effort}</span></p>
       <div className="fitness-series-dots" aria-label={`${done} de ${exercise.sets} séries concluídas`}>{Array.from({ length: exercise.sets }, (_, i) => <span key={i} className={(persistent ? occupied.has(i + 1) : i < done) ? 'is-done' : ''} aria-hidden="true">{(persistent ? occupied.has(i + 1) : i < done) ? '✓' : i + 1}</span>)}</div>
@@ -266,8 +267,8 @@ export function FitnessWorkoutSession({ workout, store, token, studentUserId }: 
       </button>
       {done>=exercise.sets&&current<visible.length-1&&<button type="button" className="primary-button fitness-next-exercise-cta" disabled={syncing} onClick={()=>changeExercise(current+1)}>Exercício concluído! Ir para {visible[current+1].name} →</button>}
       <FitnessSessionTimers contextKey={contextKey} exerciseKey={exercise.id} restSeconds={exercise.rest_seconds} restTrigger={restTrigger}/>
-      <details><summary>Como executar e cuidados</summary><p><strong>Execução:</strong> {exercise.instructions}</p><p><strong>Alternativa:</strong> {exercise.alternative}</p>{exercise.equipment && <p>Equipamento: {exercise.equipment}</p>}{exercise.tempo && <p>Ritmo: {exercise.tempo}</p>}{exercise.range_of_motion && <p>Amplitude: {exercise.range_of_motion}</p>}{exercise.common_mistakes && <p>Erros comuns: {exercise.common_mistakes}</p>}{exercise.precautions && <p>Cuidados: {exercise.precautions}</p>}{exercise.professional_notes && <p>Notas profissionais: {exercise.professional_notes}</p>}</details>
-      <details><summary>Músculos trabalhados</summary><FitnessMuscles primary={exercise.primary_muscles} secondary={exercise.secondary_muscles}/></details>
+      <SmoothCollapse variant="bare" title="Como executar e cuidados"><p><strong>Execução:</strong> {exercise.instructions}</p><p><strong>Alternativa:</strong> {exercise.alternative}</p>{exercise.equipment && <p>Equipamento: {exercise.equipment}</p>}{exercise.tempo && <p>Ritmo: {exercise.tempo}</p>}{exercise.range_of_motion && <p>Amplitude: {exercise.range_of_motion}</p>}{exercise.common_mistakes && <p>Erros comuns: {exercise.common_mistakes}</p>}{exercise.precautions && <p>Cuidados: {exercise.precautions}</p>}{exercise.professional_notes && <p>Notas profissionais: {exercise.professional_notes}</p>}</SmoothCollapse>
+      <SmoothCollapse variant="bare" title="Músculos trabalhados"><FitnessMuscles primary={exercise.primary_muscles} secondary={exercise.secondary_muscles}/></SmoothCollapse>
       <div className="fitness-session-actions">
         {done > 0 && saved?.status!=='completed' && <button type="button" className="secondary-button" disabled={syncing || pending.length > 0} onClick={() => {
           if(persistent&&saved){const last=saved.results.filter(r=>r.exercise_id===exercise.id).sort((a,b)=>b.set_number-a.set_number)[0];if(last)void synchronize(()=>fitnessFollowupApi.set(store!,saved.id,last,'undo',token!));}
@@ -290,11 +291,11 @@ export function FitnessWorkoutSession({ workout, store, token, studentUserId }: 
       </div>}
 
     </div>
-    <details className="fitness-session-exercises"><summary>Exercícios do dia {selectedDay} · {visible.length}</summary><nav className="fitness-session-steps fitness-sequence-cards" aria-label="Exercícios da ficha">
+    <SmoothCollapse className="fitness-session-exercises" variant="bare" title={`Exercícios do dia ${selectedDay} · ${visible.length}`}><nav className="fitness-session-steps fitness-sequence-cards" aria-label="Exercícios da ficha">
       {visible.map((item, index) => { const image = item.media_key ? fitnessIllustrationByKey.get(item.media_key) : undefined; return <button type="button" key={item.id} aria-current={index === current ? 'step' : undefined} disabled={syncing} onClick={() => changeExercise(index)}>
         {image && <img src={`/assets/fitness-exercises/${image.id}-${image.pose === 'single' ? 'main' : 'start'}.webp`} alt="" loading="lazy"/>}<span><strong>{index + 1}. {item.name}</strong><small>{persistent?(saved?.results.filter(r=>r.exercise_id===item.id).length||0):(completed[item.id] || 0)}/{item.sets} séries</small></span>
       </button>; })}
-    </nav></details>
+    </nav></SmoothCollapse>
     <p className="business-muted fitness-session-note">{persistent?'As séries confirmadas ficam salvas. Cronômetros são locais; vibração depende do aparelho.':'Marcações e cronômetros valem somente nesta sessão e somem ao recarregar.'}</p>
   </div>;
 }

@@ -19,6 +19,7 @@ import {
   type FitnessExercisePreset,
   type FitnessTemplateId,
 } from '../fitness/workoutQuickPresets';
+import { SmoothCollapse } from '../components/ui/MotionPrimitives';
 import './fitnessEditorTools.css';
 
 const days = 'ABCDEFG'.split('');
@@ -243,10 +244,10 @@ export function FitnessWorkoutEditor({ workout, busy, onCancel, onSave }: Props)
       aria-invalid={Boolean(errors.title)} aria-describedby={errors.title ? 'fitness-workout-title-error' : undefined} placeholder="Ex.: Treino iniciante" />
       {errors.title && <span id="fitness-workout-title-error" className="fitness-field-error">{errors.title.message}</span>}</label>
       <label>Nível<select value={draft.level} {...register('level', { onChange: e => setDraft(current => ({ ...current, level: e.target.value as FitnessWorkout['level'] })) })}><option value="basic">Básico</option><option value="medium">Médio</option><option value="advanced">Avançado</option></select></label></div>
-    <details className="fitness-builder-description"><summary>Descrição da ficha (opcional)</summary><label>Descrição<textarea maxLength={1000} value={draft.description}
+    <SmoothCollapse className="fitness-builder-description" variant="bare" title="Descrição da ficha (opcional)"><label>Descrição<textarea maxLength={1000} value={draft.description}
       {...register('description', { maxLength: { value: 1000, message: 'Use até 1000 caracteres.' }, onChange: e => setDraft(current => ({ ...current, description: e.target.value })) })}
       aria-invalid={Boolean(errors.description)} aria-describedby={errors.description ? 'fitness-workout-description-error' : undefined}/>
-      {errors.description && <span id="fitness-workout-description-error" className="fitness-field-error">{errors.description.message}</span>}</label></details>
+      {errors.description && <span id="fitness-workout-description-error" className="fitness-field-error">{errors.description.message}</span>}</label></SmoothCollapse>
     <nav className="fitness-builder-days" aria-label="Selecionar treino">{days.map(item => <button type="button" key={item} disabled={Boolean(activeId)} aria-pressed={day === item} onClick={() => { setDay(item); setAddedNotice(''); }}>Treino {item}{draft.exercises.some(row => (row.day || 'A') === item) ? ` (${draft.exercises.filter(row => (row.day || 'A') === item).length})` : ''}</button>)}</nav>
     <div className="fitness-builder-layout">
       <section className="fitness-builder-list" aria-label={`Exercícios do treino ${day}`}><div className="fitness-builder-list-title"><h4>Treino {day} · {visible.length} exercício{visible.length === 1 ? '' : 's'}</h4><button type="button" className="secondary-button fitness-builder-library-toggle" aria-expanded={libraryOpen} aria-controls="fitness-builder-library" onClick={() => setLibraryOpen(!libraryOpen)}>{libraryOpen ? 'Fechar biblioteca' : 'Adicionar exercício'}</button></div>
@@ -273,17 +274,16 @@ export function FitnessWorkoutEditor({ workout, busy, onCancel, onSave }: Props)
               duplicate={() => duplicateExercise(row)}
               remove={() => setDraft(current => ({ ...current, exercises: current.exercises.filter(item => item.id !== row.id) }))}>
             <div className="fitness-builder-quick"><label>Séries *<input placeholder="Ex.: 3" aria-label={`Séries de ${row.name}`} type="number" min={1} max={20} value={row.sets || ''} onChange={e => update(row.id, { sets: Number(e.target.value) })}/></label><label>Repetições *<input aria-label={`Repetições de ${row.name}`} maxLength={40} value={row.repetitions} onChange={e => update(row.id, { repetitions: e.target.value })} placeholder="Ex.: 8 a 10"/></label><label>Descanso em segundos *<input placeholder="Ex.: 60" aria-label={`Descanso de ${row.name}`} type="number" min={0} max={1800} value={row.rest_seconds} onChange={e => update(row.id, { rest_seconds: Number(e.target.value) })}/></label></div>
-            <details open={invalidId === row.id ? true : undefined} onToggle={event => { if (!event.currentTarget.open && invalidId === row.id) setInvalidId(''); }}><summary>Orientações e detalhes · carga, instruções e alternativa obrigatórias</summary><div className="fitness-builder-detail">
+            <SmoothCollapse variant="bare" open={invalidId === row.id ? true : undefined} onOpenChange={open => { if (!open && invalidId === row.id) setInvalidId(''); }} title="Orientações e detalhes · carga, instruções e alternativa obrigatórias"><div className="fitness-builder-detail">
               {quickChips}
               {!complete && <button type="button" className="secondary-button" onClick={() => update(row.id, applyPresetToEmptyFields(row, FITNESS_EXERCISE_PRESETS[0]))}>Aplicar orientação padrão nos vazios</button>}
-              <label>Carga ou esforço *<input aria-label="Carga ou esforço" maxLength={160} value={row.load_or_effort} onChange={e => update(row.id, { load_or_effort: e.target.value })} placeholder="Ex.: leve, com técnica controlada"/></label><label>Instruções *<textarea aria-label="Instruções" placeholder="Ex.: mantenha a postura e controle o movimento" maxLength={1000} value={row.instructions} onChange={e => update(row.id, { instructions: e.target.value })}/></label><label>Alternativa *<input aria-label="Alternativa" placeholder="Ex.: exercício equivalente orientado" maxLength={160} value={row.alternative} onChange={e => update(row.id, { alternative: e.target.value })}/></label><details><summary>Músculos, mídia e outros detalhes</summary><FitnessExerciseFields exercise={row} onChange={patch => update(row.id, patch)}/></details></div></details>
+              <label>Carga ou esforço *<input aria-label="Carga ou esforço" maxLength={160} value={row.load_or_effort} onChange={e => update(row.id, { load_or_effort: e.target.value })} placeholder="Ex.: leve, com técnica controlada"/></label><label>Instruções *<textarea aria-label="Instruções" placeholder="Ex.: mantenha a postura e controle o movimento" maxLength={1000} value={row.instructions} onChange={e => update(row.id, { instructions: e.target.value })}/></label><label>Alternativa *<input aria-label="Alternativa" placeholder="Ex.: exercício equivalente orientado" maxLength={160} value={row.alternative} onChange={e => update(row.id, { alternative: e.target.value })}/></label><SmoothCollapse variant="bare" title="Músculos, mídia e outros detalhes"><FitnessExerciseFields exercise={row} onChange={patch => update(row.id, patch)}/></SmoothCollapse></div></SmoothCollapse>
           </SortableExercise>;
           })}</ol></SortableContext>
           <DragOverlay dropAnimation={null}>{activeId&&!keyboardDrag ? <div className="fitness-sortable-overlay"><GripVertical size={20} aria-hidden="true"/>{exerciseName(activeId)}</div> : null}</DragOverlay>
         </DndContext>}
         {visible.length > 0 && <div className="fitness-day-tools">
-          <details key={day}>
-            <summary>Editar séries e descanso em lote</summary>
+          <SmoothCollapse key={day} variant="bare" title="Editar séries e descanso em lote">
             <div className="fitness-builder-quick">
               <label>Séries para o treino {day}<input type="number" min={1} max={20} value={bulk.sets} onChange={e => setBulk(value => ({ ...value, sets: e.target.value }))}/></label>
               <label>Descanso em segundos para o treino {day}<input type="number" min={0} max={1800} value={bulk.rest} onChange={e => setBulk(value => ({ ...value, rest: e.target.value }))}/></label>
@@ -309,7 +309,7 @@ export function FitnessWorkoutEditor({ workout, busy, onCancel, onSave }: Props)
                 }}>Aplicar a {changes.length} exercício(s)</button>
               </>;
             })()}
-          </details>
+          </SmoothCollapse>
           {hasIncompleteInDay && <div className="fitness-day-presets"><span className="fitness-day-tools__label">Preencher vazios em {day}:</span>
             <div className="fitness-chip-row">{FITNESS_EXERCISE_PRESETS.map(preset => <button key={preset.id} type="button" className="fitness-chip" onClick={() => applyPresetToDay(preset)}>{preset.label}</button>)}</div>
           </div>}

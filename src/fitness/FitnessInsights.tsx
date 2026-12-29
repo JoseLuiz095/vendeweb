@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import {SmoothCollapse} from '../components/ui/MotionPrimitives';
 import type {Assessment,TrainingSession} from '../services/fitnessFollowupApi';
 import WorkspaceChart from '../workbench/WorkspaceChart';
 const perceptions={expected:'Como esperado',easy:'Mais fácil',hard:'Mais difícil',guidance:'Preciso de orientação'};
@@ -24,7 +25,7 @@ export function FitnessTrainingInsights({items}:{items:TrainingSession[]}){
   <div className="fitness-insights__controls"><label>Exercício<select value={selected||''} onChange={event=>setExercise(event.target.value)}>{names.map(name=><option key={name}>{name}</option>)}</select></label><label>O que comparar<select value={metric} onChange={event=>setMetric(event.target.value as typeof metric)}><option value="load">Cargas</option><option value="repetitions">Repetições</option></select></label></div>
   {points.length?<WorkspaceChart title={title} data={points} series={[{key:'value',label:metric==='load'?'Carga':'Repetições',color:'#3d5284'}]} unit={metric==='load'?'kg':'repetições'}/>:<p role="status">Ainda não há {metric==='load'?'cargas':'repetições'} registradas para este exercício.</p>}
   <p className="fitness-insights__note">Até 12 sessões com séries registradas para este exercício, incluindo treinos em andamento. A comparação mostra o maior valor informado em uma série e mantém as orientações da ficha.</p>
-  {total>0&&<details><summary>Como o treino foi percebido</summary><p>Percepção das {total} séries registradas nessas sessões.</p><ul className="fitness-perceptions">{counts.map(row=><li key={row.label}><span>{row.label}</span><strong>{row.count} {row.count===1?'série':'séries'}</strong><progress value={row.count} max={total} aria-label={row.label}/></li>)}</ul></details>}
+  {total>0&&<SmoothCollapse variant="bare" title="Como o treino foi percebido"><p>Percepção das {total} séries registradas nessas sessões.</p><ul className="fitness-perceptions">{counts.map(row=><li key={row.label}><span>{row.label}</span><strong>{row.count} {row.count===1?'série':'séries'}</strong><progress value={row.count} max={total} aria-label={row.label}/></li>)}</ul></SmoothCollapse>}
  </section>;
 }
 

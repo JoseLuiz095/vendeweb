@@ -16,6 +16,7 @@ import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ErrorState, LoadingState } from '../../components/ui/AsyncState';
+import { AnimatedReveal, SmoothCollapse } from '../../components/ui/MotionPrimitives';
 import { useStore } from '../../contexts/StoreContext';
 import { useToast } from '../../contexts/ToastContext';
 import { copyText } from '../../utils/clipboard';
@@ -135,7 +136,7 @@ export default function Onboarding() {
     </section>
 
     <div className="onboarding-layout">
-      <section className="admin-card"><span className="eyebrow">REGRAS DO NEGÓCIO</span><h2>{business?.profile?'Segmento configurado no servidor':'Conclua a configuração do segmento'}</h2><p>{business?.profile?`${getBusinessSegment(business.profile.primary_segment).label}: os módulos e as permissões são verificados no servidor. Abra a operação para cadastrar clientes, serviços e compromissos quando habilitados.`:businessError||'Escolha o segmento principal para aplicar os recursos iniciais e solicitar módulos complementares ao Master.'}</p><div className="onboarding-title__actions"><Link className="secondary-button" to="/admin/negocio">Segmento e permissões</Link>{business?.profile&&!membership?.limitedAccess&&<Link className="primary-button" to="/admin/operacao">Abrir operação</Link>}</div></section>
+      <AnimatedReveal><section className="admin-card"><span className="eyebrow">REGRAS DO NEGÓCIO</span><h2>{business?.profile?'Segmento configurado no servidor':'Conclua a configuração do segmento'}</h2><p>{business?.profile?`${getBusinessSegment(business.profile.primary_segment).label}: os módulos e as permissões são verificados no servidor. Abra a operação para cadastrar clientes, serviços e compromissos quando habilitados.`:businessError||'Escolha o segmento principal para aplicar os recursos iniciais e solicitar módulos complementares ao Master.'}</p><div className="onboarding-title__actions"><Link className="secondary-button" to="/admin/negocio">Segmento e permissões</Link>{business?.profile&&!membership?.limitedAccess&&<Link className="primary-button" to="/admin/operacao">Abrir operação</Link>}</div></section></AnimatedReveal>
       <section className="admin-card onboarding-checklist">
         <div className="admin-card__header"><div><span className="eyebrow">ETAPA 1</span><h2>Configuração obrigatória</h2></div><ClipboardCheck size={22}/></div>
         {products.length === 0 && !membership?.limitedAccess && (
@@ -176,17 +177,24 @@ export default function Onboarding() {
             ? 'Configuração e fluxo de pedido já possuem evidências mínimas. Você pode começar a divulgar o catálogo.'
             : 'Recomendamos divulgar somente depois de concluir a configuração e testar um pedido do início ao fim.'}</p>
           <div className="onboarding-url"><span>Endereço público</span><code>{publicUrl}</code></div>
-          <div className="onboarding-store-qr">
-            <div className="onboarding-store-qr__visual">
-              {storeQrCode ? <img src={storeQrCode} alt={`QR Code para abrir a loja ${settings.name}`} /> : <span className="onboarding-store-qr__loading"><QrCode size={28}/>{storeQrCodeError ? 'QR Code indisponível' : 'Gerando QR Code…'}</span>}
-            </div>
-            <div className="onboarding-store-qr__copy"><strong>QR Code da loja</strong><span>O cliente escaneia, abre a vitrine e monta o próprio pedido.</span>{storeQrCodeError && <small>{storeQrCodeError}</small>}</div>
-          </div>
           <div className="onboarding-share-actions">
             <button type="button" className="secondary-button" onClick={() => void shareStore()}><Share2 size={17}/>Compartilhar loja</button>
-            {storeQrCode ? <a className="secondary-button" href={storeQrCode} download={`${settings.slug || 'loja'}-qr-code.png`}><Download size={17}/>Baixar QR Code</a> : <button type="button" className="secondary-button" onClick={() => void copyStoreUrl()}><Copy size={17}/>Copiar endereço</button>}
+            <button type="button" className="secondary-button" onClick={() => void copyStoreUrl()}><Copy size={17}/>Copiar endereço</button>
           </div>
-          <small className="onboarding-nfc-note">Para pagamento PIX por aproximação, é necessário um provedor ou terminal compatível com NFC. Este QR Code já agiliza o acesso à loja sem exigir esse equipamento.</small>
+          <SmoothCollapse
+            variant="bare"
+            defaultOpen={readiness.launchReady}
+            title={<span className="vw-inline-icon"><QrCode size={16} aria-hidden="true" /> QR Code da vitrine e opções de divulgação</span>}
+          >
+            <div className="onboarding-store-qr">
+              <div className="onboarding-store-qr__visual">
+                {storeQrCode ? <img src={storeQrCode} alt={`QR Code para abrir a loja ${settings.name}`} /> : <span className="onboarding-store-qr__loading"><QrCode size={28}/>{storeQrCodeError ? 'QR Code indisponível' : 'Gerando QR Code…'}</span>}
+              </div>
+              <div className="onboarding-store-qr__copy"><strong>QR Code da loja</strong><span>O cliente escaneia, abre a vitrine e monta o próprio pedido.</span>{storeQrCodeError && <small>{storeQrCodeError}</small>}</div>
+            </div>
+            {storeQrCode && <a className="secondary-button" href={storeQrCode} download={`${settings.slug || 'loja'}-qr-code.png`}><Download size={17}/>Baixar QR Code</a>}
+            <small className="onboarding-nfc-note">Para pagamento PIX por aproximação, é necessário um provedor ou terminal compatível com NFC. Este QR Code já agiliza o acesso à loja sem exigir esse equipamento.</small>
+          </SmoothCollapse>
         </section>
       </aside>
     </div>

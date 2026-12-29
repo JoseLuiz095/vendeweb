@@ -1,4 +1,5 @@
 import { moduleStateLabel, urgencyLabel, moduleOrderNextStep } from './presentation';
+import { AnimatedReveal } from '../components/ui/MotionPrimitives';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import QRCode from 'qrcode';
@@ -241,7 +242,7 @@ export default function EventsPage({ storeIdProp }: { storeIdProp?: string } = {
           <strong>Faça sua festa inesquecível!</strong>
           <span>Brinquedos seguros, atendimento ágil e agendamento direto no sistema.</span>
         </div>
-        {calendarLabel && <section ref={calendarRef} className="module-card" aria-label="Calendário de disponibilidade">
+        {calendarLabel && <AnimatedReveal><section ref={calendarRef} className="module-card" aria-label="Calendário de disponibilidade">
           <h3>Disponibilidade nos próximos 14 dias · {calendarLabel}</h3>
           <p className="module-caption">Estimativa para o dia inteiro, incluindo montagem e retirada quando cadastradas. Se não houver unidade livre durante todo o dia, consulte horários específicos nos campos de agendamento. A confirmação depende da validação final.</p>
           {loadingAvail ? <p role="status">Consultando datas...</p> : calendarDays.length ? <>
@@ -259,8 +260,8 @@ export default function EventsPage({ storeIdProp }: { storeIdProp?: string } = {
             </div>}
             <button type="button" className="button" onClick={()=>{setManualPeriod(true);scrollToBooking();}}>Informar outro período</button>
           </> : <p>Não foi possível confirmar a disponibilidade de todos os itens pelo calendário. Preencha a data e o horário para solicitar a validação do período.</p>}
-        </section>}
-        {showBookingCard && <section ref={bookingRef} className="module-card">
+        </section></AnimatedReveal>}
+        {showBookingCard && <AnimatedReveal><section ref={bookingRef} className="module-card">
           <div className="rental-selection-banner">
             <div className="rental-selection-info">
               {selectedOffer?.image_url && <div className="rental-selection-thumb"><ImageWithFallback src={selectedOffer.image_url} alt={selectedName} /></div>}
@@ -285,7 +286,7 @@ export default function EventsPage({ storeIdProp }: { storeIdProp?: string } = {
         <TurnstileWidget siteKey={appConfig.turnstileSiteKey} onToken={setCaptcha} resetSignal={captchaReset} action="modules" />
         {!appConfig.turnstileSiteKey && <p>Verificação de segurança indisponível. Entre em contato com a loja.</p>}
         <button className="button button-primary" disabled={busy || !effectiveChoice || !captcha}>{busy ? 'Preparando...' : 'Revisar agendamento e pagar'}</button>
-        </section>}
+        </section></AnimatedReveal>}
         {showBookingCard && !order && <div className="rental-mobile-dock" role="region" aria-label="Resumo da seleção">
           <div className="rental-mobile-dock-info">
             <strong>{selectedName}</strong>
@@ -296,7 +297,7 @@ export default function EventsPage({ storeIdProp }: { storeIdProp?: string } = {
       </form>;
       })()}
     </>}
-    {order && <section className="module-card"><h2>Pedido FW-E{order.code}</h2>
+    {order && <AnimatedReveal><section className="module-card"><h2>Pedido FW-E{order.code}</h2>
       <p>Situação: {moduleStateLabel(order.status)} · {holdMode ? 'Data reservada aguardando confirmação do pagamento pelo lojista' : `Reserva válida até ${new Date(order.expires_at).toLocaleString('pt-BR')}`}</p>
       <p>Guarde o endereço desta página para acompanhar o agendamento. Ele contém sua chave privada de acesso.</p>
       {order.items.map(i => <article className="module-row" key={i.id}><div><strong>{i.quantity} × {i.name}</strong><p>{moduleMoney(i.total_cents)} · {moduleStateLabel(i.status)}</p>{i.urgent && <p>Urgência: {urgencyLabel(i.urgency)} · Acréscimo: {i.urgency_bps / 100}%</p>}</div>{order.status === 'draft' && !order.store_only && i.status === 'active' && <button className="button" disabled={busy} onClick={() => void mutate('remove',i.id)}>Remover item</button>}</article>)}
@@ -313,6 +314,6 @@ export default function EventsPage({ storeIdProp }: { storeIdProp?: string } = {
       {order.status === 'payment_pending' && <ReceiptDestination storeId={order.seller_store_id} legacyPhone={order.store_whatsapp || ''} message={whatsappMessage} />}
       {order.status === 'payment_pending' && order.charged_cents !== order.total_cents && <div><p role="alert">O pedido foi alterado após a cobrança. Não pague o valor anterior. Se já pagou, informe a loja antes de qualquer novo pagamento.</p><button className="button" disabled={busy || order.total_cents <= 0} onClick={() => void mutate('freeze')}>Conferi os itens; gerar cobrança atualizada</button></div>}
       <Link to={`/modulos/eventos/${order.seller_store_id}`}>Ver catálogo de brinquedos</Link>
-    </section>}
+    </section></AnimatedReveal>}
   </main>;
 }

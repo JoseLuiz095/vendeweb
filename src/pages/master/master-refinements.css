@@ -94,11 +94,12 @@
   .master-shell .signup-request-table .signup-request-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 }
 .master-shell .master-advanced-options{border:1px solid var(--food-admin-line);border-radius:10px;background:#fafcfb;margin-block:12px}
-.master-shell .master-advanced-options>summary{cursor:pointer;padding:13px 16px;font-weight:700;list-style-position:inside}
-.master-shell .master-advanced-options>summary:focus-visible{outline:2px solid var(--food-admin-sidebar);outline-offset:2px}
-.master-shell .master-advanced-options[open]>summary{border-bottom:1px solid var(--food-admin-line)}
+.master-shell .master-advanced-options>summary,.master-shell .master-advanced-options>.vw-collapse__trigger{cursor:pointer;padding:13px 16px;font-weight:700;list-style-position:inside}
+.master-shell .master-advanced-options>summary:focus-visible,.master-shell .master-advanced-options>.vw-collapse__trigger:focus-visible{outline:2px solid var(--food-admin-sidebar);outline-offset:2px}
+.master-shell .master-advanced-options[open]>summary,.master-shell .master-advanced-options.is-open>.vw-collapse__trigger{border-bottom:1px solid var(--food-admin-line)}
 .master-shell .master-advanced-options>.form-grid,
-.master-shell .master-advanced-options>.master-advanced-content{padding:16px}
+.master-shell .master-advanced-options>.master-advanced-content,
+.master-shell .master-advanced-options .vw-collapse__inner>.master-advanced-content{padding:16px}
 @media(max-width:600px){.master-shell .master-store-page-title>.primary-button{width:100%}}
 @media(max-width:1450px){
   .master-shell .master-store-table .master-store-card-note{display:block;margin:0;padding:10px 16px 0;color:var(--food-admin-muted);font-size:.72rem;line-height:1.45}
@@ -191,12 +192,21 @@
 .master-shell .master-tool-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:9px}
 .master-shell .master-tool-links a{display:grid;gap:4px;min-width:0;padding:13px;border:1px solid var(--food-admin-line);border-radius:10px;color:inherit;text-decoration:none;background:#fff}
 .master-shell .master-tool-links a:hover{border-color:#34704e;background:#f4faf5}
-.master-shell .master-tool-links a:focus-visible,.master-shell .master-tool-more summary:focus-visible{outline:2px solid #34704e;outline-offset:2px}
+.master-shell .master-tool-links a:focus-visible,.master-shell .master-tool-more summary:focus-visible,.master-shell .master-tool-more .vw-collapse__trigger:focus-visible{outline:2px solid #34704e;outline-offset:2px}
 .master-shell .master-tool-links span{color:var(--food-admin-muted);font-size:.8rem}
-.master-shell .master-tool-more summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:#225b3a;font-weight:700}
+.master-shell .master-tool-more summary,.master-shell .master-tool-more .vw-collapse__trigger{cursor:pointer;min-height:44px;display:flex;align-items:center;color:#225b3a;font-weight:700}
 .master-shell .master-tool-more .master-tool-links{margin-top:6px}
 .master-shell .master-followup-details{margin-block:16px}
-.master-shell .master-followup-details[open]>summary{margin-bottom:14px}
+.master-shell .master-followup-details[open]>summary,.master-shell .master-followup-details.is-open>.vw-collapse__trigger{margin-bottom:14px}
+
+.master-modal--drawer{display:grid;gap:14px;min-width:0}
+.master-modal--drawer label{display:grid;gap:6px;min-width:0;font-size:.86rem;font-weight:600}
+.master-modal--drawer input:not([type=checkbox]):not([type=radio]),
+.master-modal--drawer select,
+.master-modal--drawer textarea{width:100%;box-sizing:border-box;min-width:0;min-height:44px;border:1px solid var(--food-admin-line,#dedbd5);border-radius:9px;padding:9px 11px;font:inherit;background:#fff;color:inherit}
+.master-modal--drawer textarea{min-height:92px;resize:vertical}
+.master-modal--drawer .master-modal-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--food-admin-line,#dedbd5)}
+@media(max-width:480px){.master-modal--drawer .master-modal-actions>*{flex:1 1 100%;justify-content:center}}
 
 .master-acquisition-overview,.master-segment-monitor{margin-block:16px}
 .master-segment-monitor>label{display:grid;gap:6px;max-width:360px;margin:12px 0}

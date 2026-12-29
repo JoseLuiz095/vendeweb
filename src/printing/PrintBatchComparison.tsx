@@ -4,6 +4,7 @@ import {
   type PrintBatchScenario, type PrintProductionPlan,
 } from '../modules/calculator';
 import { formatDurationHuman } from './printPresets';
+import { SmoothCollapse } from '../components/ui/MotionPrimitives';
 
 const decimal = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 const marginText = (value: number | null) => value === null ? 'sem margem calculável' : `${decimal(value)}% da venda`;
@@ -69,8 +70,7 @@ export default function PrintBatchComparison({
     }
   };
 
-  return <details className="print-cost-group p3-batch-comparison" open={scenarios.length > 0 || undefined}>
-    <summary id={id}>Comparar quantidades por mesa</summary>
+  return <SmoothCollapse className="print-cost-group p3-batch-comparison" variant="bare" open={scenarios.length > 0 || undefined} title={<span id={id}>Comparar quantidades por mesa</span>}>
     <section aria-labelledby={id}>
       <p>Registre o peso total e o tempo de cada mesa que você fatiou ou imprimiu. Use a mesma peça, configuração e taxas para comparar. A margem da mesa inteira presume vender todas as peças. O plano abaixo considera a demanda prevista e inclui o custo das sobras.</p>
       {fixedPrice && validPrice ? <p>Preço do catálogo <strong>{moduleMoney(unitPrice)}</strong> por peça</p> :
@@ -82,8 +82,7 @@ export default function PrintBatchComparison({
       <button type="button" className="secondary-button" disabled={!canCapture || saveBusy} onClick={() => update()}>
         Adicionar mesa do cálculo atual
       </button>
-      <details className="p3-batch-manual">
-        <summary>Informar outra mesa</summary>
+      <SmoothCollapse className="p3-batch-manual" variant="bare" title="Informar outra mesa">
         <div className="p3-batch-comparison-grid">
           <label>Peças da mesa<input type="number" min="1" max={MAX_SCENARIO_QUANTITY} step="1" value={manualQty} onChange={event => setManualQty(event.target.value)} /></label>
           <label>Peso total da previsão (g)<input type="number" min=".01" step="any" value={weight} onChange={event => setWeight(event.target.value)} /></label>
@@ -95,7 +94,7 @@ export default function PrintBatchComparison({
           onClick={() => update({ quantity: Number(manualQty), grams: Number(weight), hours: hoursNumber + minutesNumber / 60 })}>
           Adicionar mesa à comparação
         </button>
-      </details>
+      </SmoothCollapse>
       {status && <p role="status">{status}</p>}
       {error && <p role="alert">{error}</p>}
       {options.length > 0 && <>
@@ -149,7 +148,7 @@ export default function PrintBatchComparison({
       </>}
       {onSave && <button type="button" className="primary-button" disabled={saveBusy} onClick={onSave}>Salvar comparação no produto</button>}
     </section>
-  </details>;
+  </SmoothCollapse>;
 }
 
 

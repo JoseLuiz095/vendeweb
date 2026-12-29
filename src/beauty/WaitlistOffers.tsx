@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import {SmoothCollapse} from '../components/ui/MotionPrimitives';
 import {getWhatsAppUrl} from '../utils/whatsapp';
 import {beautyApi,dateTime,dayLocal,money,type Appointment,type Lead,type Snapshot} from './api';
 
@@ -49,8 +50,7 @@ export function WaitlistOffers({booking, snapshot, store, slug}: {
   }
  }
 
- return <details>
-  <summary>Oferecer encaixe da lista de espera</summary>
+ return <SmoothCollapse title="Oferecer encaixe da lista de espera" variant="bare">
   {!snapshot.settings.public_enabled||!slug||Date.now()>=deadline?
    <p>Para enviar o convite, o horário precisa estar dentro da antecedência da agenda online.</p>:
    <>
@@ -69,5 +69,5 @@ export function WaitlistOffers({booking, snapshot, store, slug}: {
     </div>}
     {error&&<p role="alert">{error}</p>}
    </>}
- </details>;
+ </SmoothCollapse>;
 }

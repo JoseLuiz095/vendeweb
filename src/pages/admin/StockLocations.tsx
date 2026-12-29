@@ -16,6 +16,7 @@ import type { Product } from '../../types';
 import { publicStorefrontUrl } from '../../utils/storefrontRoute';
 import { getBusinessSegment } from '../../segments/businessSegments';
 import { useBusinessStatus } from '../../platform/useBusinessStatus';
+import { SmoothCollapse } from '../../components/ui/MotionPrimitives';
 import './stock-locations.css';
 
 const operationId = () => crypto.randomUUID();
@@ -378,11 +379,11 @@ export default function StockLocationsAdmin() {
           return <article key={product.id} className="stock-location-product">
             <div className="stock-location-product__overview"><div className="stock-location-product__identity"><ProductMedia className="stock-location-product__image" src={product.imageUrl} emoji={product.visualEmoji} imageCount={product.images.length} alt=""/><strong>{product.name}</strong></div><span className={available < 0 ? 'stock-location-shortage' : available === 0 ? 'stock-location-unavailable' : ''}>{available} {available === 1 ? 'disponível' : 'disponíveis'}</span></div>
             {available < 0 && <p className="stock-location-inconsistency" role="alert">Repor {-available} unidade(s) para atender às reservas.</p>}
-            <details className="stock-location-product__details"><summary>Detalhes e ações</summary><p>{physical} total físico · {reserved} reservado(s)</p>
+            <SmoothCollapse className="stock-location-product__details" variant="bare" title="Detalhes e ações"><p>{physical} total físico · {reserved} reservado(s)</p>
               <p>{salesToday === null ? 'Vendido hoje: consultando ou indisponível' : `Vendido hoje: ${salesToday.find((row) => row.product_id === product.id)?.net_sold || 0}`}</p>
               <div className="stock-location-product__action"><button type="button" className="secondary-button" disabled={saving} onClick={() => startQuickAdjust(product, selectedLocation, 'add')}>Adicionar</button><button type="button" className="secondary-button" disabled={saving || physical < 1} onClick={() => startQuickAdjust(product, selectedLocation, 'remove')}>Remover</button><button type="button" className="secondary-button" disabled={saving} onClick={() => startQuickAdjust(product, selectedLocation, 'set')}>Definir</button>{isMobileStock && home && home.id !== selectedLocation.id && <button type="button" className="secondary-button" disabled={saving} onClick={() => startQuickTransfer(product, home, selectedLocation.id)}>Repor</button>}<button type="button" className="secondary-button" disabled={saving || available < 1 || activeLocations.length < 2} onClick={() => startQuickTransfer(product, selectedLocation, home?.id)}>{isMobileStock && home && home.id !== selectedLocation.id ? 'Devolver' : 'Transferir'}</button></div>
-              <details className="stock-location-product__other"><summary>Este produto em outros locais</summary><ul>{locations.filter((location) => location.id !== selectedLocation.id).map((location) => { const other = balanceFor(product, location); return <li key={location.id}><strong>{location.name}{!location.active ? ' (inativo)' : ''}</strong><span>{(other?.stock_quantity || 0) - (other?.stock_reserved_quantity || 0)} disponíveis · {other?.stock_reserved_quantity || 0} reservado(s) · {other?.stock_quantity || 0} físico</span></li>; })}</ul></details>
-            </details>
+              <SmoothCollapse className="stock-location-product__other" variant="bare" title="Este produto em outros locais"><ul>{locations.filter((location) => location.id !== selectedLocation.id).map((location) => { const other = balanceFor(product, location); return <li key={location.id}><strong>{location.name}{!location.active ? ' (inativo)' : ''}</strong><span>{(other?.stock_quantity || 0) - (other?.stock_reserved_quantity || 0)} disponíveis · {other?.stock_reserved_quantity || 0} reservado(s) · {other?.stock_quantity || 0} físico</span></li>; })}</ul></SmoothCollapse>
+            </SmoothCollapse>
           </article>;
         })}</div>
         {trackedProducts.length > 0 && !localProducts.length && <p className="stock-location-empty">Nenhum produto encontrado. Tente outro nome ou código.</p>}
@@ -390,8 +391,22 @@ export default function StockLocationsAdmin() {
       </>}
     </section>
     {trackedProducts.length > 0 && <section className="admin-card stock-transfer-panel" ref={transferSectionRef} aria-labelledby="stock-transfer-heading">
-      <details open={transferOpen} onToggle={(event) => setTransferOpen(event.currentTarget.open)}><summary className="stock-operation-heading"><div className="stock-transfer-panel__heading"><div><span className="eyebrow">MOVIMENTAÇÃO</span><h2 id="stock-transfer-heading">Transferir estoque</h2><p>{activeLocations.find((item) => item.id === fromId)?.name || 'Origem'} → {activeLocations.find((item) => item.id === toId)?.name || 'Destino'}</p></div></div>
-      </summary>
+      <SmoothCollapse
+        variant="bare"
+        open={transferOpen}
+        onOpenChange={setTransferOpen}
+        keepMounted
+        triggerClassName="stock-operation-heading"
+        title={
+          <span className="stock-transfer-panel__heading">
+            <span className="vw-block">
+              <span className="eyebrow">MOVIMENTAÇÃO</span>
+              <strong id="stock-transfer-heading">Transferir estoque</strong>
+            </span>
+          </span>
+        }
+        summary={`${activeLocations.find((item) => item.id === fromId)?.name || 'Origem'} → ${activeLocations.find((item) => item.id === toId)?.name || 'Destino'}`}
+      >
       {transferResult && <div className="stock-transfer-success" role="status"><strong>Transferência concluída</strong><span>{transferResult.units} {transferResult.units === 1 ? 'unidade transferida' : 'unidades transferidas'} em {transferResult.products} {transferResult.products === 1 ? 'produto' : 'produtos'}, de {transferResult.from} para {transferResult.to}.</span><button type="button" onClick={() => balanceSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Ver saldos atualizados</button><button type="button" onClick={() => { setTransferResult(null); transferSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>Realizar outra transferência</button></div>}
       <form className="stock-transfer-form" onSubmit={submitBatchTransfer}>
         <div className="stock-transfer-route">
@@ -412,13 +427,20 @@ export default function StockLocationsAdmin() {
             <span className="stock-transfer-row__controls"><input id={`stock-transfer-${product.id}`} type="number" min="0" max={available} step="1" inputMode="numeric" value={raw} aria-label={`Quantidade de ${product.name} para transferência`} aria-invalid={invalid} onChange={(event) => { setBatchQuantities((current) => ({ ...current, [product.id]: event.target.value })); setTransferResult(null); }} placeholder="0" disabled={saving || (available < 1 && !raw)}/><button type="button" className="stock-transfer-max" onClick={() => { setBatchQuantities((current) => ({ ...current, [product.id]: String(available) })); setTransferResult(null); }} disabled={saving || available < 1} aria-label={`Usar máximo disponível de ${product.name}`}>Máx.</button></span>
           </div>)}
         </div>
-        <details className="stock-transfer-preview"><summary>Mais opções</summary><div><strong>Prévia dos saldos</strong>{batchItems.length ? batchItems.map((item) => { const product = trackedProducts.find((row) => row.id === item.product_id); const source = locationStock.get(item.product_id)?.stock_quantity || 0; const destination = destinationStock.get(item.product_id)?.stock_quantity || 0; return <p key={item.product_id}><strong>{product?.name}</strong><span>{activeLocations.find((row) => row.id === fromId)?.name}: {source} → {source - item.quantity}</span><span>{activeLocations.find((row) => row.id === toId)?.name}: {destination} → {destination + item.quantity}</span></p>; }) : <p>Informe uma quantidade para conferir os saldos.</p>}</div></details>
+        <SmoothCollapse className="stock-transfer-preview" variant="bare" title="Mais opções"><div><strong>Prévia dos saldos</strong>{batchItems.length ? batchItems.map((item) => { const product = trackedProducts.find((row) => row.id === item.product_id); const source = locationStock.get(item.product_id)?.stock_quantity || 0; const destination = destinationStock.get(item.product_id)?.stock_quantity || 0; return <p key={item.product_id}><strong>{product?.name}</strong><span>{activeLocations.find((row) => row.id === fromId)?.name}: {source} → {source - item.quantity}</span><span>{activeLocations.find((row) => row.id === toId)?.name}: {destination} → {destination + item.quantity}</span></p>; }) : <p>Informe uma quantidade para conferir os saldos.</p>}</div></SmoothCollapse>
         {transferError && <p className="stock-transfer-error" role="alert">{transferError}</p>}
         <div className="stock-transfer-footer"><p role="status"><strong>{batchItems.length} {batchItems.length === 1 ? 'produto' : 'produtos'}</strong> · {unitsToTransfer} {unitsToTransfer === 1 ? 'unidade' : 'unidades'}</p>{invalidTransferRows.length > 0 && <small role="alert">Revise {invalidTransferRows.length} {invalidTransferRows.length === 1 ? 'quantidade' : 'quantidades'} antes de transferir.</small>}{batchItems.length > 50 && <small role="alert">Selecione até 50 produtos por transferência.</small>}<button className="primary-button" disabled={saving || !canBatchTransfer}><ArrowLeftRight size={17}/> {saving ? 'Transferindo…' : `Transferir ${unitsToTransfer} ${unitsToTransfer === 1 ? 'unidade' : 'unidades'}`}</button></div>
       </form>
-      </details>
+      </SmoothCollapse>
     </section>}
-    <details className="stock-location-settings"><summary className="admin-card stock-operation-heading"><strong>Gerenciar locais e pontos de retirada</strong><small>Cadastro, links, QR Codes e preferência de estoque</small></summary>
+    <SmoothCollapse
+      className="stock-location-settings"
+      variant="bare"
+      keepMounted
+      triggerClassName="admin-card stock-operation-heading"
+      title="Gerenciar locais e pontos de retirada"
+      summary="Cadastro, links, QR Codes e preferência de estoque"
+    >
     <section className="admin-card">
       <div className="section-heading"><div><h2>Locais cadastrados</h2><InfoHint label="Sobre Locais cadastrados">O estoque existente foi preservado no local principal.</InfoHint></div><Warehouse size={20}/></div>
       <div className="stock-location-grid">{locations.map((location) => <article className="stock-location-card stock-location-card--manage" key={location.id}>
@@ -432,7 +454,7 @@ export default function StockLocationsAdmin() {
       </form>
     </section>
     <section className="admin-card"><h2>Pontos de retirada</h2><InfoHint label="Sobre Pontos de retirada">O pedido usa o estoque do local vinculado ao ponto. Para vender pela sua loja em outro endereço, crie um local de estoque para esse endereço, transfira o saldo disponível e vincule o ponto a ele.</InfoHint>
-      <div className="stock-location-grid">{pickupPoints.map((point) => { const published = point.active && point.is_public; const stockLocation = locations.find((location) => location.id === point.stock_location_id); return <article className="stock-location-card stock-location-card--pickup" key={point.id}><MapPin size={18}/><div><strong>{point.name}</strong><p>{published ? 'Publicado na vitrine' : 'Arquivado · não recebe novos pedidos'}</p><p>Estoque: {stockLocation?.name || 'Sem estoque'}</p>{published ? <details className="stock-location-point-details"><summary>Link e QR</summary><p>Código: {point.short_code}</p><div className="stock-location-point-actions"><button type="button" className="secondary-button" onClick={() => void navigator.clipboard.writeText(pointLink(point.short_code)).then(() => showToast('Link deste ponto copiado.', 'success')).catch(() => showToast('Não foi possível copiar o link.', 'error'))}><Copy size={15}/> Copiar link</button>{pointQrs[point.id] && <a className="secondary-button" href={pointQrs[point.id]} download={`${point.short_code.toLowerCase()}-qr.png`}><Download size={15}/> Baixar QR</a>}</div>{pointQrs[point.id] && <img className="stock-location-point-qr" src={pointQrs[point.id]} alt={`QR Code do ponto ${point.name}`}/>}</details> : <p>O estoque e o histórico dos pedidos continuam vinculados ao local.</p>}<details className="stock-location-point-details"><summary>Editar ou excluir ponto</summary><PointDetailsEditor key={`${settings.id}:${point.id}`} storeId={settings.id} point={point} locations={locations} onSaved={refresh}/></details><button type="button" className="stock-location-manage-button" disabled={saving || (!published && !stockLocation?.active)} onClick={() => void setPickupPointActive(point, !published)}>{published ? 'Arquivar ponto' : 'Reativar ponto'}</button></div></article>; })}</div>
+      <div className="stock-location-grid">{pickupPoints.map((point) => { const published = point.active && point.is_public; const stockLocation = locations.find((location) => location.id === point.stock_location_id); return <article className="stock-location-card stock-location-card--pickup" key={point.id}><MapPin size={18}/><div><strong>{point.name}</strong><p>{published ? 'Publicado na vitrine' : 'Arquivado · não recebe novos pedidos'}</p><p>Estoque: {stockLocation?.name || 'Sem estoque'}</p>{published ? <SmoothCollapse className="stock-location-point-details" variant="bare" title="Link e QR"><p>Código: {point.short_code}</p><div className="stock-location-point-actions"><button type="button" className="secondary-button" onClick={() => void navigator.clipboard.writeText(pointLink(point.short_code)).then(() => showToast('Link deste ponto copiado.', 'success')).catch(() => showToast('Não foi possível copiar o link.', 'error'))}><Copy size={15}/> Copiar link</button>{pointQrs[point.id] && <a className="secondary-button" href={pointQrs[point.id]} download={`${point.short_code.toLowerCase()}-qr.png`}><Download size={15}/> Baixar QR</a>}</div>{pointQrs[point.id] && <img className="stock-location-point-qr" src={pointQrs[point.id]} alt={`QR Code do ponto ${point.name}`}/>}</SmoothCollapse> : <p>O estoque e o histórico dos pedidos continuam vinculados ao local.</p>}<SmoothCollapse className="stock-location-point-details" variant="bare" keepMounted title="Editar ou excluir ponto"><PointDetailsEditor key={`${settings.id}:${point.id}`} storeId={settings.id} point={point} locations={locations} onSaved={refresh}/></SmoothCollapse><button type="button" className="stock-location-manage-button" disabled={saving || (!published && !stockLocation?.active)} onClick={() => void setPickupPointActive(point, !published)}>{published ? 'Arquivar ponto' : 'Reativar ponto'}</button></div></article>; })}</div>
       <form className="stock-location-create" onSubmit={submitPickupPoint}>
         <label>Nome do ponto<input required maxLength={80} value={pickupName} onChange={(event) => setPickupName(event.target.value)} placeholder="Ex.: Vendas com Ana"/></label>
         <label>Código QR<input required minLength={3} maxLength={16} value={pickupCode} onChange={(event) => setPickupCode(event.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''))} placeholder="ANA-01"/></label>
@@ -441,15 +463,21 @@ export default function StockLocationsAdmin() {
       </form>
     </section>
     {multiLocation===true&&<section className="admin-card"><h2>Voltar ao estoque simples</h2><InfoHint label="Sobre Voltar ao estoque simples">Você pode ocultar estes controles quando não houver saldo ou reservas em locais secundários e nenhum ponto ativo associado a eles. Nenhum local ou histórico será excluído.</InfoHint><button type="button" className="secondary-button" disabled={changingMode||saving} onClick={()=>void (async()=>{setChangingMode(true);try{await stockModeApi.set(settings.id,false);await reloadMode();showToast('Estoque simples ativado.','success');}catch(cause){showToast(cause instanceof Error?cause.message:'Transfira os saldos antes de simplificar.','error');}finally{setChangingMode(false);}})()}>Usar estoque simples</button></section>}
-    </details>
-    <details className="admin-card stock-location-matrix"><summary className="stock-operation-heading"><strong>Comparar todos os locais</strong><small>Visão detalhada por produto e local</small></summary>
+    </SmoothCollapse>
+    <SmoothCollapse
+      className="admin-card stock-location-matrix"
+      variant="bare"
+      triggerClassName="stock-operation-heading"
+      title="Comparar todos os locais"
+      summary="Visão detalhada por produto e local"
+    >
       <div className="section-heading"><div><h2>Saldo por produto e local</h2><InfoHint label="Sobre Saldo por produto e local">O saldo geral continua sincronizado com a soma dos locais.</InfoHint></div><Boxes size={20}/></div>
       {!trackedProducts.length ? <p className="empty-state">Ative o controle de estoque em um produto para começar.</p> : <div className="table-scroll"><table className="data-table"><thead><tr><th>Produto</th>{locations.map((location) => <th key={location.id}>{location.name}</th>)}</tr></thead><tbody>
         {trackedProducts.map((product) => <tr key={product.id}><td><strong>{product.name}</strong><small>Geral: {balances.filter((item) => item.product_id === product.id).reduce((sum, item) => sum + item.stock_quantity, 0)}</small></td>{locations.map((location) => { const balance = balanceFor(product, location); return <td key={location.id}>{balance ? <><strong>{balance.stock_quantity}</strong><small>Disponível: {balance.stock_quantity-balance.stock_reserved_quantity}</small></> : <span>0</span>}</td>; })}</tr>)}
       </tbody></table></div>}
-    </details>
+    </SmoothCollapse>
     <div className="stock-location-actions">
-      <section className="admin-card" ref={adjustSectionRef}><details open={adjustOpen} onToggle={(event) => setAdjustOpen(event.currentTarget.open)}><summary className="stock-operation-heading"><strong>Ajustar saldo</strong><small>Adicionar, remover ou definir a quantidade em um local</small></summary><p>Escolha a ação e o local. O histórico é registrado automaticamente.</p>
+      <section className="admin-card" ref={adjustSectionRef}><SmoothCollapse variant="bare" open={adjustOpen} onOpenChange={setAdjustOpen} keepMounted triggerClassName="stock-operation-heading" title="Ajustar saldo" summary="Adicionar, remover ou definir a quantidade em um local"><p>Escolha a ação e o local. O histórico é registrado automaticamente.</p>
         <form className="stock-location-form" onSubmit={submitAdjustment}>
           <label>Produto<select value={productId} onChange={(event) => setProductId(event.target.value)}>{trackedProducts.map((product) => <option value={product.id} key={product.id}>{product.name}</option>)}</select></label>
           <label>Local<select value={locationId} onChange={(event) => setLocationId(event.target.value)}>{locations.filter((item) => item.active).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
@@ -457,7 +485,7 @@ export default function StockLocationsAdmin() {
           <label>Quantidade<input inputMode="numeric" type="number" min={adjustMode === 'set' ? 0 : 1} step="1" value={quantity} onChange={(event) => setQuantity(event.target.value)} required/></label>
           <button className="primary-button" disabled={saving || !selectedProduct || !quantity.trim()}>{saving ? <LoaderCircle size={16} className="spin"/> : null} Salvar no local selecionado</button>
         </form>
-      </details></section>
+      </SmoothCollapse></section>
     </div>
   </section>;
 }

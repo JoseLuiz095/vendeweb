@@ -81,7 +81,7 @@ for (const width of [390, 1366]) {
     await expect(page.getByRole('heading', { name: 'Duplicar produto', exact: true })).toBeVisible();
     await expect(page.getByLabel('Nome do produto', { exact: true })).toHaveValue('Brigadeiro teste (cópia)');
     await expect(page.getByLabel('Estoque físico inicial', { exact: true })).toHaveValue('0');
-    await page.locator('.catalog-disclosure summary').click();
+    await page.locator('.catalog-disclosure .vw-collapse__trigger').click();
     await expect(page.getByLabel('Código interno', { exact: true })).toHaveValue('');
     await expect(page.getByRole('checkbox', { name: /Produto ativo/ })).not.toBeChecked();
     await expect(page.locator('.image-admin-grid')).toHaveCount(0);
@@ -208,7 +208,7 @@ test('novo produto simples não exige descrição nem opções avançadas', asyn
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/admin/produtos/novo');
   const details = page.locator('.catalog-disclosure');
-  await expect(details).not.toHaveAttribute('open');
+  await expect(details.locator(':scope > .vw-collapse__trigger')).toHaveAttribute('aria-expanded', 'false');
   await expect(page.getByLabel('Descrição (opcional)', { exact: true })).not.toBeVisible();
   await page.getByLabel('Nome do produto', { exact: true }).fill('Produto simples');
   await page.getByRole('combobox', { name: 'Categoria', exact: true }).selectOption(product.category_id);

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
-import { StorefrontUnavailableError, storeApi, type ProductCommercialUpdate } from '../services/storeApi';
+import { ADMIN_ORDERS_PAGE_SIZE, StorefrontUnavailableError, storeApi, type ProductCommercialUpdate } from '../services/storeApi';
 import { seedAddons, seedCategories, seedDeliveryZones, seedPlan, seedProducts, seedSettings } from '../data/seed';
 import type { Addon, Category, DeliveryZone, ManualOrderInput, Order, OrderDetailsUpdate, OrderPartnerSplitSnapshot, PlanUsage, Product, ProductImage, StoreSettings } from '../types';
 import { useAuth } from './AuthContext';
@@ -14,6 +14,8 @@ type StoreContextValue = {
   deliveryZones: DeliveryZone[];
   settings: StoreSettings;
   orders: Order[];
+  hasMoreOrders: boolean;
+  loadingMoreOrders: boolean;
   planUsage: PlanUsage;
   loading: boolean;
   error: string;
@@ -25,6 +27,7 @@ type StoreContextValue = {
   reloadPublic: () => Promise<void>;
   reloadAdmin: (options?: { silent?: boolean; force?: boolean }) => Promise<void>;
   reloadOrders: (options?: { silent?: boolean }) => Promise<void>;
+  loadMoreOrders: () => Promise<void>;
   saveProduct: (product: Product, options?: { isNew?: boolean }) => Promise<void>;
   updateProductCommercial: (productId: string, input: ProductCommercialUpdate) => Promise<void>;
   updateProductStock: (productId: string, input: { mode: 'set' | 'add' | 'remove'; quantity: number; reason: string; idempotencyKey?: string }) => Promise<void>;
@@ -100,6 +103,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [deliveryZones, setDeliveryZones] = useState<DeliveryZone[]>(seedDeliveryZones);
   const [settings, setSettings] = useState<StoreSettings>(seedSettings);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [hasMoreOrders, setHasMoreOrders] = useState(false);
+  const [loadingMoreOrders, setLoadingMoreOrders] = useState(false);
   const [planUsage, setPlanUsage] = useState<PlanUsage>(defaultPlanUsage);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -108,12 +113,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const loadVersionRef = useRef(0);
   const ordersLoadVersionRef = useRef(0);
   const ordersRequestRef = useRef<{ scope: string; promise: Promise<void> } | null>(null);
+  const ordersCountRef = useRef(0);
+  ordersCountRef.current = orders.length;
   const adminSnapshotRef = useRef<{ storeId: string; userId: string; loadedAt: number } | null>(null);
 
   const applySnapshot = useCallback((snapshot: Awaited<ReturnType<typeof storeApi.loadPublic>>, scope: string) => {
     snapshotScopeRef.current = scope;
     setSnapshotScope(scope);
-    setSettings(snapshot.settings); setCategories(snapshot.categories); setProducts(snapshot.products); setAddons(snapshot.addons); setDeliveryZones(snapshot.deliveryZones); setOrders(snapshot.orders); setPlanUsage(snapshot.planUsage);
+    setSettings(snapshot.settings); setCategories(snapshot.categories); setProducts(snapshot.products); setAddons(snapshot.addons); setDeliveryZones(snapshot.deliveryZones); setOrders(snapshot.orders); setHasMoreOrders(Boolean(snapshot.hasMoreOrders)); setPlanUsage(snapshot.planUsage);
   }, []);
 
   const reloadPublic = useCallback(async () => {
@@ -186,11 +193,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (ordersRequestRef.current?.scope === adminScope) return ordersRequestRef.current.promise;
     const requestVersion = ++ordersLoadVersionRef.current;
     const isCurrent = () => requestVersion === ordersLoadVersionRef.current && activeScopeRef.current === adminScope;
+    const currentLimit = Math.max(ADMIN_ORDERS_PAGE_SIZE, ordersCountRef.current || ADMIN_ORDERS_PAGE_SIZE);
     const request = (async () => {
       try {
-        const nextOrders = await storeApi.loadAdminOrders(membership.storeId);
+        const page = await storeApi.loadAdminOrdersPage(membership.storeId, { limit: currentLimit, offset: 0 });
         if (!isCurrent()) return;
-        setOrders(nextOrders);
+        setOrders(page.orders);
+        setHasMoreOrders(page.hasMore);
       } catch (e) {
         if (!isCurrent()) return;
         if (options?.silent) throw e;
@@ -202,6 +211,36 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     ordersRequestRef.current = { scope: adminScope, promise: request };
     return request;
   }, [membership, user, authLoading, adminScope]);
+
+  const loadMoreOrders = useCallback(async () => {
+    if (!membership || !user || authLoading || activeScopeRef.current !== adminScope) return;
+    if (loadingMoreOrders || !hasMoreOrders) return;
+    const requestVersion = ordersLoadVersionRef.current;
+    const offset = ordersCountRef.current;
+    setLoadingMoreOrders(true);
+    try {
+      const page = await storeApi.loadAdminOrdersPage(membership.storeId, { limit: ADMIN_ORDERS_PAGE_SIZE, offset });
+      if (requestVersion !== ordersLoadVersionRef.current || activeScopeRef.current !== adminScope) return;
+      setOrders((current) => {
+        const seen = new Set(current.map((order) => order.id));
+        const next = [...current];
+        for (const order of page.orders) {
+          if (!seen.has(order.id)) {
+            seen.add(order.id);
+            next.push(order);
+          }
+        }
+        return next;
+      });
+      setHasMoreOrders(page.hasMore);
+    } catch (e) {
+      if (activeScopeRef.current === adminScope) {
+        setError(e instanceof Error ? e.message : 'Não foi possível carregar mais pedidos.');
+      }
+    } finally {
+      setLoadingMoreOrders(false);
+    }
+  }, [membership, user, authLoading, adminScope, loadingMoreOrders, hasMoreOrders]);
 
   useEffect(() => {
     const isMasterRoute = location.pathname.startsWith('/admin-master');
@@ -248,8 +287,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [authLoading, user, membership, adminScope, snapshotScope, settings.id]);
 
   const runAdminMutation = useCallback(async <T,>(operation: () => Promise<T>, refresh: 'admin' | 'orders' | 'none' = 'admin') => {
-    assertAdminScope();
+    const storeId = assertAdminScope();
     const result = await operation();
+    storeApi.invalidateAdminCache(storeId);
     notifyStoreChange();
     if (activeScopeRef.current === adminScope) {
       // Uma leitura iniciada antes da gravação não pode prevalecer nem ser
@@ -270,13 +310,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const value = useMemo<StoreContextValue>(() => ({
     products: hasCurrentSnapshot ? products : [], categories: hasCurrentSnapshot ? categories : [], addons: hasCurrentSnapshot ? addons : [],
     deliveryZones: hasCurrentSnapshot ? deliveryZones : [], settings: hasCurrentSnapshot ? settings : emptySettings,
-    orders: hasCurrentSnapshot ? orders : [], planUsage: hasCurrentSnapshot ? planUsage : emptyPlanUsage,
+    orders: hasCurrentSnapshot ? orders : [], hasMoreOrders: hasCurrentSnapshot ? hasMoreOrders : false, loadingMoreOrders, planUsage: hasCurrentSnapshot ? planUsage : emptyPlanUsage,
     loading: dataScope !== 'inactive' && (loading || !hasCurrentLoad), error: hasCurrentLoad ? error : '',
     storeUnavailable: hasCurrentLoad && storeUnavailable, unavailableStoreName: hasCurrentLoad ? unavailableStoreName : '',
     dataMode: storeApi.mode, storeBasePath, publicStoreSlug,
     reloadPublic,
     reloadAdmin,
     reloadOrders,
+    loadMoreOrders,
     saveProduct: async (product, options) => { assertAdminScope(product.storeId); await runAdminMutation(() => storeApi.saveProduct(product, options)); },
     updateProductCommercial: async (productId, input) => {
       const storeId = assertAdminScope();
@@ -293,6 +334,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     updateProductStock: async (productId, input) => {
       const storeId = assertAdminScope();
       const updated = await storeApi.updateProductStock(storeId, productId, input);
+      storeApi.invalidateAdminCache(storeId);
       notifyStoreChange();
       if (activeScopeRef.current !== adminScope) return;
       ++loadVersionRef.current;
@@ -333,7 +375,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const storeId = assertAdminScope();
       await runAdminMutation(() => storeApi.completePrintingOrder(orderId, partnerIds, nextStatus, storeId, options), 'orders');
     },
-  }), [products,categories,addons,deliveryZones,settings,orders,planUsage,loading,error,storeUnavailable,unavailableStoreName,reloadPublic,reloadAdmin,reloadOrders,applySnapshot,storeBasePath,publicStoreSlug,hasCurrentSnapshot,hasCurrentLoad,dataScope,adminScope,assertAdminScope,runAdminMutation]);
+  }), [products,categories,addons,deliveryZones,settings,orders,hasMoreOrders,loadingMoreOrders,planUsage,loading,error,storeUnavailable,unavailableStoreName,reloadPublic,reloadAdmin,reloadOrders,loadMoreOrders,applySnapshot,storeBasePath,publicStoreSlug,hasCurrentSnapshot,hasCurrentLoad,dataScope,adminScope,assertAdminScope,runAdminMutation]);
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }

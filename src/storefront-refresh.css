@@ -98,7 +98,8 @@
 .storefront-product-price del { font-size: .85rem; font-weight: 500; color: var(--muted, #52645a); }
 
 .cart-layout .cart-upsell-v061 { margin-top:12px; padding:0; }
-.cart-upsell-v061 > summary {
+.cart-upsell-v061 > summary,
+.cart-upsell-v061 > .vw-collapse__trigger {
  display:flex;
  align-items:center;
  justify-content:space-between;
@@ -110,13 +111,15 @@
  cursor:pointer;
 }
 .cart-upsell-v061 > summary::-webkit-details-marker { display:none; }
-.cart-upsell-v061 > summary:focus-visible {
+.cart-upsell-v061 > summary:focus-visible,
+.cart-upsell-v061 > .vw-collapse__trigger:focus-visible {
  outline:2px solid currentColor;
  outline-offset:2px;
  border-radius:inherit;
 }
 .cart-upsell-v061[open] > summary > svg { transform:rotate(180deg); }
-.cart-upsell-v061 > .cart-upsell-v061__grid { padding:0 12px 12px; }
+.cart-upsell-v061 > .cart-upsell-v061__grid,
+.cart-upsell-v061 .cart-upsell-v061__grid { padding:0 12px 12px; }
 @media (prefers-reduced-motion: no-preference) {
  .cart-upsell-v061 > summary > svg { transition:transform 160ms ease-out; }
  .cart-upsell-v061[open] > .cart-upsell-v061__grid { animation:purchase-appear 160ms ease-out; }

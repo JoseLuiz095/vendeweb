@@ -55,6 +55,8 @@ type PublicStorefrontRpc = {
   delivery_zones?: DeliveryZoneRow[];
 };
 
+export const ADMIN_ORDERS_PAGE_SIZE = 10;
+
 export type StoreSnapshot = {
   settings: StoreSettings;
   categories: Category[];
@@ -62,6 +64,7 @@ export type StoreSnapshot = {
   addons: Addon[];
   deliveryZones: DeliveryZone[];
   orders: Order[];
+  hasMoreOrders?: boolean;
   planUsage: PlanUsage;
 };
 
@@ -433,15 +436,44 @@ const loadPublicSnapshotFromRpc = async (slug: string, hostname: string): Promis
 // Esta consulta é reutilizada pelo carregamento completo e pela atualização
 // silenciosa da tela de pedidos, evitando baixar novamente todas as imagens e
 // estruturas do cardápio a cada ciclo de acompanhamento da operação.
-const loadAdminOrders = async (storeId: string): Promise<Order[]> => {
-  const orderRows = await restFetchProjected<OrderRow>('food_orders', ADMIN_ORDER_SELECT, `&store_id=eq.${encode(storeId)}&order=created_at.desc&limit=100`);
-  if (!orderRows.length) return [];
+const IN_FILTER_CHUNK_SIZE = 80;
+const fetchInChunks = async <T>(ids: string[], fetchChunk: (chunkIds: string[]) => Promise<T[]>): Promise<T[]> => {
+  if (!ids.length) return [];
+  if (ids.length <= IN_FILTER_CHUNK_SIZE) return fetchChunk(ids);
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += IN_FILTER_CHUNK_SIZE) {
+    chunks.push(ids.slice(i, i + IN_FILTER_CHUNK_SIZE));
+  }
+  const results = await Promise.all(chunks.map(fetchChunk));
+  return results.flat();
+};
+
+const adminSnapshotRequests = new Map<string, Promise<StoreSnapshot>>();
+
+const loadAdminOrdersPage = async (
+  storeId: string,
+  options: { limit?: number; offset?: number } = {},
+): Promise<{ orders: Order[]; hasMore: boolean }> => {
+  const limit = Math.max(1, Math.min(200, Math.trunc(options.limit ?? ADMIN_ORDERS_PAGE_SIZE)));
+  const offset = Math.max(0, Math.trunc(options.offset ?? 0));
+  const fetchedRows = await restFetchProjected<OrderRow>(
+    'food_orders',
+    ADMIN_ORDER_SELECT,
+    `&store_id=eq.${encode(storeId)}&order=created_at.desc&limit=${limit + 1}&offset=${offset}`,
+  );
+  const hasMore = fetchedRows.length > limit;
+  const orderRows = hasMore ? fetchedRows.slice(0, limit) : fetchedRows;
+  if (!orderRows.length) return { orders: [], hasMore: false };
 
   const orderIds = orderRows.map((order) => order.id);
-  const itemRows = await restFetchProjected<OrderItemRow>('food_order_items', ADMIN_ORDER_ITEM_SELECT, `&order_id=${encode(inFilter(orderIds))}&order=created_at.asc`).catch(() => [] as OrderItemRow[]);
+  const itemRows = await fetchInChunks(orderIds, (chunkIds) =>
+    restFetchProjected<OrderItemRow>('food_order_items', ADMIN_ORDER_ITEM_SELECT, `&order_id=${encode(inFilter(chunkIds))}&order=created_at.asc`),
+  ).catch(() => [] as OrderItemRow[]);
   const itemIds = itemRows.map((item) => item.id);
   const optionRows = itemIds.length
-    ? await restFetchProjected<OrderItemOptionRow>('food_order_item_options', ADMIN_ORDER_OPTION_SELECT, `&order_item_id=${encode(inFilter(itemIds))}&order=created_at.asc`).catch(() => [] as OrderItemOptionRow[])
+    ? await fetchInChunks(itemIds, (chunkIds) =>
+        restFetchProjected<OrderItemOptionRow>('food_order_item_options', ADMIN_ORDER_OPTION_SELECT, `&order_item_id=${encode(inFilter(chunkIds))}&order=created_at.asc`),
+      ).catch(() => [] as OrderItemOptionRow[])
     : [];
 
   const itemsByOrder = new Map<string, OrderItemRow[]>();
@@ -457,11 +489,19 @@ const loadAdminOrders = async (storeId: string): Promise<Order[]> => {
     optionsByItem.set(option.order_item_id, rows);
   });
 
-  return orderRows.map((order) => ({
-    ...mapOrder(order),
-    items: (itemsByOrder.get(order.id) || []).map((item) => mapOrderItem(item, optionsByItem.get(item.id) || [])),
-  }));
+  return {
+    orders: orderRows.map((order) => ({
+      ...mapOrder(order),
+      items: (itemsByOrder.get(order.id) || []).map((item) => mapOrderItem(item, optionsByItem.get(item.id) || [])),
+    })),
+    hasMore,
+  };
 };
+
+const loadAdminOrders = async (
+  storeId: string,
+  options: { limit?: number; offset?: number } = {},
+): Promise<Order[]> => (await loadAdminOrdersPage(storeId, options)).orders;
 
 const loadSnapshotFromSupabase = async (slugOrId: string, admin = false): Promise<StoreSnapshot> => {
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(slugOrId);
@@ -469,9 +509,12 @@ const loadSnapshotFromSupabase = async (slugOrId: string, admin = false): Promis
   const stores = await restFetchProjected<StoreRow>('food_stores', admin ? '*' : PUBLIC_STORE_SELECT, `&${storeFilter}&limit=1`);
   if (!stores.length) throw new Error('Loja não encontrada ou sem permissão.');
   const settings = mapStore(stores[0]);
-  // Plano não depende do catálogo. Começamos a consulta enquanto o restante
-  // do painel carrega, reduzindo uma etapa de rede na abertura do admin.
+  // Plano e os 10 pedidos mais recentes não dependem do catálogo. Começamos ambos
+  // em paralelo enquanto categorias/produtos/imagens/opções carregam.
   const planUsagePromise = admin ? loadPlanUsage(settings.id, 0, 0) : null;
+  const ordersPromise = admin ? loadAdminOrdersPage(settings.id, { limit: ADMIN_ORDERS_PAGE_SIZE, offset: 0 }) : null;
+  planUsagePromise?.catch(() => undefined);
+  ordersPromise?.catch(() => undefined);
   // Categorias, produtos, zonas e adicionais são independentes. Em vez de
   // esperar cada consulta em sequência, carregamos o primeiro bloco em
   // paralelo para reduzir o tempo de abertura do painel/vitrine.
@@ -515,8 +558,8 @@ const loadSnapshotFromSupabase = async (slugOrId: string, admin = false): Promis
   const deliveryZones = deliveryZoneRows.map(mapDeliveryZone);
   const products = buildProducts(productRows, imageRows, optionGroupRows, optionItemRows, optionLinks, variantRows, addons, addonLinks);
   const activeProductCount = products.filter((product) => product.active).length;
-  const [orders, loadedPlanUsage] = await Promise.all([
-    admin ? loadAdminOrders(settings.id) : Promise.resolve([] as Order[]),
+  const [ordersPage, loadedPlanUsage] = await Promise.all([
+    ordersPromise || Promise.resolve({ orders: [] as Order[], hasMore: false }),
     planUsagePromise || Promise.resolve({ plan:seedPlan, productCount:0, activeProductCount:0, canCreateProduct:true, canActivateProduct:true }),
   ]);
   const planUsage: PlanUsage = {
@@ -526,7 +569,7 @@ const loadSnapshotFromSupabase = async (slugOrId: string, admin = false): Promis
     canCreateProduct: true,
     canActivateProduct: loadedPlanUsage.plan.productLimit == null || activeProductCount < loadedPlanUsage.plan.productLimit,
   };
-  return { settings, categories, products, addons, deliveryZones, orders, planUsage };
+  return { settings, categories, products, addons, deliveryZones, orders: ordersPage.orders, hasMoreOrders: ordersPage.hasMore, planUsage };
 };
 
 export const storeApi = {
@@ -576,8 +619,46 @@ export const storeApi = {
     return { ...db, categories:db.categories.filter((category) => category.active), products:db.products.filter((product) => product.active && activeCategoryIds.has(product.categoryId)), deliveryZones:db.deliveryZones.filter((zone) => zone.active).sort((a,b) => a.sortOrder - b.sortOrder), orders:[] };
   },
 
-  async loadAdmin(storeId: string) { return isDemoMode ? readDemo() : loadSnapshotFromSupabase(storeId, true); },
-  async loadAdminOrders(storeId: string) { return isDemoMode ? readDemo().orders : loadAdminOrders(storeId); },
+  async loadAdmin(storeId: string) {
+    if (isDemoMode) {
+      const db = readDemo();
+      const sorted = [...db.orders].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      return {
+        ...db,
+        orders: sorted.slice(0, ADMIN_ORDERS_PAGE_SIZE),
+        hasMoreOrders: sorted.length > ADMIN_ORDERS_PAGE_SIZE,
+      };
+    }
+    const inFlight = adminSnapshotRequests.get(storeId);
+    if (inFlight) return clone(await inFlight);
+    const request = loadSnapshotFromSupabase(storeId, true);
+    adminSnapshotRequests.set(storeId, request);
+    try {
+      return clone(await request);
+    } finally {
+      if (adminSnapshotRequests.get(storeId) === request) adminSnapshotRequests.delete(storeId);
+    }
+  },
+  async loadAdminOrders(storeId: string, options?: { limit?: number; offset?: number }) {
+    if (isDemoMode) return (await this.loadAdminOrdersPage(storeId, options)).orders;
+    return loadAdminOrders(storeId, options);
+  },
+  async loadAdminOrdersPage(storeId: string, options: { limit?: number; offset?: number } = {}) {
+    if (isDemoMode) {
+      const limit = Math.max(1, Math.trunc(options.limit ?? ADMIN_ORDERS_PAGE_SIZE));
+      const offset = Math.max(0, Math.trunc(options.offset ?? 0));
+      const sorted = [...readDemo().orders].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      return {
+        orders: sorted.slice(offset, offset + limit),
+        hasMore: offset + limit < sorted.length,
+      };
+    }
+    return loadAdminOrdersPage(storeId, options);
+  },
+  invalidateAdminCache(storeId?: string) {
+    if (storeId) adminSnapshotRequests.delete(storeId);
+    else adminSnapshotRequests.clear();
+  },
   invalidatePublicCache() { publicSnapshotCache.clear(); },
   async resetDemo() { const db = createDemoDb(); writeDemo(db); return db; },
 

@@ -12,8 +12,9 @@ for(const segment of ['food','confectionery','florist','retail','services','rent
   // O caixa integra os indicadores prioritários da oficina, sem confirmar pagamento.
   await expect(page.getByRole('link',{name:/Recebido hoje/})).toHaveAttribute('href','/admin/financeiro');
   const guide=page.locator('.p3-overview-details');
-  await expect(guide).not.toHaveAttribute('open');
-  await guide.locator('summary').click();
+  const guideTrigger=guide.locator(':scope > .vw-collapse__trigger');
+  await expect(guideTrigger).toHaveAttribute('aria-expanded','false');
+  await guideTrigger.click();
   await expect(guide).toContainText('Avançar produção não confirma Pix automaticamente');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   return;
@@ -27,7 +28,7 @@ for(const segment of ['food','confectionery','florist','retail','services','rent
  if(codes.includes('appointments'))await expect(hub.getByRole('link',{name:'Agenda Organizar atendimentos'})).toHaveAttribute('href',segment==='fitness'?'/admin/fitness':'/admin/operacao?tab=appointments');
  else await expect(hub.getByRole('link',{name:'Agenda Organizar atendimentos'})).toHaveCount(0);
  if(segment==='fitness')await expect(hub.getByRole('link',{name:/Alunos Cadastro/})).toBeVisible();
- await hub.locator('.vw-routine-filters > summary').click();
+ await hub.locator('.vw-routine-filters > .vw-collapse__trigger').click();
  await hub.getByLabel('Buscar ferramenta').fill('preco');await expect(hub.getByRole('link')).toHaveCount(1);await expect(hub.getByRole('link')).toContainText('Preços');
  await hub.getByLabel('Buscar ferramenta').fill('inexistente');await expect(hub.getByRole('status')).toContainText('Nenhuma ferramenta');await hub.getByRole('button',{name:'Limpar busca'}).click();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);

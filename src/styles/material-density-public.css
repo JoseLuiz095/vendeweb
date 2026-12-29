@@ -34,8 +34,8 @@
   gap: var(--density-gap);
 }
 
-.vw-material-density .store-layout :is(.food-category-chip, .simple-topbar > a, .food-section-title button, .store-bottom-navigation a, .store-bottom-navigation button, .checkout-step-actions button, .checkout-order-notes > summary, .segment-catalog-intro__link, .segment-custom-quote a, .event-budget-entry__button),
-.vw-material-density :is(.auth-recovery-card, .login-form-panel, .mfa-card, .first-access-card, .order-payment-card, .order-success-card, .signup-complete-card, .self-signup-page, .not-found, .module-public) :is(.primary-button, .secondary-button, details > summary) {
+.vw-material-density .store-layout :is(.food-category-chip, .simple-topbar > a, .food-section-title button, .store-bottom-navigation a, .store-bottom-navigation button, .checkout-step-actions button, .checkout-order-notes > :is(summary, .vw-collapse__trigger), .segment-catalog-intro__link, .segment-custom-quote a, .event-budget-entry__button),
+.vw-material-density :is(.auth-recovery-card, .login-form-panel, .mfa-card, .first-access-card, .order-payment-card, .order-success-card, .signup-complete-card, .self-signup-page, .not-found, .module-public) :is(.primary-button, .secondary-button, details > summary, .vw-collapse__trigger) {
   min-block-size: var(--density-target);
 }
 
@@ -209,4 +209,9 @@
 
 .vw-material-density .login-page .login-form-title h2 {
   font-size: clamp(1.55rem, 1.25rem + 1vw, 1.85rem);
+}
+
+.vw-material-density .login-page .login-access-actions {
+  gap: var(--density-gap);
+  margin-block-start: var(--density-section);
 }

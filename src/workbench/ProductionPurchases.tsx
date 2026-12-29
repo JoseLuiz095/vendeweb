@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { InventoryItem, InventoryMovement, Order, ProductRecipe, ProductRecipeItem } from '../types';
 import { inventoryApi } from '../services/inventoryApi';
 import { addDays, dayKey, ingredientForecast, productionPurchaseOrders, productionPurchaseRows, productionQueue } from './pilotOperations';
+import { SmoothCollapse } from '../components/ui/MotionPrimitives';
 
 const format = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 6 });
 
@@ -86,7 +87,7 @@ export default function ProductionPurchases({ store, orders, timezone }: { store
       : !forecast ? <p role="status">Calculando necessidade de compra.</p>
       : <>
         <p>{queue.orderCount} pedido(s) considerados.</p>
-        {wholeBatches && forecast.batches.length > 0 && <details><summary>Lotes e sobras previstas</summary><ul>{forecast.batches.map(batch => <li key={batch.productId}>{batch.name}: {format(batch.count)} lote(s) de {format(batch.yieldQuantity)} un. · sobra {format(batch.surplus)} un.</li>)}</ul></details>}
+        {wholeBatches && forecast.batches.length > 0 && <SmoothCollapse variant="bare" title="Lotes e sobras previstas"><ul>{forecast.batches.map(batch => <li key={batch.productId}>{batch.name}: {format(batch.count)} lote(s) de {format(batch.yieldQuantity)} un. · sobra {format(batch.surplus)} un.</li>)}</ul></SmoothCollapse>}
         {queue.missing > 0 && <p role="alert">Há pedidos com itens incompletos. Confira os pedidos antes da compra.</p>}
         {forecast.unresolvedRows.length > 0 && <div className="pilot-alert">
           <strong>Itens que precisam de conferência</strong>
@@ -100,11 +101,11 @@ export default function ProductionPurchases({ store, orders, timezone }: { store
           <div className="pilot-list">{group.rows.map(({ item, quantity, remaining, stockUsed, shortage }) => <article key={item.id}><div>
             <strong>{item.name}</strong>
             <p>Necessário {format(quantity)} {item.unit} · saldo usado {format(stockUsed)} {item.unit} · falta {format(shortage)} {item.unit}</p>
-            {shortage>0 && <details><summary>Comprar por pacote</summary>
+            {shortage>0 && <SmoothCollapse variant="bare" keepMounted title="Comprar por pacote">
               <label>Conteúdo por pacote ({item.unit})<input type="number" min="0.000001" step="any" inputMode="decimal" disabled={draft?.key===draftKey}
                 value={packs[item.id]||''} onChange={e=>setPacks({...packs,[item.id]:e.target.value})}/></label>
               <output>{packSummary(item.id,shortage,item.unit)||'Informe o tamanho na unidade do insumo.'}</output>
-            </details>}
+            </SmoothCollapse>}
             {remaining < quantity && <p>Baixa registrada {format(quantity - remaining)} {item.unit}</p>}
           </div></article>)}</div>
         </section>)}

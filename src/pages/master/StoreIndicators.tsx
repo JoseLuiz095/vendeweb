@@ -1,4 +1,5 @@
 import './master-insights.css';
+import { AnimatedReveal, SmoothCollapse } from '../../components/ui/MotionPrimitives';
 import { useEffect, useMemo, useState } from 'react';
 import { platformApi } from '../../services/platformApi';
 import { loadAnalyticsReport } from '../../services/analyticsApi';
@@ -131,8 +132,7 @@ export default function StoreIndicators() {
       </div>
 
       <section aria-labelledby="segment-chart-title" className="vw-business-bars"><h3 id="segment-chart-title">Onde acompanhar cada ramo</h3><p className="vw-insights-note">Comparação de contagens atuais, não um histórico de conversão. Ramos sem lojas aparecem com zero.</p>{BUSINESS_SEGMENTS.map(segment=>{const row=overview.bySegment.find(item=>item.segment===segment.id);const max=Math.max(1,...overview.bySegment.map(item=>item.totalStores));return <article key={segment.id}><div><strong>{segment.label}</strong><small>{row?.totalStores||0} lojas · {currency.format(row?.mrr||0)} MRR estimado</small></div><div className="vw-insights-bars">{[{label:'Pagantes',value:row?.payingStores||0,tone:''},{label:'Em demo',value:row?.trialStores||0,tone:'is-trial'},{label:'Pendências',value:row?.onboardingPending||0,tone:'is-pending'}].map(item=><div key={item.label} className={item.tone}><span>{item.label}</span><i aria-hidden="true"><b style={{width:`${item.value/max*100}%`}}/></i><strong>{item.value}</strong></div>)}</div></article>})}</section>
-      <details className="ops-disclosure" open>
-        <summary>Comparativo por ramo ({overview.bySegment.length} segmentos)</summary>
+      <SmoothCollapse className="ops-disclosure" variant="bare" defaultOpen title={`Comparativo por ramo (${overview.bySegment.length} segmentos)`}>
         {overview.bySegment.length ? <div className="ops-table-responsive">
           <table className="master-indicators-table">
             <thead>
@@ -174,7 +174,7 @@ export default function StoreIndicators() {
             </tbody>
           </table>
         </div> : <p>Nenhuma loja cadastrada para consolidar por ramo.</p>}
-      </details>
+      </SmoothCollapse>
     </section>
 
     <section className="admin-card master-indicators-filter">
@@ -218,7 +218,7 @@ export default function StoreIndicators() {
     {error && <p role="alert">{error}</p>}
     {paidError && <p role="alert">Resumo de pagamentos indisponível para parte ou totalidade desta consulta.</p>}
 
-    {report && <div aria-live="polite">
+    {report && <AnimatedReveal><div aria-live="polite">
       <p><strong>{consultedLabel}</strong> · {consultedCount} {consultedCount === 1 ? 'loja consultada' : 'lojas consolidadas'} nos últimos {days} dias.</p>
       <div className="ops-kpi-strip">
         <article className="ops-kpi-card is-info"><span>Pedidos não cancelados</span><strong>{report.orders}</strong></article>
@@ -243,8 +243,8 @@ export default function StoreIndicators() {
           : <p>Sem dados de produtos no período.</p>}
       </section>
       {paid && <section className="admin-card"><h2>Pedidos marcados como pagos</h2><p><strong>{paid.paidOrders}</strong> pedidos · {currency.format(paid.paidValue)} · {paid.cancelledOrders} cancelados</p><p>A marcação pode incluir declarações do cliente; confira comprovantes e recebimento bancário.</p></section>}
-      <details className="admin-card"><summary>Produtos com mais interesse</summary>{report.topProducts.length ? <ul>{report.topProducts.map((item, idx) => <li key={`${item.productId}-${idx}`}>{item.name}: {item.views} visualizações · {item.soldUnits} unidades vendidas</li>)}</ul> : <p>Sem dados no período.</p>}</details>
-      <details className="admin-card"><summary>Produtos vistos sem venda</summary>{report.viewedNotSold.length ? <ul>{report.viewedNotSold.map((item, idx) => <li key={`${item.productId}-${idx}`}>{item.name}: {item.views} visualizações</li>)}</ul> : <p>Sem produtos nessa situação no período.</p>}</details>
-    </div>}
+      <SmoothCollapse className="admin-card" variant="card" title="Produtos com mais interesse">{report.topProducts.length ? <ul>{report.topProducts.map((item, idx) => <li key={`${item.productId}-${idx}`}>{item.name}: {item.views} visualizações · {item.soldUnits} unidades vendidas</li>)}</ul> : <p>Sem dados no período.</p>}</SmoothCollapse>
+      <SmoothCollapse className="admin-card" variant="card" title="Produtos vistos sem venda">{report.viewedNotSold.length ? <ul>{report.viewedNotSold.map((item, idx) => <li key={`${item.productId}-${idx}`}>{item.name}: {item.views} visualizações</li>)}</ul> : <p>Sem produtos nessa situação no período.</p>}</SmoothCollapse>
+    </div></AnimatedReveal>}
   </div>;
 }

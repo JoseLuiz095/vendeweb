@@ -1,5 +1,6 @@
 import { SegmentPriceEditor } from './SegmentPriceEditor';
 import { InfoHint } from '../../components/ui/InfoHint';
+import { SmoothCollapse } from '../../components/ui/MotionPrimitives';
 import {
   BarChart3,
   BadgeDollarSign,
@@ -438,8 +439,7 @@ export default function MasterPlans() {
                 </label>
               </div>
 
-              <details className="master-advanced-options master-plan-advanced">
-                <summary>Mais opções do plano: limites e recursos</summary>
+              <SmoothCollapse className="master-advanced-options master-plan-advanced" variant="bare" title="Mais opções do plano: limites e recursos">
                 <div className="master-advanced-content">
               <div className="master-plan-limits">
                 <label>
@@ -534,7 +534,7 @@ export default function MasterPlans() {
               </div>
 
                 </div>
-              </details>
+              </SmoothCollapse>
 
               <div className="food-master-chip-list">
                 {chips.map((chip) => {

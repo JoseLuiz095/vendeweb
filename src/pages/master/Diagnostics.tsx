@@ -1,5 +1,6 @@
 import { IncidentCenter } from './IncidentCenter';
 import { InfoHint } from '../../components/ui/InfoHint';
+import { SmoothCollapse } from '../../components/ui/MotionPrimitives';
 import { Activity, CheckCircle2, CloudCog, Database, RefreshCw, ShieldCheck, Store, TriangleAlert } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import packageJson from '../../../package.json';
@@ -111,9 +112,19 @@ export default function MasterDiagnostics(){
   const eventSummary=useMemo(()=>{const operations=new Map<string,{started:number;success:number;error:number;durations:number[]}>();for(const event of filteredEvents){const row=operations.get(event.action)||{started:0,success:0,error:0,durations:[]};if(event.result==='started')row.started++;if(event.result==='success')row.success++;if(event.result==='error')row.error++;if(event.durationMs!=null&&Number.isFinite(event.durationMs))row.durations.push(event.durationMs);operations.set(event.action,row)}return [...operations.entries()].map(([action,row])=>({action,...row,average:row.durations.length?row.durations.reduce((sum,value)=>sum+value,0)/row.durations.length:null})).sort((a,b)=>b.error-a.error||(b.average||0)-(a.average||0))},[filteredEvents]);
 
   const pendingReadinessCount = useMemo(() => readiness ? readiness.filter(item => !item.ready).length : 0, [readiness]);
+  const [readinessOpen, setReadinessOpen] = useState(false);
+  useEffect(() => { if (pendingReadinessCount > 0) setReadinessOpen(true); }, [pendingReadinessCount]);
 
   return <>
-    <details className="operational-details" open={pendingReadinessCount > 0}><summary><span>Recursos e dependências por ramo</span>{readiness ? (pendingReadinessCount > 0 ? ` · ${pendingReadinessCount} pendente(s) no banco` : ' · Tudo pronto') : ''}</summary><div className="admin-card"><p>Verificação das dependências no banco. A presença aqui não confirma serviço externo, credenciais ou uma compra real.</p>{readinessError&&<p role="alert">{readinessError}</p>}{readiness?.map(item=><p key={item.code}><strong>{item.label}</strong> · {item.ready?'Estrutura disponível':'Implantação pendente'}</p>)}</div></details>
+    <SmoothCollapse
+      className="operational-details"
+      variant="bare"
+      open={readinessOpen}
+      onOpenChange={setReadinessOpen}
+      title={<><span>Recursos e dependências por ramo</span>{readiness ? (pendingReadinessCount > 0 ? ` · ${pendingReadinessCount} pendente(s) no banco` : ' · Tudo pronto') : ''}</>}
+    >
+      <div className="admin-card"><p>Verificação das dependências no banco. A presença aqui não confirma serviço externo, credenciais ou uma compra real.</p>{readinessError&&<p role="alert">{readinessError}</p>}{readiness?.map(item=><p key={item.code}><strong>{item.label}</strong> · {item.ready?'Estrutura disponível':'Implantação pendente'}</p>)}</div>
+    </SmoothCollapse>
     <div className="admin-page-title"><div><span className="eyebrow">DIAGNÓSTICO VENDEWEB</span><h1>Saúde e interações da plataforma</h1><InfoHint label="Sobre Saúde e interações da plataforma">Banco, Edge Functions, Turnstile e o histórico técnico das ações importantes.</InfoHint></div><button type="button" className="secondary-button" onClick={()=>void run()} disabled={loading}><RefreshCw size={17}/>{loading?'Validando...':'Executar novamente'}</button></div>
     <IncidentCenter />
     <section className="admin-card"><h2>Teste de conexão com Gemini</h2><p>Envia uma mensagem fixa de teste ao provedor, sem dados de clientes. A solicitação pode consumir a cota configurada.</p><button type="button" className="secondary-button" disabled={aiTesting} onClick={()=>void testAI()}>{aiTesting?'Testando…':'Testar conexão com Gemini'}</button>{aiResult&&<p role="status">Conexão confirmada. {aiResult}</p>}{aiError&&<p role="alert">{aiError}</p>}</section>

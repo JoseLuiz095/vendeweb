@@ -10,6 +10,7 @@ import { Link } from 'react-router-dom';
 import { CatalogPhotoPreview } from '../../components/admin/CatalogPhotoPreview';
 import { hasProductImage, ProductMedia } from '../../components/ProductMedia';
 import { ErrorState, LoadingState } from '../../components/ui/AsyncState';
+import { SmoothCollapse } from '../../components/ui/MotionPrimitives';
 import { useStore } from '../../contexts/StoreContext';
 import { useToast } from '../../contexts/ToastContext';
 import type { Product } from '../../types';
@@ -196,16 +197,18 @@ export default function ProductsAdmin() {
       <div className="vw-catalog-controls">
       <div className="table-toolbar catalog-toolbar"><div className="admin-search"><Search size={18}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder={segmentPresentation ? segment.searchPlaceholder : 'Buscar produto...'} aria-label={segmentPresentation ? segment.searchPlaceholder : 'Buscar produto...'}/></div><label className="catalog-status-filter"><span>Mostrar</span><select aria-label="Filtrar produtos por status" value={status} onChange={event => setStatus(event.target.value)}><option value="active">Publicados</option><option value="hidden">Inativos</option><option value="unavailable">Indisponíveis</option></select></label><span aria-live="polite">{filtered.length} itens</span></div>
       <div className="catalog-view-controls" role="group" aria-label="Visualização do catálogo"><button type="button" className="secondary-button" aria-pressed={visualCatalog} onClick={() => setVisualCatalog(true)}>Ver imagens</button><button type="button" className="secondary-button" aria-pressed={!visualCatalog} onClick={() => setVisualCatalog(false)}>Ver tabela</button></div>
-        <details className="vw-catalog-plan">
-          <summary>
+        <SmoothCollapse
+          className="vw-catalog-plan"
+          variant="bare"
+          title={<>
             {activeCount}/{limit ?? '∞'} produtos ativos
             {limit != null && !planUsage.canActivateProduct && <strong> · Limite atingido</strong>}
-            <ChevronDown size={16} aria-hidden="true"/>
-          </summary>
+          </>}
+        >
           <p className="vw-reveal">{limit == null ? 'Sem limite de publicação neste plano.' : planUsage.canActivateProduct
             ? `Você ainda pode publicar ${Math.max(0, limit - activeCount)} produto(s).`
             : 'Cadastre como oculto ou desative um produto para liberar espaço.'}</p>
-        </details>
+        </SmoothCollapse>
       </div>
       {draft && editedProduct && <form ref={editorRef} className="catalog-quick-editor vw-action-reveal" onSubmit={saveQuick} aria-label={`Ajuste rápido de ${editedProduct.name}`}>
         <div><h2>Ajuste rápido</h2><p>{editedProduct.name}</p></div>{saleSettings(editedProduct)}

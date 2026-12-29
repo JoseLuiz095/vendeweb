@@ -1,9 +1,10 @@
 import CartOptionSummary from '../../components/CartOptionSummary';
-import { AlertCircle, ArrowLeft, ArrowRight, ChevronDown, Plus, RotateCcw, ShoppingBag, Trash2 } from 'lucide-react';
+import { AlertCircle, ArrowLeft, ArrowRight, Plus, RotateCcw, ShoppingBag, Trash2 } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { ProductMedia } from '../../components/ProductMedia';
 import { LoadingState } from '../../components/ui/AsyncState';
+import { AnimatedReveal, SmoothCollapse } from '../../components/ui/MotionPrimitives';
 import { QuantityControl } from '../../components/QuantityControl';
 import { cartItemUnitTotal, useCart } from '../../contexts/CartContext';
 import { useStore } from '../../contexts/StoreContext';
@@ -95,14 +96,13 @@ export default function Cart() {
           <button type="button" className="row-delete" onClick={() => removeItem(item.id)} aria-label={`Remover ${item.productName}`}><Trash2 size={18}/></button>
         </article>)}</div>
 
-        {suggestions.length > 0 && <details className="cart-upsell-v061">
-          <summary>Sugestões para o pedido <ChevronDown size={18} aria-hidden="true"/></summary>
+        {suggestions.length > 0 && <AnimatedReveal><SmoothCollapse className="cart-upsell-v061" variant="bare" title="Sugestões para o pedido">
           <div className="cart-upsell-v061__grid">{suggestions.map((product) => {
           const canQuickAdd = canAddWithoutOptions(product);
           const price = product.promotionalPrice ?? product.price;
           return <article key={product.id}><ProductMedia src={product.imageUrl} emoji={product.visualEmoji} alt={formatProductName(product.name)}/><div><strong className="store-product-name">{formatProductName(product.name)}</strong><span>{currency.format(price)}</span></div>{canQuickAdd ? <button type="button" disabled={lineLimit(product.id,`${product.id}|base`)<1} onClick={() => addItem(product, 1, [])}><Plus size={16}/>Adicionar</button> : <Link to={storefrontPath(storeBasePath, `/produto/${product.slug}`)}>Personalizar <ArrowRight size={15}/></Link>}</article>;
           })}</div>
-        </details>}
+        </SmoothCollapse></AnimatedReveal>}
       </section>
       <aside className="order-summary cart-navigation-layer">
         <span className="eyebrow">RESUMO</span>

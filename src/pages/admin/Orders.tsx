@@ -17,8 +17,10 @@ import { AlertCircle, AlertTriangle, Ban, CalendarDays, CheckCircle2, ChefHat, C
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import QRCode from 'qrcode';
+import { AnimatePresence, motion } from 'motion/react';
 import { ErrorState, LoadingState } from '../../components/ui/AsyncState';
 import { InfoHint } from '../../components/ui/InfoHint';
+import { SmoothCollapse } from '../../components/ui/MotionPrimitives';
 import { BatchOrderStatusError } from '../../services/storeApi';
 import { OrderDetailsModal } from '../../components/admin/OrderDetailsModal';
 import { DeliveryRoute } from '../../components/admin/DeliveryRoute';
@@ -142,7 +144,7 @@ const newManualOrder = (): Omit<ManualOrderInput, 'items'> => ({
 });
 
 export default function OrdersAdmin() {
-  const { orders, products, loading, error, reloadAdmin, reloadOrders, updateOrderStatus, updateOrderStatuses, updateOrderDetails, confirmOrderPayment, returnReceiptToReceivable, createManualOrder, settings } = useStore();
+  const { orders, hasMoreOrders, loadingMoreOrders, loadMoreOrders, products, loading, error, reloadAdmin, reloadOrders, updateOrderStatus, updateOrderStatuses, updateOrderDetails, confirmOrderPayment, returnReceiptToReceivable, createManualOrder, settings } = useStore();
   const { membership, mode } = useAuth();
   const segment = getBusinessSegment(settings.visualTheme).id;
   const floristOperator = segment === 'florist' && membership?.storeId === settings.id &&
@@ -1175,7 +1177,7 @@ export default function OrdersAdmin() {
     {(!queue||queue==='payment')&&<section id="orders-payment" className="admin-card orders-payment-inbox" aria-labelledby="orders-payment-inbox-title">
       <div className="orders-payment-inbox__heading"><div><span className="eyebrow">FINANCEIRO</span><h2 id="orders-payment-inbox-title">Recebimentos a conferir</h2><InfoHint>Confirme recebimento somente depois de conferir o pagamento. Para uma entrega fiada, use “Entregue · A pagar”: a saída física é registrada e o valor permanece pendente.</InfoHint></div><strong>{awaitingPaymentOrders.length}</strong></div>
       {awaitingPaymentOrders.length ? <div className="orders-payment-inbox__list">{awaitingPaymentOrders.map((order) => {
-        return <article key={order.id} className={scheduleInfo(order)?.future?'order-payment-future':''}><div>{order.paymentReportedByCustomer&&<strong>Pago informado pelo cliente · conferir</strong>}<strong>#{formatOrderNumber(order.orderNumber)} · {order.customerName}</strong><span>{paymentLabel[order.paymentMethod]} · {currency.format(order.total)} · {formatDateTimeBR(order.createdAt)}</span><small>{order.paymentReportedByCustomer ? (order.status === 'delivered' || order.status === 'picked_up' ? 'Entregue · pagamento informado · confira o recebimento' : 'Pagamento informado · confira o recebimento') : (order.status === 'delivered' || order.status === 'picked_up' ? 'Entregue · A pagar · estoque baixado' : scheduleInfo(order)?.label || 'Pedido aguardando conferência do recebimento')}</small></div><div className="orders-payment-inbox__actions"><button type="button" className="secondary-button compact-button" onClick={() => setDetailsOrderId(order.id)}><Eye size={15}/>Ver pedido</button><button type="button" className="order-payment-confirm-button order-payment-confirm-button--prominent" disabled={confirmingPaymentId === order.id || updatingId === order.id} onClick={() => setPaymentConfirmation(order)}><CircleDollarSign size={16}/>{confirmingPaymentId === order.id ? 'Confirmando...' : 'Confirmar recebimento'}</button><details className="orders-payment-more"><summary>Mais ações</summary><div>{order.paymentReportedByCustomer&&<button type="button" className="secondary-button compact-button" onClick={()=>void returnReceipt(order)}>Voltar para A receber</button>}{order.paymentMethod === 'pix' && <button type="button" className="secondary-button compact-button" onClick={() => openPaymentPix(order)}><QrCode size={15}/>Mostrar QR Code</button>}<button type="button" className="orders-payment-cancel-button" onClick={() => void cancelOrderFromPaymentCard(order.id)}><Ban size={15}/>Cancelar pedido</button>{!order.paymentReportedByCustomer && !['delivered', 'picked_up'].includes(order.status) && <button type="button" className="secondary-button compact-button" disabled={updatingId === order.id || confirmingPaymentId === order.id} onClick={() => void markDeliveredToPay(order)}><ShoppingBag size={16}/>Entregue · A pagar</button>}</div></details></div></article>;
+        return <article key={order.id} className={scheduleInfo(order)?.future?'order-payment-future':''}><div>{order.paymentReportedByCustomer&&<strong>Pago informado pelo cliente · conferir</strong>}<strong>#{formatOrderNumber(order.orderNumber)} · {order.customerName}</strong><span>{paymentLabel[order.paymentMethod]} · {currency.format(order.total)} · {formatDateTimeBR(order.createdAt)}</span><small>{order.paymentReportedByCustomer ? (order.status === 'delivered' || order.status === 'picked_up' ? 'Entregue · pagamento informado · confira o recebimento' : 'Pagamento informado · confira o recebimento') : (order.status === 'delivered' || order.status === 'picked_up' ? 'Entregue · A pagar · estoque baixado' : scheduleInfo(order)?.label || 'Pedido aguardando conferência do recebimento')}</small></div><div className="orders-payment-inbox__actions"><button type="button" className="secondary-button compact-button" onClick={() => setDetailsOrderId(order.id)}><Eye size={15}/>Ver pedido</button><button type="button" className="order-payment-confirm-button order-payment-confirm-button--prominent" disabled={confirmingPaymentId === order.id || updatingId === order.id} onClick={() => setPaymentConfirmation(order)}><CircleDollarSign size={16}/>{confirmingPaymentId === order.id ? 'Confirmando...' : 'Confirmar recebimento'}</button><SmoothCollapse className="orders-payment-more" variant="bare" title="Mais ações"><div>{order.paymentReportedByCustomer&&<button type="button" className="secondary-button compact-button" onClick={()=>void returnReceipt(order)}>Voltar para A receber</button>}{order.paymentMethod === 'pix' && <button type="button" className="secondary-button compact-button" onClick={() => openPaymentPix(order)}><QrCode size={15}/>Mostrar QR Code</button>}<button type="button" className="orders-payment-cancel-button" onClick={() => void cancelOrderFromPaymentCard(order.id)}><Ban size={15}/>Cancelar pedido</button>{!order.paymentReportedByCustomer && !['delivered', 'picked_up'].includes(order.status) && <button type="button" className="secondary-button compact-button" disabled={updatingId === order.id || confirmingPaymentId === order.id} onClick={() => void markDeliveredToPay(order)}><ShoppingBag size={16}/>Entregue · A pagar</button>}</div></SmoothCollapse></div></article>;
       })}</div> : <div className="orders-payment-inbox__empty"><CheckCircle2 size={18}/>Nenhum pedido pendente de recebimento.</div>}
     </section>}
 
@@ -1183,7 +1185,13 @@ export default function OrdersAdmin() {
     {queue!=='kitchen'&&<section className="admin-card no-padding orders-workspace">
       <div className="table-toolbar orders-toolbar orders-toolbar--filters">
         <div className="admin-search"><Search size={18}/><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar pedido, cliente ou telefone..."/></div>
-        <details className="orders-compact-filters"><summary><SlidersHorizontal size={17}/> Filtros e data {(statusFilter !== 'all' || paymentFilter !== 'all' || scheduledDateFilter || sortBy !== 'newest') && <b>Ativos</b>}</summary><div className="toolbar-selects vw-reveal"><label><span>Status</span><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as 'all' | OrderStatus)}><option value="all">Todos</option>{statusOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label><label><span>Recebimento</span><select value={paymentFilter} onChange={(event) => setPaymentFilter(event.target.value as 'all' | 'pending' | 'paid')}><option value="all">Todos</option><option value="pending">A receber do cliente</option><option value="paid">Recebido</option></select></label><label><span>Ordenar por</span><select value={sortBy} onChange={(event) => setSortBy(event.target.value as SortMode)}>{sortOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label></div>
+        <SmoothCollapse
+          className="orders-compact-filters"
+          variant="bare"
+          keepMounted
+          title={<span className="vw-inline-icon"><SlidersHorizontal size={17}/> Filtros e data</span>}
+          badge={statusFilter !== 'all' || paymentFilter !== 'all' || scheduledDateFilter || sortBy !== 'newest' ? 'Ativos' : undefined}
+        ><div className="toolbar-selects vw-reveal"><label><span>Status</span><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as 'all' | OrderStatus)}><option value="all">Todos</option>{statusOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label><label><span>Recebimento</span><select value={paymentFilter} onChange={(event) => setPaymentFilter(event.target.value as 'all' | 'pending' | 'paid')}><option value="all">Todos</option><option value="pending">A receber do cliente</option><option value="paid">Recebido</option></select></label><label><span>Ordenar por</span><select value={sortBy} onChange={(event) => setSortBy(event.target.value as SortMode)}>{sortOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label></div>
         <div className="orders-filter-actions" aria-label="Ações dos filtros">
           <button type="button" className="secondary-button compact-button" onClick={() => setShowSaveFilter((current) => !current)}>{showSaveFilter ? <X size={14}/> : <Plus size={14}/>}Salvar filtro</button>
           <button type="button" className="secondary-button compact-button" onClick={exportFilteredOrders}><Download size={14}/>Exportar CSV</button>
@@ -1200,7 +1208,7 @@ export default function OrdersAdmin() {
       {scheduledDateFilter && <div className="orders-calendar-filter-chip"><span><CalendarDays size={15}/>Filtrando: <strong>{scheduledFilterLabel}</strong></span><button type="button" onClick={clearScheduledFilter} aria-label="Limpar filtro de pedidos agendados" title="Limpar filtro"><Slash size={15}/></button></div>}
     </section>}
 
-        </details>
+        </SmoothCollapse>
         <div className="orders-toolbar__sync" aria-live="polite"><span>{pendingOrders.length} no Financeiro · {processingOrders.length} na operação · {futureOrders.length} agendados futuros nesta lista · {historyOrders.length} no histórico</span>{scheduledDateFilter && <button type="button" className="orders-active-filter" onClick={clearScheduledFilter}><CalendarDays size={14}/>Agendados: {scheduledFilterLabel}<Slash size={14}/></button>}{refreshError ? <strong className="orders-refresh-error" role="status">{refreshError}</strong> : <small>{lastUpdatedAt ? `Atualizado às ${lastUpdatedAt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : 'Atualização automática ativa'}</small>}<button type="button" className="secondary-button compact-button" onClick={() => void refreshOrders()} disabled={refreshing} aria-busy={refreshing}><RefreshCw size={15} className={refreshing ? 'spin' : ''}/>{refreshing ? 'Atualizando...' : refreshError ? 'Tentar novamente' : 'Atualizar'}</button></div>
       </div>
       {highlightedOrderId && <div className="highlight-order-banner">O pedido selecionado foi destacado abaixo.</div>}
@@ -1209,27 +1217,61 @@ export default function OrdersAdmin() {
           <header className="orders-collection-heading"><div><span className="eyebrow">OPERAÇÃO</span><h2 id="processing-orders-title">Recebidos · hoje e em andamento</h2><InfoHint>Pedidos sem agendamento futuro ou com prazo até hoje. Entregas dos próximos dias ficam no grupo separado abaixo.</InfoHint></div><strong>{processingOrders.length}</strong></header>
           {processingOrders.length ? renderOrderCollection(processingOrders, 'Pedidos recebidos em processamento') : <div className="orders-collection-empty"><CheckCircle2 size={18}/>Nenhum pedido recebido em processamento.</div>}
         </section>}
-        {(!queue||queue==='scheduled')&&<details id="orders-scheduled" className="orders-future-panel" open={futureOpen} onToggle={event=>setFutureOpen(event.currentTarget.open)}><summary><span><CalendarDays size={20}/><strong>Agendados · próximos dias</strong><small>Pagamento recebido. Entrega ou retirada programada para outra data; não está atrasada.</small></span><b>{futureOrders.length} nesta lista</b></summary>{futureOrders.length > 0 && <p>Próximo prazo: {scheduleInfo(futureOrders[0])?.label}. Horário da loja: {scheduleZone}. Abra para conferir ou editar; o status e as reservas continuam iguais.</p>}{futureOrders.length ? renderOrderCollection(futureOrders,'Pedidos agendados para próximos dias') : <div className="orders-collection-empty">Nenhum pedido futuro com os filtros atuais.</div>}</details>}
-        {!queue&&<details className="orders-history-panel" open={historyOpen} onToggle={(event) => setHistoryOpen(event.currentTarget.open)}>
-          <summary><span><ShoppingBag size={18}/><strong>Histórico de pedidos</strong><small>Entregues e cancelados ficam aqui para não disputar espaço com a operação.</small></span><b>{historyOrders.length}</b></summary>
+        {(!queue||queue==='scheduled')&&<SmoothCollapse id="orders-scheduled" className="orders-future-panel" variant="bare" open={futureOpen} onOpenChange={setFutureOpen} keepMounted title={<span className="vw-inline-icon"><CalendarDays size={20}/><strong>Agendados · próximos dias</strong></span>} summary="Pagamento recebido. Entrega ou retirada programada para outra data; não está atrasada." badge={`${futureOrders.length} nesta lista`}>{futureOrders.length > 0 && <p>Próximo prazo: {scheduleInfo(futureOrders[0])?.label}. Horário da loja: {scheduleZone}. Abra para conferir ou editar; o status e as reservas continuam iguais.</p>}{futureOrders.length ? renderOrderCollection(futureOrders,'Pedidos agendados para próximos dias') : <div className="orders-collection-empty">Nenhum pedido futuro com os filtros atuais.</div>}</SmoothCollapse>}
+        {!queue&&<SmoothCollapse
+          className="orders-history-panel"
+          variant="bare"
+          open={historyOpen}
+          onOpenChange={setHistoryOpen}
+          keepMounted
+          title={<span className="vw-inline-icon"><ShoppingBag size={18}/><strong>Histórico de pedidos</strong></span>}
+          summary="Entregues e cancelados ficam aqui para não disputar espaço com a operação."
+          badge={historyOrders.length}
+        >
           {historyOrders.length ? renderOrderCollection(historyOrders, 'Histórico de pedidos') : <div className="orders-collection-empty"><CheckCircle2 size={18}/>Nenhum pedido finalizado com estes filtros.</div>}
-        </details>}
+        </SmoothCollapse>}
+
+        {hasMoreOrders && (
+          <div className="orders-load-more">
+            <button
+              type="button"
+              className="secondary-button"
+              disabled={loadingMoreOrders}
+              aria-busy={loadingMoreOrders}
+              onClick={() => void loadMoreOrders()}
+            >
+              <RefreshCw size={15} className={loadingMoreOrders ? 'spin' : ''} aria-hidden="true" />
+              <span>{loadingMoreOrders ? 'Carregando mais pedidos...' : 'Mais pedidos'}</span>
+            </button>
+            <small>{orders.length} pedidos carregados</small>
+          </div>
+        )}
 
     </section>}
     {queue!=='kitchen'&&<PickupPointOrderSummary key={settings.id} storeId={settings.id} orders={orders} products={products} onOpenOrder={setDetailsOrderId}/>}
 
     {queue!=='kitchen'&&<div className="sales-ops-grid-v061">
-      <details className="sales-ops-panel-v061" open={recoveryOpen} onToggle={(event) => setRecoveryOpen(event.currentTarget.open)}>
-        <summary><span><RotateCcw size={18}/><strong>Recuperação de vendas</strong></span><b>{recoveryOrders.length}</b></summary>
+      <SmoothCollapse
+        className="sales-ops-panel-v061"
+        variant="bare"
+        open={recoveryOpen}
+        onOpenChange={setRecoveryOpen}
+        title={<span className="vw-inline-icon"><RotateCcw size={18}/><strong>Recuperação de vendas</strong></span>}
+        badge={recoveryOrders.length}
+      >
         <p>Há {recoveryOrders.length} oportunidade{recoveryOrders.length === 1 ? '' : 's'} pendente{recoveryOrders.length === 1 ? '' : 's'}. Expiram após {settings.salesRecoveryWindowHours ?? 48} h. Abra para enviar ou dispensar um teste.</p>
         {recoveryOrders.length ? <div className="sales-ops-list-v061">{recoveryOrders.map((order) => <article key={order.id}><div>{order.paymentReportedByCustomer&&<strong>Pago informado pelo cliente · conferir</strong>}<strong>#{formatOrderNumber(order.orderNumber)} · {order.customerName}</strong><span>{currency.format(order.total)} · {formatDateTimeBR(order.createdAt)}</span></div><div className="sales-ops-list-v061__actions">{whatsappButton(order, 'recovery')}<button type="button" className="sales-recovery-dismiss" onClick={() => dismissRecoveryOrder(order.id)} aria-label={`Dispensar recuperação do pedido ${formatOrderNumber(order.orderNumber)}`}><X size={14}/>Dispensar</button></div></article>)}</div> : <div className="sales-ops-empty-v061">Nenhuma oportunidade pendente agora.</div>}
-      </details>
+      </SmoothCollapse>
 
-      {settings.crmEnabled && <details className="sales-ops-panel-v061">
-        <summary><span><Users size={18}/><strong>CRM simples de clientes</strong></span><b>{comeBackCustomers.length}</b></summary>
+      {settings.crmEnabled && <SmoothCollapse
+        className="sales-ops-panel-v061"
+        variant="bare"
+        title={<span className="vw-inline-icon"><Users size={18}/><strong>CRM simples de clientes</strong></span>}
+        badge={comeBackCustomers.length}
+      >
         <p>Clientes sem comprar há pelo menos {settings.crmComeBackDays ?? 21} dias, com frequência, valor acumulado e última compra.</p>
         {comeBackCustomers.length ? <div className="sales-ops-list-v061">{comeBackCustomers.map((customer) => <article key={customer.key}><div><strong>{customer.name}</strong><span>{customer.orders} pedido{customer.orders === 1 ? '' : 's'} · {currency.format(customer.total)} · último {new Date(customer.lastAt).toLocaleDateString('pt-BR')}</span></div><button type="button" className="order-whatsapp-action-v061" onClick={() => openCustomerWhatsapp(customer.phone, buildComeBackMessage(settings.name, customer.name, settings.messageTemplates))}><MessageCircle size={15}/>Mensagem de recompra</button></article>)}</div> : <div className="sales-ops-empty-v061">Os clientes aparecerão aqui conforme os pedidos forem chegando.</div>}
-      </details>}
+      </SmoothCollapse>}
     </div>}
 
     {kitchenEnabled && queue==='kitchen' && <section className="kds-board-v061">
@@ -1257,7 +1299,7 @@ export default function OrdersAdmin() {
               {prioritizeKitchen && <KitchenItems key={JSON.stringify([order.status,order.items])} order={order}/>}
               <button type="button" className="secondary-button" onClick={() => setDetailsOrderId(order.id)}>Ver pedido</button>
               {prioritizeKitchen && next && <button type="button" className="primary-button" disabled={busy} onClick={() => void changeKitchenStatus(order, next)}>Avançar para {statusLabel[next]}</button>}
-              {prioritizeKitchen ? <details><summary>Outras ações</summary>{actions}{cancel}</details> : <>{actions}{cancel}</>}
+              {prioritizeKitchen ? <SmoothCollapse variant="bare" title="Outras ações">{actions}{cancel}</SmoothCollapse> : <>{actions}{cancel}</>}
               {notifyKitchenStatus && whatsappButton(order, 'status')}
             </article>;
           })}</div>
@@ -1290,19 +1332,24 @@ export default function OrdersAdmin() {
       <DeliveryRoute key={settings.id} storeId={settings.id} orders={selectedOrderIds.map(id => orders.find(order => order.id === id && order.storeId === settings.id)).filter((order): order is Order => Boolean(order))}/>
       <div className="orders-batch-status-bar__actions"><button type="button" className="secondary-button compact-button" onClick={discardStatusDrafts} disabled={batchSaving}>Descartar</button><button type="button" className="primary-button compact-button" onClick={() => void saveStatusBatch()} disabled={!pendingStatusChanges.length || batchSaving}>{batchSaving ? 'Salvando...' : `Salvar ${pendingStatusChanges.length || ''} status`}</button></div>
     </aside>}
-    {detailsOrder && <OrderDetailsModal key={`${detailsOrder.storeId}:${detailsOrder.id}`} order={detailsOrder} products={products} settings={settings} onClose={() => setDetailsOrderId(null)} onSave={saveOrderDetails} onCancelOrder={cancelOrderFromDetails} saving={detailsSaving} />}
-    {paymentConfirmation && <div className="modal-overlay" role="presentation">
-      <section ref={paymentConfirmationRef} tabIndex={-1} className="master-modal" role="dialog" aria-modal="true" aria-labelledby="payment-confirmation-title">
-        <h2 id="payment-confirmation-title">Confirmar recebimento</h2>
-        <p>{paymentConfirmation.paymentMethod === 'pix' ? 'Confira no extrato do banco se o Pix entrou. Compare o valor e o pagador com este pedido antes de confirmar.' : 'Confirme somente após conferir o pagamento.'}</p>
-        <p>Pedido #{formatOrderNumber(paymentConfirmation.orderNumber)} · {paymentConfirmation.customerName || 'cliente'}<br/>Valor: {currency.format(paymentConfirmation.total)} · Forma: {paymentLabel[paymentConfirmation.paymentMethod]}</p>
-        <p>Esta ação confirma somente o recebimento financeiro. O status operacional permanece igual. {paymentConfirmation.status === 'delivered' || paymentConfirmation.status === 'picked_up' ? 'A entrega ou retirada já foi concluída e o estoque já foi baixado.' : 'A baixa de estoque ocorre ao concluir entrega ou retirada, após validar o saldo.'}</p>
-        <p>A entrada será lançada automaticamente no Financeiro.</p>
-        <div className="master-modal-actions"><button type="button" className="secondary-button" disabled={Boolean(confirmingPaymentId)} onClick={() => setPaymentConfirmation(null)}>Cancelar</button><button type="button" className="primary-button" disabled={Boolean(confirmingPaymentId)} onClick={() => void confirmPayment(paymentConfirmation)}>{confirmingPaymentId ? 'Confirmando...' : 'Confirmar recebimento'}</button></div>
-      </section>
-    </div>}
-    {manualOrderOpen && <div className="modal-overlay" role="presentation">
-      <form ref={manualDialogRef} tabIndex={-1} className="master-modal master-modal--wide manual-order-modal" data-order-mode={manualOrderMode} role="dialog" aria-modal="true" aria-labelledby="manual-order-title" onSubmit={saveManualOrder}>
+    <AnimatePresence>
+      {detailsOrder && <OrderDetailsModal key={`${detailsOrder.storeId}:${detailsOrder.id}`} order={detailsOrder} products={products} settings={settings} onClose={() => setDetailsOrderId(null)} onSave={saveOrderDetails} onCancelOrder={cancelOrderFromDetails} saving={detailsSaving} />}
+    </AnimatePresence>
+    <AnimatePresence>
+      {paymentConfirmation && <motion.div className="modal-overlay" role="presentation" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>
+        <motion.section ref={paymentConfirmationRef} tabIndex={-1} className="master-modal" role="dialog" aria-modal="true" aria-labelledby="payment-confirmation-title" initial={{ opacity: 0, y: 10, scale: 0.985 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.985 }} transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}>
+          <h2 id="payment-confirmation-title">Confirmar recebimento</h2>
+          <p>{paymentConfirmation.paymentMethod === 'pix' ? 'Confira no extrato do banco se o Pix entrou. Compare o valor e o pagador com este pedido antes de confirmar.' : 'Confirme somente após conferir o pagamento.'}</p>
+          <p>Pedido #{formatOrderNumber(paymentConfirmation.orderNumber)} · {paymentConfirmation.customerName || 'cliente'}<br/>Valor: {currency.format(paymentConfirmation.total)} · Forma: {paymentLabel[paymentConfirmation.paymentMethod]}</p>
+          <p>Esta ação confirma somente o recebimento financeiro. O status operacional permanece igual. {paymentConfirmation.status === 'delivered' || paymentConfirmation.status === 'picked_up' ? 'A entrega ou retirada já foi concluída e o estoque já foi baixado.' : 'A baixa de estoque ocorre ao concluir entrega ou retirada, após validar o saldo.'}</p>
+          <p>A entrada será lançada automaticamente no Financeiro.</p>
+          <div className="master-modal-actions"><button type="button" className="secondary-button" disabled={Boolean(confirmingPaymentId)} onClick={() => setPaymentConfirmation(null)}>Cancelar</button><button type="button" className="primary-button" disabled={Boolean(confirmingPaymentId)} onClick={() => void confirmPayment(paymentConfirmation)}>{confirmingPaymentId ? 'Confirmando...' : 'Confirmar recebimento'}</button></div>
+        </motion.section>
+      </motion.div>}
+    </AnimatePresence>
+    <AnimatePresence>
+      {manualOrderOpen && <motion.div className="modal-overlay" role="presentation" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>
+        <motion.form ref={manualDialogRef} tabIndex={-1} className="master-modal master-modal--wide manual-order-modal" data-order-mode={manualOrderMode} role="dialog" aria-modal="true" aria-labelledby="manual-order-title" onSubmit={saveManualOrder} initial={{ opacity: 0, y: 12, scale: 0.985 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.985 }} transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}>
         <button type="button" className="modal-close" aria-label="Fechar lançamento de pedido avulso" onClick={() => setManualOrderOpen(false)} disabled={manualSaving}><X/></button>
         <span className="eyebrow">LANÇAMENTO OPERACIONAL</span>
         <h2 id="manual-order-title">Pedido avulso</h2>
@@ -1345,7 +1392,7 @@ export default function OrdersAdmin() {
              <label>Cliente<input required value={manualOrder.customerName} onChange={(event) => setManualOrder((current) => ({ ...current, customerName: event.target.value }))} placeholder="Nome do cliente"/></label>
              <label>Como será recebido?<select value={manualOrder.fulfillment || 'pickup'} onChange={(event) => { const fulfillment = event.target.value as ManualOrderInput['fulfillment']; setManualOrder((current) => ({ ...current, fulfillment })); setManualFormError(''); }}><option value="pickup">Retirada</option><option value="delivery" disabled={!settings.deliveryEnabled}>Delivery{settings.deliveryEnabled ? '' : ' (desativado)'}</option></select><small>Delivery respeita o início configurado; retirada não.</small></label>
              <label>Agendar pedido <span className="optional-label">opcional</span><input type="datetime-local" min={localDateTimeInputValue(new Date())} value={manualOrder.scheduledFor || ''} onChange={(event) => { setManualFormError(''); setManualOrder((current) => ({ ...current, scheduledFor: event.target.value || undefined })); }}/><span className="manual-order-schedule-actions"><button type="button" className="text-button" onClick={scheduleManualRestock}>Amanhã{manualOrder.fulfillment === 'delivery' ? ` às ${settings.deliveryStartTime || '18:00'}` : ''}</button><small>Pode agendar para hoje, desde que o horário ainda não tenha passado{manualOrder.fulfillment === 'delivery' && settings.deliveryStartTime ? ` e a entrega seja a partir das ${settings.deliveryStartTime}` : ''}.</small></span></label>
-             <details className="manual-order-more-options" open={manualMoreOptionsOpen} onToggle={(event) => setManualMoreOptionsOpen(event.currentTarget.open)}><summary>Mais opções <small>telefone, origem e recebimento</small></summary><div className="form-grid manual-order-more-options__grid"><label>Telefone <span className="optional-label">opcional</span><input value={manualOrder.customerPhone || ''} onChange={(event) => setManualOrder((current) => ({ ...current, customerPhone: event.target.value }))} placeholder="(27) 99999-9999"/></label><label>Origem<select value={manualOrder.source} onChange={(event) => setManualOrder((current) => ({ ...current, source: event.target.value as ManualOrderSource }))}>{manualSourceOptions.map((source) => <option key={source.value} value={source.value}>{source.label}</option>)}</select></label><label>Status inicial<select value={manualOrder.status} onChange={(event) => { const status = event.target.value as OrderStatus; setManualOrder((current) => ({ ...current, status, received: status === 'cancelled' ? false : current.received })); }}>{statusOptions.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}</select></label><label>Recebimento<select value={manualOrder.received ? 'paid' : 'pending'} disabled={manualOrder.status === 'cancelled'} onChange={(event) => setManualOrder((current) => ({ ...current, received: event.target.value === 'paid' }))}><option value="pending">A receber do cliente</option><option value="paid">Recebido</option></select><small>Use “A receber” para confirmar depois no painel.</small></label></div></details>
+             <SmoothCollapse className="manual-order-more-options" variant="bare" open={manualMoreOptionsOpen} onOpenChange={setManualMoreOptionsOpen} keepMounted title="Mais opções" summary="telefone, origem e recebimento"><div className="form-grid manual-order-more-options__grid"><label>Telefone <span className="optional-label">opcional</span><input value={manualOrder.customerPhone || ''} onChange={(event) => setManualOrder((current) => ({ ...current, customerPhone: event.target.value }))} placeholder="(27) 99999-9999"/></label><label>Origem<select value={manualOrder.source} onChange={(event) => setManualOrder((current) => ({ ...current, source: event.target.value as ManualOrderSource }))}>{manualSourceOptions.map((source) => <option key={source.value} value={source.value}>{source.label}</option>)}</select></label><label>Status inicial<select value={manualOrder.status} onChange={(event) => { const status = event.target.value as OrderStatus; setManualOrder((current) => ({ ...current, status, received: status === 'cancelled' ? false : current.received })); }}>{statusOptions.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}</select></label><label>Recebimento<select value={manualOrder.received ? 'paid' : 'pending'} disabled={manualOrder.status === 'cancelled'} onChange={(event) => setManualOrder((current) => ({ ...current, received: event.target.value === 'paid' }))}><option value="pending">A receber do cliente</option><option value="paid">Recebido</option></select><small>Use “A receber” para confirmar depois no painel.</small></label></div></SmoothCollapse>
            </>}
            <div className="manual-location-field"><div className="manual-location-field__heading"><label htmlFor="manual-stock-location">Estoque de saída</label><InfoHint label="Como funciona o estoque de saída">A venda usa somente o saldo disponível do ponto selecionado. Entregue ou retirado faz a baixa física; os demais status mantêm a reserva.</InfoHint></div><select id="manual-stock-location" required disabled={manualLocationsLoading} value={manualLocationId} onChange={(event) => { setManualLocationId(event.target.value); setManualFormError(''); }}><option value="">Selecione o ponto</option>{stockLocations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select></div>
            <label>Pagamento<select value={manualOrder.paymentMethod} onChange={(event) => { const paymentMethod = event.target.value as PaymentMethod; setManualOrder((current) => ({ ...current, paymentMethod })); if (paymentMethod !== 'pix') setManualPixChargeNow(false); else if (manualOrderMode === 'quick') setManualPixChargeNow(true); }}>{Object.entries(paymentLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
@@ -1428,43 +1475,48 @@ export default function OrdersAdmin() {
         </section>}
          </fieldset>
          <div className="master-modal-actions"><button type="button" className="secondary-button" onClick={() => setManualOrderOpen(false)} disabled={manualSaving}>Cancelar</button><button className="primary-button" type="submit" disabled={manualSaving || manualLocationsLoading || !stockLocations.length || !manualLocationId || !manualItems.length || (manualOrderMode === 'scheduled' && !manualOrder.customerName.trim())}>{manualSaving ? 'Salvando...' : `Registrar ${manualOrderMode === 'quick' ? 'venda' : 'pedido'} · ${currency.format(manualSubtotal)}`}</button></div>
-      </form>
-    </div>}
-    {manualPixView && <div className="modal-overlay" role="presentation">
-      <section className="master-modal manual-pix-result-modal" role="dialog" aria-modal="true" aria-labelledby="manual-pix-result-title">
-        <button type="button" className="modal-close" aria-label="Fechar PIX do pedido avulso" onClick={() => setManualPixView(null)}><X/></button>
-        <span className="eyebrow">PAGAMENTO DO PEDIDO AVULSO</span>
-        <h2 id="manual-pix-result-title">PIX do pedido #{formatOrderNumber(manualPixView.orderNumber)}</h2>
-        <InfoHint>Use este QR Code ou o PIX Copia e Cola para enviar a cobrança ao cliente. O recebimento ainda deve ser conferido no painel.</InfoHint>
-        {manualPixView.payload ? <>
-          {manualPixQrCode ? <img className="manual-pix-result-qr" src={manualPixQrCode} alt={`QR Code PIX no valor de ${currency.format(manualPixView.total)}`} /> : manualPixQrCodeError ? <div className="manual-pix-live-preview__error">{manualPixQrCodeError}</div> : <div className="manual-pix-result-loading"><QrCode size={18}/>Gerando QR Code…</div>}
-          <strong>Total: {currency.format(manualPixView.total)}</strong>
-          <PixCopyButton key={manualPixView.orderId} value={manualPixView.payload}/>
-          {paymentLinksEnabled && <button type="button" className="primary-button" disabled={sharingPix} onClick={() => void sharePaymentLink(manualPixView)}><Share2 size={16}/>{sharingPix ? 'Preparando link…' : 'Compartilhar link de pagamento'}</button>}
-          {paymentLinkError && <p role="alert">{paymentLinkError} Use o QR ou o código acima enquanto isso.</p>}
-          {paymentLink && <CopyableText key={paymentLink} value={paymentLink} label="Link de pagamento" copyLabel="Copiar link de pagamento" instructions="Envie este link ao cliente. Ele poderá conferir o valor e copiar o Pix em um toque." copiedMessage="Link copiado. Cole na conversa com o cliente."/>}
-          {manualPixQrCode && <button type="button" className="secondary-button pix-share-button" disabled={sharingPix} onClick={() => void sharePix(manualPixView, manualPixQrCode)}><Share2 size={16}/>{sharingPix ? 'Preparando...' : 'Compartilhar QR Code + texto'}</button>}
-        </> : <div className="form-error">{manualPixView.error || 'Configure uma chave PIX ou um PIX Copia e Cola válido nas configurações da loja para gerar a cobrança com valor.'}</div>}
-        <div className="master-modal-actions"><button type="button" className="primary-button" onClick={() => setManualPixView(null)}>Concluir</button></div>
-      </section>
-    </div>}
-    {paymentPixView && <div className="modal-overlay" role="presentation">
-      <section className="master-modal manual-pix-result-modal" role="dialog" aria-modal="true" aria-labelledby="payment-pix-result-title">
-        <button type="button" className="modal-close" aria-label="Fechar PIX do pedido" onClick={() => setPaymentPixView(null)}><X/></button>
-        <span className="eyebrow">CONFERÊNCIA FINANCEIRA</span>
-        <h2 id="payment-pix-result-title">PIX do pedido #{formatOrderNumber(paymentPixView.orderNumber)}</h2>
-        <InfoHint>Confira este valor com o comprovante recebido antes de confirmar o pagamento do cliente.</InfoHint>
-        {paymentPixView.payload ? <>
-          {paymentPixQrCode ? <img className="manual-pix-result-qr" src={paymentPixQrCode} alt={`QR Code PIX no valor de ${currency.format(paymentPixView.total)}`} /> : paymentPixQrCodeError ? <div className="manual-pix-live-preview__error">{paymentPixQrCodeError}</div> : <div className="manual-pix-result-loading"><QrCode size={18}/>Gerando QR Code…</div>}
-          <strong>Total: {currency.format(paymentPixView.total)}</strong>
-          <PixCopyButton key={paymentPixView.orderId} value={paymentPixView.payload}/>
-          {paymentLinksEnabled && <button type="button" className="primary-button" disabled={sharingPix} onClick={() => void sharePaymentLink(paymentPixView)}><Share2 size={16}/>{sharingPix ? 'Preparando link…' : 'Compartilhar link de pagamento'}</button>}
-          {paymentLinkError && <p role="alert">{paymentLinkError} Use o QR ou o código acima enquanto isso.</p>}
-          {paymentLink && <CopyableText key={paymentLink} value={paymentLink} label="Link de pagamento" copyLabel="Copiar link de pagamento" instructions="Envie este link ao cliente. Ele poderá conferir o valor e copiar o Pix em um toque." copiedMessage="Link copiado. Cole na conversa com o cliente."/>}
-          {paymentPixQrCode && <button type="button" className="secondary-button pix-share-button" disabled={sharingPix} onClick={() => void sharePix(paymentPixView, paymentPixQrCode)}><Share2 size={16}/>{sharingPix ? 'Preparando...' : 'Compartilhar QR Code + texto'}</button>}
-        </> : <div className="form-error">{paymentPixView.error || 'Configure uma chave PIX ou um PIX Copia e Cola válido nas configurações da loja para gerar a cobrança com valor.'}</div>}
-        <div className="master-modal-actions"><button type="button" className="primary-button" onClick={() => setPaymentPixView(null)}>Concluir</button></div>
-      </section>
-    </div>}
+        </motion.form>
+      </motion.div>}
+    </AnimatePresence>
+    <AnimatePresence>
+      {manualPixView && <motion.div className="modal-overlay" role="presentation" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>
+        <motion.section className="master-modal manual-pix-result-modal" role="dialog" aria-modal="true" aria-labelledby="manual-pix-result-title" initial={{ opacity: 0, y: 10, scale: 0.985 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.985 }} transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}>
+          <button type="button" className="modal-close" aria-label="Fechar PIX do pedido avulso" onClick={() => setManualPixView(null)}><X/></button>
+          <span className="eyebrow">PAGAMENTO DO PEDIDO AVULSO</span>
+          <h2 id="manual-pix-result-title">PIX do pedido #{formatOrderNumber(manualPixView.orderNumber)}</h2>
+          <InfoHint>Use este QR Code ou o PIX Copia e Cola para enviar a cobrança ao cliente. O recebimento ainda deve ser conferido no painel.</InfoHint>
+          {manualPixView.payload ? <>
+            {manualPixQrCode ? <img className="manual-pix-result-qr" src={manualPixQrCode} alt={`QR Code PIX no valor de ${currency.format(manualPixView.total)}`} /> : manualPixQrCodeError ? <div className="manual-pix-live-preview__error">{manualPixQrCodeError}</div> : <div className="manual-pix-result-loading"><QrCode size={18}/>Gerando QR Code…</div>}
+            <strong>Total: {currency.format(manualPixView.total)}</strong>
+            <PixCopyButton key={manualPixView.orderId} value={manualPixView.payload}/>
+            {paymentLinksEnabled && <button type="button" className="primary-button" disabled={sharingPix} onClick={() => void sharePaymentLink(manualPixView)}><Share2 size={16}/>{sharingPix ? 'Preparando link…' : 'Compartilhar link de pagamento'}</button>}
+            {paymentLinkError && <p role="alert">{paymentLinkError} Use o QR ou o código acima enquanto isso.</p>}
+            {paymentLink && <CopyableText key={paymentLink} value={paymentLink} label="Link de pagamento" copyLabel="Copiar link de pagamento" instructions="Envie este link ao cliente. Ele poderá conferir o valor e copiar o Pix em um toque." copiedMessage="Link copiado. Cole na conversa com o cliente."/>}
+            {manualPixQrCode && <button type="button" className="secondary-button pix-share-button" disabled={sharingPix} onClick={() => void sharePix(manualPixView, manualPixQrCode)}><Share2 size={16}/>{sharingPix ? 'Preparando...' : 'Compartilhar QR Code + texto'}</button>}
+          </> : <div className="form-error">{manualPixView.error || 'Configure uma chave PIX ou um PIX Copia e Cola válido nas configurações da loja para gerar a cobrança com valor.'}</div>}
+          <div className="master-modal-actions"><button type="button" className="primary-button" onClick={() => setManualPixView(null)}>Concluir</button></div>
+        </motion.section>
+      </motion.div>}
+    </AnimatePresence>
+    <AnimatePresence>
+      {paymentPixView && <motion.div className="modal-overlay" role="presentation" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>
+        <motion.section className="master-modal manual-pix-result-modal" role="dialog" aria-modal="true" aria-labelledby="payment-pix-result-title" initial={{ opacity: 0, y: 10, scale: 0.985 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.985 }} transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}>
+          <button type="button" className="modal-close" aria-label="Fechar PIX do pedido" onClick={() => setPaymentPixView(null)}><X/></button>
+          <span className="eyebrow">CONFERÊNCIA FINANCEIRA</span>
+          <h2 id="payment-pix-result-title">PIX do pedido #{formatOrderNumber(paymentPixView.orderNumber)}</h2>
+          <InfoHint>Confira este valor com o comprovante recebido antes de confirmar o pagamento do cliente.</InfoHint>
+          {paymentPixView.payload ? <>
+            {paymentPixQrCode ? <img className="manual-pix-result-qr" src={paymentPixQrCode} alt={`QR Code PIX no valor de ${currency.format(paymentPixView.total)}`} /> : paymentPixQrCodeError ? <div className="manual-pix-live-preview__error">{paymentPixQrCodeError}</div> : <div className="manual-pix-result-loading"><QrCode size={18}/>Gerando QR Code…</div>}
+            <strong>Total: {currency.format(paymentPixView.total)}</strong>
+            <PixCopyButton key={paymentPixView.orderId} value={paymentPixView.payload}/>
+            {paymentLinksEnabled && <button type="button" className="primary-button" disabled={sharingPix} onClick={() => void sharePaymentLink(paymentPixView)}><Share2 size={16}/>{sharingPix ? 'Preparando link…' : 'Compartilhar link de pagamento'}</button>}
+            {paymentLinkError && <p role="alert">{paymentLinkError} Use o QR ou o código acima enquanto isso.</p>}
+            {paymentLink && <CopyableText key={paymentLink} value={paymentLink} label="Link de pagamento" copyLabel="Copiar link de pagamento" instructions="Envie este link ao cliente. Ele poderá conferir o valor e copiar o Pix em um toque." copiedMessage="Link copiado. Cole na conversa com o cliente."/>}
+            {paymentPixQrCode && <button type="button" className="secondary-button pix-share-button" disabled={sharingPix} onClick={() => void sharePix(paymentPixView, paymentPixQrCode)}><Share2 size={16}/>{sharingPix ? 'Preparando...' : 'Compartilhar QR Code + texto'}</button>}
+          </> : <div className="form-error">{paymentPixView.error || 'Configure uma chave PIX ou um PIX Copia e Cola válido nas configurações da loja para gerar a cobrança com valor.'}</div>}
+          <div className="master-modal-actions"><button type="button" className="primary-button" onClick={() => setPaymentPixView(null)}>Concluir</button></div>
+        </motion.section>
+      </motion.div>}
+    </AnimatePresence>
   </>;
 }

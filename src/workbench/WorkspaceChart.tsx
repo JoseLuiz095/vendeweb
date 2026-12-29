@@ -1,5 +1,6 @@
 import {useId} from 'react';
 import {Bar,BarChart,CartesianGrid,Cell,Legend,Line,LineChart,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts';
+import { SmoothCollapse } from '../components/ui/MotionPrimitives';
 import './workspaceTools.css';
 export type ChartDatum={key:string;label:string;[metric:string]:string|number};
 export type ChartSeries={key:string;label:string;color:string};
@@ -15,6 +16,6 @@ export default function WorkspaceChart({title,data,series,unit='',kind='line',fo
     {kind==='bar'?<BarChart accessibilityLayer data={data} margin={{top:12,right:8,bottom:8,left:0}}>{axes}{series.map(s=><Bar key={s.key} dataKey={s.key} name={s.label} fill={s.color} isAnimationActive={false}>{data.map(row=><Cell key={row.key} cursor={onSelect?'pointer':undefined} onClick={()=>onSelect?.(row.key)} opacity={!selected||selected===row.key?1:.6}/>)}</Bar>)}</BarChart>:<LineChart accessibilityLayer data={data} margin={{top:12,right:14,bottom:8,left:0}}>{axes}{series.map(s=><Line key={s.key} type="linear" dataKey={s.key} name={s.label} stroke={s.color} strokeWidth={3} dot={{r:4}} connectNulls={false} isAnimationActive={false}/>)}</LineChart>}
    </ResponsiveContainer>
   </div>
-  <details className="vw-history-chart__values"><summary>Ver valores do gráfico</summary><div className="vw-table-scroll" tabIndex={0} role="region" aria-label={`Valores de ${title}`}><table><caption>{title}{unit?` (${unit})`:''}</caption><thead><tr><th scope="col">Registro</th>{series.map(s=><th key={s.key} scope="col">{s.label}</th>)}</tr></thead><tbody>{data.map(row=><tr key={row.key}><th scope="row">{onSelect?<button type="button" className="vw-control" aria-pressed={selected===row.key} onClick={()=>onSelect(row.key)}>{row.label}</button>:row.label}</th>{series.map(s=><td key={s.key}>{typeof row[s.key]==='number'?value(row[s.key] as number):'Sem registro'}</td>)}</tr>)}</tbody></table></div></details>
+  <SmoothCollapse className="vw-history-chart__values" variant="bare" title="Ver valores do gráfico"><div className="vw-table-scroll" tabIndex={0} role="region" aria-label={`Valores de ${title}`}><table><caption>{title}{unit?` (${unit})`:''}</caption><thead><tr><th scope="col">Registro</th>{series.map(s=><th key={s.key} scope="col">{s.label}</th>)}</tr></thead><tbody>{data.map(row=><tr key={row.key}><th scope="row">{onSelect?<button type="button" className="vw-control" aria-pressed={selected===row.key} onClick={()=>onSelect(row.key)}>{row.label}</button>:row.label}</th>{series.map(s=><td key={s.key}>{typeof row[s.key]==='number'?value(row[s.key] as number):'Sem registro'}</td>)}</tr>)}</tbody></table></div></SmoothCollapse>
  </figure>;
 }

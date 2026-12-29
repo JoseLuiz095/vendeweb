@@ -6,6 +6,7 @@ import type { Order } from '../../types';
 import { createId } from '../../utils/id';
 import { formatDateTimeBR } from '../../utils/format';
 import { formatOrderNumber } from '../../utils/orderConfirmation';
+import { SmoothCollapse } from '../ui/MotionPrimitives';
 
 type Props = {
   storeId: string;
@@ -80,8 +81,7 @@ export default function FloristDispatch({ storeId, timezone, now, orders, canWri
     {error && <p role="alert">{error}</p>}
     {[...groups].sort(([a], [b]) => a.localeCompare(b, 'pt-BR', { numeric: true })).map(([range, group]) => <section key={range} className="ops-stack">
       <h3>{range.replace(/^(\d{4})-(\d{2})-(\d{2})/, '$3/$2/$1')}</h3>
-      {group.map((order) => <details key={order.id} className="admin-card">
-        <summary>#{formatOrderNumber(order.orderNumber)} · {order.recipientName || order.customerName}{order.floristDeliveryAttempts?.length ? ' · Reentrega pendente' : ''}</summary>
+      {group.map((order) => <SmoothCollapse key={order.id} className="admin-card" variant="bare" title={`#${formatOrderNumber(order.orderNumber)} · ${order.recipientName || order.customerName}${order.floristDeliveryAttempts?.length ? ' · Reentrega pendente' : ''}`}>
         <dl>
           <dt>Comprador</dt><dd>{order.customerName}</dd>
           <dt>Destinatário</dt><dd>{order.recipientName || order.customerName}{order.recipientPhone && ` · ${order.recipientPhone}`}</dd>
@@ -114,7 +114,7 @@ export default function FloristDispatch({ storeId, timezone, now, orders, canWri
             <button type="button" className="secondary-button compact-button" disabled={Boolean(busy)} onClick={() => setAttempt(undefined)}>Cancelar</button>
           </div>
         </form>}
-      </details>)}
+      </SmoothCollapse>)}
     </section>)}
   </section>;
 }

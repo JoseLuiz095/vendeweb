@@ -5,13 +5,14 @@ import FitnessDashboard from '../../components/admin/FitnessDashboard';
 import { SegmentDailyFocus } from '../../components/admin/SegmentDailyFocus';
 import { useAuth } from '../../contexts/AuthContext';
 import {useBusinessStatus} from '../../platform/useBusinessStatus';
-import { ArrowUpRight, Boxes, CalendarDays, CheckCircle2, ChefHat, ChevronDown, Circle, CircleDollarSign, Copy, Eye, MessageCircle, PackageCheck, PackageOpen, PackageX, Rocket, Settings, ShoppingBag, Tags } from 'lucide-react';
+import { ArrowUpRight, Boxes, CalendarDays, CheckCircle2, ChefHat, ChevronDown, Circle, CircleDollarSign, Copy, Eye, LayoutGrid, MessageCircle, PackageCheck, PackageOpen, PackageX, Rocket, Settings, ShoppingBag, Tags } from 'lucide-react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { useToast } from '../../contexts/ToastContext';
 import { isAdminShortcutAvailable, type AdminShortcutAccess } from '../../segments/adminShortcutPolicy';
 import {planHasFeature} from '../../utils/plan';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ErrorState, LoadingState } from '../../components/ui/AsyncState';
+import { SmoothCollapse } from '../../components/ui/MotionPrimitives';
 import { ImageWithFallback } from '../../components/ui/ImageWithFallback';
 import { useStore } from '../../contexts/StoreContext';
 import { getStoreReadiness } from '../../utils/storeReadiness';
@@ -20,6 +21,14 @@ import { currency } from '../../utils/format';
 import { getBusinessSegment, isDefaultStoreImage } from '../../segments/businessSegments';
 import { storeDateLabel } from '../../utils/storeHours';
 import { dashboardApi, type DashboardMetrics } from '../../services/dashboardApi';
+import {
+  ADMIN_ACCESS_MODE_EVENT,
+  ADMIN_ACCESS_MODE_KEY,
+  isRouteVisibleInAccessMode,
+  readAdminAccessMode,
+  writeAdminAccessMode,
+  type AdminAccessMode,
+} from '../../utils/adminAccessMode';
 import './dashboard-metrics.css';
 import { dashboardErrorMessage } from '../../utils/dashboardErrors';
 import './dashboard-simple.css';
@@ -29,7 +38,25 @@ export default function Dashboard(){
   const {showToast}=useToast();
   const {membership}=useAuth();
   const outletAccess=useOutletContext<AdminShortcutAccess | undefined>();
-  const {state:business}=useBusinessStatus(settings.id);
+  const targetStoreId=settings.id||membership?.storeId||'';
+  const {state:business}=useBusinessStatus(targetStoreId);
+  const [accessMode,setAccessMode]=useState<AdminAccessMode>(()=>readAdminAccessMode());
+  useEffect(()=>{
+    const onMode=(event:Event)=>{
+      const detail=(event as CustomEvent<AdminAccessMode>).detail;
+      setAccessMode(detail==='simplified'?'simplified':'detailed');
+    };
+    const onStorage=(event:StorageEvent)=>{
+      if(event.key===ADMIN_ACCESS_MODE_KEY)setAccessMode(readAdminAccessMode());
+    };
+    window.addEventListener(ADMIN_ACCESS_MODE_EVENT,onMode);
+    window.addEventListener('storage',onStorage);
+    return()=>{
+      window.removeEventListener(ADMIN_ACCESS_MODE_EVENT,onMode);
+      window.removeEventListener('storage',onStorage);
+    };
+  },[]);
+  const metricsStoreId=membership?.limitedAccess?'':(membership?.storeId||settings.id||'');
   const [metricState,setMetricState]=useState<{storeId:string;data:DashboardMetrics|null;error:string;loading:boolean}|null>(null);
   const [metricRetry,setMetricRetry]=useState(0);
   useEffect(()=>{
@@ -41,18 +68,18 @@ export default function Dashboard(){
   },[]);
   useEffect(()=>{
     let current=true;
-    if (!settings.id) return ()=>{current=false;};
-    setMetricState({storeId:settings.id,data:null,error:'',loading:true});
-    void dashboardApi.getMetrics(settings.id).then((data)=>{
-      if(current)setMetricState({storeId:settings.id,data,error:'',loading:false});
+    if (!metricsStoreId) return ()=>{current=false;};
+    setMetricState({storeId:metricsStoreId,data:null,error:'',loading:true});
+    void dashboardApi.getMetrics(metricsStoreId).then((data)=>{
+      if(current)setMetricState({storeId:metricsStoreId,data,error:'',loading:false});
     }).catch((cause)=>{
-      if(current)setMetricState({storeId:settings.id,data:null,error:dashboardErrorMessage(cause),loading:false});
+      if(current)setMetricState({storeId:metricsStoreId,data:null,error:dashboardErrorMessage(cause),loading:false});
     });
     return ()=>{current=false;};
-  },[settings.id,metricRetry]);
-  const metrics=metricState?.storeId===settings.id?metricState.data:null;
-  const metricsLoading=metricState?.storeId!==settings.id||metricState.loading;
-  const metricsError=metricState?.storeId===settings.id?metricState.error:'';
+  },[metricsStoreId,metricRetry]);
+  const metrics=metricState?.storeId===metricsStoreId?metricState.data:null;
+  const metricsLoading=Boolean(metricsStoreId)&&(metricState?.storeId!==metricsStoreId||metricState.loading);
+  const metricsError=metricState?.storeId===metricsStoreId?metricState.error:'';
   const count=(value:number|undefined)=>value==null?'—':value;
   const amount=(value:number|undefined)=>value==null?'—':currency.format(value);
   const metricCaption=(text:string)=>metrics?text:metricsLoading?'Consultando servidor…':metricsError?'Falha na consulta; tente atualizar.':'Aguardando dados do servidor';
@@ -63,47 +90,63 @@ export default function Dashboard(){
   const hasCommerceActivity=products.length>0||categories.length>0||orders.length>0||(metrics?.ordersTotal??0)>0;
   const showCommerce= !serviceFirst||hasCommerceActivity;
   const logoUrl=segmentPresentation&&isDefaultStoreImage(settings.logoUrl)?'/assets/placeholder-catalog.svg':settings.logoUrl;
-  if(loading)return <LoadingState label="Carregando painel..."/>;
-  if(error)return <ErrorState message={error} onRetry={()=>void reloadAdmin()}/>;
-
-  const active=products.filter(p=>p.active).length;
+  const lowStockProducts=useMemo(()=>products.filter((product)=>{
+    if(!product.trackStock)return false;
+    const available=Math.max(0,Number(product.stockQuantity||0)-Number(product.stockReservedQuantity||0));
+    return product.stockStatus==='low_stock'||available<=3;
+  }),[products]);
+  const hasPhysicalStock=useMemo(()=>products.some(product=>product.trackStock),[products]);
+  const active=useMemo(()=>products.filter(p=>p.active).length,[products]);
   const inactive=products.length-active;
   const limit=planUsage.plan.productLimit;
   const usage=limit?Math.min(100,(active/limit)*100):0;
   const timezone=metrics?.timezone||settings.openingSchedule.timezone;
-  const lowStockProducts=products.filter((product)=>{if(!product.trackStock)return false;const available=Math.max(0,Number(product.stockQuantity||0)-Number(product.stockReservedQuantity||0));return product.stockStatus==='low_stock'||available<=3;});
-  const recentUnits=new Map<string,number>();
-  const now=Date.now();
-  const suggestStock=!access.limited && access.analytics && ['food','confectionery','retail','florist'].includes(segment.id);
-  if(suggestStock)for(const order of orders){
-    const age=now-Date.parse(order.createdAt);
-    if(order.storeId!==settings.id || order.paymentStatus!=='paid'||order.status==='cancelled'||!(age>=0&&age<7*86400000))continue;
-    for(const row of order.items||[])if(row.productId)recentUnits.set(row.productId,(recentUnits.get(row.productId)||0)+row.quantity);
-  }
-  const replenishment=lowStockProducts.filter(p=>p.active&&p.storeId===settings.id&&!p.madeToOrder).map(p=>{
-    const sold=recentUnits.get(p.id)||0;
-    const balance=Math.max(0,Number(p.stockQuantity||0)-Number(p.stockReservedQuantity||0));
-    return {id:p.id,name:p.name,sold,balance,gap:sold-balance};
-  }).filter(row=>row.gap>0).sort((a,b)=>b.gap-a.gap).slice(0,4);
-  const physicalUnits=products.reduce((total,product)=>total+(product.trackStock?Number(product.stockQuantity||0):0),0);
-  const reservedUnits=products.reduce((total,product)=>total+(product.trackStock?Number(product.stockReservedQuantity||0):0),0);
-  const hasPhysicalStock=products.some(product=>product.trackStock);
-  const cards=[
-    {label:'Produtos cadastrados',value:products.length,icon:Boxes},
-    {label:'Produtos ativos',value:active,icon:PackageCheck},
-    {label:'Produtos ocultos',value:inactive,icon:PackageX},
-    {label:'Categorias',value:categories.length,icon:Tags},
-    {label:'Pedidos registrados',value:count(metrics?.ordersTotal),icon:ShoppingBag},
-    {label:'Estoque físico',value:physicalUnits,icon:Boxes},
-    {label:'Reservado',value:-reservedUnits,icon:PackageOpen},
-    {label:'Disponível',value:physicalUnits-reservedUnits,icon:PackageCheck},
-  ].filter(card=>hasPhysicalStock || !['Estoque físico','Reservado','Disponível'].includes(card.label));
+  const replenishment=useMemo(()=>{
+    if(accessMode!=='detailed')return [];
+    const suggestStock=!access.limited && access.analytics && ['food','confectionery','retail','florist'].includes(segment.id);
+    if(!suggestStock||!lowStockProducts.length)return [];
+    const recentUnits=new Map<string,number>();
+    const now=Date.now();
+    for(const order of orders){
+      const age=now-Date.parse(order.createdAt);
+      if(order.storeId!==settings.id || order.paymentStatus!=='paid'||order.status==='cancelled'||!(age>=0&&age<7*86400000))continue;
+      for(const row of order.items||[])if(row.productId)recentUnits.set(row.productId,(recentUnits.get(row.productId)||0)+row.quantity);
+    }
+    return lowStockProducts.filter(p=>p.active&&p.storeId===settings.id&&!p.madeToOrder).map(p=>{
+      const sold=recentUnits.get(p.id)||0;
+      const balance=Math.max(0,Number(p.stockQuantity||0)-Number(p.stockReservedQuantity||0));
+      return {id:p.id,name:p.name,sold,balance,gap:sold-balance};
+    }).filter(row=>row.gap>0).sort((a,b)=>b.gap-a.gap).slice(0,4);
+  },[accessMode,access.limited,access.analytics,segment.id,lowStockProducts,orders,settings.id]);
+  const cards=useMemo(()=>{
+    if(accessMode!=='detailed')return [];
+    const physicalUnits=products.reduce((total,product)=>total+(product.trackStock?Number(product.stockQuantity||0):0),0);
+    const reservedUnits=products.reduce((total,product)=>total+(product.trackStock?Number(product.stockReservedQuantity||0):0),0);
+    return [
+      {label:'Produtos cadastrados',value:products.length,icon:Boxes},
+      {label:'Produtos ativos',value:active,icon:PackageCheck},
+      {label:'Produtos ocultos',value:inactive,icon:PackageX},
+      {label:'Categorias',value:categories.length,icon:Tags},
+      {label:'Pedidos registrados',value:count(metrics?.ordersTotal),icon:ShoppingBag},
+      {label:'Estoque físico',value:physicalUnits,icon:Boxes},
+      {label:'Reservado',value:-reservedUnits,icon:PackageOpen},
+      {label:'Disponível',value:physicalUnits-reservedUnits,icon:PackageCheck},
+    ].filter(card=>hasPhysicalStock || !['Estoque físico','Reservado','Disponível'].includes(card.label));
+  },[accessMode,products,active,inactive,categories.length,metrics?.ordersTotal,hasPhysicalStock]);
+  const readinessState=useMemo(()=>accessMode==='detailed'?getStoreReadiness(settings,categories,products,deliveryZones):null,[accessMode,settings,categories,products,deliveryZones]);
 
-  const readinessState=getStoreReadiness(settings,categories,products,deliveryZones);
-  const {steps:readiness,readyCount,total,percent:readinessPercent,launchReady}=readinessState;
+  if(loading)return <LoadingState label="Carregando painel..."/>;
+  if(error)return <ErrorState message={error} onRetry={()=>void reloadAdmin()}/>;
 
+  const readiness=readinessState?.steps||[];
+  const readyCount=readinessState?.readyCount||0;
+  const total=readinessState?.total||0;
+  const readinessPercent=readinessState?.percent||0;
+  const launchReady=Boolean(readinessState?.launchReady);
 
   const isFitness=business?.profile?.primary_segment==='fitness';
+  const showCommercialPending=isAdminShortcutAvailable('/admin/gestao-comercial', access)
+    && isRouteVisibleInAccessMode('/admin/gestao-comercial', accessMode, access);
   const existingDashboard=<div className="dashboard-home">
     <header className="admin-page-title dashboard-home__heading">
       <div>
@@ -152,25 +195,22 @@ export default function Dashboard(){
     </section>}
 
     </div>
-    {isAdminShortcutAvailable("/admin/gestao-comercial", access) && <CommercialPendingActions key={settings.id} storeId={settings.id} timezone={timezone || "America/Sao_Paulo"} />}
-    <div className="dashboard-home__details" aria-label="Recursos avançados e gestão da loja">
+    {showCommercialPending && <CommercialPendingActions key={settings.id} storeId={settings.id} timezone={timezone || "America/Sao_Paulo"} />}
+    {accessMode === 'detailed' ? <div className="dashboard-home__details" aria-label="Recursos avançados e gestão da loja">
       <div className="dashboard-home__details-heading">
         <span className="eyebrow">GESTÃO E RECURSOS AVANÇADOS</span>
       </div>
       {['food','confectionery'].includes(segment.id) && !access.limited && (
-        <details className="admin-card dashboard-home__disclosure">
-          <summary><ChefHat size={19} aria-hidden="true"/><span>Produção e entregas (ficha técnica e lotes)</span><ChevronDown size={17} aria-hidden="true"/></summary>
+        <SmoothCollapse className="admin-card dashboard-home__disclosure" variant="bare" title={<><ChefHat size={19} aria-hidden="true"/><span>Produção e entregas (ficha técnica e lotes)</span></>}>
           <FoodProductionPlanner key={settings.id} store={settings.id} orders={orders} timezone={timezone}/>
-        </details>
+        </SmoothCollapse>
       )}
-      {replenishment.length>0 && <details className="admin-card dashboard-home__disclosure">
-        <summary>Reposição sugerida · {replenishment[0].name}</summary>
+      {replenishment.length>0 && <SmoothCollapse className="admin-card dashboard-home__disclosure" variant="bare" title={`Reposição sugerida · ${replenishment[0].name}`}>
         <p>Para repetir o volume dos pedidos pagos e carregados dos últimos 7 dias, confira o saldo no ponto de venda antes de repor.</p>
         {replenishment.map(row=><p key={row.id}><strong>{row.name}</strong> · {row.sold} vendidas · {row.balance} disponíveis no cadastro · faltam {row.gap}</p>)}
         <Link to="/admin/estoque">Conferir estoque por local</Link>
-      </details>}
-      <details className="admin-card dashboard-home__disclosure">
-        <summary><span>Rotina de {segment.label}</span><ChevronDown size={17} aria-hidden="true"/></summary>
+      </SmoothCollapse>}
+      <SmoothCollapse className="admin-card dashboard-home__disclosure" variant="bare" title={<span>Rotina de {segment.label}</span>}>
         <SegmentDailyFocus
           segmentId={segment.id}
           access={access}
@@ -181,15 +221,42 @@ export default function Dashboard(){
           showMetrics={!showCommerce}
           expandChecklist
         />
-      </details>
-    {showCommerce?<details className="admin-card dashboard-readiness-details dashboard-home__disclosure"><summary><Settings size={18} aria-hidden="true"/><span>Configuração da loja</span><small>{launchReady ? 'Vitrine operacional' : `${readyCount} de ${total} prontos`}</small><ChevronDown size={17} aria-hidden="true"/></summary><section className={`store-readiness ${launchReady?'is-ready':''}`}><div className="store-readiness__heading"><div><span className="eyebrow">PRONTO PARA VENDER</span><h2>{launchReady?'Sua vitrine está operacional':'Finalize a configuração comercial'}</h2><p>{launchReady?'Os itens essenciais estão configurados. Faça um pedido de teste antes de divulgar o link.':'Conclua os pontos abaixo para evitar que um cliente chegue a uma vitrine incompleta.'}</p><Link to="/admin/primeiros-passos" className="text-link">Abrir roteiro de implantação →</Link></div><div className="store-readiness__score"><Rocket size={22}/><strong>{readinessPercent}%</strong><span>{readyCount}/{total} itens</span></div></div><div className="progress-track store-readiness__progress"><div style={{width:`${readinessPercent}%`}}/></div><div className="store-readiness-list">{readiness.map((item)=><Link to={item.to} key={item.key} className={item.ready?'is-done':''}>{item.ready?<CheckCircle2 size={19}/>:<Circle size={19}/>}<div><strong>{item.label}</strong><span>{item.ready?'Configurado':item.help}</span></div><ArrowUpRight size={16}/></Link>)}</div></section></details>:null}
+      </SmoothCollapse>
+    {showCommerce?<SmoothCollapse className="admin-card dashboard-readiness-details dashboard-home__disclosure" variant="bare" title={<><Settings size={18} aria-hidden="true"/><span>Configuração da loja</span><small>{launchReady ? 'Vitrine operacional' : `${readyCount} de ${total} prontos`}</small></>}><section className={`store-readiness ${launchReady?'is-ready':''}`}><div className="store-readiness__heading"><div><span className="eyebrow">PRONTO PARA VENDER</span><h2>{launchReady?'Sua vitrine está operacional':'Finalize a configuração comercial'}</h2><p>{launchReady?'Os itens essenciais estão configurados. Faça um pedido de teste antes de divulgar o link.':'Conclua os pontos abaixo para evitar que um cliente chegue a uma vitrine incompleta.'}</p><Link to="/admin/primeiros-passos" className="text-link">Abrir roteiro de implantação →</Link></div><div className="store-readiness__score"><Rocket size={22}/><strong>{readinessPercent}%</strong><span>{readyCount}/{total} itens</span></div></div><div className="progress-track store-readiness__progress"><div style={{width:`${readinessPercent}%`}}/></div><div className="store-readiness-list">{readiness.map((item)=><Link to={item.to} key={item.key} className={item.ready?'is-done':''}>{item.ready?<CheckCircle2 size={19}/>:<Circle size={19}/>}<div><strong>{item.label}</strong><span>{item.ready?'Configurado':item.help}</span></div><ArrowUpRight size={16}/></Link>)}</div></section></SmoothCollapse>:null}
 
-    {showCommerce&&<details className="admin-card dashboard-indicators dashboard-home__disclosure"><summary><span>Indicadores do catálogo e estoque</span><ChevronDown size={17} aria-hidden="true"/></summary><div className="stat-grid">{cards.map(({label,value,icon:Icon})=><article className="stat-card" key={label}><div className="stat-icon"><Icon size={20}/></div><span>{label}</span><strong>{value}</strong></article>)}</div></details>}
+    {showCommerce&&<SmoothCollapse className="admin-card dashboard-indicators dashboard-home__disclosure" variant="bare" title={<span>Indicadores do catálogo e estoque</span>}><div className="stat-grid">{cards.map(({label,value,icon:Icon})=><article className="stat-card" key={label}><div className="stat-icon"><Icon size={20}/></div><span>{label}</span><strong>{value}</strong></article>)}</div></SmoothCollapse>}
 
-    <details className="admin-card vw-dashboard-secondary dashboard-home__disclosure"><summary><span>Plano e informações da loja</span><ChevronDown size={17} aria-hidden="true"/></summary><div className={`dashboard-grid ${showCommerce?'':'dashboard-grid--single'}`}>{showCommerce&&<section className="admin-card"><div className="admin-card__header"><div><span className="eyebrow">PLANO {planUsage.plan.name.toUpperCase()}</span><h2>Uso do catálogo</h2></div><span>{active}/{limit??'∞'} ativos</span></div>{limit!=null&&<div className="progress-track"><div style={{width:`${usage}%`}}/></div>}<p>{limit==null?'Seu plano não possui limite de produtos ativos.':planUsage.canActivateProduct?`Você ainda pode publicar ${Math.max(0,limit-active)} produto(s). Cadastros ocultos não entram no limite.`:'O limite de produtos ativos deste plano foi atingido. Você pode continuar cadastrando itens ocultos ou desativar um produto para publicar outro.'}</p><div className="dashboard-plan-links"><Link to="/admin/produtos" className="text-link">Gerenciar produtos →</Link>{!access.limited&&<Link to="/admin/plano" className="text-link">Ver plano e vantagens →</Link>}</div></section>}<section className="admin-card"><div className="admin-card__header"><div><span className="eyebrow">IDENTIDADE</span><h2>Sua loja</h2></div><ImageWithFallback className="dashboard-store-logo" src={logoUrl} fallbackSrc={segmentPresentation?'/assets/placeholder-catalog.svg':undefined} alt="Logo da loja"/></div><div className="store-data-list"><div><span>Nome</span><strong>{settings.name}</strong></div><div><span>WhatsApp</span><strong>{settings.whatsapp||'Não informado'}</strong></div><div><span>Localização</span><strong>{settings.city} · {settings.state}</strong></div></div><Link to="/admin/configuracoes" className="text-link">Editar configurações →</Link></section></div></details>
+    <SmoothCollapse className="admin-card vw-dashboard-secondary dashboard-home__disclosure" variant="bare" title={<span>Plano e informações da loja</span>}><div className={`dashboard-grid ${showCommerce?'':'dashboard-grid--single'}`}>{showCommerce&&<section className="admin-card"><div className="admin-card__header"><div><span className="eyebrow">PLANO {planUsage.plan.name.toUpperCase()}</span><h2>Uso do catálogo</h2></div><span>{active}/{limit??'∞'} ativos</span></div>{limit!=null&&<div className="progress-track"><div style={{width:`${usage}%`}}/></div>}<p>{limit==null?'Seu plano não possui limite de produtos ativos.':planUsage.canActivateProduct?`Você ainda pode publicar ${Math.max(0,limit-active)} produto(s). Cadastros ocultos não entram no limite.`:'O limite de produtos ativos deste plano foi atingido. Você pode continuar cadastrando itens ocultos ou desativar um produto para publicar outro.'}</p><div className="dashboard-plan-links"><Link to="/admin/produtos" className="text-link">Gerenciar produtos →</Link>{!access.limited&&<Link to="/admin/plano" className="text-link">Ver plano e vantagens →</Link>}</div></section>}<section className="admin-card"><div className="admin-card__header"><div><span className="eyebrow">IDENTIDADE</span><h2>Sua loja</h2></div><ImageWithFallback className="dashboard-store-logo" src={logoUrl} fallbackSrc={segmentPresentation?'/assets/placeholder-catalog.svg':undefined} alt="Logo da loja"/></div><div className="store-data-list"><div><span>Nome</span><strong>{settings.name}</strong></div><div><span>WhatsApp</span><strong>{settings.whatsapp||'Não informado'}</strong></div><div><span>Localização</span><strong>{settings.city} · {settings.state}</strong></div></div><Link to="/admin/configuracoes" className="text-link">Editar configurações →</Link></section></div></SmoothCollapse>
 
 
-    </div>
+    </div> : (
+      <div className="admin-card dashboard-simplified-note">
+        <div>
+          <strong>Modo Simplificado ativo</strong>
+          <span>Exibindo apenas as rotinas e os indicadores principais de {segment.label}.</span>
+        </div>
+        <button type="button" className="secondary-button compact-button" onClick={() => writeAdminAccessMode('detailed')}>
+          <LayoutGrid size={15} aria-hidden="true" />
+          <span>Ver todas as telas</span>
+        </button>
+      </div>
+    )}
   </div>;
-  return isFitness&&business ? <><FitnessDashboard storeId={settings.id} storeName={settings.name} timezone={timezone} business={business} limited={Boolean(membership?.limitedAccess)} metrics={metrics} metricsLoading={metricsLoading} metricsError={metricsError}/><details className="fitness-home-more"><summary>Mais ferramentas e informações da loja</summary>{existingDashboard}</details></> : existingDashboard;
+  return isFitness&&business ? <>
+    <FitnessDashboard storeId={settings.id} storeName={settings.name} timezone={timezone} business={business} limited={Boolean(membership?.limitedAccess)} metrics={metrics} metricsLoading={metricsLoading} metricsError={metricsError}/>
+    {accessMode === 'detailed' ? (
+      <SmoothCollapse className="fitness-home-more" variant="bare" title="Mais ferramentas e informações da loja">{existingDashboard}</SmoothCollapse>
+    ) : (
+      <div className="admin-card dashboard-simplified-note">
+        <div>
+          <strong>Modo Simplificado ativo</strong>
+          <span>Atalhos e ferramentas extras estão ocultos para agilizar sua rotina.</span>
+        </div>
+        <button type="button" className="secondary-button compact-button" onClick={() => writeAdminAccessMode('detailed')}>
+          <LayoutGrid size={15} aria-hidden="true" />
+          <span>Ver todas as telas</span>
+        </button>
+      </div>
+    )}
+  </> : existingDashboard;
 }

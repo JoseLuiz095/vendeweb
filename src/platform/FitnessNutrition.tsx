@@ -12,6 +12,7 @@ import {
 import { fitnessPartnerComboApi, todayBrazilDate } from '../services/fitnessPartnerComboApi';
 import './fitnessJourneys.css';
 import '../fitness/fitness-didactic-mobile.css';
+import { SmoothCollapse } from '../components/ui/MotionPrimitives';
 
 const blankItem=():MealItem=>({name:'',group:'',amount:0,unit:'g',weight_state:'prepared',household_measure:'',alternatives:''});
 const blankMeal=():Meal=>({day:'',name:'',time:'',instructions:'',seasonings:'',items:[blankItem()]});
@@ -148,12 +149,12 @@ export function FitnessNutrition({store,token,editor=false}:{store:string;token?
         <button type="button" className="text-link" disabled={draft.meals.length<=1} onClick={()=>setDraft({...draft,meals:draft.meals.filter((_,i)=>i!==mi)})}>Remover refeição {mi+1}</button>
       </fieldset>)}
       <button type="button" className="secondary-button" disabled={draft.meals.length>=42} onClick={()=>{setSelectedMeal(draft.meals.length);setDraft({...draft,meals:[...draft.meals,blankMeal()]})}}>Adicionar refeição/dia</button>
-      <details><summary>Prévia da refeição selecionada para o aluno</summary><FitnessMealView meal={draft.meals[Math.min(selectedMeal,draft.meals.length-1)]} compact/></details>
+      <SmoothCollapse variant="bare" title="Prévia da refeição selecionada para o aluno"><FitnessMealView meal={draft.meals[Math.min(selectedMeal,draft.meals.length-1)]} compact/></SmoothCollapse>
       <label>Observações profissionais<textarea maxLength={2000} value={draft.notes} onChange={e=>setDraft({...draft,notes:e.target.value})}/></label>
       <div className="business-actions"><button className="primary-button" disabled={busy}>Salvar rascunho alimentar</button><button type="button" className="secondary-button" onClick={()=>{if(window.confirm('Descartar alterações não salvas no plano alimentar?'))setDraft(null)}}>Fechar editor</button></div>
     </form>}
     {!editor&&available.length>1&&<label className="fitness-current-plan">Plano alimentar vigente<select aria-label="Plano alimentar vigente" value={chosen?.id||''} onChange={e=>setSelectedPlan(e.target.value)}>{available.map(plan=><option key={plan.id} value={plan.id}>{plan.title} · {plan.professional_name} · até {plan.valid_until}</option>)}</select></label>}
-    {visible.map(plan=><article className="fitness-workout-card" key={plan.id}><h3>{plan.title}</h3><p>{plan.status==='approved'?'Aprovado':plan.status==='draft'?'Rascunho':'Revogado'} · Validade: {plan.valid_until}</p><p>{plan.professional_name} · CRN {plan.registration}</p>{plan.reported_restrictions&&<p>Restrições informadas: {plan.reported_restrictions}</p>}{editor?<details><summary>Ver refeições do plano · {plan.meals.length}</summary>{plan.meals.map((meal,index)=><FitnessMealView key={index} meal={meal}/>)}</details>:<StudentMeals key={store+":"+plan.id} meals={plan.meals} store={store} plan={plan} today={today}/>}{plan.notes&&<p>{plan.notes}</p>}
+    {visible.map(plan=><article className="fitness-workout-card" key={plan.id}><h3>{plan.title}</h3><p>{plan.status==='approved'?'Aprovado':plan.status==='draft'?'Rascunho':'Revogado'} · Validade: {plan.valid_until}</p><p>{plan.professional_name} · CRN {plan.registration}</p>{plan.reported_restrictions&&<p>Restrições informadas: {plan.reported_restrictions}</p>}{editor?<SmoothCollapse variant="bare" title={`Ver refeições do plano · ${plan.meals.length}`}>{plan.meals.map((meal,index)=><FitnessMealView key={index} meal={meal}/>)}</SmoothCollapse>:<StudentMeals key={store+":"+plan.id} meals={plan.meals} store={store} plan={plan} today={today}/>}{plan.notes&&<p>{plan.notes}</p>}
       {editor&&plan.status==='draft'&&<div className="business-actions"><button className="secondary-button" disabled={busy} onClick={()=>setDraft(structuredClone(plan))}>Editar plano</button><button className="primary-button" disabled={busy} onClick={()=>{if(window.confirm('Você é a nutricionista responsável e revisou todas as porções, restrições e instruções?'))void act(()=>nutritionApi.approve(store,plan.id),'Plano aprovado pela nutricionista.');}}>Aprovar após revisão CRN</button></div>}
     </article>)}
   </section>;

@@ -48,14 +48,14 @@ for (const width of [320, 390, 768, 1366]) test(`operação de aluguel em ${widt
   const detail = page.locator('#rental-reservation-detail');
   await expect(detail).toContainText('R$ 150,00');
   await expect(detail).toContainText('Sinal manual');
-  const extra=detail.locator('details.rental-secondary-data');
-  await expect(extra).not.toHaveAttribute('open');
-  await extra.locator(':scope > summary').click();
+  const extra=detail.locator('.rental-secondary-data');
+  await expect(extra.locator(':scope > .vw-collapse__trigger')).toHaveAttribute('aria-expanded','false');
+  await extra.locator(':scope > .vw-collapse__trigger').click();
   await extra.getByRole('checkbox', { name: 'Equipamento fixado' }).check();
   await detail.getByRole('button', { name: 'Salvar dados e checklists' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Alteração salva' })).toBeVisible();
   await expect(cards).toContainText('Saída não registrada');
-  if(await extra.getAttribute('open')!==null)await extra.locator(':scope > summary').click();
+  if((await extra.locator(':scope > .vw-collapse__trigger').getAttribute('aria-expanded'))==='true')await extra.locator(':scope > .vw-collapse__trigger').click();
   await detail.getByRole('button', { name: 'Registrar instalação / entrega ou retirada' }).click();
   await detail.getByLabel('Código da unidade').fill('PULA-01');
   await detail.getByLabel('Acessórios na saída').fill('Cabo e lona');
@@ -72,7 +72,7 @@ for (const width of [320, 390, 768, 1366]) test(`operação de aluguel em ${widt
   expect(state.reservation.deposit_cents).toBe(5000);
   await expect(detail).toContainText('Acessórios devolvidos: Cabo');
   await expect(detail.getByRole('button', { name: 'Registrar recolhimento / devolução', exact: true })).toHaveCount(0);
-  await page.locator('.rental-availability-details > summary').click();
+  await page.locator('.rental-availability-details > .vw-collapse__trigger').click();
   await page.getByLabel('Início do período').fill('2026-12-10T10:00');
   await page.getByLabel('Término do período').fill('2026-12-10T18:00');
   await page.getByRole('button', { name: 'Consultar no servidor' }).click();
@@ -95,7 +95,7 @@ for (const width of [320, 390, 768, 1366]) test(`operação de aluguel em ${widt
 
 test('consulta falha sem afirmar disponibilidade e invalida resultado após editar período', async ({ page }) => {
   await rentals(page); await page.goto('/admin/modulos?tab=rentals');
-  await page.locator('.rental-availability-details > summary').click();
+  await page.locator('.rental-availability-details > .vw-collapse__trigger').click();
   await page.getByLabel('Início do período').fill('2026-12-10T10:00'); await page.getByLabel('Término do período').fill('2026-12-10T18:00');
   await page.getByRole('button', { name: 'Consultar no servidor' }).click(); await expect(page.getByRole('region', { name: 'Disponibilidade consultada' })).toBeVisible();
   await page.getByLabel('Término do período').fill('2026-12-11T18:00'); await expect(page.getByRole('region', { name: 'Disponibilidade consultada' })).toHaveCount(0);
@@ -128,7 +128,7 @@ test('mostra unidades livres e ignora resposta administrativa de período anteri
   });
   try{
     await page.goto('/admin/modulos?tab=rentals');
-    await page.locator('.rental-availability-details > summary').click();
+    await page.locator('.rental-availability-details > .vw-collapse__trigger').click();
     await page.getByLabel('Início do período').fill('2026-12-20T10:00');
     await page.getByLabel('Término do período').fill('2026-12-20T14:00');
     await page.getByRole('button',{name:'Consultar no servidor'}).click();

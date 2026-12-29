@@ -1,4 +1,5 @@
 import { billingApi, type SegmentRenewalSelection } from '../../services/billingApi';
+import { SmoothCollapse } from '../../components/ui/MotionPrimitives';
 import { useEffect, useState } from 'react';
 import { BUSINESS_SEGMENTS, type BusinessSegment } from '../../segments/businessSegments';
 import { useSegmentPrices, segmentPrice } from '../../services/segmentPricingApi';
@@ -45,11 +46,10 @@ export function SegmentPricingPreview({ storeId, currentSegment, planCode }: { s
   const quote=monthlyCents?{monthlyCents,highestPricedSegments:selected.filter(s=>cents(s)===monthlyCents)}:null;
 
   return (
-    <details className="admin-card plan-comparison-details">
-      <summary>
-        <strong>{contract ? 'Ramos da assinatura' : 'Simular mensalidade por ramo'}</strong>
-        <span>Confira valores propostos e combine ramos para estimar uma única mensalidade</span>
-      </summary>
+    <SmoothCollapse
+      className="admin-card plan-comparison-details"
+      title={<><strong>{contract ? 'Ramos da assinatura' : 'Simular mensalidade por ramo'}</strong><span className="plan-comparison-sub">Confira valores propostos e combine ramos para estimar uma única mensalidade</span></>}
+    >
       <fieldset disabled={saving}>
         <legend>Ramos da loja</legend>
         <ul>{BUSINESS_SEGMENTS.map(({ id, label }) => (
@@ -82,6 +82,6 @@ export function SegmentPricingPreview({ storeId, currentSegment, planCode }: { s
       </> : <p>A estimativa usa o maior preço selecionado e serve para comparar combinações.</p>}
       {feedback && <p role="status">{feedback}</p>}
       {error && <p role="alert">{error}</p>}
-    </details>
+    </SmoothCollapse>
   );
 }
