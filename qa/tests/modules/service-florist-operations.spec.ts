@@ -33,7 +33,7 @@ for (const width of [320, 1366]) {
     await page.goto('/admin/pedidos');
     const queue = page.getByRole('region', { name: 'Saídas do dia' });
     await expect(queue.getByText(/Retirada Rui/)).toHaveCount(0);
-    const card = queue.locator('summary').filter({ hasText: 'Destinatária Lia' });
+    const card = queue.locator('.vw-collapse__trigger').filter({ hasText: 'Destinatária Lia' });
     await card.focus();
     await page.keyboard.press('Enter');
     await expect(queue.getByText('Compradora Ana')).toBeVisible();
@@ -137,12 +137,12 @@ for(const width of [320,390,1366]) test(`floricultura planeja região e data sem
  await page.route('**/rest/v1/food_orders?*',r=>r.fulfill({json:[order,{...order,id:'future',recipient_name:'Entrega futura',delivery_neighborhood:'Bairro Norte',scheduled_for:new Date(now.getTime()+3*86400000).toISOString()}]}));
  await page.goto('/admin/pedidos');
  const queue=page.getByRole('region',{name:'Saídas do dia'});
- await expect(queue.locator('summary').filter({hasText:'Entrega hoje'})).toBeVisible();
- await expect(queue.locator('summary').filter({hasText:'Entrega futura'})).toHaveCount(0);
+ await expect(queue.locator('.vw-collapse__trigger').filter({hasText:'Entrega hoje'})).toBeVisible();
+ await expect(queue.locator('.vw-collapse__trigger').filter({hasText:'Entrega futura'})).toHaveCount(0);
  await queue.getByLabel('Período').selectOption('week');
  await queue.getByLabel('Região').selectOption('Bairro Norte');
- await expect(queue.locator('summary').filter({hasText:'Entrega hoje'})).toHaveCount(0);
- await queue.locator('summary').filter({hasText:'Entrega futura'}).click();
+ await expect(queue.locator('.vw-collapse__trigger').filter({hasText:'Entrega hoje'})).toHaveCount(0);
+ await queue.locator('.vw-collapse__trigger').filter({hasText:'Entrega futura'}).click();
  await expect(queue.getByRole('button',{name:'Confirmar entrega'})).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+3)).toBe(true);
  await queue.screenshot({path:testInfo.outputPath('regiao.png')});

@@ -18,6 +18,7 @@ import { updateCommercialSuite, useCommercialSuite } from '../../services/commer
 import { buildOrderThermalHtml, openThermalPrintWindow } from '../../utils/thermalPrintHtml';
 import { downloadPdfBlob, generateCommercialPdfBlob } from '../../utils/commercialDocumentPdf';
 import { createId } from '../../utils/id';
+import { SmoothCollapse } from '../ui/MotionPrimitives';
 
 const PARTY_CONFIG_GROUP = '__foodweb_party_order_config__';
 
@@ -544,8 +545,7 @@ export default function CounterQuickCharge() {
             {validateBasket(lastItems,allAvailableProducts) && <button type="button" className="secondary-button" onClick={()=>{
               setQuantities({...lastItems});setQuery('');setError('');
             }}>Repetir itens da última venda</button>}
-            <details>
-              <summary>Digitar ou ditar itens</summary>
+            <SmoothCollapse variant="bare" title="Digitar ou ditar itens">
               <label>Use o microfone do teclado. Separe quantidade e nome exato por vírgulas, por exemplo “2 brownie, 1 trufa”.
                 <input value={spoken} maxLength={500} onChange={e=>setSpoken(e.target.value)} />
               </label>
@@ -554,7 +554,7 @@ export default function CounterQuickCharge() {
                 if(!items){setError('Confira nomes, quantidades e saldo. Produtos com opções ou nomes repetidos precisam de seleção manual.');return;}
                 setQuantities(items);setQuery('');setSpoken('');setError('');
               }}>Montar para revisar</button>
-            </details>
+            </SmoothCollapse>
           </>}
           {availableProducts.length ? (
             <div className="ops-pdv-products">

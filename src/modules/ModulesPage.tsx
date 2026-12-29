@@ -1,4 +1,5 @@
 import { InfoHint } from '../components/ui/InfoHint';
+import { AnimatedReveal, AnimatedTabPanel, AnimatedTabs, SmoothCollapse } from '../components/ui/MotionPrimitives';
 import { useCallback, useEffect, useState } from 'react';
 import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
@@ -105,21 +106,34 @@ export default function ModulesPage({ master = false }: { master?: boolean }) {
     if(!master)setSearchParams(current=>{const params=new URLSearchParams(current);if(next==='settings')params.delete('tab');else params.set('tab',next);return params;},{replace:true});
   };
   if(!master&&canManage&&business?.profile?.primary_segment==='printing3d'&&new URLSearchParams(location.search).get('tab')==='custom')return <Navigate to="/admin/impressao-3d/orcamentos" replace/>;
+  const activeTab = canManage ? tab : 'orders';
   return <div className="food-modules"><header className="module-row"><div><h1>Eventos e módulos</h1><InfoHint label="Sobre Eventos e módulos">Recursos opcionais por loja.</InfoHint></div>{master && <label>Loja<select disabled={busy} value={store} onChange={e => setSelected(e.target.value)}>{stores.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}</header>
     {error && <p className="module-message module-error" role="alert">{error}</p>}{notice && <p className="module-message" role="status">{notice}</p>}
     {loading ? <p role="status">Carregando módulos...</p> : store && <>
-      <nav className="module-tabs" aria-label="Seções dos módulos">{visibleTabs.map(t => <button type="button" key={t.id} aria-pressed={tab === t.id} onClick={() => selectTab(t.id)}>{t.label}</button>)}</nav>
-      {tab === 'settings' && canManage && <ModuleSettingsForm settings={data.settings} busy={busy} canToggle={master||business?.legacy===true} save={value => void command('settings', value)} />}
-      {tab === 'offers' && canManage && !master && <CatalogSourceForm store={store} settings={data.settings} command={command} busy={busy}/>}
-      {tab === 'offers' && canManage && <OffersPanel key={store} settings={data.settings} offers={data.offers} command={command} busy={busy} />}
-      {tab === 'combos' && canManage && !master && <OwnCombosPanel store={store} offers={data.offers} versions={data.versions} command={command} busy={busy}/>}
-      {tab === 'combos' && canManage && <details><summary>Combos anteriores e parceiros</summary><CombosPanel directory={data.directory} approvals={data.approvals} versions={data.versions} command={command} busy={busy} canApprove={!master || membership?.storeId === store} /></details>}
-      {(tab === 'orders' || !canManage) && <ModuleOrdersPanel selectedOrderId={master?undefined:rentalOrderId} onClearSelection={()=>setRentalOrderId(undefined)} onBackToRental={!master&&rentalOrderId?()=>{selectTab("rentals");setRentalOrderId(undefined);}:undefined} orders={data.orders} parts={data.parts} items={data.items} receivables={data.receivables} refunds={data.refunds} command={command} busy={busy || !canManage} master={master} storeId={store} onDetail={loadDetail} />}
-      {tab === 'custom' && canManage && (businessLoading ? <p role="status">Carregando recursos da loja...</p> : businessError ? <p role="alert">{businessError}</p> : business?.profile?.primary_segment === 'printing3d'
-        ? <PrintingWorkspace key={store} store={store} requests={data.customs} files={data.files} command={command} busy={busy} urgencyBps={data.settings.urgency_bps} reload={reload} onError={setError}/>
-        : <CustomPanel key={store} requests={data.customs} files={data.files} command={command} busy={busy} urgencyBps={data.settings.urgency_bps} reload={reload} onError={setError} />)}
-      {tab === 'rentals' && canManage && !master && <section className="module-card"><h2>Quando a data fica garantida?</h2><p>Reservas antigas são preservadas. A escolha se aplica somente a novas solicitações.</p><label className="module-check"><input type="checkbox" disabled={busy} checked={!!data.settings.rental_requires_deposit} onChange={e=>void command('rental_policy',{requires_deposit:e.target.checked})}/>Confirmar a data somente após conferir o sinal recebido</label></section>}
-      {canManage && data.settings.rentals_enabled && <div hidden={tab!=='rentals'}><RentalsPanel active={tab==='rentals'} key={store} orders={data.rentalOrders} storeId={store} refresh={reload} onOrder={orderId=>{setRentalOrderId(orderId);selectTab('orders');}} offers={data.offers} assets={data.assets} reservations={data.reservations} command={command} busy={busy} /></div>}
+      <nav className="module-tabs" aria-label="Seções dos módulos">
+        <AnimatedTabs
+          items={visibleTabs}
+          value={activeTab}
+          onChange={selectTab}
+          ariaLabel="Seções dos módulos"
+          layoutId={`modules-tabs-${master ? 'master' : store}`}
+        />
+      </nav>
+      {activeTab !== 'rentals' && (
+        <AnimatedTabPanel tabKey={activeTab}>
+          {activeTab === 'settings' && canManage && <ModuleSettingsForm settings={data.settings} busy={busy} canToggle={master||business?.legacy===true} save={value => void command('settings', value)} />}
+          {activeTab === 'offers' && canManage && !master && <CatalogSourceForm store={store} settings={data.settings} command={command} busy={busy}/>}
+          {activeTab === 'offers' && canManage && <OffersPanel key={store} settings={data.settings} offers={data.offers} command={command} busy={busy} />}
+          {activeTab === 'combos' && canManage && !master && <OwnCombosPanel store={store} offers={data.offers} versions={data.versions} command={command} busy={busy}/>}
+          {activeTab === 'combos' && canManage && <SmoothCollapse title="Combos anteriores e parceiros" className="module-card"><CombosPanel directory={data.directory} approvals={data.approvals} versions={data.versions} command={command} busy={busy} canApprove={!master || membership?.storeId === store} /></SmoothCollapse>}
+          {(activeTab === 'orders' || !canManage) && <ModuleOrdersPanel selectedOrderId={master?undefined:rentalOrderId} onClearSelection={()=>setRentalOrderId(undefined)} onBackToRental={!master&&rentalOrderId?()=>{selectTab("rentals");setRentalOrderId(undefined);}:undefined} orders={data.orders} parts={data.parts} items={data.items} receivables={data.receivables} refunds={data.refunds} command={command} busy={busy || !canManage} master={master} storeId={store} onDetail={loadDetail} />}
+          {activeTab === 'custom' && canManage && (businessLoading ? <p role="status">Carregando recursos da loja...</p> : businessError ? <p role="alert">{businessError}</p> : business?.profile?.primary_segment === 'printing3d'
+            ? <PrintingWorkspace key={store} store={store} requests={data.customs} files={data.files} command={command} busy={busy} urgencyBps={data.settings.urgency_bps} reload={reload} onError={setError}/>
+            : <CustomPanel key={store} requests={data.customs} files={data.files} command={command} busy={busy} urgencyBps={data.settings.urgency_bps} reload={reload} onError={setError} />)}
+        </AnimatedTabPanel>
+      )}
+      {activeTab === 'rentals' && canManage && !master && <AnimatedReveal><section className="module-card"><h2>Quando a data fica garantida?</h2><p>Reservas antigas são preservadas. A escolha se aplica somente a novas solicitações.</p><label className="module-check"><input type="checkbox" disabled={busy} checked={!!data.settings.rental_requires_deposit} onChange={e=>void command('rental_policy',{requires_deposit:e.target.checked})}/>Confirmar a data somente após conferir o sinal recebido</label></section></AnimatedReveal>}
+      {canManage && data.settings.rentals_enabled && <div hidden={activeTab!=='rentals'}><RentalsPanel active={activeTab==='rentals'} key={store} orders={data.rentalOrders} storeId={store} refresh={reload} onOrder={orderId=>{setRentalOrderId(orderId);selectTab('orders');}} offers={data.offers} assets={data.assets} reservations={data.reservations} command={command} busy={busy} /></div>}
       {hasModule && <p><a href={`/modulos/eventos/${store}`} target="_blank" rel="noreferrer">Abrir catálogo de eventos desta loja</a></p>}
       <p className="module-caption">As seções gerais exibem até 200 registros; personalizados, arquivos, equipamentos e reservas de aluguel são paginados integralmente. Todas as consultas permanecem sujeitas às permissões da loja.</p>
     </>}

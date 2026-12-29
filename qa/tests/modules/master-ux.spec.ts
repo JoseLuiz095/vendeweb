@@ -49,9 +49,9 @@ for(const width of [390,1366]) {
     const dialog=page.getByRole('dialog',{name:store.name});
     await expect(dialog.getByText('Administrando esta loja')).toBeVisible();
     await expect(dialog.getByRole('link',{name:`/${store.slug}`,exact:true})).toBeVisible();
-    const accessOptions=dialog.locator('details.master-access-details');
-    expect(await accessOptions.evaluate(element=>element.hasAttribute('open'))).toBe(false);
-    await accessOptions.locator('summary').click();
+    const accessOptions=dialog.locator('.master-access-details');
+    await expect(accessOptions.locator(':scope > .vw-collapse__trigger')).toHaveAttribute('aria-expanded','false');
+    await accessOptions.locator(':scope > .vw-collapse__trigger').click();
     await expect(dialog.getByLabel('E-mail de acesso')).toBeVisible();
     await page.screenshot({path:testInfo.outputPath(`master-edicao-${width}.png`),fullPage:true});
     await page.keyboard.press('Escape');
@@ -72,10 +72,10 @@ test('Master mostra limites do plano sob demanda',async({page})=>{
     category_limit:12,addon_limit:40,admin_user_limit:1,sort_order:1,active:true,marketing_benefits:[]
   }]}));
   await page.goto('/admin-master/planos');
-  const options=page.locator('details.master-plan-advanced').first();
-  await expect(options.locator('summary')).toBeVisible();
-  expect(await options.evaluate(element=>element.hasAttribute('open'))).toBe(false);
-  await options.locator('summary').click();
+  const options=page.locator('.master-plan-advanced').first();
+  await expect(options.locator(':scope > .vw-collapse__trigger')).toBeVisible();
+  await expect(options.locator(':scope > .vw-collapse__trigger')).toHaveAttribute('aria-expanded','false');
+  await options.locator(':scope > .vw-collapse__trigger').click();
   await expect(options.getByText('Produtos ativos')).toBeVisible();
 });
 

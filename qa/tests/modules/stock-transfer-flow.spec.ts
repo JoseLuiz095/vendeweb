@@ -54,7 +54,7 @@ async function openTransfer(page: Page, options: { failFirst?: boolean } = {}) {
   await page.goto('/admin/estoque-locais');
   const transfer = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Transferir estoque' }) }).last();
   await expect(transfer).toBeVisible();
-  await transfer.locator('summary').first().click();
+  await transfer.locator('.vw-collapse__trigger').first().click();
   return { transfer, calls, balances, getOldTransferCalls: () => oldTransferCalls };
 }
 
@@ -86,7 +86,7 @@ test('quatro produtos usam uma chamada atômica e atualizam os saldos locais', a
   await expect(screen.transfer.getByText('Transferência concluída', { exact: true })).toBeVisible();
   expect(screen.balances.filter(row => row.location_id === HOME).map(row => row.stock_quantity)).toEqual([8, 7, 2, 6]);
   await page.reload();
-  await page.locator('.stock-transfer-panel summary').first().click();
+  await page.locator('.stock-transfer-panel .vw-collapse__trigger').first().click();
   await expect(page.getByRole('spinbutton', { name: /Quantidade de Creme de Avelã/ })).toHaveAttribute('max', '7');
   expect(pageErrors).toEqual([]);
   expect(consoleErrors).toEqual([]);

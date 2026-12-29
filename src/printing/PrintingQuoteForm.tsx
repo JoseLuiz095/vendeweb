@@ -2,6 +2,7 @@ import { useId, useRef, useState, type Dispatch, type FormEventHandler, type Rea
 import { ArrowLeft, ArrowRight, Box, Calculator, Check, ClipboardCheck, Paperclip, UserRound } from 'lucide-react';
 import { moduleMoney } from '../modules/calculator';
 import './printing-quote.css';
+import { SmoothCollapse } from '../components/ui/MotionPrimitives';
 
 type Draft = { customer_name: string; customer_phone: string; quantity: number; size: string; material: string; color: string; due_at: string; notes: string; status: string; final: string };
 type Props = { form: Draft; setForm: Dispatch<SetStateAction<Draft>>; description: string; setDescription: (value: string) => void; onQuantityChange: (value: number) => void; editing: boolean; busy: boolean; onSubmit: FormEventHandler<HTMLFormElement>; importTools?: ReactNode; calculator: ReactNode; productionTools?: ReactNode };
@@ -56,8 +57,8 @@ export default function PrintingQuoteForm({ form, setForm, description, setDescr
     </div>
     <div id={`${id}-panel-1`} data-quote-step="1" hidden={step !== 1}>
       <fieldset className="p3-quote-costs" disabled={step !== 1 || busy}>
-      {importTools && <details className="p3-quote-tool"><summary><Paperclip size={19} aria-hidden="true"/><span><strong>Trazer dados do arquivo</strong><small>Importe peso e tempo do arquivo fatiado, ou visualize um STL.</small></span></summary><p>A quantidade atual é de <strong>{form.quantity} peças</strong>. Os totais da mesa serão divididos por essa quantidade para calcular o preço por peça. Confira se corresponde ao arquivo.</p>{importTools}</details>}
-      <details className="p3-quote-tool" open><summary><Calculator size={19} aria-hidden="true"/><span><strong>Calcular preço sugerido</strong><small>Use peso, tempo e custos da loja. Confira e aplique o resultado.</small></span></summary>{calculator}</details>
+      {importTools && <SmoothCollapse className="p3-quote-tool" variant="bare" keepMounted title={<><Paperclip size={19} aria-hidden="true"/><span><strong>Trazer dados do arquivo</strong><small>Importe peso e tempo do arquivo fatiado, ou visualize um STL.</small></span></>}><p>A quantidade atual é de <strong>{form.quantity} peças</strong>. Os totais da mesa serão divididos por essa quantidade para calcular o preço por peça. Confira se corresponde ao arquivo.</p>{importTools}</SmoothCollapse>}
+      <SmoothCollapse className="p3-quote-tool" variant="bare" defaultOpen keepMounted title={<><Calculator size={19} aria-hidden="true"/><span><strong>Calcular preço sugerido</strong><small>Use peso, tempo e custos da loja. Confira e aplique o resultado.</small></span></>}>{calculator}</SmoothCollapse>
       </fieldset>
       <p className="p3-quote-note">Já sabe quanto cobrar? Continue até “Conferir e salvar” e informe o preço por unidade.</p>
     </div>

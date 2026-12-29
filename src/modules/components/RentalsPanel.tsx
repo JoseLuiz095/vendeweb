@@ -3,6 +3,7 @@ import { restFetch } from '../../lib/supabaseRest';
 import {CalendarDays,Package,Truck,Wrench,RefreshCw} from 'lucide-react';
 import RentalCalendar from './RentalCalendar';
 import { InfoHint } from '../../components/ui/InfoHint';
+import { SmoothCollapse } from '../../components/ui/MotionPrimitives';
 import { useEffect, useRef, useState } from 'react';
 import { moduleMoney } from '../calculator';
 import RentalEventLogistics from './RentalEventLogistics';
@@ -116,18 +117,18 @@ function ReservationForm({ reservation: r, command, busy, storeId, onOrder, refr
       <fieldset disabled={busy}><legend>{event==='checkout' ?'Checklist de montagem / saída':'Checklist de recolhimento / devolução'}</legend>{(form[event==='checkout'?'assembly_checklist':'return_checklist'].length?form[event==='checkout'?'assembly_checklist':'return_checklist']:templates[event==='checkout'?'assembly_checklist':'return_checklist'].map(label=>({label,checked:false}))).map((entry,index,list)=><label key={`${index}:${entry.label}`} className="module-check"><input type="checkbox" checked={entry.checked} onChange={e=>{const key=event==='checkout'?'assembly_checklist':'return_checklist';setForm({...form,[key]:list.map((item,n)=>n===index?{...item,checked:e.target.checked}:item)});}}/>{entry.label}</label>)}</fieldset><p>Data e responsável serão registrados agora, junto com este checklist. Preço e sinal são preservados.</p>
       <button className="button button-primary" disabled={busy}>Confirmar {event === 'checkout' ? 'instalação / saída' : 'recolhimento / devolução'}</button>
     </form>}
-    <details className="rental-secondary-data"><summary>Editar sinal, contrato e outros checklists</summary>    <form onSubmit={e => { e.preventDefault(); void command('rental_update', { id: r.id, deposit_cents: form.deposit_cents, deposit_reference: form.deposit_reference, contract: form.contract, assembly_checklist: form.assembly_checklist, return_checklist: form.return_checklist }); }}>
+    <SmoothCollapse title="Editar sinal, contrato e outros checklists" className="rental-secondary-data" variant="bare"><form onSubmit={e => { e.preventDefault(); void command('rental_update', { id: r.id, deposit_cents: form.deposit_cents, deposit_reference: form.deposit_reference, contract: form.contract, assembly_checklist: form.assembly_checklist, return_checklist: form.return_checklist }); }}>
       <fieldset disabled={busy}><legend>Dados da reserva e checklists</legend>
         <div className="module-grid"><label>Sinal recebido manualmente (R$)<input type="number" min="0" step="0.01" required value={form.deposit_cents / 100} onChange={e => setForm({ ...form, deposit_cents: Math.round(Number(e.target.value) * 100) })} /></label>
           <label>Referência do sinal<input value={form.deposit_reference || ''} maxLength={200} required={form.deposit_cents > 0} onChange={e => setForm({ ...form, deposit_reference: e.target.value })} /></label></div>
-        <details><summary>Contrato e condições</summary><label>Condições registradas<textarea value={form.contract} maxLength={20000} onChange={e => setForm({ ...form, contract: e.target.value })} /></label></details>
+        <SmoothCollapse title="Contrato e condições" variant="bare"><label>Condições registradas<textarea value={form.contract} maxLength={20000} onChange={e => setForm({ ...form, contract: e.target.value })} /></label></SmoothCollapse>
         <div className="module-grid">{(['assembly_checklist', 'return_checklist'] as const).map(key => <fieldset key={key}><legend>{key === 'assembly_checklist' ? 'Checklist de montagem / saída' : 'Checklist de devolução / retirada'}</legend>
           {(form[key].length ? form[key] : templates[key].map(label => ({ label, checked: false }))).map((c, i, checklist) => <label key={`${i}:${c.label}`} className="module-check"><input type="checkbox" checked={c.checked} onChange={e => setForm({ ...form, [key]: checklist.map((entry, index) => index === i ? { ...entry, checked: e.target.checked } : entry) })} />{c.label}</label>)}
         </fieldset>)}</div>
         <p className="module-caption">Marcar o checklist não confirma saída ou devolução. Use a ação correspondente para registrar o evento real.</p>
         <button className="button" disabled={busy}>Salvar dados e checklists</button>
       </fieldset>
-    </form></details>
+    </form></SmoothCollapse>
     {r.status==='requested'&&<section className="module-card"><h3>Decisão do lojista sobre a reserva</h3><p>A data está bloqueada aguardando sua decisão. Confirme após conferir o pagamento ou negue para liberar a data.</p>
       {decideError && <p className="module-message module-error" role="alert">{decideError}</p>}
       <div className="module-actions">
@@ -154,8 +155,7 @@ function PhysicalUnitMaintenance({ storeId, offerId, command, busy }: {
   const [open, setOpen] = useState(false);
   const { units, error, refresh } = usePhysicalUnits(storeId, offerId, open);
   const [refreshError, setRefreshError] = useState('');
-  return <details onToggle={(event) => setOpen(event.currentTarget.open)}>
-    <summary>Manutenção por unidade</summary>
+  return <SmoothCollapse open={open} onOpenChange={setOpen} title="Manutenção por unidade" variant="bare">
     {(error || refreshError) && <p role="alert">{error || refreshError}</p>}
     {!error && open && !units.length && <p>Informe o código ao registrar a saída para identificar uma unidade.</p>}
     <ul>{units.map((unit) => <li key={unit.id}>
@@ -166,14 +166,14 @@ function PhysicalUnitMaintenance({ storeId, offerId, command, busy }: {
         if (ok) await refresh().catch(() => setRefreshError('Salvo. Reabra a lista para conferir a nova situação.'));
       }}>{unit.maintenance ? 'Concluir manutenção da unidade' : 'Colocar unidade em manutenção'}</button>
     </li>)}</ul>
-  </details>;
+  </SmoothCollapse>;
 }
 
 function AssetForm({ asset: a, name, storeId, command, busy }: { asset: RentalAsset; name: string; storeId: string; command: ModuleCommand; busy: boolean }) {
   const [notes, setNotes] = useState(a.maintenance_notes);
   const [units, setUnits] = useState(a.units ?? 1);
   const [history, setHistory] = useState(false);
-  return <details className="rental-asset"><summary>{name} · {a.units ?? 1} un. · {a.maintenance ? 'Em manutenção' : a.maintenance_units ? `${a.maintenance_units} em manutenção` : 'Sem bloqueio de manutenção'}</summary>
+  return <SmoothCollapse className="rental-asset" title={`${name} · ${a.units ?? 1} un. · ${a.maintenance ? 'Em manutenção' : a.maintenance_units ? `${a.maintenance_units} em manutenção` : 'Sem bloqueio de manutenção'}`}>
     <form onSubmit={e => { e.preventDefault(); void command('rental_asset', { offer_id: a.offer_id, maintenance: !a.maintenance, notes, units }); }}>
       <div className="module-grid">
         <label>Quantidade de unidades iguais<input type="number" min={1} max={1000} step={1} required value={units} onChange={e => setUnits(Math.max(1, Math.min(1000, Math.trunc(Number(e.target.value) || 1))))} /></label>
@@ -184,17 +184,18 @@ function AssetForm({ asset: a, name, storeId, command, busy }: { asset: RentalAs
     </form>
     <PhysicalUnitMaintenance storeId={storeId} offerId={a.offer_id} command={command} busy={busy} />
     <button className="button" type="button" aria-expanded={history} onClick={() => setHistory(!history)}>Ver histórico</button>{history && <History storeId={storeId} offerId={a.offer_id} />}
-  </details>;
+  </SmoothCollapse>;
 }
 
 export default function RentalsPanel({ assets, offers, orders, reservations, command, busy, storeId, refresh, onOrder, active=true }: { active?:boolean; orders: ModuleOrder[]; assets: RentalAsset[]; offers: Offer[]; reservations: RentalReservation[]; command: ModuleCommand; busy: boolean; storeId: string; refresh: () => Promise<void>; onOrder: (orderId:string) => void }) {
   const [search, setSearch] = useState(''); const [equipment, setEquipment] = useState(''); const [situation, setSituation] = useState('');
   const [period, setPeriod] = useState({ starts: '', ends: '' });
   const [availability, setAvailability] = useState<RentalAvailability>();
+  const [availabilityOpen, setAvailabilityOpen] = useState(false);
   const [checking, setChecking] = useState(false); const [error, setError] = useState(''); const [selected, setSelected] = useState('');
   const [now, setNow] = useState(() => new Date());
   const detailRef = useRef<HTMLDivElement>(null);
-  const availabilityRef = useRef<HTMLDetailsElement>(null);
+  const availabilityRef = useRef<HTMLDivElement>(null);
   const request = useRef(0);
   useEffect(() => { const timer = window.setInterval(() => setNow(new Date()), 60000); return () => window.clearInterval(timer); }, []);
   useEffect(() => { request.current++; setAvailability(undefined); setChecking(false); }, [storeId, assets, reservations]);
@@ -230,13 +231,20 @@ export default function RentalsPanel({ assets, offers, orders, reservations, com
       <label>Equipamento<select value={equipment} onChange={e => setEquipment(e.target.value)}><option value="">Todos os equipamentos</option>{assets.map(a => <option key={a.offer_id} value={a.offer_id}>{name(a.offer_id)}</option>)}</select></label>
       <label>Situação operacional<select value={situation} onChange={e => setSituation(e.target.value)}><option value="">Todas as situações</option><option value="maintenance">Equipamento em manutenção</option>{Object.entries(rentalSituationLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
     </div>
-    <details ref={availabilityRef} className="vw-density-details rental-availability-details">
-      <summary><CalendarDays size={16} aria-hidden="true"/>Consultar disponibilidade por período</summary>
-      <form className="rental-period vw-density-details__body" onSubmit={e => { e.preventDefault(); void check(); }}><div className="module-grid"><label>Início do período<input type="datetime-local" required value={period.starts} onChange={e => changePeriod({ ...period, starts: e.target.value })} /></label><label>Término do período<input type="datetime-local" required value={period.ends} onChange={e => changePeriod({ ...period, ends: e.target.value })} /></label></div>
-      {periodError && <p role="status">Preencha início e término, com o término após o início.</p>}
-      <div className="module-actions"><button className="button" disabled={!validPeriod || checking || busy}>{checking ? 'Consultando...' : 'Consultar no servidor'}</button><button className="button" type="button" onClick={() => { changePeriod({ starts: '', ends: '' }); setSituation(''); setEquipment(''); setSearch(''); }}>Limpar filtros</button></div>
-      </form>
-    </details></div>
+    <div ref={availabilityRef}>
+      <SmoothCollapse
+        open={availabilityOpen}
+        onOpenChange={setAvailabilityOpen}
+        className="vw-density-details rental-availability-details"
+        variant="bare"
+        title={<><CalendarDays size={16} aria-hidden="true"/>Consultar disponibilidade por período</>}
+      >
+        <form className="rental-period vw-density-details__body" onSubmit={e => { e.preventDefault(); void check(); }}><div className="module-grid"><label>Início do período<input type="datetime-local" required value={period.starts} onChange={e => changePeriod({ ...period, starts: e.target.value })} /></label><label>Término do período<input type="datetime-local" required value={period.ends} onChange={e => changePeriod({ ...period, ends: e.target.value })} /></label></div>
+        {periodError && <p role="status">Preencha início e término, com o término após o início.</p>}
+        <div className="module-actions"><button className="button" disabled={!validPeriod || checking || busy}>{checking ? 'Consultando...' : 'Consultar no servidor'}</button><button className="button" type="button" onClick={() => { changePeriod({ starts: '', ends: '' }); setSituation(''); setEquipment(''); setSearch(''); }}>Limpar filtros</button></div>
+        </form>
+      </SmoothCollapse>
+    </div></div>
     {error && <p className="module-message module-error" role="alert">{error}</p>}
     {availability && <section aria-label="Disponibilidade consultada"><h3>Disponibilidade de {date(period.starts)} até {date(period.ends)}</h3><p>Consulta em {date(availability.checked_at)}. A reserva será validada novamente ao salvar. Confira a agenda logística antes de aceitar a data.</p>
       {visibleAvailability.map(a => <article className="module-row" key={a.offer_id}><div><strong className="vw-inline-icon">{a.status==="maintenance"?<Wrench size={18} aria-hidden="true"/>:<Package size={18} aria-hidden="true"/>}{a.equipment_name}</strong><p>{a.status === 'maintenance' ? 'Em manutenção' : a.status === 'reserved' ? 'Indisponível no período' : 'Disponível no período'}{typeof a.free_units==='number'&&typeof a.units==='number'? ` · ${a.free_units} de ${a.units} unidades livres` : ''}{a.maintenance_units ? ` · ${a.maintenance_units} em manutenção` : ''}{a.in_use ? ' · Em uso agora: devolução ainda não registrada' : ''}</p></div><div className="module-actions">{a.reservation_ids.map(id => <button key={id} className="button" type="button" onClick={() => openReservation(id)}>Abrir reserva {id.slice(0, 8)}</button>)}</div></article>)}
@@ -257,11 +265,11 @@ export default function RentalsPanel({ assets, offers, orders, reservations, com
       <ReservationForm key={JSON.stringify(current)} reservation={current} command={command} busy={busy} storeId={storeId} onOrder={onOrder} refresh={refresh} />
     </div>}
     {active&&<RentalCalendar key={storeId} store={storeId} assets={assets} reservations={reservations} name={name} open={openReservation} selectPeriod={(starts,ends)=>{changePeriod({starts,ends});
+      setAvailabilityOpen(true);
       const disclosure = availabilityRef.current;
       if (!disclosure) return;
-      disclosure.open = true;
-      disclosure.querySelector('summary')?.focus({ preventScroll: true });
+      disclosure.querySelector<HTMLButtonElement>('.vw-collapse__trigger')?.focus({ preventScroll: true });
       disclosure.scrollIntoView({block:'start'});}}/>}
-    <details className="rental-maintenance"><summary>Equipamentos, unidades e manutenção ({assets.length})</summary><p>Defina a quantidade de unidades iguais de cada brinquedo ou equipamento e gerencie bloqueios por manutenção.</p>{assets.map(a => <AssetForm key={`${a.offer_id}:${a.units ?? 1}:${a.maintenance}:${a.maintenance_notes}`} asset={a} name={name(a.offer_id)} storeId={storeId} command={command} busy={busy} />)}{!assets.length && <p>Cadastre uma oferta de aluguel na aba Catálogo para começar.</p>}</details>
+    <SmoothCollapse className="rental-maintenance" variant="bare" title={`Equipamentos, unidades e manutenção (${assets.length})`}><p>Defina a quantidade de unidades iguais de cada brinquedo ou equipamento e gerencie bloqueios por manutenção.</p>{assets.map(a => <AssetForm key={`${a.offer_id}:${a.units ?? 1}:${a.maintenance}:${a.maintenance_notes}`} asset={a} name={name(a.offer_id)} storeId={storeId} command={command} busy={busy} />)}{!assets.length && <p>Cadastre uma oferta de aluguel na aba Catálogo para começar.</p>}</SmoothCollapse>
   </section>;
 }

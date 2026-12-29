@@ -3,6 +3,7 @@ import type { Order } from '../../types';
 import { formatOrderNumber } from '../../utils/orderConfirmation';
 import { deliveryMapAddress, deliveryRouteUrl, deliveryWhatsAppUrl, MAX_ROUTE_DELIVERIES, reconcileRouteOrder } from '../../utils/deliveryMaps';
 import './delivery-route.css';
+import { SmoothCollapse } from '../ui/MotionPrimitives';
 
 export function DeliveryRoute({ orders }: { orders: Order[]; storeId: string }) {
   const [chosenOrder, setChosenOrder] = useState<string[]>([]);
@@ -27,13 +28,13 @@ export function DeliveryRoute({ orders }: { orders: Order[]; storeId: string }) 
   };
   return <div className="delivery-route-bar">
     {error ? <span role="status">{error}</span> : routeUrl ? <>
-      <details className="delivery-route__stops"><summary>Conferir e ordenar {ordered.length === 1 ? 'entrega' : 'entregas'}</summary>
+      <SmoothCollapse className="delivery-route__stops" variant="bare" title={`Conferir e ordenar ${ordered.length === 1 ? 'entrega' : 'entregas'}`}>
         <p>O Maps usa a localização atual quando disponível ou solicita o ponto de partida.</p>
         <ol>{ordered.map((order, index) => <li key={order.id}><span><strong>#{formatOrderNumber(order.orderNumber)}</strong> · {deliveryMapAddress(order)}</span><div>
           <button type="button" aria-label={`Mover pedido ${formatOrderNumber(order.orderNumber)} para cima`} disabled={index===0} onClick={()=>move(index,-1)}>↑</button>
           <button type="button" aria-label={`Mover pedido ${formatOrderNumber(order.orderNumber)} para baixo`} disabled={index===ordered.length-1} onClick={()=>move(index,1)}>↓</button>
         </div></li>)}</ol>
-      </details>
+      </SmoothCollapse>
       <div className="delivery-route__actions"><a className="secondary-button compact-button" href={routeUrl} target="_blank" rel="noopener noreferrer">Abrir rota no Maps</a><a className="secondary-button compact-button" href={deliveryWhatsAppUrl(message)} target="_blank" rel="noopener noreferrer">Enviar rota no WhatsApp</a></div><small>Confira os endereços e a ordem antes de sair.</small>
     </> : null}
   </div>;

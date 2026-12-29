@@ -449,7 +449,7 @@ test('calculadora 3D usa filamento a R$ 60/kg, adicionais escolhidos e rateio da
   await expect(grams).toHaveValue('');
   await expect(hours).toHaveValue('');
   const importPanel=page.getByText('Importar imagem ou projeto 3D',{exact:true});
-  expect(await importPanel.evaluate(el=>el.closest('details')!.compareDocumentPosition(document.querySelector('.p3-production-quantity')!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
+  expect(await importPanel.evaluate(el=>el.closest('.vw-collapse')!.compareDocumentPosition(document.querySelector('.p3-production-quantity')!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
   await openCalcSetting(page,'Impressora');
   await page.getByRole('group',{name:'Impressoras disponíveis'}).getByRole('button',{name:'Bambu Lab A1',exact:true}).click();
   await grams.fill('7');

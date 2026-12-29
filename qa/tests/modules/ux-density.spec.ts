@@ -115,7 +115,7 @@ test('ação de logística tem 48 px, abre com teclado e mantém edição ao rec
   await mockBackend(page, { auth: true });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/admin/entregas');
-  const add = page.locator('.delivery-new-zone-card > summary');
+  const add = page.locator('.delivery-new-zone-card > .vw-collapse__trigger');
   await expect(add).toBeVisible();
   const size = await add.boundingBox();
   expect(size?.height).toBeGreaterThanOrEqual(48);

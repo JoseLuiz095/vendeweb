@@ -17,6 +17,7 @@ import MakerWorldExplorer from './MakerWorldExplorer';
 import { emptyExternalModel, externalModelsApi, makerWorldModelUrl, type ExternalModel } from './externalModels';
 import { assessModelLicense, buildAttributionText, evaluateExternalCompliance } from './licenseCompliance';
 import { QuickCategorySelect } from '../components/admin/QuickCategorySelect';
+import { SmoothCollapse } from '../components/ui/MotionPrimitives';
 import { useStore } from '../contexts/StoreContext';
 import PrintCalculator from '../modules/components/PrintCalculator';
 import PrintImportPanel from '../modules/components/PrintImportPanel';
@@ -428,10 +429,9 @@ export default function ExternalModelDialog({
           </div>
 
           {!model && (
-            <details className="print-cost-group">
-              <summary>Explorar galeria MakerWorld e guia de licenças</summary>
+            <SmoothCollapse className="print-cost-group" variant="bare" title="Explorar galeria MakerWorld e guia de licenças">
               <MakerWorldExplorer initialKeyword={name} />
-            </details>
+            </SmoothCollapse>
           )}
 
           <fieldset className="print-cost-group">
@@ -738,8 +738,7 @@ export default function ExternalModelDialog({
                 <p>O crédito ao autor será incluído na descrição. Nenhuma imagem do MakerWorld será copiada.</p>
               </fieldset>
 
-              <details className="print-cost-group">
-                <summary>Preencher peso, tempo e preço pelo arquivo</summary>
+              <SmoothCollapse className="print-cost-group" variant="bare" title="Preencher peso, tempo e preço pelo arquivo">
                 <PrintImportPanel
                   onApply={(_, metadata, _name, file) => {
                     if(file){setProjectFile(file);projectIds.current=projectSaveIds();}
@@ -788,7 +787,7 @@ export default function ExternalModelDialog({
                     update({ costs: next });
                   }}
                 />
-              </details>
+              </SmoothCollapse>
 
               <label>
                 Preço inicial por unidade (R$)

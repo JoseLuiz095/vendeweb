@@ -277,7 +277,7 @@ test('atalhos de meta e ajuste de descanso aceleram a execução do aluno em 390
 for(const width of [320,390,768,1366])test(`Premium: ajuda contextual e treino em ${width}px`,async({page},testInfo)=>{
  await page.setViewportSize({width,height:900});await mockStudent(page);await page.goto(`/fitness/${store}/treinos#fitness-portal-home`);
  await expect(page.getByRole('heading',{name:'Seu treino está aqui.'})).toBeVisible();
- await page.locator('.fp-help summary').click();
+ await page.locator('.fp-help .vw-collapse__trigger').click();
  await page.getByLabel('O que você deseja fazer?').fill('treino');
  const help=page.locator('.fp-help');
  await expect(help.getByRole('link',{name:/Meu treino/})).toBeVisible();

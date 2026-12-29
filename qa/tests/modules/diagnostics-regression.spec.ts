@@ -67,8 +67,8 @@ for(const width of [320,1366]) test(`Master distingue implantação pendente e f
   await page.route('**/rpc/food_platform_list_event_log_v1',r=>r.fulfill({json:events}));
   await page.route('**/rpc/food_platform_feature_readiness_v1',r=>r.fulfill({json:{scope:'database',features:[{code:'printing_costs',label:'Impressão 3D · histórico de custos',ready:true},{code:'beauty',label:'Beleza · agenda e encaixes',ready:false}]}}));
   await page.goto('/admin-master/diagnostico');
-  const readiness=page.locator('details').filter({has:page.getByText('Recursos e dependências por ramo',{exact:true})});
-  await expect(readiness).toHaveAttribute('open','');
+  const readiness=page.locator('.operational-details').filter({has:page.getByText('Recursos e dependências por ramo',{exact:true})});
+  await expect(readiness.locator(':scope > .vw-collapse__trigger')).toHaveAttribute('aria-expanded','true');
   await expect(readiness).toContainText('Beleza · agenda e encaixes · Implantação pendente');
   const center=page.locator('#incidentes');
   await expect(center.locator('.vw-incident-list article')).toHaveCount(2);

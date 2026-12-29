@@ -76,17 +76,18 @@ for (const width of [390, 1366]) {
     await page.setViewportSize({ width, height: 900 });
     const { writes } = await mockBackend(page, { auth: true });
     await page.goto(`/admin/produtos/${PRODUCT}`);
-    const description = page.locator('details').filter({ has: page.locator('summary strong', { hasText: 'Descrição e divulgação' }) });
-    await description.locator('summary').click();
+    const description = page.locator('.vw-collapse').filter({ has: page.locator('.vw-collapse__trigger strong', { hasText: 'Descrição e divulgação' }) });
+    const descriptionTrigger = description.locator(':scope > .vw-collapse__trigger');
+    await descriptionTrigger.click();
     await page.getByLabel('Descrição (opcional)', { exact: true }).fill('Descrição fictícia preservada');
     await page.getByLabel('Preço promocional', { exact: true }).fill('-1');
-    await description.locator('summary').click();
-    await page.locator('summary').filter({ hasText: 'Eventos e personalização' }).click();
+    await descriptionTrigger.click();
+    await page.locator('.vw-collapse__trigger').filter({ hasText: 'Eventos e personalização' }).click();
     await page.getByLabel('Tempo adicional de preparo (min)', { exact: true }).fill('25');
-    await page.locator('summary').filter({ hasText: 'Opções do produto' }).click();
+    await page.locator('.vw-collapse__trigger').filter({ hasText: 'Opções do produto' }).click();
     await expect(page.getByRole('button', { name: 'Adicionar grupo', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Salvar produto', exact: true }).click();
-    await expect(description).toHaveAttribute('open');
+    await expect(descriptionTrigger).toHaveAttribute('aria-expanded', 'true');
     await expect(page.getByLabel('Descrição (opcional)', { exact: true })).toHaveValue('Descrição fictícia preservada');
     await expect(page.getByLabel('Tempo adicional de preparo (min)', { exact: true })).toHaveValue('25');
     expect(writes.filter(w => /food_products$/.test(w.url))).toEqual([]);
@@ -109,8 +110,8 @@ test('análises deixam visível o escopo antes de abrir histórico', async ({ pa
   await mockBackend(page, { auth: true });
   await page.goto('/admin/analytics');
   const history = page.locator('.analytics-operational-details');
-  await expect(history).not.toHaveAttribute('open');
-  await expect(history.locator('summary')).toContainText('Pedidos carregados no painel · não segue o período acima');
+  await expect(history.locator(':scope > .vw-collapse__trigger')).toHaveAttribute('aria-expanded', 'false');
+  await expect(history.locator(':scope > .vw-collapse__trigger')).toContainText('Pedidos carregados no painel · não segue o período acima');
 });
 
 test('renovação atual fica acessível com comparação recolhida', async ({ page }) => {
@@ -118,11 +119,11 @@ test('renovação atual fica acessível com comparação recolhida', async ({ pa
   await page.route('**/rest/v1/food_plans?**',r=>r.fulfill({json:[{id:'30000000-0000-4000-8000-000000000003',code:'PROFESSIONAL',name:'Profissional',product_limit:100,monthly_price:29.9,setup_price:0,active:true,sort_order:1}]}));
   await page.goto('/admin/plano');
   await expect(page.getByRole('button', { name: 'Renovar meu plano com PIX', exact: true })).toBeVisible();
-  const comparison = page.locator('details.plan-comparison-details').filter({has:page.locator('summary strong',{hasText:'Alterar plano ou comparar recursos'})});
-  await expect(comparison).not.toHaveAttribute('open');
-  await comparison.locator('summary').click();
+  const comparison = page.locator('.plan-comparison-details').filter({has:page.locator('.vw-collapse__trigger strong',{hasText:'Alterar plano ou comparar recursos'})});
+  await expect(comparison.locator('.vw-collapse__trigger')).toHaveAttribute('aria-expanded', 'false');
+  await comparison.locator('.vw-collapse__trigger').click();
   await expect(comparison.locator('.plan-tier').filter({hasText:'Profissional'})).toBeVisible();
-  await comparison.locator('summary').click();
+  await comparison.locator('.vw-collapse__trigger').click();
   expect(writes.filter(w => /food_create_subscription_charge|food_subscription_charge/.test(w.url))).toEqual([]);
 });
 
@@ -137,16 +138,18 @@ test('ficha e contagem de insumos mantêm rascunho ao recolher', async ({ page }
   await page.goto('/admin/estoque?visao=produtos');
   await page.getByRole('button', { name: 'Abrir ferramentas avançadas', exact: true }).click();
   const count = page.locator('#conferencia-real');
-  await expect(count).not.toHaveAttribute('open');
+  const countTrigger = count.locator(':scope > .vw-collapse__trigger');
+  await expect(countTrigger).toHaveAttribute('aria-expanded', 'false');
   await page.getByRole('link', { name: 'Conferir estoque', exact: true }).click();
-  await expect(count).toHaveAttribute('open');
+  await expect(countTrigger).toHaveAttribute('aria-expanded', 'true');
   await count.getByLabel('Estoque físico de Material fictício', { exact: true }).fill('3');
-  await count.locator(':scope > summary').click();
-  await count.locator(':scope > summary').click();
+  await countTrigger.click();
+  await countTrigger.click();
   await expect(count.getByLabel('Estoque físico de Material fictício', { exact: true })).toHaveValue('3');
   const recipe = page.locator('.inventory-recipe-disclosure');
-  await expect(recipe).not.toHaveAttribute('open');
-  await recipe.locator(':scope > summary').click();
+  const recipeTrigger = recipe.locator(':scope > .vw-collapse__trigger');
+  await expect(recipeTrigger).toHaveAttribute('aria-expanded', 'false');
+  await recipeTrigger.click();
   await expect(recipe.getByRole('button', { name: 'Salvar ficha', exact: true })).toBeVisible();
 });
 

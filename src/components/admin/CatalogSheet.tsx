@@ -1,6 +1,7 @@
 import {useRef,useState} from 'react';
 import type {Category,Product} from '../../types';
 import {catalogRows} from './catalogRows';
+import { SmoothCollapse } from '../ui/MotionPrimitives';
 
 export default function CatalogSheet({store,categories,products,apply,disabled}:{
  store:string;categories:Category[];products:Product[];disabled:boolean;
@@ -13,8 +14,7 @@ export default function CatalogSheet({store,categories,products,apply,disabled}:
  let issue=message;
  try{if(raw)rows=catalogRows(raw,store,categories,products);}
  catch(error){issue=error instanceof Error?error.message:'Confira a planilha.';}
- return <details className="admin-card">
-  <summary>Preencher com uma linha de planilha</summary>
+ return <SmoothCollapse className="admin-card" variant="bare" keepMounted title="Preencher com uma linha de planilha">
   <p>Cole uma tabela do Excel ou abra um CSV em UTF-8 com até 200 produtos. Use o cabeçalho nome;preço;categoria e uma categoria ativa. Preços sem símbolo de moeda.</p>
   <label>Arquivo CSV<input type="file" accept=".csv,.tsv,text/csv" onChange={async e=>{
     const file=e.currentTarget.files?.[0];if(!file)return;
@@ -31,5 +31,5 @@ export default function CatalogSheet({store,categories,products,apply,disabled}:
     {r.line} · {r.name} · {r.category} · {r.error||r.price.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}
     {!r.error&&<button className="secondary-button" disabled={disabled} type="button" onClick={()=>apply({name:r.name,price:r.price,categoryId:r.categoryId})}>Usar linha {r.line}</button>}
   </p>)}</div>
- </details>;
+ </SmoothCollapse>;
 }

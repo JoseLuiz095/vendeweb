@@ -1,6 +1,7 @@
 import { BellRing, CheckCircle2, MessageCircle, Save, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { AnimatedReveal, AnimatedTabs, SmoothCollapse } from '../../components/ui/MotionPrimitives';
 import { useStore } from '../../contexts/StoreContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useCommercialSuite } from '../../services/commercialSuiteStore';
@@ -72,6 +73,14 @@ function StoreAutomations() {
     showToast('Padrões restaurados.', 'info');
   };
 
+  const filterItems = useMemo(() => [
+    { id: 'all', label: `Todos (${alerts.length})` },
+    ...rules.map((rule) => ({
+      id: rule.id,
+      label: `${rule.label} (${alerts.filter((item) => item.ruleId === rule.id).length})`,
+    })),
+  ], [alerts, rules]);
+
   return (
     <div className="admin-page-content">
       <div className="admin-page-title">
@@ -111,30 +120,17 @@ function StoreAutomations() {
         </div>
 
         <div className="ops-toolbar">
-          <button
-            type="button"
-            className={filterRule === 'all' ? 'primary-button compact-button' : 'secondary-button compact-button'}
-            onClick={() => setFilterRule('all')}
-          >
-            Todos ({alerts.length})
-          </button>
-          {rules.map((rule) => {
-            const count = alerts.filter((item) => item.ruleId === rule.id).length;
-            return (
-              <button
-                key={rule.id}
-                type="button"
-                className={filterRule === rule.id ? 'primary-button compact-button' : 'secondary-button compact-button'}
-                onClick={() => setFilterRule(rule.id)}
-              >
-                {rule.label} ({count})
-              </button>
-            );
-          })}
+          <AnimatedTabs
+            ariaLabel="Filtrar alertas por regra"
+            layoutId={`automations-filter-${settings.id}`}
+            value={filterRule}
+            onChange={(next) => setFilterRule(next as AutomationRuleId | 'all')}
+            items={filterItems}
+          />
         </div>
 
         {visibleAlerts.length ? (
-          <div className="ops-stack">
+          <AnimatedReveal className="ops-stack">
             {visibleAlerts.slice(0, 30).map((alert) => {
               const wa = alert.customerPhone && alert.message ? whatsappHref(alert.customerPhone, alert.message) : '';
               return (
@@ -154,16 +150,17 @@ function StoreAutomations() {
                 </article>
               );
             })}
-          </div>
+          </AnimatedReveal>
         ) : (
           <p className="analytics-empty"><CheckCircle2 size={16} aria-hidden="true" /> Nenhuma pendência detectada pelas regras ativas no momento.</p>
         )}
       </section>
 
-      <details className="admin-card ops-disclosure" open={alerts.length === 0}>
-        <summary>
-          <span><Sparkles size={16} aria-hidden="true" /> Configurar regras e mensagens ({enabledCount} ativa(s))</span>
-        </summary>
+      <SmoothCollapse
+        className="admin-card ops-disclosure"
+        defaultOpen={alerts.length === 0}
+        title={<span className="vw-inline-icon"><Sparkles size={16} aria-hidden="true" /> Configurar regras e mensagens ({enabledCount} ativa(s))</span>}
+      >
         <div className="ops-stack">
           {rules.map((rule) => (
             <article key={rule.id} className="admin-card" style={{ margin: 0 }}>
@@ -202,7 +199,7 @@ function StoreAutomations() {
             </article>
           ))}
         </div>
-      </details>
+      </SmoothCollapse>
     </div>
   );
 }

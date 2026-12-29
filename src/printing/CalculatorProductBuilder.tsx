@@ -18,6 +18,7 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
+import { SmoothCollapse } from '../components/ui/MotionPrimitives';
 import { QuickCategorySelect } from '../components/admin/QuickCategorySelect';
 import { useStore } from '../contexts/StoreContext';
 import { useToast } from '../contexts/ToastContext';
@@ -680,10 +681,9 @@ export default function CalculatorProductBuilder({
                   onChange={(e) => setDimensions(e.target.value)}
                 />
               </label>
-              <details className="p3-quote-note">
-                <summary>Adicionar prazo ou observação (opcional)</summary>
+              <SmoothCollapse className="p3-quote-note" variant="bare" title="Adicionar prazo ou observação (opcional)">
                 <label>Prazo ou observação<input maxLength={200} value={quoteNote} onChange={e=>{setQuoteNote(e.target.value);setQuoteCopyStatus('');}} placeholder="Ex.: Retirada em até 3 dias"/></label>
-              </details>
+              </SmoothCollapse>
               {quoteReady ? <section className="p3-client-quote-card" aria-label="Prévia do orçamento para cliente">
                 <div className="p3-client-quote-head"><ClipboardList size={19} aria-hidden="true"/><span><strong>{settings.name}</strong><small>Orçamento de impressão 3D</small></span></div>
                 <strong className="p3-client-quote-name">{name.trim() || 'Impressão personalizada'}</strong>

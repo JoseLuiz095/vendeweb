@@ -1,10 +1,11 @@
 import {useState} from 'react';
 import {Link} from 'react-router-dom';
-import {ChevronDown,Search,Pin,PinOff} from 'lucide-react';
+import {Search,Pin,PinOff} from 'lucide-react';
 import {actionCategory,workspaceActions,workspacePreferenceKey,readWorkspacePins,type WorkspaceAction,type WorkspaceCategory} from './workspaceModel';
 import './workbench.css';
 import {operationIcon} from '../components/admin/operationIcons';
 import WorkspaceTour from './WorkspaceTour';
+import { SmoothCollapse } from '../components/ui/MotionPrimitives';
 const titles:Record<string,string>={retail:'Sua loja, em movimento',florist:'Do pedido ao arranjo pronto',rentals:'Organize as próximas locações',services:'Seus atendimentos em ordem',personal:'Sua rotina com os alunos',fitness:'Ferramentas da sua academia',nutrition:'Sua rotina de atendimentos',creator:'Seu trabalho, bem organizado'};
 const categories=[['all','Todas'],['work','Atendimentos e projetos'],['sales','Vendas e catálogo'],['management','Gestão da loja']] as const;
 function ActionIcon({to}:{to:string}){
@@ -31,10 +32,15 @@ export default function RoutineWorkspace({actions,storeId,storeName,segment,comp
  return <section className="vw-workbench" aria-label="Rotinas e ferramentas" data-guided-workspace>
   <header className="vw-workbench__heading"><div><h2>{titles[segment]||'Ferramentas para o seu dia'}</h2></div><span className="vw-workbench__store">{storeName}</span></header>
   {compact ? (
-    <details className="vw-routine-filters">
-      <summary><Search size={17} aria-hidden="true"/><span>Buscar e filtrar</span>{hasFilter && <small>Filtro ativo</small>}<ChevronDown size={16} aria-hidden="true"/></summary>
+    <SmoothCollapse
+      className="vw-routine-filters"
+      variant="bare"
+      keepMounted
+      title={<span className="vw-inline-icon"><Search size={17} aria-hidden="true"/><span>Buscar e filtrar</span></span>}
+      badge={hasFilter ? 'Filtro ativo' : undefined}
+    >
       {controls}
-    </details>
+    </SmoothCollapse>
   ) : controls}
   <div className="vw-tool-grid">{shown.map(a=><article className="vw-tool-card" key={a.to}><Link to={a.to}><span className="vw-tool-icon"><ActionIcon to={a.to}/></span><strong>{a.label}</strong><span>{a.detail}</span></Link><button type="button" className="vw-pin-button" aria-label={(allowedPins.includes(a.to)?'Desafixar ':'Fixar ')+a.label} aria-pressed={allowedPins.includes(a.to)} onClick={()=>pin(a)}>{allowedPins.includes(a.to)?<PinOff size={17}/>:<Pin size={17}/>}</button></article>)}</div>
   {!visible.length&&<div className="vw-empty" role="status"><strong>Nenhuma ferramenta habilitada corresponde à busca.</strong><p>Revise o termo ou escolha outra categoria.</p><button type="button" className="vw-control" onClick={clear}>Limpar busca</button></div>}

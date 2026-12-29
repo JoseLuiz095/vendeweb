@@ -3,6 +3,7 @@ import { MapPinned, Plus, Search, Trash2, Truck } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { ErrorState, LoadingState } from '../../components/ui/AsyncState';
 import { FloatingSaveBar } from '../../components/admin/FloatingSaveBar';
+import { SmoothCollapse } from '../../components/ui/MotionPrimitives';
 import { useStore } from '../../contexts/StoreContext';
 import { useToast } from '../../contexts/ToastContext';
 import type { DeliveryZone } from '../../types';
@@ -113,8 +114,7 @@ export default function DeliveryZonesAdmin() {
       </div>
 
       <div className="delivery-admin-layout">
-        <details className="admin-card delivery-new-zone-card vw-density-details">
-          <summary>Adicionar bairro ou cidade</summary>
+        <SmoothCollapse className="admin-card delivery-new-zone-card vw-density-details" variant="bare" title="Adicionar bairro ou cidade">
           <form className="vw-density-details__body" onSubmit={addZone}>
             <label>Nome da área<input required value={newZone.name} onChange={(e) => setNewZone((current) => ({ ...current, name: e.target.value }))} placeholder="Ex.: Bairro Novo" /></label>
             <div className="form-grid">
@@ -127,7 +127,7 @@ export default function DeliveryZonesAdmin() {
             <label className="switch-row"><span><strong>Área ativa</strong><small>Exibir imediatamente no checkout</small></span><input type="checkbox" checked={newZone.active} onChange={(e) => setNewZone((current) => ({ ...current, active: e.target.checked }))} /></label>
             <button className="primary-button full-button" type="submit"><Plus size={17} />Adicionar área</button>
           </form>
-        </details>
+        </SmoothCollapse>
         <section className="admin-card no-padding delivery-zone-list-card">
           <div className="delivery-zone-toolbar">
             <div className="admin-search"><Search size={16} /><input value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Buscar área de entrega" placeholder="Buscar bairro, cidade ou UF" /></div>

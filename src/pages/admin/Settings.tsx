@@ -8,6 +8,7 @@ import ReceiptContactsSettings from '../../components/admin/ReceiptContactsSetti
 import CounterSalesSettings from '../../components/admin/CounterSalesSettings';
 import { ArrowDown, ArrowUp, Banknote, ChevronDown, Clock3, CreditCard, ImagePlus, Info, QrCode, RotateCcw, Store, Truck, Bell, MessageCircle, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { SmoothCollapse } from '../../components/ui/MotionPrimitives';
 import { Link, useLocation } from 'react-router-dom';
 import { ImageWithFallback } from '../../components/ui/ImageWithFallback';
 import { ErrorState, LoadingState } from '../../components/ui/AsyncState';
@@ -57,6 +58,9 @@ export default function SettingsAdmin() {
   const highlightTimer = useRef<number | undefined>(undefined);
   const [selectedSection, setSelectedSection] = useState<string | null>(null);
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({ identity: false, stock: true, contacts: true, receipts: true, password: true, service: true, alerts: true, growth: true, messages: true, confirm: true, pix: true, card: true, cash: true, order: true });
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [orderTemplatesOpen, setOrderTemplatesOpen] = useState(true);
+  const [relTemplatesOpen, setRelTemplatesOpen] = useState(false);
   const [messageCursor, setMessageCursor] = useState<{ key: keyof NonNullable<StoreSettings['messageTemplates']>; start: number; end: number }>({ key: 'received', start: 0, end: 0 });
   const canCustomBanner = planHasFeature(planUsage.plan, 'custom_banner');
   const canUseDoceLua = isDoceLuaStore(form);
@@ -127,22 +131,29 @@ export default function SettingsAdmin() {
   const goToSection = (id: string, field?: HTMLLabelElement) => {
     setSelectedSection(id);
     setCollapsedSections(current => ({ ...current, [id]: false }));
+    if (field) {
+      if (field.closest('.opening-hours-admin')) setScheduleOpen(true);
+      if (field.closest('.settings-status-templates')) setOrderTemplatesOpen(true);
+      if (field.closest('.settings-rel-templates')) setRelTemplatesOpen(true);
+    }
     window.requestAnimationFrame(() => {
-      const destination = field?.isConnected ? field : document.getElementById(`settings-${id}`);
-      if (!destination) return;
-      if (field) {
-        for (let parent = field.parentElement; parent; parent = parent.parentElement) {
-          if (parent instanceof HTMLDetailsElement) parent.open = true;
+      window.requestAnimationFrame(() => {
+        const destination = field?.isConnected ? field : document.getElementById(`settings-${id}`);
+        if (!destination) return;
+        if (field) {
+          for (let parent = field.parentElement; parent; parent = parent.parentElement) {
+            if (parent instanceof HTMLDetailsElement) parent.open = true;
+          }
+          document.querySelectorAll('.settings-field-highlight').forEach(node => node.classList.remove('settings-field-highlight'));
+          field.classList.add('settings-field-highlight');
+          window.clearTimeout(highlightTimer.current);
+          highlightTimer.current = window.setTimeout(() => field.classList.remove('settings-field-highlight'), 4000);
+          const control = field.control || field.querySelector<HTMLElement>('input, select, textarea');
+          if (control instanceof HTMLElement && !control.matches(':disabled') && control.getClientRects().length) control.focus({ preventScroll: true });
+          else { field.tabIndex = -1; field.focus({ preventScroll: true }); }
         }
-        document.querySelectorAll('.settings-field-highlight').forEach(node => node.classList.remove('settings-field-highlight'));
-        field.classList.add('settings-field-highlight');
-        window.clearTimeout(highlightTimer.current);
-        highlightTimer.current = window.setTimeout(() => field.classList.remove('settings-field-highlight'), 4000);
-        const control = field.control || field.querySelector<HTMLElement>('input, select, textarea');
-        if (control instanceof HTMLElement && !control.matches(':disabled') && control.getClientRects().length) control.focus({ preventScroll: true });
-        else { field.tabIndex = -1; field.focus({ preventScroll: true }); }
-      }
-      destination.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+        destination.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+      });
     });
   };
   useEffect(() => {
@@ -362,10 +373,11 @@ export default function SettingsAdmin() {
           {availableGroups.map(group => <div className="settings-index__group" key={group.label}><strong>{group.label}</strong><div>{group.items.map(({ id, label, icon: Icon }) => <button key={id} type="button" aria-pressed={selectedSection === id} onClick={() => goToSection(id)}><Icon size={16}/>{label}</button>)}</div></div>)}
         </nav>}
       </div>
-      {['food','confectionery','retail','florist','rentals','printing3d'].includes(businessProfile.id)&&<section id="settings-stock" className={`admin-card settings-stock-mode settings-collapsible ${collapsedSections.stock ? 'is-collapsed' : ''}`} aria-label="Preferência de estoque">{sectionToggle('stock', 'Estoque')}<h2>Estoque</h2><p>{multiLocation === true ? 'Seu estoque está separado por local. Consulte cada ponto em Gerenciar locais; o saldo geral é a soma dos locais.' : 'Um único saldo é suficiente para começar. Seu estoque físico e reservado continuam disponíveis na tela Estoque.'}</p>{stockModeLoading?<p role="status">Consultando configuração...</p>:stockModeError?<p role="alert">Configuração de múltiplos locais indisponível neste ambiente. {stockModeError}</p>:<><label className="switch-row"><span><strong>Ativar múltiplos locais</strong><small>Para depósitos, pontos de retirada e transferências; dados existentes são preservados.</small></span><input type="checkbox" checked={multiLocation===true} disabled={changingStockMode} onChange={event=>void (async()=>{const target=event.target.checked;if(!target&&!window.confirm('Usar estoque simples? Saldos em locais secundários precisam ter sido transferidos para o principal.'))return;setChangingStockMode(true);try{await stockModeApi.set(settings.id,target);await reloadStockMode();showToast(target?'Múltiplos locais ativados.':'Estoque simples ativado.','success');}catch(cause){showToast(cause instanceof Error?cause.message:'Não foi possível alterar o modo.','error');}finally{setChangingStockMode(false);}})()}/></label>{multiLocation===true&&<a className="secondary-button" href="/admin/estoque-locais">Gerenciar locais</a>}</>}</section>}
+      {['food','confectionery','retail','florist','rentals','printing3d'].includes(businessProfile.id)&&<section id="settings-stock" className={`admin-card settings-stock-mode settings-collapsible ${collapsedSections.stock ? 'is-collapsed' : ''}`} aria-label="Preferência de estoque">{sectionToggle('stock', 'Estoque')}<SmoothCollapse open={!collapsedSections.stock} variant="bare" keepMounted><h2>Estoque</h2><p>{multiLocation === true ? 'Seu estoque está separado por local. Consulte cada ponto em Gerenciar locais; o saldo geral é a soma dos locais.' : 'Um único saldo é suficiente para começar. Seu estoque físico e reservado continuam disponíveis na tela Estoque.'}</p>{stockModeLoading?<p role="status">Consultando configuração...</p>:stockModeError?<p role="alert">Configuração de múltiplos locais indisponível neste ambiente. {stockModeError}</p>:<><label className="switch-row"><span><strong>Ativar múltiplos locais</strong><small>Para depósitos, pontos de retirada e transferências; dados existentes são preservados.</small></span><input type="checkbox" checked={multiLocation===true} disabled={changingStockMode} onChange={event=>void (async()=>{const target=event.target.checked;if(!target&&!window.confirm('Usar estoque simples? Saldos em locais secundários precisam ter sido transferidos para o principal.'))return;setChangingStockMode(true);try{await stockModeApi.set(settings.id,target);await reloadStockMode();showToast(target?'Múltiplos locais ativados.':'Estoque simples ativado.','success');}catch(cause){showToast(cause instanceof Error?cause.message:'Não foi possível alterar o modo.','error');}finally{setChangingStockMode(false);}})()}/></label>{multiLocation===true&&<a className="secondary-button" href="/admin/estoque-locais">Gerenciar locais</a>}</>}</SmoothCollapse></section>}
       <CounterSalesSettings key={`counter:${membership?.storeId}`} storeId={membership?.storeId === settings.id ? settings.id : ''} demo={dataMode === 'demo'}/>
       <section id="settings-contacts" className={`admin-card form-section settings-collapsible ${collapsedSections.contacts ? 'is-collapsed' : ''}`} aria-labelledby="payment-contacts-title">
         {sectionToggle('contacts', 'Telefones para contato e comprovantes')}
+        <SmoothCollapse open={!collapsedSections.contacts} variant="bare" keepMounted>
         <div className="admin-card__header"><div><span className="eyebrow">ATENDIMENTO E PAGAMENTO</span><h2 id="payment-contacts-title">Telefones para contato e comprovantes</h2></div></div>
         <p>Cadastre aqui o WhatsApp da loja e os destinos que receberão comprovantes de PIX.</p>
         <div className="form-grid">
@@ -373,11 +385,13 @@ export default function SettingsAdmin() {
           <label className="switch-row"><span><strong>Exibir WhatsApp na vitrine</strong><small>Controla apenas o atalho de atendimento. O número continua disponível para comprovantes de PIX.</small></span><input form="settings-form" type="checkbox" checked={form.showWhatsApp !== false} onChange={(e) => setForm((current) => ({ ...current, showWhatsApp: e.target.checked, cardPaymentEnabled: e.target.checked ? current.cardPaymentEnabled : false }))} /></label>
         </div>
         <button type="submit" form="settings-form" className="primary-button" disabled={saving}>Salvar WhatsApp da loja</button>
+        </SmoothCollapse>
       </section>
-      <div id="settings-receipts" className={`settings-collapsible admin-card ${collapsedSections.receipts ? 'is-collapsed' : ''}`}>{sectionToggle('receipts', 'Destinos dos comprovantes')}<ReceiptContactsSettings key={settings.id} storeId={settings.id} demo={dataMode === 'demo'}/></div>
+      <div id="settings-receipts" className={`settings-collapsible admin-card ${collapsedSections.receipts ? 'is-collapsed' : ''}`}>{sectionToggle('receipts', 'Destinos dos comprovantes')}<SmoothCollapse open={!collapsedSections.receipts} variant="bare" keepMounted><ReceiptContactsSettings key={settings.id} storeId={settings.id} demo={dataMode === 'demo'}/></SmoothCollapse></div>
       <form id="settings-form" className="admin-form-layout" onSubmit={submit}>
         <section id="settings-identity" className={`admin-card form-section settings-collapsible ${collapsedSections.identity ? 'is-collapsed' : ''}`}>
           {sectionToggle('identity', 'Dados do estabelecimento')}
+          <SmoothCollapse open={!collapsedSections.identity} variant="bare" keepMounted>
           <div className="admin-card__header"><div><span className="eyebrow">IDENTIDADE</span><h2>Dados do estabelecimento</h2></div></div>
           <div className="form-grid">
             <StoreNameField key={settings.id} storeId={form.id} value={form.name} originalName={settings.name} disabled={saving} onChange={name => update('name', name)} />
@@ -393,15 +407,17 @@ export default function SettingsAdmin() {
             <label>Telefone de cobrança<input value={form.billingPhone ?? ''} onChange={(e) => update('billingPhone', e.target.value)} placeholder="55 + DDD + número" /></label>
             <div className="full opening-hours-admin">
               <div className="opening-hours-admin__heading"><div><Clock3 size={19}/><span><strong>Horário de atendimento</strong><small>O status Aberto/Fechado da loja será calculado automaticamente.</small></span></div><span className="opening-hours-preview">{formatOpeningSchedule(form.openingSchedule)}</span></div>
-              <div className="opening-hours-scroll-note">Em telas menores, deslize horizontalmente para editar todos os horários.</div><div className="opening-hours-grid">{form.openingSchedule.days.map((day)=><div className={`opening-day-row ${day.enabled?'is-enabled':''}`} key={day.day}>
-                <label className="opening-day-toggle"><input type="checkbox" checked={day.enabled} onChange={(e)=>updateOpeningDay(day.day,{enabled:e.target.checked})}/><span>{openingDayName(day.day)}</span></label>
-                <label>Abre<input type="time" disabled={!day.enabled} value={day.open} onChange={(e)=>updateOpeningDay(day.day,{open:e.target.value})}/></label>
-                <label>Fecha<input type="time" disabled={!day.enabled} value={day.close} onChange={(e)=>updateOpeningDay(day.day,{close:e.target.value})}/></label>
-                <label className="opening-break-toggle"><input type="checkbox" disabled={!day.enabled} checked={Boolean(day.breakStart && day.breakEnd)} onChange={(e)=>updateOpeningDay(day.day,e.target.checked?{breakStart:day.breakStart||'12:00',breakEnd:day.breakEnd||'13:00'}:{breakStart:'',breakEnd:''})}/><span>{isPrinting3d ? 'Pausa no atendimento' : 'Fechar para almoço'}</span></label>
-                <label>Início da pausa<input type="time" disabled={!day.enabled || !(day.breakStart && day.breakEnd)} value={day.breakStart || ''} onChange={(e)=>updateOpeningDay(day.day,{breakStart:e.target.value})}/></label>
-                <label>Fim da pausa<input type="time" disabled={!day.enabled || !(day.breakStart && day.breakEnd)} value={day.breakEnd || ''} onChange={(e)=>updateOpeningDay(day.day,{breakEnd:e.target.value})}/></label>
-              </div>)}</div>
-              <label className="timezone-field">Fuso horário<select value={form.openingSchedule.timezone} onChange={(e)=>setForm((current)=>({...current,openingSchedule:{...current.openingSchedule,timezone:e.target.value}}))}><option value="America/Sao_Paulo">Brasília / São Paulo</option><option value="America/Manaus">Manaus</option><option value="America/Belem">Belém</option><option value="America/Fortaleza">Fortaleza</option><option value="America/Recife">Recife</option><option value="America/Bahia">Salvador / Bahia</option></select></label>
+              <SmoothCollapse open={scheduleOpen} onOpenChange={setScheduleOpen} variant="bare" keepMounted title="Editar grade semanal de horários">
+                <div className="opening-hours-scroll-note">Em telas menores, deslize horizontalmente para editar todos os horários.</div><div className="opening-hours-grid">{form.openingSchedule.days.map((day)=><div className={`opening-day-row ${day.enabled?'is-enabled':''}`} key={day.day}>
+                  <label className="opening-day-toggle"><input type="checkbox" checked={day.enabled} onChange={(e)=>updateOpeningDay(day.day,{enabled:e.target.checked})}/><span>{openingDayName(day.day)}</span></label>
+                  <label>Abre<input type="time" disabled={!day.enabled} value={day.open} onChange={(e)=>updateOpeningDay(day.day,{open:e.target.value})}/></label>
+                  <label>Fecha<input type="time" disabled={!day.enabled} value={day.close} onChange={(e)=>updateOpeningDay(day.day,{close:e.target.value})}/></label>
+                  <label className="opening-break-toggle"><input type="checkbox" disabled={!day.enabled} checked={Boolean(day.breakStart && day.breakEnd)} onChange={(e)=>updateOpeningDay(day.day,e.target.checked?{breakStart:day.breakStart||'12:00',breakEnd:day.breakEnd||'13:00'}:{breakStart:'',breakEnd:''})}/><span>{isPrinting3d ? 'Pausa no atendimento' : 'Fechar para almoço'}</span></label>
+                  <label>Início da pausa<input type="time" disabled={!day.enabled || !(day.breakStart && day.breakEnd)} value={day.breakStart || ''} onChange={(e)=>updateOpeningDay(day.day,{breakStart:e.target.value})}/></label>
+                  <label>Fim da pausa<input type="time" disabled={!day.enabled || !(day.breakStart && day.breakEnd)} value={day.breakEnd || ''} onChange={(e)=>updateOpeningDay(day.day,{breakEnd:e.target.value})}/></label>
+                </div>)}</div>
+                <label className="timezone-field">Fuso horário<select value={form.openingSchedule.timezone} onChange={(e)=>setForm((current)=>({...current,openingSchedule:{...current.openingSchedule,timezone:e.target.value}}))}><option value="America/Sao_Paulo">Brasília / São Paulo</option><option value="America/Manaus">Manaus</option><option value="America/Belem">Belém</option><option value="America/Fortaleza">Fortaleza</option><option value="America/Recife">Recife</option><option value="America/Bahia">Salvador / Bahia</option></select></label>
+              </SmoothCollapse>
             </div>
           </div>
 
@@ -421,11 +437,13 @@ export default function SettingsAdmin() {
               <label className="switch-row full"><span><strong>Ocultar endereço público</strong><small>O endereço não aparece na vitrine nem no checkout. Use as instruções de retirada para orientar o cliente.</small></span><input type="checkbox" checked={form.hidePublicAddress} onChange={(e) => update('hidePublicAddress', e.target.checked)} /></label>
             </div>
           </section>
+          </SmoothCollapse>
         </section>
 
         <aside>
           <section id="settings-service" className={`admin-card form-section settings-collapsible ${collapsedSections.service ? 'is-collapsed' : ''}`}>
             {sectionToggle('service', 'Pedido e recebimento')}
+            <SmoothCollapse open={!collapsedSections.service} variant="bare" keepMounted>
             <span className="eyebrow">ATENDIMENTO</span>
             <h2>Pedido e recebimento</h2>
             <label><span>Gestão da entrega</span><select value={form.deliveryMode || (form.deliveryEnabled ? 'own' : 'none')} onChange={(e) => updateDeliveryMode(e.target.value as NonNullable<StoreSettings['deliveryMode']>)}><option value="own">Entrega própria</option><option value="ninety_nine">99 Entrega · confirmar manualmente</option><option value="none">Somente retirada</option></select><small>{form.deliveryMode === 'ninety_nine' ? 'A API da 99 ainda não é acionada automaticamente. Confirme o pedido primeiro e solicite a entrega manualmente; quando as credenciais forem configuradas, a cotação poderá ser adicionada sem alterar o checkout.' : form.deliveryMode === 'none' ? 'O cliente verá somente a opção de retirada.' : 'A loja administra o envio e pode combinar o entregador após a confirmação.'}</small></label>
@@ -437,10 +455,12 @@ export default function SettingsAdmin() {
             <label id="settings-pedidos-fora-horario" className="switch-row"><span><strong>Aceitar pedidos fora do horário</strong><small>Quando ativado, o cliente pode pedir com a loja fechada e confirmar a próxima janela; também pode escolher um horário futuro.</small></span><input type="checkbox" checked={form.allowScheduledOrders} onChange={(e)=>update('allowScheduledOrders',e.target.checked)} /></label>
             {!isPrinting3d && <label className="switch-row"><span><strong>Modo cozinha / KDS</strong><small>Exibe um quadro operacional dentro de Pedidos e libera mensagens prontas de atualização para o cliente.</small></span><input type="checkbox" checked={form.kdsEnabled} onChange={(e)=>update('kdsEnabled',e.target.checked)} /></label>}
             {!isPrinting3d && form.kdsEnabled && <label className="switch-row"><span><strong>Preparar mensagem ao mudar status</strong><small>Ao avançar o pedido, abre o WhatsApp com uma mensagem pronta para o lojista apenas confirmar o envio.</small></span><input type="checkbox" checked={form.kdsNotifyCustomer} onChange={(e)=>update('kdsNotifyCustomer',e.target.checked)} /></label>}
+            </SmoothCollapse>
           </section>
 
           <section id="settings-alerts" className={`admin-card form-section settings-collapsible ${collapsedSections.alerts ? 'is-collapsed' : ''}`}>
             {sectionToggle('alerts', 'Notificações do painel')}
+            <SmoothCollapse open={!collapsedSections.alerts} variant="bare" keepMounted>
             <span className="eyebrow">ALERTAS DA OPERAÇÃO</span>
             <h2>Notificações do painel</h2>
             <InfoHint label="Sobre notificações no celular">Instale o Admin no telefone e permita notificações para receber avisos de novos pedidos, inclusive em segundo plano.</InfoHint>
@@ -451,10 +471,12 @@ export default function SettingsAdmin() {
             <label className="switch-row"><span><strong>Som do alerta</strong><small>Toca um aviso discreto junto com a notificação, quando permitido pelo navegador.</small></span><input type="checkbox" checked={form.notificationsSoundEnabled} onChange={(e)=>update('notificationsSoundEnabled',e.target.checked)} /></label>
             <div className="admin-info-box"><Info size={17}/><span>{pushStatus === 'available' ? 'Este dispositivo está apto a receber push. A assinatura será vinculada à loja ao ativar o botão.' : pushStatus === 'blocked' ? 'As notificações foram bloqueadas pelo navegador. Libere-as nas configurações do site e tente novamente.' : pushStatus === 'not_configured' ? 'O servidor ainda precisa da chave pública VAPID para ativar notificações em segundo plano.' : 'Instale o PWA pelo Chrome/Edge em um dispositivo compatível para receber notificações.'}</span></div>
             <button type="button" className="secondary-button" onClick={() => void sendTestNotification()}>Enviar notificação de teste</button>
+            </SmoothCollapse>
           </section>
 
           <section id="settings-growth" className={`admin-card form-section growth-settings-v062 settings-collapsible ${collapsedSections.growth ? 'is-collapsed' : ''}`}>
             {sectionToggle('growth', 'Vendas e relacionamento')}
+            <SmoothCollapse open={!collapsedSections.growth} variant="bare" keepMounted>
             <span className="eyebrow">VENDAS E RELACIONAMENTO</span>
             <h2>Recorrência e aumento de ticket</h2>
             <label className="switch-row"><span><strong>Recuperação de vendas</strong><small>Lista pedidos salvos cujo contato ainda não foi concluído.</small></span><input type="checkbox" checked={form.salesRecoveryEnabled} onChange={(e)=>update('salesRecoveryEnabled',e.target.checked)} /></label>
@@ -464,15 +486,17 @@ export default function SettingsAdmin() {
             <label className="switch-row"><span><strong>Upsell no carrinho</strong><small>Sugere outros produtos disponíveis antes do checkout.</small></span><input type="checkbox" checked={form.upsellEnabled} onChange={(e)=>update('upsellEnabled',e.target.checked)} /></label>
             {form.upsellEnabled && <label>Quantidade de sugestões<select value={form.upsellLimit} onChange={(e)=>update('upsellLimit',Number(e.target.value))}><option value={1}>1 produto</option><option value={2}>2 produtos</option><option value={3}>3 produtos</option><option value={4}>4 produtos</option><option value={6}>6 produtos</option></select></label>}
             <div className="admin-info-box"><Info size={17}/><span>Esses recursos usam os dados operacionais que a VendeWeb já possui e não criam uma nova área de ERP.</span></div>
+            </SmoothCollapse>
           </section>
 
           <section id="settings-messages" className={`admin-card form-section message-templates-v063 settings-collapsible ${collapsedSections.messages ? 'is-collapsed' : ''}`}>
             {sectionToggle('messages', 'Mensagens programadas')}
+            <SmoothCollapse open={!collapsedSections.messages} variant="bare" keepMounted>
             <span className="eyebrow">COMUNICAÇÃO</span>
             <h2>Mensagens programadas</h2>
             <InfoHint label="Sobre Mensagens programadas">Edite as mensagens abertas manualmente no WhatsApp. As variáveis entre chaves são protegidas: se alguma for apagada, ela será recolocada automaticamente e também será corrigida ao salvar.</InfoHint>
             <div className="message-template-variables-v063" aria-label="Inserir variável na posição do cursor"><span>Toque para inserir:</span>{['{cliente}','{pedido}','{loja}','{total}','{previsao}','{status}'].map((variable)=><button type="button" key={variable} onMouseDown={(event)=>event.preventDefault()} onClick={()=>insertMessageVariable(variable)}>{variable}</button>)}</div>
-            <details open><summary>Status do pedido</summary><div className="message-template-grid-v063">
+            <SmoothCollapse open={orderTemplatesOpen} onOpenChange={setOrderTemplatesOpen} className="settings-status-templates" variant="bare" title="Status do pedido" keepMounted><div className="message-template-grid-v063">
               <label>Recebido<textarea data-message-template="received" rows={3} value={messageTemplates.received} onFocus={(e)=>rememberMessageCursor('received',e.currentTarget)} onSelect={(e)=>rememberMessageCursor('received',e.currentTarget)} onChange={(e)=>updateMessageTemplate('received',e.target.value)} /></label>
               <label>Confirmado<textarea data-message-template="confirmed" rows={3} value={messageTemplates.confirmed} onFocus={(e)=>rememberMessageCursor('confirmed',e.currentTarget)} onSelect={(e)=>rememberMessageCursor('confirmed',e.currentTarget)} onChange={(e)=>updateMessageTemplate('confirmed',e.target.value)} /></label>
               <label>Em preparação<textarea data-message-template="preparing" rows={3} value={messageTemplates.preparing} onFocus={(e)=>rememberMessageCursor('preparing',e.currentTarget)} onSelect={(e)=>rememberMessageCursor('preparing',e.currentTarget)} onChange={(e)=>updateMessageTemplate('preparing',e.target.value)} /></label>
@@ -481,19 +505,23 @@ export default function SettingsAdmin() {
               <label>Entregue<textarea data-message-template="delivered" rows={3} value={messageTemplates.delivered} onFocus={(e)=>rememberMessageCursor('delivered',e.currentTarget)} onSelect={(e)=>rememberMessageCursor('delivered',e.currentTarget)} onChange={(e)=>updateMessageTemplate('delivered',e.target.value)} /></label>
               <label>Retirado<textarea data-message-template="pickedUp" rows={3} value={messageTemplates.pickedUp} onFocus={(e)=>rememberMessageCursor('pickedUp',e.currentTarget)} onSelect={(e)=>rememberMessageCursor('pickedUp',e.currentTarget)} onChange={(e)=>updateMessageTemplate('pickedUp',e.target.value)} /></label>
               <label>Cancelado<textarea data-message-template="cancelled" rows={3} value={messageTemplates.cancelled} onFocus={(e)=>rememberMessageCursor('cancelled',e.currentTarget)} onSelect={(e)=>rememberMessageCursor('cancelled',e.currentTarget)} onChange={(e)=>updateMessageTemplate('cancelled',e.target.value)} /></label>
-            </div></details>
-            <details><summary>Relacionamento</summary><div className="message-template-grid-v063"><label>Recuperação de venda<textarea rows={4} value={messageTemplates.salesRecovery} onChange={(e)=>updateMessageTemplate('salesRecovery',e.target.value)} /></label><label>Recompra / retorno<textarea rows={4} value={messageTemplates.comeBack} onChange={(e)=>updateMessageTemplate('comeBack',e.target.value)} /></label></div></details>
+            </div></SmoothCollapse>
+            <SmoothCollapse open={relTemplatesOpen} onOpenChange={setRelTemplatesOpen} className="settings-rel-templates" variant="bare" title="Relacionamento" keepMounted><div className="message-template-grid-v063"><label>Recuperação de venda<textarea rows={4} value={messageTemplates.salesRecovery} onChange={(e)=>updateMessageTemplate('salesRecovery',e.target.value)} /></label><label>Recompra / retorno<textarea rows={4} value={messageTemplates.comeBack} onChange={(e)=>updateMessageTemplate('comeBack',e.target.value)} /></label></div></SmoothCollapse>
             <button type="button" className="secondary-button" onClick={()=>setForm((current)=>({...current,messageTemplates:normalizeCustomerMessageTemplates(DEFAULT_CUSTOMER_MESSAGE_TEMPLATES)}))}>Restaurar mensagens padrão</button>
+            </SmoothCollapse>
           </section>
 
           <section id="settings-confirm" className={`admin-card form-section payment-admin-section settings-collapsible ${collapsedSections.confirm ? 'is-collapsed' : ''}`}>
             {sectionToggle('confirm', 'Confirmação manual')}
+            <SmoothCollapse open={!collapsedSections.confirm} variant="bare" keepMounted>
             <div className="admin-card__header"><div><span className="eyebrow">PAGAMENTOS</span><h2>Confirmação manual</h2></div><Info size={21} /></div>
             <label className="switch-row"><span><strong>Confirmar com a loja</strong><small>Permite finalizar sem escolher PIX, cartão ou dinheiro. A loja combina o pagamento pelo WhatsApp.</small></span><input type="checkbox" checked={form.confirmationPaymentEnabled} onChange={(e) => update('confirmationPaymentEnabled', e.target.checked)} /></label>
+            </SmoothCollapse>
           </section>
 
           <section id="settings-pix" className={`admin-card form-section payment-admin-section settings-collapsible ${collapsedSections.pix ? 'is-collapsed' : ''}`}>
             {sectionToggle('pix', 'PIX')}
+            <SmoothCollapse open={!collapsedSections.pix} variant="bare" keepMounted>
             <div className="admin-card__header"><div><span className="eyebrow">PAGAMENTOS</span><h2>PIX</h2></div><QrCode size={21} /></div>
             <div className="admin-info-box">
               <div><strong>Como conferir um Pix</strong>
@@ -512,36 +540,41 @@ export default function SettingsAdmin() {
                 {form.pixReceiptMode === 'key' && <div className="admin-info-box"><Info size={17} /><span>Seu cadastro anterior usava uma chave Pix. Para continuar usando Pix ao salvar as configurações, informe abaixo um código Pix Copia e Cola.</span></div>}
                     <label>Nome do recebedor<input value={form.pixReceiver} onChange={(e) => update('pixReceiver', e.target.value)} placeholder="Nome para identificar o recebedor" /></label>
                     <label className="pix-copy-paste-field">Pix Copia e Cola<textarea rows={5} value={form.pixCopyPaste} onChange={(e) => update('pixCopyPaste', e.target.value)} placeholder="Cole aqui o código Pix Copia e Cola gerado pelo seu banco" /></label>
-                    <details className="payment-help">
-                      <summary><Info size={16} />Como obter este código no banco?</summary>
+                    <SmoothCollapse className="payment-help" variant="bare" title={<><Info size={16} />Como obter este código no banco?</>}>
                       <div>
                         <p>1. No aplicativo do banco, abra <strong>Pix → Receber → QR Code ou Pix Copia e Cola</strong>. Os nomes podem variar conforme o banco.</p>
                         <p>2. Escolha a chave da conta que receberá os pagamentos e gere um <strong>Pix estático sem valor</strong>. Não escolha uma cobrança dinâmica ou com vencimento.</p>
                         <p>3. Copie o código completo, cole no campo acima e salve. O sistema usará os dados desse código e incluirá o total de cada pedido.</p>
                         <p>O nome exibido no código ajuda na conferência, mas confirme também o recebedor no aplicativo do banco antes de pagar. Cobranças dinâmicas são controladas pelo banco e não podem ser usadas como base aqui.</p>
                       </div>
-                    </details>
+                    </SmoothCollapse>
               </>
             )}
+            </SmoothCollapse>
           </section>
 
           <section id="settings-card" className={`admin-card form-section payment-admin-section settings-collapsible ${collapsedSections.card ? 'is-collapsed' : ''}`}>
             {sectionToggle('card', 'Cartão')}
+            <SmoothCollapse open={!collapsedSections.card} variant="bare" keepMounted>
             <div className="admin-card__header"><div><span className="eyebrow">PAGAMENTOS</span><h2>Cartão</h2></div><CreditCard size={21} /></div>
             <label className="switch-row"><span><strong>Pagamento por cartão presencial</strong><small>A loja recebe com sua própria maquininha ou solução de terceiros e combina os detalhes com o cliente pelo WhatsApp.</small></span><input type="checkbox" checked={form.cardPaymentEnabled} disabled={form.showWhatsApp === false || !form.whatsapp.trim()} onChange={(e) => update('cardPaymentEnabled', e.target.checked)} /></label>
             {form.cardPaymentEnabled && <div className="admin-info-box"><Info size={17} /><span>O cartão é recebido presencialmente pela loja, usando sua própria maquininha ou solução de terceiros. Combine os detalhes com o cliente pelo WhatsApp. A plataforma não cadastra nem processa dados de cartão.</span></div>}
             {(!form.whatsapp.trim() || form.showWhatsApp === false) && <div className="admin-info-box"><Info size={17} /><span>Cadastre um WhatsApp e deixe a exibição ativa para liberar esta forma de pagamento.</span></div>}
+            </SmoothCollapse>
           </section>
 
           <section id="settings-cash" className={`admin-card form-section payment-admin-section settings-collapsible ${collapsedSections.cash ? 'is-collapsed' : ''}`}>
             {sectionToggle('cash', 'Dinheiro')}
+            <SmoothCollapse open={!collapsedSections.cash} variant="bare" keepMounted>
             <div className="admin-card__header"><div><span className="eyebrow">PAGAMENTOS</span><h2>Dinheiro</h2></div><Banknote size={21} /></div>
             <label className="switch-row"><span><strong>Pagamento em dinheiro</strong><small>Permitir que o cliente escolha pagar em dinheiro na entrega ou retirada.</small></span><input type="checkbox" checked={form.cashPaymentEnabled} onChange={(e) => update('cashPaymentEnabled', e.target.checked)} /></label>
             {form.cashPaymentEnabled && <div className="admin-info-box"><Info size={17} /><span>O pedido será registrado como pagamento em dinheiro. Se o cliente precisar de troco, o valor informado ficará registrado no pedido.</span></div>}
+            </SmoothCollapse>
           </section>
 
           <section id="settings-order" className={`admin-card form-section payment-admin-section settings-collapsible ${collapsedSections.order ? 'is-collapsed' : ''}`}>
             {sectionToggle('order', 'Ordem no checkout')}
+            <SmoothCollapse open={!collapsedSections.order} variant="bare" keepMounted>
             <div className="admin-card__header"><div><span className="eyebrow">EXIBIÇÃO</span><h2>Ordem no checkout</h2></div></div>
             <InfoHint label="Sobre a ordem dos pagamentos">Defina a sequência das formas de pagamento mostradas ao cliente. Opções desativadas ficam ocultas, mas mantêm sua posição.</InfoHint>
             <div className="payment-order-admin">
@@ -554,13 +587,14 @@ export default function SettingsAdmin() {
                 </div>;
               })}
             </div>
+            </SmoothCollapse>
           </section>
 
           <div className="settings-save-hint">{hasUnsavedChanges ? 'Alterações pendentes. O salvamento fica disponível no canto inferior.' : 'Tudo salvo.'}</div>
         </aside>
       </form>
       {hasUnsavedChanges && <FloatingSaveBar label="Salvar configurações" description="As configurações da loja foram alteradas." saving={saving} onSave={() => { const formElement = document.getElementById('settings-form'); if (formElement instanceof HTMLFormElement) formElement.requestSubmit(); }} onCancel={() => { setLogoFile(null); setCoverFile(null); setForm(cloneSettingsForForm(settings)); }} />}
-      <div id="settings-password" className={`settings-collapsible admin-card ${collapsedSections.password ? 'is-collapsed' : ''}`}>{sectionToggle('password', 'Senha da conta')}<PasswordChangeCard /></div>
+      <div id="settings-password" className={`settings-collapsible admin-card ${collapsedSections.password ? 'is-collapsed' : ''}`}>{sectionToggle('password', 'Senha da conta')}<SmoothCollapse open={!collapsedSections.password} variant="bare" keepMounted><PasswordChangeCard /></SmoothCollapse></div>
     </>
   );
 }

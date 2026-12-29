@@ -1,5 +1,5 @@
 .checkout-trust-details{margin-top:12px;color:var(--color-muted,#52645a);font-size:.85rem}
-.checkout-trust-details>summary,.checkout-order-notes>summary,.checkout-quantity-editor>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font-weight:700}
+.checkout-trust-details>summary,.checkout-order-notes>summary,.checkout-quantity-editor>summary,.checkout-trust-details>.vw-collapse__trigger,.checkout-order-notes>.vw-collapse__trigger,.checkout-quantity-editor>.vw-collapse__trigger{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font-weight:700}
 .checkout-order-notes small{font-weight:400;color:var(--color-muted,#52645a)}
 .checkout-order-notes label{display:grid;gap:8px;margin-top:12px}
 .checkout-quantity-editor{border-block:1px solid #e0e7e2;padding:4px 0;margin-bottom:12px}
@@ -8,7 +8,7 @@
 .checkout-quantity-line small{display:block;font-size:.75rem;color:#52645a}
 .checkout-quantity-line .quantity-control{flex-shrink:0}
 .checkout-quantity-line .quantity-control>button{min-width:40px;min-height:44px}
-.checkout-trust-details>summary:focus-visible,.checkout-order-notes>summary:focus-visible,.checkout-quantity-editor>summary:focus-visible{outline:3px solid var(--food-store-primary,var(--color-primary,#206c60));outline-offset:3px;border-radius:6px}
+.checkout-trust-details>summary:focus-visible,.checkout-order-notes>summary:focus-visible,.checkout-quantity-editor>summary:focus-visible,.checkout-trust-details>.vw-collapse__trigger:focus-visible,.checkout-order-notes>.vw-collapse__trigger:focus-visible,.checkout-quantity-editor>.vw-collapse__trigger:focus-visible{outline:3px solid var(--food-store-primary,var(--color-primary,#206c60));outline-offset:3px;border-radius:6px}
 .checkout-step[hidden],.checkout-review-actions[hidden]{display:none!important}
 .checkout-flow-title{margin-bottom:0}
 .checkout-flow-progress{display:flex;list-style:none;padding:0;margin:0 0 4px;gap:0}
@@ -42,7 +42,7 @@
  .store-layout:not([data-business-segment="fitness"]) .checkout-page-v44:not(.checkout-embedded) .checkout-summary--review{animation:none}
 }
 .checkout-summary-products{border-block:1px solid #e4e9e5;margin:12px 0}
-.checkout-summary-products>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-size:.85rem;font-weight:700;color:var(--food-store-primary,var(--green))}
+.checkout-summary-products>summary,.checkout-summary-products>.vw-collapse__trigger{min-height:44px;display:flex;align-items:center;cursor:pointer;font-size:.85rem;font-weight:700;color:var(--food-store-primary,var(--green))}
 .checkout-summary-products>summary::after{content:'+';margin-left:auto;font-size:1.15rem}
 .checkout-summary-products[open]>summary::after{content:'−'}
 @media(max-width:900px){.checkout-page-v44 .checkout-security-panel-v44 .checkout-card__title{margin-bottom:8px}.checkout-page-v44 .checkout-security-check{padding:10px}.checkout-page-v44 .checkout-security-check>div:first-child span{display:none}}

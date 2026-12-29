@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { getBusinessSegment, type BusinessSegment } from '../../segments/businessSegments';
 import { visibleAdminShortcuts, type AdminShortcutAccess } from '../../segments/adminShortcutPolicy';
 import { getSegmentPlaybook } from '../../segments/segmentPlaybooks';
+import { SmoothCollapse } from '../ui/MotionPrimitives';
 
 export function SegmentDailyFocus({
   segmentId,
@@ -62,16 +63,13 @@ export function SegmentDailyFocus({
         )})}
       </div>}
 
-      {!access.limited && <details open={expandChecklist || undefined} className="operational-details ops-disclosure" style={{ marginTop: '12px' }}>
-        <summary>
-          <span><CheckSquare size={15} aria-hidden="true" /> Checklist diário sugerido para {segment.label}</span>
-        </summary>
+      {!access.limited && <div style={{ marginTop: '12px' }}><SmoothCollapse defaultOpen={expandChecklist} className="operational-details ops-disclosure" variant="bare" title={<span className="vw-inline-icon"><CheckSquare size={15} aria-hidden="true" /> Checklist diário sugerido para {segment.label}</span>}>
         <ul>
           {playbook.dailyChecklist.map((item) => (
             <li key={item}>{item}</li>
           ))}
         </ul>
-      </details>}
+      </SmoothCollapse></div>}
     </section>
   );
 }

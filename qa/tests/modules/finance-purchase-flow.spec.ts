@@ -20,7 +20,7 @@ test('compra no financeiro registra estoque e despesa em uma única ação no ce
   });
   await page.goto('/admin/financeiro');
   await expect(page.getByRole('heading',{name:'Financeiro'})).toBeVisible();
-  await expect(page.locator('.finance-entry-disclosure')).not.toHaveAttribute('open');
+  await expect(page.locator('.finance-entry-disclosure > .vw-collapse__trigger')).toHaveAttribute('aria-expanded','false');
   await page.getByRole('button',{name:/^Compra de material/}).click();
   await page.getByRole('combobox',{name:'Insumo',exact:true}).selectOption(ITEM);
   await page.getByLabel('Quantidade recebida').fill('2');

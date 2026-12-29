@@ -1,6 +1,7 @@
 import { MARKETING_HEADING, MARKETING_TAGLINE } from '../../content/marketingSeo';
 import { ArrowRight, CalendarDays, Check, Flower2, Handshake, LayoutDashboard, Link2, MessageCircle, Package, Palette, Settings2, ShieldCheck, ShoppingBag, Sparkles, Store, Users, Utensils } from 'lucide-react';
 import { ProtectedContactButton } from '../ProtectedContactButton';
+import { SmoothCollapse } from '../ui/MotionPrimitives';
 
 export function CommercialHero({ trialDays, trialHref="/cadastro?plan=DEMO" }: { trialHref?:string; trialDays?: number }) {
   return <section className="commercial-hero commercial-hero-v2"><div className="sales-shell commercial-hero-v2__grid">
@@ -22,7 +23,7 @@ const moduleCards = [
 ];
 
 export function CommercialModules() {
-  return <section className="commercial-modules commercial-modules-v2"><div className="sales-shell"><div className="commercial-modules-v2__heading"><div><span className="commercial-eyebrow">CRESÇA SEM TROCAR DE IDENTIDADE</span><h2>Seu negócio não cabe numa caixa.<br /><em>A plataforma também não precisa.</em></h2></div><p>Comece com o seu segmento. Combine recursos quando fizer sentido para sua operação, com liberação individual do Admin Master.</p></div><div className="commercial-modules-v2__grid">{moduleCards.map(({ icon: Icon, title, copy, detail }) => <details key={title}><summary><span><Icon size={23} /></span><h3>{title}</h3><p>{copy}</p><b>Entender o recurso <PlusIcon /></b></summary><div>{detail}</div></details>)}</div><div className="commercial-modules__principle"><ShieldCheck size={22} /><span><strong>A sua loja continua sendo a sua loja.</strong> Módulos complementares dependem do plano, das permissões e das dependências do recurso. A liberação é registrada por negócio.</span></div></div></section>;
+  return <section className="commercial-modules commercial-modules-v2"><div className="sales-shell"><div className="commercial-modules-v2__heading"><div><span className="commercial-eyebrow">CRESÇA SEM TROCAR DE IDENTIDADE</span><h2>Seu negócio não cabe numa caixa.<br /><em>A plataforma também não precisa.</em></h2></div><p>Comece com o seu segmento. Combine recursos quando fizer sentido para sua operação, com liberação individual do Admin Master.</p></div><div className="commercial-modules-v2__grid">{moduleCards.map(({ icon: Icon, title, copy, detail }) => <SmoothCollapse key={title} variant="bare" title={<span className="vw-inline-icon"><span><Icon size={23} /></span><span><strong>{title}</strong><small>{copy}</small></span></span>} summary="Entender o recurso"><div>{detail}</div></SmoothCollapse>)}</div><div className="commercial-modules__principle"><ShieldCheck size={22} /><span><strong>A sua loja continua sendo a sua loja.</strong> Módulos complementares dependem do plano, das permissões e das dependências do recurso. A liberação é registrada por negócio.</span></div></div></section>;
 }
 function PlusIcon() { return <span className="commercial-modules-v2__plus" aria-hidden="true">+</span>; }
 

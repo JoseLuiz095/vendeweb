@@ -12,7 +12,7 @@ for (const width of [320, 390, 1366]) test(`histórico recupera conversa e abre 
   await page.goto('/admin/ia');await page.getByLabel('Sua mensagem').fill('Como permitir pedidos com a loja fechada?');await page.getByRole('button',{name:'Enviar mensagem'}).click();
   await expect(page.getByText('Ative Aceitar pedidos fora do horário e salve.')).toBeVisible();
   await expect.poll(()=>messages.length).toBe(2);
-  await page.reload();await page.locator('.store-ai__history summary').click();
+  await page.reload();await page.locator('.store-ai__history .vw-collapse__trigger').click();
   await page.getByRole('button',{name:'Como permitir pedidos com a loja fechada?'}).click();
   await expect(page.getByText('Ative Aceitar pedidos fora do horário e salve.')).toBeVisible();
   await page.getByRole('link',{name:'Abrir opção de pedidos fora do horário →'}).click();

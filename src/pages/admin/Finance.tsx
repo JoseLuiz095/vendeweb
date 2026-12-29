@@ -18,6 +18,7 @@ import { normalizeCounterpartyKey, readLocalFinancialDocument, type LocalFinanci
 import { downloadCsv } from '../../utils/exportCsv';
 import { createId } from '../../utils/id';
 import { ErrorState, LoadingState } from '../../components/ui/AsyncState';
+import { SmoothCollapse } from '../../components/ui/MotionPrimitives';
 
 const WorkspaceChart=lazy(()=>import('../../workbench/WorkspaceChart'));
 
@@ -411,7 +412,7 @@ export default function Finance(){
         <label>Quantidade recebida<input type="number" min="0.001" step="0.001" inputMode="decimal" value={purchaseDraft.quantity} onChange={event=>setPurchaseDraft(current=>({...current,quantity:event.target.value}))} required/></label>
         <label>Custo total (R$)<input type="number" min="0.01" step="0.01" inputMode="decimal" value={purchaseDraft.total} onChange={event=>setPurchaseDraft(current=>({...current,total:event.target.value}))} required/></label>
         <label>Pagamento<select value={purchaseDraft.status} onChange={event=>setPurchaseDraft(current=>({...current,status:event.target.value as 'paid'|'pending'}))}><option value="paid">Já paguei</option><option value="pending">Vou pagar depois</option></select></label>
-        <details className="finance-purchase-more"><summary>Fornecedor e forma de pagamento <small>opcional</small></summary><div><label>Fornecedor<input value={purchaseDraft.supplier} onChange={event=>setPurchaseDraft(current=>({...current,supplier:event.target.value}))}/></label>{purchaseDraft.status==='paid'&&<label>Forma de pagamento<select value={purchaseDraft.paymentMethod} onChange={event=>setPurchaseDraft(current=>({...current,paymentMethod:event.target.value}))}><option value="">Não informado</option><option value="pix">PIX</option><option value="cash">Dinheiro</option><option value="credit_card">Crédito</option><option value="debit_card">Débito</option><option value="transfer">Transferência</option><option value="other">Outro</option></select></label>}</div></details>
+        <SmoothCollapse className="finance-purchase-more" variant="bare" keepMounted title="Fornecedor e forma de pagamento (opcional)"><div><label>Fornecedor<input value={purchaseDraft.supplier} onChange={event=>setPurchaseDraft(current=>({...current,supplier:event.target.value}))}/></label>{purchaseDraft.status==='paid'&&<label>Forma de pagamento<select value={purchaseDraft.paymentMethod} onChange={event=>setPurchaseDraft(current=>({...current,paymentMethod:event.target.value}))}><option value="">Não informado</option><option value="pix">PIX</option><option value="cash">Dinheiro</option><option value="credit_card">Crédito</option><option value="debit_card">Débito</option><option value="transfer">Transferência</option><option value="other">Outro</option></select></label>}</div></SmoothCollapse>
         <p className="finance-purchase-note">O saldo entra agora. Se o pagamento estiver pendente, a saída aparecerá em Próximos compromissos.</p>
         <button type="submit" className="primary-button" disabled={purchaseSaving}>{purchaseSaving?'Salvando…':'Registrar compra e atualizar estoque'}</button>
       </form>}
@@ -421,7 +422,7 @@ export default function Finance(){
       <form className="finance-quick-expense__form" onSubmit={submitQuickExpense}>
         <label>Descrição<input value={quickExpense.description} onChange={(event)=>setQuickExpense((current)=>({...current,description:event.target.value}))} placeholder="Ex.: Leite em pó" required/></label>
         <label>Valor (R$)<input type="number" min="0.01" step="0.01" value={quickExpense.amount||''} onChange={(event)=>setQuickExpense((current)=>({...current,amount:Number(event.target.value)}))} placeholder="0,00" required/></label>
-        <details className="finance-quick-more"><summary>Categoria, data e pagamento <small>opcionais</small></summary><div><label>Categoria<select value={quickExpense.categoryId} onChange={(event)=>setQuickExpense((current)=>({...current,categoryId:event.target.value}))}><option value="">Sem categoria</option>{categories.filter((category)=>category.direction==='expense'||category.direction==='both').map((category)=><option key={category.id} value={category.id}>{category.name}</option>)}</select></label><label>Data<input type="date" value={quickExpense.occurredOn} onChange={(event)=>setQuickExpense((current)=>({...current,occurredOn:event.target.value}))}/></label><label>Forma de pagamento<select value={quickExpense.paymentMethod} onChange={(event)=>setQuickExpense((current)=>({...current,paymentMethod:event.target.value}))}><option value="">Não informado</option><option value="pix">PIX</option><option value="credit_card">Cartão de crédito</option><option value="debit_card">Cartão de débito</option><option value="cash">Dinheiro</option><option value="transfer">Transferência</option><option value="other">Outro</option></select></label></div></details>
+        <SmoothCollapse className="finance-quick-more" variant="bare" keepMounted title="Categoria, data e pagamento (opcionais)"><div><label>Categoria<select value={quickExpense.categoryId} onChange={(event)=>setQuickExpense((current)=>({...current,categoryId:event.target.value}))}><option value="">Sem categoria</option>{categories.filter((category)=>category.direction==='expense'||category.direction==='both').map((category)=><option key={category.id} value={category.id}>{category.name}</option>)}</select></label><label>Data<input type="date" value={quickExpense.occurredOn} onChange={(event)=>setQuickExpense((current)=>({...current,occurredOn:event.target.value}))}/></label><label>Forma de pagamento<select value={quickExpense.paymentMethod} onChange={(event)=>setQuickExpense((current)=>({...current,paymentMethod:event.target.value}))}><option value="">Não informado</option><option value="pix">PIX</option><option value="credit_card">Cartão de crédito</option><option value="debit_card">Cartão de débito</option><option value="cash">Dinheiro</option><option value="transfer">Transferência</option><option value="other">Outro</option></select></label></div></SmoothCollapse>
         <div className="finance-quick-expense__actions"><button type="button" className="secondary-button" onClick={()=>setQuickExpenseOpen(false)}>Cancelar</button><button type="submit" className="primary-button" disabled={quickExpenseSaving}><Save size={15}/>{quickExpenseSaving?'Salvando...':'Salvar despesa'}</button></div>
       </form>
     </section>}
@@ -433,7 +434,12 @@ export default function Finance(){
       <div className="pending"><span>Próximos compromissos</span><strong>{currency.format(summary.pendingExpense)}</strong><small>A receber: {currency.format(summary.pendingIncome)}</small></div>
     </section>
 
-    <details className="finance-insights-disclosure"><summary><TrendingUp size={18}/>Análises e gráficos <small>abrir quando precisar</small></summary>
+    <SmoothCollapse
+      className="finance-insights-disclosure"
+      variant="bare"
+      title={<span className="vw-inline-icon"><TrendingUp size={18}/>Análises e gráficos</span>}
+      summary="abrir quando precisar"
+    >
     <section className="finance-insights-grid vw-reveal">
       <article className="admin-card finance-evolution-card">
         <div className="section-heading"><div><span className="eyebrow">ÚLTIMOS 6 MESES</span><h2>Entradas × saídas</h2><InfoHint label="Sobre Entradas × saídas">Uma leitura simples da evolução do caixa gerencial.</InfoHint></div><TrendingUp size={21}/></div>
@@ -453,18 +459,26 @@ export default function Finance(){
         {selectedExpense&&<div className="finance-expense-selection" aria-live="polite"><span>Categoria selecionada</span><strong>{selectedExpense[0]}</strong><b>{currency.format(selectedExpense[1])} realizados</b></div>}
       </article>
     </section>
-    </details>
+    </SmoothCollapse>
 
-    <details className="finance-extra-actions"><summary>Documentos e opções detalhadas</summary><section className="finance-quick-actions">
+    <SmoothCollapse className="finance-extra-actions" variant="bare" title="Documentos e opções detalhadas"><section className="finance-quick-actions">
       <button type="button" onClick={()=>startEntry('expense')}><span className="expense"><ArrowDownRight/></span><strong>Saída detalhada</strong><small>Contas, vencimentos e documentos</small></button>
       <button type="button" onClick={()=>fileRef.current?.click()}><span className="document"><Upload/></span><strong>Abrir galeria</strong><small>Selecione foto ou PDF do cupom</small></button>
       <button type="button" onClick={()=>cameraRef.current?.click()}><span className="document"><Camera/></span><strong>Fotografar documento</strong><small>A câmera traseira abre para enquadrar o cupom</small></button>
       <button type="button" onClick={exportFinancialEntries}><span className="document"><Download/></span><strong>Exportar CSV</strong><small>Baixar o histórico filtrado</small></button>
       <input aria-label="Fotografar documento financeiro" ref={cameraRef} className="sr-only" type="file" accept="image/*" capture="environment" onChange={(event)=>void upload(event.target.files?.[0])}/>
-    </section></details>
+    </section></SmoothCollapse>
 
     <section className="finance-workspace finance-workspace-v4" id="finance-entry-form">
-      <details className="finance-entry-disclosure" open={entryFormOpen} onToggle={event=>setEntryFormOpen(event.currentTarget.open)}><summary>Lançamento detalhado <small>para contas, ajustes e documentos</small></summary>
+      <SmoothCollapse
+        className="finance-entry-disclosure"
+        variant="bare"
+        open={entryFormOpen}
+        onOpenChange={setEntryFormOpen}
+        keepMounted
+        title="Lançamento detalhado"
+        summary="para contas, ajustes e documentos"
+      >
       <form className="finance-entry-form finance-entry-form-v4" onSubmit={submit}>
         <div className="section-heading"><div><span className="eyebrow">CADASTRO RÁPIDO</span><h2>{editingEntryId?'Editar lançamento':'Novo lançamento'}</h2><InfoHint>Primeiro escolha se é entrada ou saída. O documento pode preencher os demais campos.</InfoHint></div>{editingEntryId&&<button type="button" className="secondary-button" onClick={()=>{setEditingEntryId(null);setForm(emptyForm(settings.id));}}>Cancelar edição</button>}</div>
 
@@ -483,7 +497,7 @@ export default function Finance(){
         {extractionInfo&&<div className={`finance-extraction-result ${extractionInfo.recognizedFields>0?'is-success':'is-warning'}`}>
           <div><strong>{extractionInfo.recognizedFields>0?`${extractionInfo.recognizedFields} campo(s) reconhecido(s)`:'Leitura sem campos confiáveis'}</strong><span>Confiança da leitura: {Math.round(extractionInfo.confidence*100)}%</span></div>
           {extractionInfo.signals.length>0&&<div className="finance-extraction-signals">{extractionInfo.signals.map((signal)=><span key={signal}>{signal}</span>)}</div>}
-          {extractionInfo.preview&&<details><summary>Ver texto reconhecido no arquivo</summary><pre>{extractionInfo.preview.slice(0,1600)}</pre></details>}
+          {extractionInfo.preview&&<SmoothCollapse variant="bare" title="Ver texto reconhecido no arquivo"><pre>{extractionInfo.preview.slice(0,1600)}</pre></SmoothCollapse>}
         </div>}
 
         {documentItems.length>0&&<section className="finance-document-items" aria-labelledby="finance-document-items-title">
@@ -508,7 +522,7 @@ export default function Finance(){
         <label>Observação<textarea rows={3} value={form.notes} onChange={(event)=>setForm((current)=>({...current,notes:event.target.value}))}/></label>
         <button className="primary-button" disabled={saving} type="submit"><Save size={17}/>{saving?'Salvando...':`${editingEntryId?'Atualizar':'Salvar'} ${form.direction==='income'?'entrada':'saída'}`}</button>
       </form>
-      </details>
+      </SmoothCollapse>
 
       <div className="finance-ledger finance-ledger-v4">
         <div className="section-heading finance-ledger-heading"><div><span className="eyebrow">MOVIMENTAÇÕES</span><h2>Histórico recente</h2><InfoHint label="Sobre Histórico recente">Pedidos com recebimento confirmado entram automaticamente como receita; lançamentos manuais aparecem junto.</InfoHint></div><FileSearch2 size={21}/></div>
@@ -554,7 +568,7 @@ export default function Finance(){
               <button className="secondary-button" disabled={receiving||!!editingEntryId}>Confirmar recebimento</button>
             </form>}
           </div>}
-          <div className="finance-entry-value"><strong>{entry.direction==='income'?'+':'−'} {currency.format(entry.amount)}</strong><span className={`status-dot ${entry.status}`}>{entry.status==='paid'?'Realizado':entry.status==='pending'?'Pendente':'Cancelado'}</span>{entry.source==='purchase' ? entry.status==='pending' ? <button type="button" className="finance-entry-action" onClick={()=>void payPurchase(entry)}>Marcar como pago</button> : null : <button type="button" className="finance-entry-action" onClick={()=>editEntry(entry)}><Pencil size={13}/>Editar</button>}<details className="finance-entry-details"><summary><ChevronDown size={13}/>Detalhes</summary><div><span>Documento: {documentTypes.find((item)=>item.value===entry.documentType)?.label||'Sem documento'}</span>{entry.documentNumber&&<span>Número: {entry.documentNumber}</span>}{entry.counterparty&&<span>Fornecedor/origem: {entry.counterparty}</span>}{entry.paymentMethod&&<span>Pagamento: {entry.paymentMethod}</span>}{entry.dueOn&&<span>Vencimento: {new Date(`${entry.dueOn}T12:00:00`).toLocaleDateString('pt-BR')}</span>}{entry.notes&&<span>Observação: {entry.notes}</span>}{entry.source==='purchase' ? <span>Valor vinculado à compra e ao movimento de estoque.</span> : <button type="button" className="secondary-button" onClick={()=>editEntry(entry)}><Pencil size={13}/>Editar lançamento</button>}</div></details></div>
+          <div className="finance-entry-value"><strong>{entry.direction==='income'?'+':'−'} {currency.format(entry.amount)}</strong><span className={`status-dot ${entry.status}`}>{entry.status==='paid'?'Realizado':entry.status==='pending'?'Pendente':'Cancelado'}</span>{entry.source==='purchase' ? entry.status==='pending' ? <button type="button" className="finance-entry-action" onClick={()=>void payPurchase(entry)}>Marcar como pago</button> : null : <button type="button" className="finance-entry-action" onClick={()=>editEntry(entry)}><Pencil size={13}/>Editar</button>}<SmoothCollapse className="finance-entry-details" variant="bare" title="Detalhes"><div><span>Documento: {documentTypes.find((item)=>item.value===entry.documentType)?.label||'Sem documento'}</span>{entry.documentNumber&&<span>Número: {entry.documentNumber}</span>}{entry.counterparty&&<span>Fornecedor/origem: {entry.counterparty}</span>}{entry.paymentMethod&&<span>Pagamento: {entry.paymentMethod}</span>}{entry.dueOn&&<span>Vencimento: {new Date(`${entry.dueOn}T12:00:00`).toLocaleDateString('pt-BR')}</span>}{entry.notes&&<span>Observação: {entry.notes}</span>}{entry.source==='purchase' ? <span>Valor vinculado à compra e ao movimento de estoque.</span> : <button type="button" className="secondary-button" onClick={()=>editEntry(entry)}><Pencil size={13}/>Editar lançamento</button>}</div></SmoothCollapse></div>
         </article>}/></Suspense><div className="finance-ledger-footer"><span>Disponíveis neste filtro: {filteredEntries.length} de {ledgerRows.length}</span>{!collection&&hasMoreEntries&&<button type="button" className="secondary-button" onClick={()=>void loadMoreEntries()} disabled={loadingMoreEntries}>{loadingMoreEntries?<Loader2 className="spin" size={15}/>:<Plus size={15}/>} {loadingMoreEntries?'Carregando...':'Carregar mais'}</button>}</div></>}
       </div>
     </section>

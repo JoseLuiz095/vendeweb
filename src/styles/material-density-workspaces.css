@@ -35,11 +35,11 @@
 }
 
 .vw-material-density :is(.module-tabs, .business-tabs, .beauty-tabs, .fitness-area-nav, .print-operation-nav, .p3-mobile-dock, .fitness-student-dock) :is(button, a),
-.vw-material-density :is(.fitness-office, .beauty-shell, .business-workspace, .food-modules, .module-public) details > summary {
+.vw-material-density :is(.fitness-office, .beauty-shell, .business-workspace, .food-modules, .module-public) :is(details > summary, .vw-collapse__trigger) {
   min-block-size: var(--density-target);
 }
 
-.vw-material-density :is(.fitness-office, .beauty-shell, .business-workspace, .food-modules, .module-public) details > summary {
+.vw-material-density :is(.fitness-office, .beauty-shell, .business-workspace, .food-modules, .module-public) :is(details > summary, .vw-collapse__trigger) {
   align-content: center;
   cursor: pointer;
   overflow-wrap: anywhere;
@@ -95,11 +95,13 @@
   scroll-margin-block-start: 80px;
 }
 
-.vw-material-density .rental-availability-details > summary {
+.vw-material-density .rental-availability-details > summary,
+.vw-material-density .rental-availability-details > .vw-collapse__trigger {
   font-weight: 650;
 }
 
-.vw-material-density .rental-availability-details > summary svg {
+.vw-material-density .rental-availability-details > summary svg,
+.vw-material-density .rental-availability-details > .vw-collapse__trigger svg {
   vertical-align: text-bottom;
   margin-inline-end: 6px;
 }
@@ -112,11 +114,13 @@
   min-inline-size: 0;
 }
 
-.vw-material-density .fitness-office .fo-more-actions[open] {
+.vw-material-density .fitness-office .fo-more-actions[open],
+.vw-material-density .fitness-office .fo-more-actions.is-open {
   flex-basis: 100%;
 }
 
-.vw-material-density .fitness-office .fo-more-actions > summary {
+.vw-material-density .fitness-office .fo-more-actions > summary,
+.vw-material-density .fitness-office .fo-more-actions > .vw-collapse__trigger {
   align-content: center;
   padding-inline: var(--density-panel);
   border: 1px solid var(--fo-line);
@@ -124,11 +128,13 @@
   background: #fff;
 }
 
-.vw-material-density .rental-workspace .rental-availability-details[open] {
+.vw-material-density .rental-workspace .rental-availability-details[open],
+.vw-material-density .rental-workspace .rental-availability-details.is-open {
   border-color: var(--food-admin-accent, #727b72);
 }
 
-.vw-material-density .rental-availability-details[open] > summary {
+.vw-material-density .rental-availability-details[open] > summary,
+.vw-material-density .rental-availability-details.is-open > .vw-collapse__trigger {
   border-block-end: 1px solid var(--food-admin-line, #ddd);
   margin-block-end: var(--density-gap);
 }
