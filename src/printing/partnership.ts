@@ -145,15 +145,16 @@ export function buildPartnershipReport(input: {
 
 /**
  * Divisão determinística por pedido (ex.: 25% Sócio 1, 25% Sócio 2, 30% Empresa, 20% filamento p/ quem imprimiu).
- * Usa método do maior resto (Hamilton) quando a soma dos percentuais fecha 100% (10000 bps), garantindo
- * soma exata em centavos igual a `totalCents` sem perda de arredondamento.
+ * Quando mais de um sócio imprime o mesmo pedido (ex.: os 2 sócios), a ajuda de custo de filamento
+ * é dividida igualmente entre os sócios que imprimiram, mantendo soma exata em centavos.
  */
 export function splitOrderRevenue(input: {
   totalCents: number;
   partners: Partner[];
   reserveBps: number;
   filamentAllowanceBps: number;
-  printedByPartnerId: string;
+  printedByPartnerId?: string;
+  printedByPartnerIds?: string[];
   mode?: PartnershipSplitMode;
 }): OrderPartnerSplitSnapshot {
   const mode = input.mode || 'order_revenue';
@@ -161,9 +162,18 @@ export function splitOrderRevenue(input: {
   const activePartners = input.partners
     .filter((p) => p.active)
     .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
-  const printer = activePartners.find((p) => p.id === input.printedByPartnerId);
-  if (!printer) {
-    throw new Error('Selecione um sócio ativo que realizou a impressão do pedido.');
+
+  const requestedIds = new Set(
+    (input.printedByPartnerIds && input.printedByPartnerIds.length > 0
+      ? input.printedByPartnerIds
+      : input.printedByPartnerId
+        ? [input.printedByPartnerId]
+        : []
+    ).filter(Boolean),
+  );
+  const printers = activePartners.filter((p) => requestedIds.has(p.id));
+  if (printers.length === 0 || printers.length !== requestedIds.size) {
+    throw new Error('Selecione ao menos um sócio ativo que realizou a impressão do pedido.');
   }
 
   const reserveBps = Math.max(0, Math.round(input.reserveBps || 0));
@@ -182,9 +192,10 @@ export function splitOrderRevenue(input: {
     finalCents: number;
   };
 
+  const printerNames = printers.map((p) => p.name).join(' + ');
   const buckets: Bucket[] = [
     { type: 'company', id: 'company', label: 'Empresa', bps: reserveBps, priority: 1, sortOrder: -1, baseCents: 0, rem: 0, finalCents: 0 },
-    { type: 'filament', id: 'filament', label: printer.name, bps: filamentBps, priority: 2, sortOrder: -1, baseCents: 0, rem: 0, finalCents: 0 },
+    { type: 'filament', id: 'filament', label: printerNames, bps: filamentBps, priority: 2, sortOrder: -1, baseCents: 0, rem: 0, finalCents: 0 },
     ...activePartners.map((p) => ({
       type: 'partner' as const,
       id: p.id,
@@ -222,11 +233,19 @@ export function splitOrderRevenue(input: {
 
   const companyCents = buckets.find((b) => b.type === 'company')?.finalCents ?? 0;
   const filamentAllowanceCents = buckets.find((b) => b.type === 'filament')?.finalCents ?? 0;
+
+  const filamentPerPrinter = new Map<string, number>();
+  const baseFil = Math.floor(filamentAllowanceCents / printers.length);
+  const remFil = filamentAllowanceCents % printers.length;
+  printers.forEach((printer, idx) => {
+    filamentPerPrinter.set(printer.id, baseFil + (idx < remFil ? 1 : 0));
+  });
+
   const partnerLines: OrderPartnerSplitLine[] = buckets
     .filter((b) => b.type === 'partner')
     .map((b) => {
-      const printed = b.id === printer.id;
-      const filamentCents = printed ? filamentAllowanceCents : 0;
+      const printed = filamentPerPrinter.has(b.id);
+      const filamentCents = filamentPerPrinter.get(b.id) ?? 0;
       return {
         partner_id: b.id,
         name: b.label,
@@ -241,8 +260,9 @@ export function splitOrderRevenue(input: {
   return {
     mode,
     total_cents: totalCents,
-    printed_by_partner_id: printer.id,
-    printed_by_partner_name: printer.name,
+    printed_by_partner_id: printers[0].id,
+    printed_by_partner_ids: printers.map((p) => p.id),
+    printed_by_partner_name: printerNames,
     company_reserve_bps: reserveBps,
     company_cents: companyCents,
     filament_allowance_bps: filamentBps,
@@ -283,7 +303,7 @@ export function buildOrderRevenuePartnershipReport(input: {
   month: string;
   orders: Pick<
     Order,
-    'id' | 'total' | 'status' | 'paymentStatus' | 'paymentReceivedAt' | 'printedAt' | 'createdAt' | 'printedByPartnerId' | 'partnerSplitSnapshot'
+    'id' | 'total' | 'status' | 'paymentStatus' | 'paymentReceivedAt' | 'printedAt' | 'createdAt' | 'printedByPartnerId' | 'printedByPartnerIds' | 'partnerSplitSnapshot'
   >[];
   partners: Partner[];
   reserveBps: number;
@@ -328,13 +348,19 @@ export function buildOrderRevenuePartnershipReport(input: {
 
     totalReceivedCents += orderCents;
     let snapshot = order.partnerSplitSnapshot;
-    if (!snapshot && order.printedByPartnerId && byPartner.has(order.printedByPartnerId)) {
+    const fallbackPartnerIds =
+      order.printedByPartnerIds && order.printedByPartnerIds.length > 0
+        ? order.printedByPartnerIds
+        : order.printedByPartnerId
+          ? [order.printedByPartnerId]
+          : [];
+    if (!snapshot && fallbackPartnerIds.length > 0 && fallbackPartnerIds.every((id) => byPartner.has(id))) {
       snapshot = splitOrderRevenue({
         totalCents: orderCents,
         partners: activePartners,
         reserveBps: input.reserveBps,
         filamentAllowanceBps: input.filamentAllowanceBps,
-        printedByPartnerId: order.printedByPartnerId,
+        printedByPartnerIds: fallbackPartnerIds,
         mode: 'order_revenue',
       });
     }

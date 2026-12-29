@@ -589,6 +589,7 @@ export type Order = {
   whatsappClickedAt?: string;
   createdAt: string;
   printedByPartnerId?: string;
+  printedByPartnerIds?: string[];
   printedByPartnerName?: string;
   printedAt?: string;
   partnerSplitSnapshot?: OrderPartnerSplitSnapshot;
@@ -609,6 +610,7 @@ export type OrderPartnerSplitSnapshot = {
   mode: 'monthly_profit' | 'order_revenue';
   total_cents: number;
   printed_by_partner_id: string;
+  printed_by_partner_ids?: string[];
   printed_by_partner_name: string;
   company_reserve_bps: number;
   company_cents: number;

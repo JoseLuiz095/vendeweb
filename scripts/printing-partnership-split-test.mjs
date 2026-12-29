@@ -98,7 +98,7 @@ test('splitOrderRevenue rejeita sócio inexistente ou inativo', () => {
         printedByPartnerId: 'p1',
         mode: 'order_revenue',
       }),
-    /Selecione um sócio ativo/,
+    /Selecione ao menos um sócio ativo/,
   );
 });
 
@@ -199,4 +199,70 @@ test('buildOrderRevenuePartnershipReport consolida pedidos recebidos, pendentes 
   assert.equal(report.partners[1].baseShareCents, 7500);
   assert.equal(report.partners[1].filamentAllowanceCents, 4000);
   assert.equal(report.partners[1].toReceiveCents, 11500);
+});
+
+test('splitOrderRevenue divide ajuda de custo de filamento quando os 2 sócios imprimem (25+10 / 25+10 / 30)', () => {
+  const splitBoth = splitOrderRevenue({
+    totalCents: 10000,
+    partners,
+    reserveBps: 3000,
+    filamentAllowanceBps: 2000,
+    printedByPartnerIds: ['p1', 'p2'],
+    mode: 'order_revenue',
+  });
+
+  assert.equal(splitBoth.company_cents, 3000);
+  assert.equal(splitBoth.filament_allowance_cents, 2000);
+  assert.deepEqual(splitBoth.printed_by_partner_ids, ['p1', 'p2']);
+  assert.equal(splitBoth.printed_by_partner_name, 'Sócio 1 + Sócio 2');
+  assert.deepEqual(
+    splitBoth.partners.map((p) => ({
+      id: p.partner_id,
+      base: p.base_cents,
+      filament: p.filament_cents,
+      total: p.total_cents,
+      printed: p.printed,
+    })),
+    [
+      { id: 'p1', base: 2500, filament: 1000, total: 3500, printed: true },
+      { id: 'p2', base: 2500, filament: 1000, total: 3500, printed: true },
+    ],
+  );
+
+  // Soma exata em centavos mesmo com valor ímpar (ex.: 3333 centavos)
+  const oddSplit = splitOrderRevenue({
+    totalCents: 3333,
+    partners,
+    reserveBps: 3000,
+    filamentAllowanceBps: 2000,
+    printedByPartnerIds: ['p1', 'p2'],
+    mode: 'order_revenue',
+  });
+  const totalAllocated = oddSplit.company_cents + oddSplit.partners.reduce((acc, p) => acc + p.total_cents, 0);
+  assert.equal(totalAllocated, 3333);
+
+  // Consolidação mensal considera ambos os sócios no pedido compartilhado
+  const report = buildOrderRevenuePartnershipReport({
+    month: '2026-12',
+    partners,
+    reserveBps: 3000,
+    filamentAllowanceBps: 2000,
+    orders: [
+      {
+        id: 'o-shared',
+        total: 100,
+        status: 'delivered',
+        paymentStatus: 'paid',
+        paymentReceivedAt: '2026-12-20T12:00:00Z',
+        createdAt: '2026-12-20T12:00:00Z',
+        printedByPartnerIds: ['p1', 'p2'],
+        partnerSplitSnapshot: splitBoth,
+      },
+    ],
+  });
+  assert.equal(report.partners[0].printedOrdersCount, 1);
+  assert.equal(report.partners[0].toReceiveCents, 3500);
+  assert.equal(report.partners[1].printedOrdersCount, 1);
+  assert.equal(report.partners[1].toReceiveCents, 3500);
+  assert.equal(report.companyCents, 3000);
 });

@@ -51,7 +51,7 @@ type StoreContextValue = {
   returnReceiptToReceivable: (orderId:string)=>Promise<void>;
   updateOrderStatus: (orderId: string, status: Order['status']) => Promise<void>;
   updateOrderStatuses: (updates: Array<{ orderId: string; status: Order['status'] }>) => Promise<void>;
-  completePrintingOrder: (orderId: string, partnerId: string, nextStatus?: Order['status'], options?: { partnerName?: string; splitSnapshot?: OrderPartnerSplitSnapshot }) => Promise<void>;
+  completePrintingOrder: (orderId: string, partnerIds: string | string[], nextStatus?: Order['status'], options?: { partnerName?: string; splitSnapshot?: OrderPartnerSplitSnapshot }) => Promise<void>;
 };
 
 const defaultPlanUsage: PlanUsage = { plan: seedPlan, productCount: seedProducts.length, activeProductCount: seedProducts.filter((product) => product.active).length, canCreateProduct: true, canActivateProduct: true };
@@ -329,9 +329,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     returnReceiptToReceivable: async (orderId) => {assertAdminScope();await runAdminMutation(()=>storeApi.returnReceiptToReceivable(orderId),'orders');},
     updateOrderStatus: async (orderId, status) => { const storeId = assertAdminScope(); await runAdminMutation(() => storeApi.updateOrderStatus(orderId, status, storeId), 'orders'); },
     updateOrderStatuses: async (updates) => { const storeId = assertAdminScope(); await runAdminMutation(() => storeApi.updateOrderStatuses(updates, storeId), 'orders'); },
-    completePrintingOrder: async (orderId, partnerId, nextStatus = 'ready', options) => {
+    completePrintingOrder: async (orderId, partnerIds, nextStatus = 'ready', options) => {
       const storeId = assertAdminScope();
-      await runAdminMutation(() => storeApi.completePrintingOrder(orderId, partnerId, nextStatus, storeId, options), 'orders');
+      await runAdminMutation(() => storeApi.completePrintingOrder(orderId, partnerIds, nextStatus, storeId, options), 'orders');
     },
   }), [products,categories,addons,deliveryZones,settings,orders,planUsage,loading,error,storeUnavailable,unavailableStoreName,reloadPublic,reloadAdmin,reloadOrders,applySnapshot,storeBasePath,publicStoreSlug,hasCurrentSnapshot,hasCurrentLoad,dataScope,adminScope,assertAdminScope,runAdminMutation]);
 
