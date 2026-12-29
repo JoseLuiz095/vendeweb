@@ -247,8 +247,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [authLoading, user, membership, adminScope, snapshotScope, settings.id]);
 
   const runAdminMutation = useCallback(async <T,>(operation: () => Promise<T>, refresh: 'admin' | 'orders' | 'none' = 'admin') => {
-    assertAdminScope();
+    const storeId = assertAdminScope();
     const result = await operation();
+    storeApi.invalidateAdminCache(storeId);
     notifyStoreChange();
     if (activeScopeRef.current === adminScope) {
       // Uma leitura iniciada antes da gravação não pode prevalecer nem ser
@@ -292,6 +293,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     updateProductStock: async (productId, input) => {
       const storeId = assertAdminScope();
       const updated = await storeApi.updateProductStock(storeId, productId, input);
+      storeApi.invalidateAdminCache(storeId);
       notifyStoreChange();
       if (activeScopeRef.current !== adminScope) return;
       ++loadVersionRef.current;
