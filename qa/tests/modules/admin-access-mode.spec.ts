@@ -17,24 +17,28 @@ const SEGMENTS = [
 ];
 
 for (const width of [320, 390, 1366]) {
-  test(`login exibe os 2 botões de modo de acesso sem overflow em ${width}px`, async ({ page }) => {
+  test(`login exibe os 2 modos de acesso selecionáveis sem overflow em ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
     await mockBackend(page);
     await page.goto('/admin/login');
 
-    const simplifiedBtn = page.getByRole('button', { name: 'Modo Simplificado (Principais telas)' });
-    const detailedBtn = page.getByRole('button', { name: 'Modo Detalhado (Todas as telas)' });
+    const simplifiedBtn = page.getByRole('radio', { name: /Modo Simplificado/ });
+    const detailedBtn = page.getByRole('radio', { name: /Modo Detalhado/ });
+    const submitBtn = page.getByRole('button', { name: 'Entrar no painel' });
     await expect(simplifiedBtn).toBeVisible();
     await expect(detailedBtn).toBeVisible();
+    await expect(submitBtn).toBeVisible();
+    await detailedBtn.click();
+    await expect(detailedBtn).toHaveAttribute('aria-checked', 'true');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   });
 }
 
 for (const [label, expectedMode] of [
-  ['Modo Simplificado (Principais telas)', 'simplified'],
-  ['Modo Detalhado (Todas as telas)', 'detailed'],
+  [/Modo Simplificado/, 'simplified'],
+  [/Modo Detalhado/, 'detailed'],
 ] as const) {
-  test(`login pelo botão "${label}" grava ${expectedMode} e abre o painel nesse modo`, async ({ page }) => {
+  test(`login selecionando "${label.source}" grava ${expectedMode} e abre o painel nesse modo`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 850 });
     await mockBackend(page);
     await page.route('**/auth/v1/token**', (route) => {
@@ -58,7 +62,8 @@ for (const [label, expectedMode] of [
     await page.goto('/admin/login');
     await page.getByLabel('E-mail').fill('owner@example.invalid');
     await page.getByLabel('Senha', { exact: true }).fill('SenhaSegura@2026');
-    await page.getByRole('button', { name: label }).click();
+    await page.getByRole('radio', { name: label }).click();
+    await page.getByRole('button', { name: 'Entrar no painel' }).click();
 
     await expect(page).toHaveURL(/\/admin$/);
     const saved = await page.evaluate(() => localStorage.getItem('vendeweb:admin-access-mode:v1'));

@@ -338,9 +338,9 @@ export function prefetchSimplifiedRoutes(
     requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
   };
   if (typeof win.requestIdleCallback === 'function') {
-    win.requestIdleCallback(run, { timeout: 1200 });
+    win.requestIdleCallback(run, { timeout: 2500 });
   } else {
-    window.setTimeout(run, 120);
+    window.setTimeout(run, 600);
   }
 
   return keys;
