@@ -12,7 +12,7 @@ import PrintingDialog from './PrintingDialog';
 import PartnershipDrePanel from './PartnershipDrePanel';
 
 export default function PrintingFinance({ jobs }: { jobs: PrintJob[] | undefined }) {
-  const { settings, planUsage } = useStore();
+  const { settings, planUsage, orders } = useStore();
   const enabled = planHasFeature(planUsage.plan, 'finance');
   const [entries, setEntries] = useState<FinancialEntry[]>();
   const [categories, setCategories] = useState<FinancialCategory[]>([]);
@@ -140,7 +140,7 @@ export default function PrintingFinance({ jobs }: { jobs: PrintJob[] | undefined
           Documentos e análise detalhada
         </Link>
       </div>
-      <PartnershipDrePanel storeId={settings.id} month={month} entries={entries} />
+      <PartnershipDrePanel storeId={settings.id} month={month} entries={entries} orders={orders} />
       {error && (
         <p role="alert" className="p3-error">
           {error}

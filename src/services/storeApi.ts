@@ -6,7 +6,7 @@ import { invokePublicFunction, restFetch, storageDelete, storageUpload, Supabase
 import { seedAddons, seedCategories, seedDeliveryZones, seedOrders, seedPlan, seedProducts, seedSettings } from '../data/seed';
 import type {
   Addon, CartItem, Category, CheckoutData, CheckoutSecurityContext, CreateOrderResult, DeliveryZone,
-  ManualOrderInput, OptionGroup, OptionItem, Order, OrderDetailsUpdate, OrderItem, OrderItemOption, PaymentMethod, Plan, PlanUsage, Product, ProductImage, StoreSettings,
+  ManualOrderInput, OptionGroup, OptionItem, Order, OrderDetailsUpdate, OrderItem, OrderItemOption, OrderPartnerSplitSnapshot, PaymentMethod, Plan, PlanUsage, Product, ProductImage, StoreSettings,
 } from '../types';
 import { roundMoney, slugify } from '../utils/format';
 import { formatOpeningSchedule, normalizeOpeningSchedule } from '../utils/storeHours';
@@ -115,6 +115,7 @@ type OrderRow = {
   payment_status?: 'pending'|'paid' | null; payment_received_at?: string | null; payment_confirmed_by?: string | null;
   needs_change?: boolean | null; change_for?: number | string | null; change_amount?: number | string | null; scheduled_for?: string | null;
   preparation_estimate_minutes?: number | null; inventory_status?: Order['inventoryStatus'] | null; source?: Order['source'] | null; customer_instagram?: string | null; acquisition_source?: Order['acquisitionSource'] | null; whatsapp_clicked_at: string | null; created_at: string;
+  printed_by_partner_id?: string | null; printed_by_partner_name?: string | null; printed_at?: string | null; partner_split_snapshot?: OrderPartnerSplitSnapshot | null;
 };
 
 type OrderItemRow = {
@@ -138,7 +139,7 @@ const ADMIN_ORDER_SELECT = [
   'payment_method', 'subtotal', 'total', 'status', 'payment_status', 'payment_received_at', 'payment_reported_by_customer',
   'payment_confirmed_by', 'needs_change', 'change_for', 'change_amount', 'scheduled_for',
   'preparation_estimate_minutes', 'inventory_status', 'source', 'customer_instagram', 'acquisition_source',
-  'whatsapp_clicked_at', 'created_at',
+  'whatsapp_clicked_at', 'created_at', 'printed_by_partner_id', 'printed_by_partner_name', 'printed_at', 'partner_split_snapshot',
 ].join(',');
 const ADMIN_ORDER_ITEM_SELECT = 'id,order_id,product_id,product_name,quantity,unit_price,variant_name,variant_price_delta,item_total,addons,party_package_weight_grams,created_at';
 const ADMIN_ORDER_OPTION_SELECT = 'id,order_item_id,group_name,option_name,option_kind,price_delta,quantity,created_at';
@@ -275,6 +276,10 @@ const mapOrder = (row: OrderRow): Order => ({
   paymentStatus: row.payment_status === 'paid' ? 'paid' : 'pending', paymentReceivedAt: row.payment_received_at || undefined, paymentConfirmedBy: row.payment_confirmed_by || undefined,
   needsChange: row.needs_change ?? undefined, changeFor: row.change_for == null ? undefined : toNumber(row.change_for), changeAmount: row.change_amount == null ? undefined : toNumber(row.change_amount),
   scheduledFor: row.scheduled_for || undefined, preparationEstimateMinutes: row.preparation_estimate_minutes ?? undefined, inventoryStatus: row.inventory_status || undefined, source: row.source || 'site', customerInstagram: row.customer_instagram || undefined, acquisitionSource: row.acquisition_source || undefined, whatsappClickedAt: row.whatsapp_clicked_at || undefined, createdAt: row.created_at,
+  printedByPartnerId: row.printed_by_partner_id || undefined,
+  printedByPartnerName: row.printed_by_partner_name || undefined,
+  printedAt: row.printed_at || undefined,
+  partnerSplitSnapshot: row.partner_split_snapshot || undefined,
 });
 
 const normalizeOrderItemOptionKind = (value: string): OrderItemOption['optionKind'] => {
@@ -1266,6 +1271,41 @@ export const storeApi = {
     const storeFilter=storeId?`&store_id=eq.${encode(storeId)}`:'';
     const rows=await restFetch<OrderRow[]>(`food_orders?id=eq.${encode(orderId)}${storeFilter}&select=*`,{method:'PATCH',body:{status},prefer:'return=representation'});
     if(!rows.length)throw new Error('Pedido não encontrado ou sem permissão para atualização.');
+  },
+
+  async completePrintingOrder(
+    orderId: string,
+    partnerId: string,
+    nextStatus: Order['status'] = 'ready',
+    storeId?: string,
+    options?: { partnerName?: string; splitSnapshot?: OrderPartnerSplitSnapshot },
+  ): Promise<void> {
+    if (isDemoMode) {
+      const db = readDemo();
+      const index = db.orders.findIndex((order) => order.id === orderId && (!storeId || order.storeId === storeId));
+      if (index < 0) throw new Error('Pedido não encontrado.');
+      const current = db.orders[index];
+      db.orders[index] = {
+        ...current,
+        status: nextStatus,
+        printedByPartnerId: partnerId,
+        printedByPartnerName: options?.partnerName || options?.splitSnapshot?.printed_by_partner_name || current.printedByPartnerName,
+        printedAt: current.printedAt || new Date().toISOString(),
+        partnerSplitSnapshot: options?.splitSnapshot ?? current.partnerSplitSnapshot,
+      };
+      writeDemo(db);
+      return;
+    }
+    if (!storeId) throw new Error('Loja não selecionada.');
+    await restFetch<unknown>('rpc/food_complete_printing_order_v1', {
+      method: 'POST',
+      body: {
+        p_store_id: storeId,
+        p_order_id: orderId,
+        p_partner_id: partnerId,
+        p_next_status: nextStatus,
+      },
+    });
   },
 
   /**
