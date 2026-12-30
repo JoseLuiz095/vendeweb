@@ -237,10 +237,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [clearAccess, loadAccess]);
 
   const signOut = useCallback(async () => {
-    if (isDemoMode) localStorage.removeItem(DEMO_AUTH_KEY);
-    else await getSupabaseClient().auth.signOut({ scope: 'local' });
-    clearAccess();
-    setError('');
+    try {
+      if (isDemoMode) localStorage.removeItem(DEMO_AUTH_KEY);
+      else await getSupabaseClient().auth.signOut({ scope: 'local' });
+    } finally {
+      clearAccess();
+      setError('');
+    }
   }, [clearAccess]);
 
   const completeTemporaryPasswordChange = useCallback(async (currentPassword: string, newPassword: string, captchaToken: string) => {
