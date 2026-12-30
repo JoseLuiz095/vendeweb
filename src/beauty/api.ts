@@ -22,7 +22,15 @@ export type BookingResult={id:string;status:BookingStatus;total_cents:number;dep
 export const admin=<T=unknown>(store:string,action:string,data:unknown={})=>restFetch<T>('rpc/food_beauty_admin_v1',{method:'POST',body:{p_store:store,p_action:action,p_data:data}});
 export const beautyApi={
  lead:(store:string,input:{kind:'lead';type:'waitlist'|'quote'|'plan';name:string;phone:string;description:string;contact_allowed:boolean;request_id:string;variant_id?:string;staff_id?:string},captcha:string)=>invokePublicFunction<{id:string;status:'received'}>('food-beauty-booking',{store,input,captcha}),
- snapshot:(store:string,day:string)=>admin<Snapshot>(store,'snapshot',{day}),
+ async snapshot(store:string, day:string) {
+   const data = await admin<Snapshot>(store,'snapshot',{day});
+   const lists = ['staff','services','variants','resources','rules','blocks','appointments','clients','supplies','leads','receipts'] as const;
+   if (!data?.settings || lists.some(key => !Array.isArray(data[key]) || data[key].some(row => !row || typeof row !== 'object'))
+     || !Number.isFinite(data.cash_today) || !Number.isFinite(data.payout_today)) {
+     throw new Error('Os dados da agenda estão incompletos. Consulte novamente antes de marcar um horário.');
+   }
+   return data;
+ },
  catalog:(store:string)=>restFetch<Catalog>('rpc/food_beauty_catalog_v1',{method:'POST',body:{p_store:store}}),
  slots:(store:string,variants:string[],staff:string,day:string,isAdmin=false)=>isAdmin?admin<Quote>(store,'slots',{variant_ids:variants,staff_id:staff,day}):restFetch<Quote>('rpc/food_beauty_slots_v1',{method:'POST',body:{p_store:store,p_variants:variants,p_staff:staff,p_day:day}}),
  book:(store:string,input:BookingInput,captcha:string,isAdmin=false)=>isAdmin?admin<BookingResult>(store,'booking.create',input):invokePublicFunction<BookingResult>('food-beauty-booking',{store,input,captcha}),

@@ -51,15 +51,21 @@ export default function EventsPage({ storeIdProp }: { storeIdProp?: string } = {
   const calendarRef = useRef<HTMLElement>(null);
   const bookingRef = useRef<HTMLElement>(null);
   const pending = useRef<{ request: string; token: string } | null>(null);
+  const [retry, setRetry] = useState(0);
   const capability = new URLSearchParams(window.location.hash.slice(1)).get('key') || '';
   useEffect(() => {
     let active = true; availabilityRequest.current++; setCalendarDays([]); setCalendarLabel(''); setSelectedDay(''); setLoadingAvail(false); setManualPeriod(false); setError(''); setLoading(true); setOrder(undefined); setCatalog(undefined);
     if (sellerId) { pending.current = null; setChoice(''); setQuantity(1); }
+    if (eventOrderId && !capability) {
+      setError('Abra o link completo recebido ao criar o pedido para consultar a reserva.');
+      setLoading(false);
+      return;
+    }
     const promise = eventOrderId ? modulesApi.customer('get', { order_id: eventOrderId, token: capability }).then(value => { if (active) setOrder(value); })
       : sellerId ? modulesApi.catalog(sellerId).then(value => { if (active) {setCatalog(value);const requested=new URLSearchParams(window.location.search).get('offer');if(requested&&value.offers.some(o=>o.id===requested))setChoice(`offer:${requested}`);} }) : Promise.reject(new Error('Loja não informada.'));
     void promise.catch(e => { if (active) setError((e as Error).message); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; availabilityRequest.current++; };
-  }, [sellerId, eventOrderId, capability]);
+  }, [sellerId, eventOrderId, capability, retry]);
   const refresh = async () => {
     if (!eventOrderId) return;
     setBusy(true); setError('');
@@ -166,6 +172,16 @@ export default function EventsPage({ storeIdProp }: { storeIdProp?: string } = {
   const holdMode = Boolean(order?.rental_hold_until_decision || (order?.expires_at && new Date(order.expires_at).getUTCFullYear() >= 2099));
   const holdActiveInCatalog = Boolean(catalog?.rental_hold_until_decision || catalog?.rental_requires_deposit);
   const whatsappMessage = order ? `Olá! Fiz o agendamento #FW-E${order.code} no valor de ${moduleMoney(order.total_cents)} pelo sistema e gostaria de confirmar o pagamento.` : '';
+  if (eventOrderId && !order) return <div className="food-modules module-public theme-rentals">
+    <section className="module-card">
+      <h1>Consultar reserva</h1>
+      {loading ? <p role="status">Consultando pedido…</p> : <>
+        <p role="alert">{error}</p>
+        {capability && <button type="button" className="button" onClick={() => setRetry(n => n + 1)}>Consultar novamente</button>}
+      </>}
+    </section>
+  </div>;
+
   return <main className="food-modules module-public theme-rentals">
     <div className="rental-topbar">
       <div className="rental-brand">

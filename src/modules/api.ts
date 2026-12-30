@@ -94,7 +94,15 @@ export const modulesApi = {
       body: JSON.stringify({ action, data, turnstileToken }),
     });
     const result = await response.json() as CustomerOrder & { error?: string };
-    if (!response.ok) throw new Error(result.error || 'Não foi possível processar a solicitação.');
+    if (!response.ok) throw new Error(result?.error || 'Não foi possível processar a solicitação.');
+    if (!result?.id || (action !== 'create' && (
+      result.id !== (data as {order_id?:string})?.order_id ||
+      !Array.isArray(result.items) || result.items.some(item => !item || typeof item.name !== 'string') ||
+      (result.rentals != null && (!Array.isArray(result.rentals) || result.rentals.some(row => !row))) ||
+      !Number.isFinite(result.total_cents) || typeof result.status !== 'string'
+    ))) {
+      throw new Error('Não foi possível confirmar os dados da reserva. Consulte o pedido novamente.');
+    }
     return result;
   },
 };
