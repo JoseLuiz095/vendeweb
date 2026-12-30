@@ -956,3 +956,69 @@ for(const width of [320,390,1366]) test(`fila alerta material repetido antes de 
  await page.screenshot({path:`test-results/print3d-material-${width}.png`,fullPage:true});
  expect(writes).toHaveLength(0);
 });
+
+test('capacidade antiga usa o código do PostgREST e mantém o dia sem misturar impressoras', async ({page}) => {
+  await page.setViewportSize({width:390,height:850});
+  await setup(page);
+  const actions: string[] = [];
+  let hours = 10;
+  await page.route('**/rpc/food_print_capacity_v2', route => route.fulfill({status:404,json:{
+    code:'PGRST202',details:'Searched for function public.food_print_capacity_v2',message:'Function not found',
+  }}));
+  await page.route('**/rpc/food_print_capacity_v1', route => {
+    const body = route.request().postDataJSON();
+    expect(body.p_store).toBe(STORE);
+    expect(body).not.toHaveProperty('p_printer');
+    actions.push(body.p_action);
+    if (body.p_action === 'set_capacity') hours = body.p_hours;
+    return route.fulfill({json:{day:body.p_day,hours,used_hours:2,slots:[]}});
+  });
+  await page.reload();
+  await page.getByText('Conferir capacidade e planejar o dia',{exact:true}).click();
+  await expect(page.getByText('8 h livres na oficina')).toBeVisible();
+  await expect(page.getByLabel('Nome da impressora',{exact:true})).toHaveCount(0);
+  await page.getByLabel('Horas de máquina disponíveis neste dia').fill('12');
+  await page.getByRole('button',{name:'Salvar capacidade do dia'}).click();
+  await expect(page.getByText('10 h livres na oficina')).toBeVisible();
+  expect(actions.filter(action => action !== 'get')).toEqual(['set_capacity']);
+  await page.reload();
+  await page.getByText('Conferir capacidade e planejar o dia',{exact:true}).click();
+  await expect(page.getByLabel('Horas de máquina disponíveis neste dia')).toHaveValue('12');
+});
+
+test('capacidade rejeita acesso negado, resposta de outro dia e impressora inválida sem gravar', async ({page}) => {
+  await setup(page);
+  let mode = 'ok';
+  const unexpected: string[] = [];
+  await page.route('**/rpc/food_print_capacity_v1', route => {
+    unexpected.push('v1');
+    return route.fulfill({json:{}});
+  });
+  await page.route('**/rpc/food_print_capacity_v2', route => {
+    const {p_action, p_day} = route.request().postDataJSON();
+    if (p_action !== 'get') unexpected.push(p_action);
+    if (mode === 'denied') return route.fulfill({status:403,json:{code:'42501',details:'PGRST202'}});
+    if (mode === 'offline') return route.abort('failed');
+    return route.fulfill({json:{day:mode === 'stale' ? '2000-01-01' : p_day,
+      hours:8,used_hours:2,slots:[],printers:mode === 'invalid' ? [null] : []}});
+  });
+  await page.reload();
+  await page.getByText('Conferir capacidade e planejar o dia',{exact:true}).click();
+  const hours = page.getByLabel('Horas de máquina disponíveis neste dia');
+  await expect(hours).toHaveValue('8');
+  mode = 'denied';
+  await page.getByLabel('Dia da produção',{exact:true}).fill('2030-06-15');
+  await expect(page.getByText(/Seu acesso não permite consultar/)).toBeVisible();
+  const retry = page.getByRole('button',{name:'Tentar consultar novamente'});
+  for (const next of ['offline','stale','invalid','ok']) {
+    await expect(hours).toHaveCount(0);
+    mode = next;
+    const response = page.waitForEvent(next === 'offline' ? 'requestfailed' : 'requestfinished', r => r.url().endsWith('food_print_capacity_v2'));
+    await retry.click();
+    await response;
+    if (next !== 'ok') await expect(retry).toBeVisible();
+  }
+  await expect(hours).toHaveValue('8');
+  await expect(page.getByLabel('Nome da impressora',{exact:true})).toBeVisible();
+  expect(unexpected).toEqual([]);
+});
