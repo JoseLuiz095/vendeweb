@@ -365,6 +365,36 @@ export default function AdminLayout() {
         <div className="admin-brand">{segmentPresentation?<Store size={24}/>:<img className="platform-brand-icon" src="/assets/vendeweb-mark.svg" alt=""/>}<div><strong>{PLATFORM_BRAND}</strong><span>{segmentPresentation?segment.adminTitle:'Administração'}</span></div></div>
         <div className="admin-store-mini"><ImageWithFallback src={logoUrl} fallbackSrc={segmentPresentation?'/assets/placeholder-catalog.svg':undefined} alt={`Logo ${settings.name}`} /><div><strong>{settings.name}</strong><span>{settings.city} · {settings.state}</span></div></div>
 
+        <div className="admin-sidebar__mode" role="group" aria-label="Visualização do painel">
+          <span>Visualização do painel</span>
+          <div className="admin-sidebar__mode-actions">
+            <button
+              type="button"
+              aria-pressed={accessMode === 'simplified'}
+              className={accessMode === 'simplified' ? 'is-active' : ''}
+              onClick={() => {
+                writeAdminAccessMode('simplified');
+                setAccessMode('simplified');
+              }}
+            >
+              <Layers3 size={15} aria-hidden="true" />
+              <span>Simplificado</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={accessMode === 'detailed'}
+              className={accessMode === 'detailed' ? 'is-active' : ''}
+              onClick={() => {
+                writeAdminAccessMode('detailed');
+                setAccessMode('detailed');
+              }}
+            >
+              <LayoutGrid size={15} aria-hidden="true" />
+              <span>Detalhado</span>
+            </button>
+          </div>
+        </div>
+
         {memberships.length > 1 && (
           <label className="admin-store-switcher">
             <span>Loja ativa</span>
@@ -410,10 +440,6 @@ export default function AdminLayout() {
         </nav>
 
         <div className="admin-sidebar__bottom">
-          <button type="button" onClick={handleToggleAccessMode} aria-pressed={accessMode === 'detailed'}>
-            {accessMode === 'simplified' ? <LayoutGrid size={18} aria-hidden="true" /> : <Layers3 size={18} aria-hidden="true" />}
-            <span className="admin-sidebar-text">{accessMode === 'simplified' ? 'Usar Modo Detalhado' : 'Usar Modo Simplificado'}</span>
-          </button>
           {installPrompt && <button onClick={() => void installAdminApp()}><Smartphone size={18} /><span className="admin-sidebar-text">Instalar app no celular</span></button>}
           {platformAdmin && <a href="/admin-master"><LayoutDashboard size={18} /><span className="admin-sidebar-text">Admin Master</span></a>}
           <button type="button" onClick={() => void logout()}><LogOut size={18} /><span className="admin-sidebar-text">Sair da conta</span></button>

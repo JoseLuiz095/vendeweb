@@ -286,9 +286,14 @@ const prefetchedRouteKeys = new Set<SimplifiedPrefetchKey>();
 
 function shouldSkipPrefetchForNetwork(): boolean {
   if (typeof navigator === 'undefined') return false;
-  const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-  if (!conn) return false;
-  return Boolean(conn.saveData || conn.effectiveType === '2g' || conn.effectiveType === 'slow-2g');
+  const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string; downlink?: number } }).connection;
+  if (conn && (conn.saveData || conn.effectiveType === '2g' || conn.effectiveType === 'slow-2g' || (typeof conn.downlink === 'number' && conn.downlink < 1.5))) {
+    return true;
+  }
+  if (typeof window !== 'undefined' && (window.innerWidth <= 820 || window.matchMedia?.('(pointer: coarse)')?.matches)) {
+    return true;
+  }
+  return false;
 }
 
 export function resetPrefetchedSimplifiedRoutesForTest(): void {

@@ -34,7 +34,7 @@ for (const width of [320, 390, 1366]) {
 
     if (width <= 820) {
       await page.getByRole('button', { name: /Menu/ }).first().click();
-      const sidebarSwitch = page.locator('.admin-sidebar__bottom').getByRole('button', { name: /Usar Modo Simplificado|Usar Modo Detalhado/ });
+      const sidebarSwitch = page.locator('.admin-sidebar__mode').getByRole('button', { name: 'Simplificado' });
       await expect(sidebarSwitch).toBeVisible();
       await sidebarSwitch.click();
       await expect.poll(() => page.evaluate(() => localStorage.getItem('vendeweb:admin-access-mode:v1'))).toBe('simplified');
