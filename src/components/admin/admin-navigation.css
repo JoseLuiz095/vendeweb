@@ -34,29 +34,99 @@
 .admin-access-mode-toggle__short { display: none; }
 
 @media (max-width: 760px) {
+  .admin-topbar {
+    display: flex !important;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 58px;
+    height: auto !important;
+    padding: 8px 12px !important;
+  }
+  .admin-shell:not(:has(.admin-mobile-dock, .p3-mobile-dock, .fitness-mobile-dock)) .admin-topbar {
+    padding-left: 60px !important;
+  }
+  .admin-topbar__context {
+    display: grid !important;
+    gap: 2px;
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+  }
+  .admin-topbar__context .eyebrow {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .admin-topbar__meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+  .admin-topbar__meta > strong {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: none;
+  }
+  .admin-topbar__meta .admin-live-status {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .admin-topbar__actions {
+    display: flex !important;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    flex: 0 0 auto !important;
+    flex-wrap: nowrap !important;
+    width: auto !important;
+    max-width: none !important;
+    margin-left: auto;
+  }
+  .admin-topbar__store-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+  }
+  .admin-topbar__store-actions .admin-share-store-button {
+    display: inline-flex !important;
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 50%;
+  }
+  .admin-topbar__store-actions .admin-share-store-button span {
+    display: none !important;
+  }
+  .admin-topbar__store-link {
+    display: none !important;
+  }
   .admin-access-mode-toggle {
-    min-height: 40px;
+    min-height: 36px;
     padding: 0 9px;
     font-size: .72rem;
+    max-width: 100%;
   }
   .admin-access-mode-toggle__full { display: none; }
   .admin-access-mode-toggle__short { display: inline; }
 }
 
-@media (max-width: 520px) {
+@media (max-width: 420px) {
+  .admin-topbar__context {
+    display: none !important;
+  }
   .admin-topbar__actions {
-    gap: 6px;
-    flex-wrap: wrap;
+    width: 100% !important;
     justify-content: flex-end;
-    min-width: 0;
   }
-  .admin-access-mode-toggle {
-    min-height: 36px;
-    padding: 0 9px;
-    border-radius: 999px;
-    max-width: 100%;
-  }
-  .admin-access-mode-toggle__short { display: inline; }
 }
 
 .admin-sidebar__mode {

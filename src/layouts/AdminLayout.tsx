@@ -313,7 +313,7 @@ export default function AdminLayout() {
 
   const logout = async () => {
     await signOut();
-    navigate('/admin/login', { replace: true });
+    navigate('/admin/login', { replace: true, state: null });
   };
 
   useEffect(() => {
@@ -467,7 +467,7 @@ export default function AdminLayout() {
             >
               {accessMode === 'simplified' ? <Layers3 size={15} aria-hidden="true" /> : <LayoutGrid size={15} aria-hidden="true" />}
               <span className="admin-access-mode-toggle__full">{accessMode === 'simplified' ? 'Modo Simplificado' : 'Modo Detalhado'}</span>
-              <span className="admin-access-mode-toggle__short" aria-hidden="true">{accessMode === 'simplified' ? 'Simplificado' : 'Detalhado'}</span>
+              <span className="admin-access-mode-toggle__short" aria-hidden="true">{accessMode === 'simplified' ? 'Modo: Simplificado' : 'Modo: Detalhado'}</span>
             </button>
             <AdminNotifications />
             {!isComplimentaryPlan && billingStatus.visible && (
