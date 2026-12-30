@@ -1,5 +1,5 @@
-const CACHE_NAME = 'vendeweb-shell-v3';
-const RUNTIME_CACHE = 'vendeweb-runtime-v3';
+const CACHE_NAME = 'vendeweb-shell-v4';
+const RUNTIME_CACHE = 'vendeweb-runtime-v4';
 const VENDEWEB_ICON = '/assets/vendeweb-icon-192.png';
 const VENDEWEB_BADGE = '/assets/vendeweb-badge-96.png';
 const STATIC_ASSET = /^\/assets\/[^?#]+\.(?:js|css|woff2?|png|jpe?g|webp|avif|svg|ico)$/i;

@@ -20,10 +20,12 @@ startInstallCapture();
 
 function recoverMissingStylesheets() {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  let retried = false;
   const verify = () => {
     const hasRootVars = Boolean(getComputedStyle(document.documentElement).getPropertyValue('--ink').trim());
-    if (hasRootVars) return;
+    if (hasRootVars || retried) return;
     const links = Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"][href*="/assets/build/"]'));
+    let replaced = false;
     for (const link of links) {
       try {
         if (link.sheet && link.sheet.cssRules.length > 0) continue;
@@ -32,23 +34,32 @@ function recoverMissingStylesheets() {
       }
       const retry = document.createElement('link');
       retry.rel = 'stylesheet';
-      retry.href = link.href;
+      const nextUrl = new URL(link.href, window.location.origin);
+      nextUrl.searchParams.set('recover', String(Date.now()));
+      retry.href = nextUrl.href;
       if (link.crossOrigin) retry.crossOrigin = link.crossOrigin;
       retry.onerror = () => {
         window.dispatchEvent(new Event('vite:preloadError'));
       };
       link.replaceWith(retry);
+      replaced = true;
     }
+    if (replaced) retried = true;
   };
   if (document.readyState === 'complete') verify();
-  else window.addEventListener('load', verify, { once: true });
+  else {
+    if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', verify, { once: true });
+    else verify();
+    window.setTimeout(verify, 1500);
+    window.addEventListener('load', verify, { once: true });
+  }
 }
 
 if (import.meta.env.PROD) recoverMissingStylesheets();
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    void navigator.serviceWorker.register('/sw.js?v=20261229-pwa4', { scope: '/', updateViaCache: 'none' }).then((reg) => {
+    void navigator.serviceWorker.register('/sw.js?v=20261230-pwa5', { scope: '/', updateViaCache: 'none' }).then((reg) => {
       void reg.update().catch(() => {});
     }).catch(() => {
       // O app continua funcionando normalmente mesmo sem o modo instalável.
