@@ -1,6 +1,6 @@
 # Cobertura estrutural do VendeWeb
 
-Base 2de1bf88 · 30/12/2026. A tabela registra todas as entradas de App.tsx. As colunas de testes indicam referências literais em arquivos de teste, sem comprovar execução ou cobertura. Confira os resultados por cenário no diagnóstico.
+Base 2de1bf88 · 30/12/2026. A tabela registra 69 entradas de App.tsx e a entrada Pix independente em main.tsx. As colunas de testes indicam referências literais em arquivos de teste, sem comprovar execução ou cobertura. Confira os resultados por cenário no diagnóstico.
 
 ## Rotas e destinos
 
@@ -79,6 +79,8 @@ Base 2de1bf88 · 30/12/2026. A tabela registra todas as entradas de App.tsx. As 
 ¹ Primeiro acesso exige troca de senha. Acesso limitado permite preparação da loja, cadastro, categorias, estoque, entregas, configuração e negócio. As permissões do módulo e do banco continuam necessárias. A oficina usa owner, admin ou manager no segmento 3D. A rota antiga de área fitness redireciona ao painel.
 
 ² Vitrine e home comercial compartilham Home conforme domínio. A entrada pública não concede leitura de um pedido, conversa ou arquivo. Verificar token, vínculo e loja no serviço correspondente.
+
+O link de pagamento manual tem montagem própria em [main.tsx](../src/main.tsx). A rota `/pagamento/pix` abre [OrderPayment](../src/pages/store/OrderPayment.tsx) sem os provedores da vitrine. Verificar validade do link, Pix e recuperação sem incluir o token na telemetria.
 
 ## Telas secundárias e componentes
 

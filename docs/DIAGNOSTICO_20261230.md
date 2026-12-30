@@ -1,6 +1,6 @@
 # VendeWeb · diagnóstico e prioridades de homologação
 
-Base de 30/12/2026 em [2de1bf88](https://github.com/JoseLuiz095/vendeweb/commit/2de1bf88c76e78efb66640a1e2a7c478fa7aedf0). Nenhum PR aberto no início. [Inventário por rota e arquivo](COBERTURA_20261230.md) com 69 entradas, incluindo aliases, páginas de erro e redirecionamentos, e 280 arquivos TSX. Uma entrada pode abrir várias ferramentas. A contagem não representa 280 telas distintas.
+Base de 30/12/2026 em [2de1bf88](https://github.com/JoseLuiz095/vendeweb/commit/2de1bf88c76e78efb66640a1e2a7c478fa7aedf0). Nenhum PR aberto no início. [Inventário por rota e arquivo](COBERTURA_20261230.md) com 69 entradas do roteador e uma entrada separada para Pix, incluindo aliases, páginas de erro e redirecionamentos, e 280 arquivos TSX. Uma entrada pode abrir várias ferramentas. A contagem não representa 280 telas distintas. [Capturas antes e depois](#evidências-de-homologação).
 
 ## Decisões para a operação
 
@@ -57,3 +57,15 @@ O cadastro oficial distingue personal de academia e alimentação de confeitaria
 - O catálogo de funções foi cruzado com referências no cliente. Uma busca literal não reconhece versões compostas dinamicamente, funções internas, triggers e substituições. O cadastro de compra com insumo novo é candidato à conferência de equivalência com o fluxo financeiro. Atalhos antigos de entrega de treino têm substitutos autenticados e não devem voltar ao menu.
 - O projeto já utiliza [Recharts](https://github.com/recharts/recharts) 3.11.3 com React 19 na camada de gráficos. Reutilizar com alternativa em tabela. [TanStack Virtual](https://github.com/TanStack/virtual) tem adaptador React mantido na linha 3. Ambas as bibliotecas usam MIT. Só considerar virtualização após medir listas reais, revisar dependências transitivas, avisos de segurança e testar teclado, impressão e altura variável. Nenhuma biblioteca nova ou serviço recorrente nesta rodada.
 - Conferir o contrato de cada RPC com autorização no servidor. RLS habilitada por si só não comprova isolamento. A criação de pedido público continua mediada pelo checkout. As verificações de navegador usam dados sintéticos. Uso real, ganho de conversão e tempo poupado exigem medição separada.
+
+## Evidências de homologação
+
+Playwright em Chromium com dados fictícios e movimento reduzido. Os recortes mostram os componentes alterados na mesma largura. Para o planejamento foi simulada a indisponibilidade da versão por impressora, com 10 horas de oficina e 2 horas comprometidas.
+
+| Fluxo | Antes | Depois |
+|---|---|---|
+| Recuperação · 320 px | ![Antes](evidencias/20261230/antes-320.png) | ![Depois](evidencias/20261230/depois-320.png) |
+| Recuperação · 390 px | ![Antes](evidencias/20261230/antes-390.png) | ![Depois](evidencias/20261230/depois-390.png) |
+| Recuperação · 768 px | ![Antes](evidencias/20261230/antes-768.png) | ![Depois](evidencias/20261230/depois-768.png) |
+| Recuperação · 1366 px | ![Antes](evidencias/20261230/antes-1366.png) | ![Depois](evidencias/20261230/depois-1366.png) |
+| Produção 3D · 390 px | ![Antes](evidencias/20261230/antes-capacidade.png) | ![Depois](evidencias/20261230/depois-capacidade.png) |
