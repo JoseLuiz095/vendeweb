@@ -5,7 +5,7 @@ const examples = [
   { id: 'food', label: 'Alimentação', company: 'Sabor da Vila', item: 'Prato da casa', mode: 'cart' },
   { id: 'florist', label: 'Floricultura', company: 'Jardim Encantado', item: 'Buquê Afeto', mode: 'cart' },
   { id: 'retail', label: 'Comércio geral', company: 'Loja Horizonte', item: 'Caderno Horizonte', mode: 'cart' },
-  { id: 'rentals', label: 'Serviços e locações', company: 'Festa Nuvem', item: 'Pula-pula para festa', mode: 'booking' },
+  { id: 'rentals', label: 'Aluguel e eventos', company: 'Festa Nuvem', item: 'Pula-pula para festa', mode: 'booking' },
   { id: 'personal', label: 'Personal trainer', company: 'Movimento Ativo', item: 'Consultoria individual', mode: 'booking' },
   { id: 'nutrition', label: 'Nutricionista', company: 'Equilíbrio Nutri', item: 'Consulta inicial', mode: 'booking' },
   { id: 'creator', label: 'Influenciador digital', company: 'Studio Prisma', item: 'Guia de conteúdo criativo', mode: 'cart' },

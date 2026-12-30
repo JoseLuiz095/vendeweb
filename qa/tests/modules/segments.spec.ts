@@ -4,8 +4,8 @@ import { buildStaticPixCopyPaste } from '../../../src/utils/pix';
 
 const profiles = [
   { id: 'retail', label: /Produtos e varejo/, catalog: 'Catálogo', search: /Buscar produtos/, hero: /Encontre o que combina/, admin: /Loja e catálogo/ },
-  { id: 'printing3d', label: /Impressão 3D e personalizados/, catalog: 'Peças e personalizados', search: /Buscar peças e brindes/, hero: /Do seu projeto/, admin: /Produção e projetos/ },
-  { id: 'rentals', label: /Aluguel e eventos/, catalog: 'Catálogo para eventos', search: /Buscar itens para seu evento/, hero: /Tudo começa/, admin: /Agenda e locações/ },
+  { id: 'printing3d', label: /Impressão 3D e personalizados/, catalog: 'Uma vitrine organizada para vender', search: /Buscar peças e brindes/, hero: /Do seu projeto/, admin: /Produção e projetos/ },
+  { id: 'rentals', label: /Aluguel e eventos/, catalog: 'Catálogo', search: /Buscar itens para seu evento/, hero: /Tudo começa/, admin: /Agenda e locações/ },
 ] as const;
 
 async function expectNoOverflow(page: Page) {
@@ -95,7 +95,7 @@ for (const width of [390, 768, 1366]) {
     await expect(picker.getByText(/Recursos complementares precisam de autorização do Admin Master/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Continuar para plano e segurança', exact: true })).toBeVisible();
     await fillSignup(page);
-    await expect(page.getByRole('group', { name: '2. Plano e segurança', exact: true })).toContainText('retail');
+    await expect(page.getByRole('group', { name: '2. Plano e segurança', exact: true })).toContainText('Produtos e varejo');
     await expect(page.getByRole('button', { name: /Criar conta e continuar/ })).toBeVisible();
     await expectNoOverflow(page);
     expect(writes.filter(call => /food_modules_command|food-modules-public|food-public-self-signup|food_business_initialize|food_business_master/.test(call.url))).toHaveLength(0);
@@ -107,8 +107,8 @@ for (const width of [390, 768, 1366]) {
     await mockLanding(page);
     await page.goto('/');
     const choices = page.getByRole('group', { name: 'Escolha o segmento da demonstração', exact: true });
-    await expect(choices.getByRole('button')).toHaveCount(8);
-    for (const label of ['Alimentação', 'Floricultura', 'Comércio geral', 'Serviços e locações', 'Personal trainer', 'Nutricionista', 'Influenciador digital', 'Beleza e Estética']) {
+    await expect(choices.getByRole('button')).toHaveCount(12);
+    for (const label of ['Alimentação', 'Doces e confeitaria', 'Impressão 3D e personalizados', 'Fitness/Academia', 'Serviços e outros negócios', 'Floricultura', 'Comércio geral', 'Aluguel e eventos', 'Personal trainer', 'Nutricionista', 'Influenciador digital', 'Beleza e Estética']) {
       await expect(choices.getByRole('button', { name: label, exact: true })).toBeVisible();
     }
     await choices.getByRole('button', { name: 'Beleza e Estética', exact: true }).click();
@@ -122,7 +122,7 @@ for (const width of [390, 768, 1366]) {
     await choices.getByRole('button', { name: 'Influenciador digital', exact: true }).click();
     await expect(page.getByRole('link', { name: 'Começar com este segmento', exact: true })).toHaveAttribute('href', /segment=creator$/);
     await expect(page.locator('.segment-workbench--creator')).toBeVisible();
-    await choices.getByRole('button', { name: 'Serviços e locações', exact: true }).click();
+    await choices.getByRole('button', { name: 'Aluguel e eventos', exact: true }).click();
     const signup = page.getByRole('link', { name: 'Começar com este segmento', exact: true });
     await expect(signup).toHaveAttribute('href', /segment=rentals$/);
     await expectNoOverflow(page);
@@ -142,9 +142,14 @@ for (const width of [390, 768, 1366]) {
       const storefront = page.locator('main.store-layout');
       await expect(storefront).toHaveAttribute('data-business-segment', profile.id);
       await expect(storefront).toHaveAttribute('data-visual-preset', 'foodweb');
-      await expect(page.getByRole('heading', { name: profile.hero })).toBeVisible();
-      await expect(page.getByRole('textbox', { name: profile.search })).toBeVisible();
-      await expect(page.locator('a.product-card')).toHaveCount(1);
+      if (profile.id === 'rentals') {
+        await expect(storefront.locator('.theme-rentals')).toBeVisible();
+        await expect(storefront.getByRole('searchbox')).toHaveAttribute('placeholder', /brinquedo/i);
+      } else {
+        await expect(page.getByRole('heading', { name: profile.hero })).toBeVisible();
+        await expect(page.getByRole('searchbox', { name: 'Buscar no catálogo' })).toHaveAttribute('placeholder', profile.search);
+        await expect(page.locator('.product-card')).toHaveCount(1);
+      }
       await expect(page.locator('a[href*="/modulos/eventos/"]')).toHaveCount(0);
       await expectNoOverflow(page);
       if (width === 390 && profile.id === 'printing3d') await page.screenshot({ path: testInfo.outputPath('vitrine-3d-mobile.png'), fullPage: true });
@@ -197,6 +202,8 @@ test('configurações preservam segmento protegido, cores próprias, Pix e modal
 
 async function fillSignup(page: Page) {
   await page.getByLabel('Nome do estabelecimento', { exact: true }).fill('Ateliê de teste');
+  await page.getByLabel('O que você pretende vender?').fill('Acessórios, Presentes');
+  await expect(page.getByLabel('Categorias iniciais')).toHaveValue('Acessórios, Presentes');
   await page.getByLabel('Responsável', { exact: true }).fill('Pessoa de teste');
   await page.getByLabel('E-mail', { exact: true }).fill('lojista.teste@gmail.com');
   await page.getByLabel('WhatsApp comercial', { exact: true }).fill('11999999999');
@@ -373,4 +380,26 @@ test('falha RPC no onboarding mantém conta criada e oferece concluir segmento s
   expect(requests.filter(request => request.url.includes('/auth/v1/token'))).toHaveLength(1);
   expect(requests.filter(request => request.method === 'PATCH')).toHaveLength(0);
   expect(requests.filter(request => request.url.endsWith('/food_business_initialize'))).toHaveLength(1);
+});
+
+for (const width of [320, 390, 768, 1366]) test(`cadastro preserva categorias manuais e oferece exemplos do ramo ${width}px`, async ({page}) => {
+  await page.setViewportSize({ width, height: 844 });
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const {writes} = await mockBackend(page);
+  await mockLanding(page);
+  await page.goto('/cadastro?segment=printing3d');
+  const offering = page.getByLabel('O que você pretende vender?');
+  const categories = page.getByLabel('Categorias iniciais');
+  await page.getByRole('button',{name:'Continuar para plano e segurança'}).click();
+  await expect(offering).toBeFocused();
+  await page.getByRole('button',{name:'Usar exemplos deste ramo'}).click();
+  await expect(offering).toHaveValue(/Chaveiros/);
+  await expect(categories).toHaveValue(/Peças funcionais/);
+  await categories.fill('Brindes especiais');
+  await offering.fill('Peças, Placas');
+  await expect(categories).toHaveValue('Brindes especiais');
+  await page.getByRole('button',{name:'Substituir pelas sugestões da descrição'}).click();
+  await expect(categories).toHaveValue('Peças, Placas');
+  await expectNoOverflow(page);
+  expect(writes.filter(x=>x.url.includes('food-public-self-signup'))).toHaveLength(0);
 });
