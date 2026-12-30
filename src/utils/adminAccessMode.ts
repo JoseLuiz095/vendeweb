@@ -4,10 +4,12 @@ import type { AdminShortcutAccess } from '../segments/adminShortcutPolicy';
 export type AdminAccessMode = 'simplified' | 'detailed';
 
 export const ADMIN_ACCESS_MODE_KEY = 'vendeweb:admin-access-mode:v1';
+export const ADMIN_ACCESS_MODE_CONFIRMED_KEY = 'vendeweb:admin-access-mode-confirmed:v1';
 export const ADMIN_ACCESS_MODE_EVENT = 'vendeweb:admin-access-mode-changed';
 
 type StorageReader = Pick<Storage, 'getItem'> | null | undefined;
 type StorageWriter = Pick<Storage, 'setItem'> | null | undefined;
+type StorageRemover = Pick<Storage, 'removeItem'> | null | undefined;
 
 export function normalizeAdminAccessMode(value: unknown): AdminAccessMode {
   return value === 'simplified' ? 'simplified' : 'detailed';
@@ -34,6 +36,33 @@ export function writeAdminAccessMode(mode: AdminAccessMode, storage?: StorageWri
     window.dispatchEvent(new CustomEvent<AdminAccessMode>(ADMIN_ACCESS_MODE_EVENT, { detail: normalized }));
   }
   return normalized;
+}
+
+export function isAdminAccessModeConfirmed(scope = '1', storage?: StorageReader): boolean {
+  const target = storage === undefined ? (typeof window !== 'undefined' ? window.localStorage : null) : storage;
+  try {
+    return target?.getItem(ADMIN_ACCESS_MODE_CONFIRMED_KEY) === (scope || '1');
+  } catch {
+    return false;
+  }
+}
+
+export function confirmAdminAccessMode(scope = '1', storage?: StorageWriter): void {
+  const target = storage === undefined ? (typeof window !== 'undefined' ? window.localStorage : null) : storage;
+  try {
+    target?.setItem(ADMIN_ACCESS_MODE_CONFIRMED_KEY, scope || '1');
+  } catch {
+    // Ignora caso o armazenamento esteja bloqueado.
+  }
+}
+
+export function clearAdminAccessModeConfirmation(storage?: StorageRemover): void {
+  const target = storage === undefined ? (typeof window !== 'undefined' ? window.localStorage : null) : storage;
+  try {
+    target?.removeItem(ADMIN_ACCESS_MODE_CONFIRMED_KEY);
+  } catch {
+    // Ignora caso o armazenamento esteja bloqueado.
+  }
 }
 
 export function toggleAdminAccessMode(current: AdminAccessMode): AdminAccessMode {
@@ -73,7 +102,7 @@ const SIMPLIFIED_CORE_PATHS_BY_SEGMENT: Record<BusinessSegment, ReadonlySet<stri
     '/admin/fitness/atendimentos', '/admin/fitness/ajustes',
   ]),
   printing3d: new Set([
-    '/admin', '/admin/pedidos', '/admin/estoque', '/admin/financeiro', '/admin/configuracoes', '/admin/atendimento',
+    '/admin', '/admin/produtos', '/admin/produtos/novo', '/admin/pedidos', '/admin/configuracoes', '/admin/atendimento',
     '/admin/impressao-3d/orcamentos', '/admin/impressao-3d/producao', '/admin/impressao-3d/custos',
   ]),
   rentals: new Set(['/admin', '/admin/pedidos', '/admin/produtos', '/admin/produtos/novo', '/admin/estoque', '/admin/financeiro', '/admin/configuracoes', '/admin/atendimento']),
@@ -214,9 +243,8 @@ export function getSimplifiedPrefetchKeys(
         keys.add('modules');
       }
       keys.add('orders');
-      keys.add('inventory');
+      keys.add('products');
       keys.add('settings');
-      if (options.finance) keys.add('finance');
       break;
     case 'rentals':
       keys.add('modules');

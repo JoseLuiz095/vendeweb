@@ -15,8 +15,12 @@ const loadAccessModeModule = async () => {
 };
 
 const {
+  ADMIN_ACCESS_MODE_CONFIRMED_KEY,
   ADMIN_ACCESS_MODE_KEY,
+  clearAdminAccessModeConfirmation,
+  confirmAdminAccessMode,
   getSimplifiedPrefetchKeys,
+  isAdminAccessModeConfirmed,
   isRouteVisibleInAccessMode,
   normalizeAdminAccessMode,
   parseAdminRouteTarget,
@@ -47,6 +51,7 @@ const memoryStorage = (initial = {}) => {
   return {
     getItem: (key) => (data.has(key) ? data.get(key) : null),
     setItem: (key, value) => { data.set(key, String(value)); },
+    removeItem: (key) => { data.delete(key); },
   };
 };
 
@@ -134,8 +139,12 @@ test('Modo Simplificado preserva ?queue= e ?tab= essenciais nos 12 ramos sem ocu
   assert.equal(isRouteVisibleInAccessMode('/admin/modulos?tab=rentals', 'simplified', { segment: 'rentals', limited: false, printingOffice: false }), true);
   assert.equal(isRouteVisibleInAccessMode('/admin/modulos', 'simplified', { segment: 'rentals', limited: false, printingOffice: false }), false);
   assert.equal(isRouteVisibleInAccessMode('/admin/modulos?tab=custom', 'simplified', { segment: 'printing3d', limited: false, printingOffice: false }), true);
-  assert.equal(isRouteVisibleInAccessMode('/admin/impressao-3d/producao', 'simplified', { segment: 'printing3d', limited: false, printingOffice: true }), true);
-  assert.equal(isRouteVisibleInAccessMode('/admin/impressao-3d/sociedade', 'simplified', { segment: 'printing3d', limited: false, printingOffice: true }), false);
+  const printingOfficeAccess = { segment: 'printing3d', limited: false, printingOffice: true };
+  assert.equal(isRouteVisibleInAccessMode('/admin/produtos', 'simplified', printingOfficeAccess), true);
+  assert.equal(isRouteVisibleInAccessMode('/admin/impressao-3d/producao', 'simplified', printingOfficeAccess), true);
+  assert.equal(isRouteVisibleInAccessMode('/admin/estoque', 'simplified', printingOfficeAccess), false);
+  assert.equal(isRouteVisibleInAccessMode('/admin/financeiro', 'simplified', printingOfficeAccess), false);
+  assert.equal(isRouteVisibleInAccessMode('/admin/impressao-3d/sociedade', 'simplified', printingOfficeAccess), false);
   assert.equal(isRouteVisibleInAccessMode('/admin/operacao?tab=appointments', 'simplified', { segment: 'services', limited: false, printingOffice: false }), true);
   assert.equal(isRouteVisibleInAccessMode('/admin/operacao', 'simplified', { segment: 'services', limited: false, printingOffice: false }), false);
   assert.equal(isRouteVisibleInAccessMode('/admin/automacoes', 'simplified', { segment: 'personal', limited: false, printingOffice: false }), true);
@@ -144,6 +153,16 @@ test('Modo Simplificado preserva ?queue= e ?tab= essenciais nos 12 ramos sem ocu
   assert.equal(isRouteVisibleInAccessMode('/admin/analytics', 'simplified', { segment: 'food', limited: false, printingOffice: false }), false);
   assert.equal(isRouteVisibleInAccessMode('/admin/fitness#treinos', 'simplified', { segment: 'fitness', limited: false, printingOffice: false }), true);
   assert.equal(isRouteVisibleInAccessMode('/admin/fitness/parceria', 'simplified', { segment: 'fitness', limited: false, printingOffice: false }), false);
+
+  // Confirmação por usuário e limpeza no logout
+  const confirmStorage = memoryStorage();
+  assert.equal(isAdminAccessModeConfirmed('user-a', confirmStorage), false);
+  confirmAdminAccessMode('user-a', confirmStorage);
+  assert.equal(confirmStorage.getItem(ADMIN_ACCESS_MODE_CONFIRMED_KEY), 'user-a');
+  assert.equal(isAdminAccessModeConfirmed('user-a', confirmStorage), true);
+  assert.equal(isAdminAccessModeConfirmed('user-b', confirmStorage), false);
+  clearAdminAccessModeConfirmation(confirmStorage);
+  assert.equal(isAdminAccessModeConfirmed('user-a', confirmStorage), false);
 
   // Acesso limitado (em preparação) preserva rotas permitidas
   assert.equal(isRouteVisibleInAccessMode('/admin/primeiros-passos', 'simplified', { segment: 'food', limited: true, printingOffice: false }), true);
@@ -172,6 +191,11 @@ test('prefetchSimplifiedRoutes pré-carrega apenas os chunks principais de cada 
       assert.ok(keys.includes('tables'));
       assert.equal(keys.includes('beauty'), false);
     }
+    if (segment === 'printing3d') {
+      assert.ok(keys.includes('products'));
+      assert.equal(keys.includes('inventory'), false);
+      assert.equal(keys.includes('finance'), false);
+    }
   }
 
   resetPrefetchedSimplifiedRoutesForTest();
@@ -189,26 +213,41 @@ test('prefetchSimplifiedRoutes pré-carrega apenas os chunks principais de cada 
 });
 
 test('telas e serviços contêm os ganchos de Modo Simplificado, Login, paginação de 10 pedidos e aceleração pós-login', () => {
+  const indexHtml = readFileSync('index.html', 'utf8');
+  const styles = readFileSync('src/styles.css', 'utf8');
+  const main = readFileSync('src/main.tsx', 'utf8');
   const login = readFileSync('src/pages/admin/Login.tsx', 'utf8');
   const layout = readFileSync('src/layouts/AdminLayout.tsx', 'utf8');
   const dashboard = readFileSync('src/pages/admin/Dashboard.tsx', 'utf8');
+  const printingOffice = readFileSync('src/printing/PrintingOffice.tsx', 'utf8');
+  const beautyAdmin = readFileSync('src/beauty/BeautyAdmin.tsx', 'utf8');
   const routine = readFileSync('src/components/admin/AdminRoutineActions.tsx', 'utf8');
   const storeApi = readFileSync('src/services/storeApi.ts', 'utf8');
   const orders = readFileSync('src/pages/admin/Orders.tsx', 'utf8');
   const printingOrders = readFileSync('src/printing/PrintingOrders.tsx', 'utf8');
 
+  assert.doesNotMatch(indexHtml, /--ink/);
+  assert.match(styles, /--vw-core-styles-ready:\s*1/);
+  assert.match(main, /--vw-core-styles-ready/);
+
   assert.doesNotMatch(login, /login-access-picker/);
   assert.match(login, /Entrar no painel/);
   assert.match(login, /prefetchAdminEntry/);
+  assert.match(login, /vendeweb:admin-explicit-logout/);
 
   assert.match(layout, /admin-access-mode-toggle/);
   assert.match(layout, /admin-sidebar__mode/);
+  assert.match(layout, /admin-mode-quick-prompt/);
+  assert.match(layout, /vendeweb:admin-explicit-logout/);
   assert.match(layout, /id:\s*'access-mode'/);
   assert.match(layout, /prefetchSimplifiedRoutes/);
   assert.match(layout, /isRouteVisibleInAccessMode/);
 
   assert.match(dashboard, /dashboard-simplified-note/);
   assert.match(dashboard, /isRouteVisibleInAccessMode/);
+  assert.match(printingOffice, /isRouteVisibleInAccessMode/);
+  assert.match(printingOffice, /dashboard-simplified-note/);
+  assert.match(beautyAdmin, /isRouteVisibleInAccessMode/);
   assert.match(routine, /isRouteVisibleInAccessMode/);
   assert.match(storeApi, /ADMIN_ORDERS_PAGE_SIZE = 10/);
   assert.match(storeApi, /loadAdminOrdersPage\(settings\.id, \{ limit: ADMIN_ORDERS_PAGE_SIZE, offset: 0 \}\)/);

@@ -3,7 +3,7 @@ import '../../discovery/catalog-discovery.css';
 import { ChevronRight, Search, Sparkles, Truck } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useCart } from '../../contexts/CartContext';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { normalizeText } from '../../utils/text';
 import { ProductCard } from '../../components/ProductCard';
 import { StoreHeader } from '../../components/StoreHeader';
@@ -32,7 +32,15 @@ const BeautyBooking=lazy(()=>import('../../beauty/BeautyBooking'));
 const PrintCustomRequest=lazy(()=>import('../../modules/components/PrintCustomRequest'));
 
 export default function Home(){
-  if (typeof window !== 'undefined' && isFoodWebMarketingRoot(window.location.pathname, window.location.hostname)) return <Suspense fallback={<div className="page-center"><LoadingState label="Carregando..."/></div>}><Landing/></Suspense>;
+  if (typeof window !== 'undefined' && isFoodWebMarketingRoot(window.location.pathname, window.location.hostname)) {
+    const isStandalone = Boolean(window.matchMedia?.('(display-mode: standalone)')?.matches)
+      || Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
+    const adminPwa = (() => {
+      try { return window.localStorage?.getItem('vendeweb:admin-pwa-active:v1') === '1'; } catch { return false; }
+    })();
+    if (isStandalone && adminPwa) return <Navigate to="/admin" replace />;
+    return <Suspense fallback={<div className="page-center"><LoadingState label="Carregando..."/></div>}><Landing/></Suspense>;
+  }
   return <StorefrontHome/>;
 }
 
