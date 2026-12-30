@@ -27,7 +27,8 @@ const actionLabel=(value:string)=>({
   financial_quick_expense_create:'Despesa rápida no financeiro',financial_entry_create:'Lançamento financeiro criado',
   financial_entry_update:'Lançamento financeiro atualizado',subscription_charge_create:'Cobrança de plano gerada',
   subscription_proof_sent:'Comprovante de plano enviado',
-  admin_request_failed:'Falha ao consultar ou salvar dados',admin_interface_load_failed:'Falha ao carregar interface',
+  admin_request_failed:'Falha ao consultar ou salvar dados',admin_interface_load_failed:'Falha na interface administrativa',
+  store_interface_load_failed:'Falha na interface pública',
   window_error:'Erro global do navegador',unhandled_promise_rejection:'Falha assíncrona não tratada',
 }[value]||value.replaceAll('_',' '));
 

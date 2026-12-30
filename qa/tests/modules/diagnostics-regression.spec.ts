@@ -95,3 +95,37 @@ test('arquivo de rota ausente mostra recuperação sem tela em branco nem recarg
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
   await page.screenshot({path:info.outputPath('falha-arquivo-320.png'),fullPage:true});
 });
+
+for (const width of [320, 390, 768, 1366]) test(`rede volta sem perder a edição ${width}px`, async ({ page, context }, info) => {
+  await page.setViewportSize({ width, height: 820 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mockBackend(page, { auth: true, enabled: true });
+  await page.goto('/admin/produtos/novo');
+  const field = page.getByLabel('Nome do produto');
+  await field.fill('Rascunho local');
+  await context.setOffline(true);
+  await page.evaluate(() => window.dispatchEvent(new Event('vite:preloadError')));
+  const recovery = page.getByRole('alert', { name: 'Recuperar interface' });
+  const reload = recovery.getByRole('button', { name: 'Recarregar interface' });
+  await expect(recovery).toContainText('Sem conexão');
+  await expect(reload).toBeDisabled();
+  await context.setOffline(false);
+  await expect(reload).toBeEnabled();
+  await expect(recovery).not.toContainText('Sem conexão');
+  expect(await recovery.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await recovery.screenshot({ path: info.outputPath('recuperacao-' + width + '.png') });
+  await recovery.getByRole('button', { name: 'Continuar nesta tela' }).click();
+  await expect(recovery).toBeHidden();
+  await expect(field).toHaveValue('Rascunho local');
+});
+
+test('a recuperação do Master mantém o login da plataforma', async ({page}) => {
+  await mockBackend(page, {auth:true, master:true});
+  await page.route('**/src/pages/master/Diagnostics.tsx*', r => r.abort('failed'));
+  await page.goto('/admin-master/diagnostico');
+  const recovery = page.getByRole('alert', { name:'Recuperar interface' });
+  await expect(recovery.getByRole('button', { name:'Ir para o login' })).toBeVisible({timeout:15000});
+  const target = page.waitForRequest(r => r.isNavigationRequest() && new URL(r.url()).pathname === '/admin-master/login');
+  await recovery.getByRole('button', { name:'Ir para o login' }).click();
+  await target;
+});
