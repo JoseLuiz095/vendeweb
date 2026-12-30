@@ -410,6 +410,10 @@ export default function AdminLayout() {
         </nav>
 
         <div className="admin-sidebar__bottom">
+          <button type="button" onClick={handleToggleAccessMode} aria-pressed={accessMode === 'detailed'}>
+            {accessMode === 'simplified' ? <LayoutGrid size={18} aria-hidden="true" /> : <Layers3 size={18} aria-hidden="true" />}
+            <span className="admin-sidebar-text">{accessMode === 'simplified' ? 'Usar Modo Detalhado' : 'Usar Modo Simplificado'}</span>
+          </button>
           {installPrompt && <button onClick={() => void installAdminApp()}><Smartphone size={18} /><span className="admin-sidebar-text">Instalar app no celular</span></button>}
           {platformAdmin && <a href="/admin-master"><LayoutDashboard size={18} /><span className="admin-sidebar-text">Admin Master</span></a>}
           <button type="button" onClick={() => void logout()}><LogOut size={18} /><span className="admin-sidebar-text">Sair da conta</span></button>

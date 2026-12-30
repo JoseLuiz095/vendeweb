@@ -100,15 +100,16 @@ test('offline sem cache devolve Response 503 válido para navegação e assets',
 
 test('offline usa apenas o HTML público instalado e limpeza remove cache legado', async () => {
   const app = harness({ offline: true });
-  await (await app.caches.open('vendeweb-shell-v3')).put('/index.html', response('shell público'));
+  await (await app.caches.open('vendeweb-shell-v4')).put('/index.html', response('shell público'));
   await app.caches.open('foodweb-shell-v3');
+  await app.caches.open('vendeweb-shell-v3');
   await app.caches.open('vendeweb-shell-v2');
   await app.caches.open('vendeweb-runtime-v1');
   const navigation = app.request('/admin');
   Object.defineProperty(navigation, 'mode', { value: 'navigate' });
   assert.equal(await (await app.dispatch('fetch', { request: navigation })).text(), 'shell público');
   await app.dispatch('activate');
-  assert.deepEqual(await app.caches.keys(), ['vendeweb-shell-v3']);
+  assert.deepEqual(await app.caches.keys(), ['vendeweb-shell-v4']);
 });
 
 test('push e clique rejeitam URL externa, javascript e protocolo relativo', async () => {

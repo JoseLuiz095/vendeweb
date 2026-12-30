@@ -17,62 +17,32 @@ const SEGMENTS = [
 ];
 
 for (const width of [320, 390, 1366]) {
-  test(`login exibe os 2 modos de acesso selecionáveis sem overflow em ${width}px`, async ({ page }) => {
+  test(`login permanece limpo sem seletor engessado de modo em ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
     await mockBackend(page);
     await page.goto('/admin/login');
 
-    const simplifiedBtn = page.getByRole('radio', { name: /Modo Simplificado/ });
-    const detailedBtn = page.getByRole('radio', { name: /Modo Detalhado/ });
-    const submitBtn = page.getByRole('button', { name: 'Entrar no painel' });
-    await expect(simplifiedBtn).toBeVisible();
-    await expect(detailedBtn).toBeVisible();
-    await expect(submitBtn).toBeVisible();
-    await detailedBtn.click();
-    await expect(detailedBtn).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('.login-access-picker')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Entrar no painel' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   });
-}
 
-for (const [label, expectedMode] of [
-  [/Modo Simplificado/, 'simplified'],
-  [/Modo Detalhado/, 'detailed'],
-] as const) {
-  test(`login selecionando "${label.source}" grava ${expectedMode} e abre o painel nesse modo`, async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 850 });
-    await mockBackend(page);
-    await page.route('**/auth/v1/token**', (route) => {
-      const now = Math.floor(Date.now() / 1000);
-      const b64 = (v: unknown) => Buffer.from(JSON.stringify(v)).toString('base64url');
-      const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: USER, role: 'authenticated', aal: 'aal1', iat: now, exp: now + 3600 })}.sig`;
-      return route.fulfill({
-        json: {
-          access_token: token,
-          refresh_token: 'test-refresh',
-          expires_in: 3600,
-          token_type: 'bearer',
-          user: { id: USER, email: 'owner@example.invalid' },
-        },
-      });
-    });
-    await page.route('**/rest/v1/food_store_users**', (route) => route.fulfill({
-      json: [{ id: USER, user_id: USER, store_id: STORE, role: 'owner', active: true, must_change_password: false }],
-    }));
+  test(`escolha de visualização fica disponível após o login e no menu mobile em ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await mockBackend(page, { auth: true });
+    await page.goto('/admin');
 
-    await page.goto('/admin/login');
-    await page.getByLabel('E-mail').fill('owner@example.invalid');
-    await page.getByLabel('Senha', { exact: true }).fill('SenhaSegura@2026');
-    await page.getByRole('radio', { name: label }).click();
-    await page.getByRole('button', { name: 'Entrar no painel' }).click();
-
-    await expect(page).toHaveURL(/\/admin$/);
-    const saved = await page.evaluate(() => localStorage.getItem('vendeweb:admin-access-mode:v1'));
-    expect(saved).toBe(expectedMode);
-    if (expectedMode === 'simplified') {
-      await expect(page.getByText('Modo Simplificado ativo')).toBeVisible();
+    if (width <= 820) {
+      await page.getByRole('button', { name: /Menu/ }).first().click();
+      const sidebarSwitch = page.locator('.admin-sidebar__bottom').getByRole('button', { name: /Usar Modo Simplificado|Usar Modo Detalhado/ });
+      await expect(sidebarSwitch).toBeVisible();
+      await sidebarSwitch.click();
+      await expect.poll(() => page.evaluate(() => localStorage.getItem('vendeweb:admin-access-mode:v1'))).toBe('simplified');
     } else {
-      await expect(page.getByText('GESTÃO E RECURSOS AVANÇADOS')).toBeVisible();
+      await page.getByRole('button', { name: /Modo Detalhado/ }).click();
+      await expect.poll(() => page.evaluate(() => localStorage.getItem('vendeweb:admin-access-mode:v1'))).toBe('simplified');
     }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   });
 }
 
