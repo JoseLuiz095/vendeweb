@@ -82,6 +82,95 @@ Base 2de1bf88 · 30/12/2026. A tabela registra 69 entradas de App.tsx e a entrad
 
 O link de pagamento manual tem montagem própria em [main.tsx](../src/main.tsx). A rota `/pagamento/pix` abre [OrderPayment](../src/pages/store/OrderPayment.tsx) sem os provedores da vitrine. Verificar validade do link, Pix e recuperação sem incluir o token na telemetria.
 
+## Checklist funcional das 70 entradas
+
+A varredura exploratória do build abriu os 69 caminhos do roteador e a entrada Pix, além de painel e vitrine por ramo. Foram 94 visitas com dados sintéticos. Em cada visita a janela foi ajustada a 390, 320, 768 e 1366 px. A medição não encontrou rolagem horizontal na raiz. Redirecionamento, falta de autorização, dados incompletos e estados ainda carregando podem impedir a observação do conteúdo final. Não há certificação de acessibilidade ou homologação de todas as tarefas.
+
+**Como ler** — Cada sequência descreve etapas de negócio para revisão. O nome na última coluna identifica uma bateria com verificação funcional parcial da superfície. “Rota” indica apenas inventário e tentativa de abertura. Em todos os casos ainda falta concluir a jornada com uma loja autorizada e dados persistidos. Os pontos de revisão são hipóteses ou critérios de aceitação, sem estimar cliques, adoção ou receita.
+
+| Caminho | Jornada de referência | Ponto a conferir | Evidência parcial |
+|---|---|---|---|
+| `/fitness/:storeId/treinos` | Abrir ficha → registrar série → descansar → retomar | Preservar a fila por aluno e loja após perda de rede | Portal |
+| `/fitness/:storeId` | Entrar no acesso de desenvolvimento | Confirmar redirecionamento em produção e ausência de atalhos pelo código | Rota |
+| `/profissional` | Identificar profissional → selecionar vínculo → atender | Evitar nova busca de aluno sem mudar a autoria | Rota |
+| `/modulos/eventos/:sellerId` | Selecionar oferta → escolher período → solicitar | Informar capacidade antes do sinal e não prometer disponibilidade desconhecida | Rota |
+| `/modulos/eventos/pedido/:eventOrderId` | Abrir link → consultar reserva → atualizar situação | Pedir o link completo, rejeitar retorno incompleto e repetir apenas leitura | Reserva |
+| `/` | Conhecer ramo → experimentar → iniciar cadastro | Distinguir locação de serviços e preservar segmento no CTA | Comercial |
+| `/produto/:slug` | Ver item → escolher opções → adicionar | Exibir opção obrigatória perto da ação e preservar o ponto | Rota |
+| `/carrinho` | Revisar itens → ajustar quantidade → finalizar | Validar o saldo do local sem somar outros pontos | Compra |
+| `/finalizar` | Identificar → conferir → enviar | Conservar rascunho na falha e impedir confirmação duplicada | Compra |
+| `/:storeSlug` | Escolher ponto → buscar → comprar | Usar busca do ramo e recalcular disponibilidade ao trocar o ponto | Compra |
+| `/:storeSlug/produto/:slug` | Abrir produto → personalizar → confirmar | Preservar personalização e origem da loja ao voltar | Rota |
+| `/:storeSlug/carrinho` | Conferir saldo → ajustar quantidade → continuar | Não deixar outra vitrine sobrescrever o carrinho | Compra |
+| `/:storeSlug/finalizar` | Revisar entrega → escolher pagamento → enviar | Não afirmar sucesso se o pedido falhar | Compra |
+| `/conversa/pedido` | Abrir conversa → anexar → enviar | Preservar o texto se o anexo falhar e avisar sobre expiração | Rota |
+| `/pedido/:orderId` | Abrir pedido → verificar estado | Explicar link vencido sem expor o pedido de outro cliente | Rota |
+| `/:storeSlug/pedido/:orderId` | Abrir confirmação → acompanhar etapa | Manter loja e pedido corretos ao atualizar | Rota |
+| `/cadastro` | Escolher ramo → preparar catálogo → revisar plano | Focar campo pendente. Manter categorias manuais ao editar descrição | Cadastro |
+| `/cadastro/confirmar` | Confirmar cadastro → abrir acesso | Mostrar quando a conta já existe e o próximo passo autorizado | Rota |
+| `/admin/login` | Identificar conta → escolher modo → entrar | Conservar destino permitido após autenticação | Rota |
+| `/admin/esqueci-senha` | Informar e-mail → solicitar recuperação | Dar retorno neutro, sem revelar contas cadastradas | Rota |
+| `/admin/redefinir-senha` | Abrir link → trocar senha → voltar | Dar nova saída para link expirado, sem propagar tokens | Rota |
+| `/admin/primeiro-acesso` | Definir senha → concluir primeiro acesso | Respeitar troca obrigatória e retornar ao painel da loja | Rota |
+| `/admin` | Selecionar loja → conferir pendências → agir | Separar indicador indisponível de zero e repetir apenas a consulta afetada | Diagnóstico |
+| `/admin/primeiros-passos` | Conferir preparação → executar próxima tarefa | Distinguir PDV de um pedido realmente originado na vitrine | Início |
+| `/admin/analytics` | Definir período → comparar → detalhar | Levar filtros para a origem dos números, sem misturar pontos | Rota |
+| `/admin/financeiro` | Conferir entradas → revisar pendências → conciliar | Preservar competência e distinguir pagamento de entrega | Rota |
+| `/admin/produtos` | Buscar → abrir ações → editar | Escape recolhe opções e devolve foco. Testar desativados, lote e paginação | Catálogo |
+| `/admin/estoque` | Selecionar ponto → movimentar → conferir saldo | Preservar filtros após transferência e tratar reserva sem saldo negativo | Rota |
+| `/admin/estoque-locais` | Abrir endereço antigo → redirecionar | Verificar destino equivalente em estoque e retorno do navegador | Rota |
+| `/admin/produtos/novo` | Cadastrar item → informar categoria → salvar | Manter rascunho em falha de carregamento de arquivo | Diagnóstico |
+| `/admin/produtos/:id` | Abrir ficha → revisar custos → salvar | Recuperar consulta de custo sem descartar edição do nome | Diagnóstico |
+| `/admin/categorias` | Criar categoria → ordenar → publicar | Inspecionar duplicatas e categorias inativas ao voltar do produto | Rota |
+| `/admin/pedidos` | Filtrar → conferir pagamento → avançar etapa | Confirmar lote parcialmente falho sem repetir ações concluídas | Rota |
+| `/admin/entregas` | Escolher zona → ajustar taxa → conferir | Evitar perda de faixa ao validar sobreposição | Rota |
+| `/admin/configuracoes` | Pesquisar → expandir → editar | Levar ao campo exato e manter alterações de outras seções | Rota |
+| `/admin/vendas-presenciais` | Escolher ponto → registrar itens → cobrar | Validar chave de fechamento e baixa no local selecionado | Rota |
+| `/admin/plano` | Conferir plano → pedir mudança → acompanhar | Explicitar próxima renovação e valor do maior ramo elegível | Rota |
+| `/admin/impressao-3d/orcamentos` | Importar ou informar dados → calcular → gerar orçamento | Reaproveitar tempo, energia, material e adicionais ao abrir catálogo | Rota |
+| `/admin/impressao-3d/producao` | Consultar dia → distribuir horas → reservar tempo | Separar horas livres e comprometidas. Evitar gravação com data ou resposta inválida | Oficina |
+| `/admin/impressao-3d/custos` | Revisar insumos → calcular → conferir margem | Conferir unidade, potência por material e rateio antes de sugerir preço | Rota |
+| `/admin/impressao-3d/sociedade` | Selecionar período → reconciliar divisão → conferir | Preservar percentuais vigentes e histórico por pedido | Rota |
+| `/admin/modulos` | Escolher recurso → operar → conferir resultado | Na locação validar equipamento, saída, devolução e manutenção | Locação |
+| `/admin/negocio` | Conferir perfil → consultar módulos | Explicar limitações do perfil sem sugerir ativação não autorizada | Rota |
+| `/admin/operacao` | Selecionar profissional → atender → registrar resultado | Retornar ao cliente correto mantendo filtro e horário | Rota |
+| `/admin/beleza` | Conferir agenda → escolher horário → reservar | Bloquear agenda incompleta e permitir nova leitura. Ainda testar concorrência de encaixes | Agenda |
+| `/admin/fitness` | Localizar aluno → preparar atendimento → atribuir | Conferir autorização e pagamento da ficha. Manter autoria de nutrição | Rota |
+| `/admin/fitness/:officeArea` | Abrir endereço antigo → redirecionar | Medir perda de contexto ao voltar ao painel principal | Rota |
+| `/admin/ia` | Descrever dúvida → conferir destino → abrir ferramenta | Restringir sugestões ao perfil e às ações reais da loja | Rota |
+| `/admin/automacoes` | Escolher regra → revisar alcance → ativar | Apresentar prévia e evitar mensagens duplicadas em nova tentativa | Rota |
+| `/admin/atendimento` | Localizar pedido → responder → acompanhar | Manter rascunho se a conversa expirar e diferenciar envio de leitura | Rota |
+| `/admin/mesas` | Selecionar mesa → lançar itens → fechar | Conferir papel do atendente, mesa e comanda antes do fechamento | Rota |
+| `/admin/gestao-comercial` | Selecionar cliente → revisar transação → confirmar | Conferir crédito e recebimento sem duplicar lançamento | Rota |
+| `/admin-master/login` | Autenticar administrador → ir ao segundo fator | Recuperação de interface deve devolver ao login do Master | Diagnóstico |
+| `/admin-master/mfa` | Validar fator → acessar painel | Não abrir dados administrativos antes de AAL2 | Rota |
+| `/admin-master` | Ver resumo → localizar loja → detalhar | Separar demonstrações e operações reais na leitura de indicadores | Rota |
+| `/admin-master/operacao` | Filtrar pendência → abrir caso → resolver | Manter o contexto do filtro ao retornar da loja | Rota |
+| `/admin-master/lojas` | Buscar loja → conferir ramo → editar | Não trocar segmento pelo simples salvamento de credenciais | Rota |
+| `/admin-master/indicadores` | Escolher loja → definir período → conferir | Explicitar período e dados atrasados ou ausentes | Rota |
+| `/admin-master/solicitacoes` | Abrir solicitação → validar → decidir | Prevenir dupla aprovação e destacar dados pendentes | Rota |
+| `/admin-master/planos` | Escolher plano → revisar vigência → confirmar | Conferir preço apresentado na home e no cadastro | Rota |
+| `/admin-master/pagamentos` | Abrir comprovante → conferir → registrar | Distinguir cobrança vencida, recebida e vinculada a outra loja | Rota |
+| `/admin-master/demonstracao` | Escolher ramo → preparar demonstração → conferir | Não anunciar recurso piloto em ambiente sem permissão | Rota |
+| `/admin-master/expansao` | Selecionar modelo → revisar conteúdo → usar | Preencher contexto do ramo sem divulgar condição não disponível | Rota |
+| `/admin-master/diagnostico` | Filtrar falhas → agrupar → investigar | Separar arquivo, exibição e conexão. Manter dados livres fora do resumo | Diagnóstico |
+| `/admin-master/ia` | Definir retenção → conferir impacto → confirmar | Validar escopo por loja e tratar redução irreversível com cautela | Rota |
+| `/admin-master/modulos` | Selecionar loja → conferir módulo → autorizar | Diferenciar concessão de ativação efetiva | Rota |
+| `/admin-master/segmentos` | Escolher ramo → revisar efeito → confirmar | Conferir o vínculo e preservar histórico de preços e vigência | Rota |
+| `/404` | Abrir endereço inválido → voltar | Mostrar destino seguro no contexto da loja | Rota |
+| `*` | Tratar caminho desconhecido → recuperar navegação | Evitar ciclo de redirecionamento | Rota |
+| `/pagamento/pix` | Validar link → copiar Pix → acompanhar confirmação | Cobrir expiração, indisponibilidade e confirmação manual sem registrar fragmento de URL | Rota |
+
+### Escopo das baterias
+
+- **Portal** — Retomada de série, fila offline, troca de loja, revogação e desconexão em fitness-student-portal. O portal foi testado com dados sintéticos e o isolamento também foi exercitado em PGlite.
+- **Compra e Início** — quick-purchase e onboarding-readiness cobrem a compra rápida, saldo por ponto, falha de envio e a diferença entre pedido da vitrine e do balcão.
+- **Comercial e Cadastro** — segments cobre seleção da demonstração, chegada ao cadastro, passagem ao plano e preservação de categorias. Não se criou assinatura real.
+- **Diagnóstico** — diagnostics-regression cobre erro de arquivo, rascunho, recuperação da consulta, telemetria e destino de login do Master.
+- **Oficina** — printing3d e printing-capacity-by-printer cobrem a consulta diária, operação em versões diferentes, níveis de permissão e planejamento por máquina em banco local.
+- **Locação** — rental-operations cobre edição, entrega, recolhimento, equipamento e disponibilidade. O cenário de 390 px passou ao repetir após a espera inicial exceder o limite.
+- **Reserva, Agenda e Catálogo** — recovery-verticals cobre link incompleto, resposta inválida, nova consulta e retorno de foco. A varredura inicial chegou à recuperação geral em três visitas sob respostas incompletas, duas do salão e uma da reserva. Foram repetidos esses casos específicos após o ajuste. Os dados simulados não identificam a causa de falhas anteriores de produção.
+
 ## Telas secundárias e componentes
 
 Lista de 280 arquivos TSX. Cada marcador aponta um trecho para revisão. A contagem é textual por arquivo, sem expandir componentes filhos. Um zero pode indicar que o estado é delegado. “Conf.” inclui confirmações explícitas, sem inferir se o usuário concluiu a ação.
