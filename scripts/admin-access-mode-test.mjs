@@ -197,13 +197,12 @@ test('telas e serviços contêm os ganchos de Modo Simplificado, Login, paginaç
   const orders = readFileSync('src/pages/admin/Orders.tsx', 'utf8');
   const printingOrders = readFileSync('src/printing/PrintingOrders.tsx', 'utf8');
 
-  assert.match(login, /role="radiogroup"/);
-  assert.match(login, /Modo Simplificado/);
-  assert.match(login, /Modo Detalhado/);
+  assert.doesNotMatch(login, /login-access-picker/);
   assert.match(login, /Entrar no painel/);
   assert.match(login, /prefetchAdminEntry/);
 
   assert.match(layout, /admin-access-mode-toggle/);
+  assert.match(layout, /admin-sidebar__mode/);
   assert.match(layout, /id:\s*'access-mode'/);
   assert.match(layout, /prefetchSimplifiedRoutes/);
   assert.match(layout, /isRouteVisibleInAccessMode/);

@@ -1,6 +1,31 @@
+import { useEffect, useState } from 'react';
 import { AlertTriangle, RefreshCw, ShoppingBag } from 'lucide-react';
 
+async function clearShellAndNavigate(targetPath?: string) {
+  try {
+    if ('caches' in window) {
+      const keys = await window.caches.keys();
+      await Promise.all(keys.filter((key) => /^(?:foodweb|vendeweb)-/.test(key)).map((key) => window.caches.delete(key)));
+    }
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((reg) => reg.update().catch(() => undefined)));
+    }
+  } catch { /* segue com recarregamento normal */ }
+  if (targetPath) window.location.assign(targetPath);
+  else window.location.reload();
+}
+
 export function LoadingState({ label='Carregando...' }: { label?: string }) {
+  const [stalled, setStalled] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setStalled(true), 10000);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const isAdmin = typeof window !== 'undefined' && /^\/admin(?:\/|-master(?:\/|$)|$)/.test(window.location.pathname);
+
   return (
     <div
       className="async-state"
@@ -21,6 +46,33 @@ export function LoadingState({ label='Carregando...' }: { label?: string }) {
     >
       <ShoppingBag aria-hidden="true" className="spin-soft" size={28} style={{ width: 28, height: 28, flexShrink: 0 }} />
       <strong style={{ color: '#18203d', fontSize: '1rem' }}>{label}</strong>
+      {stalled && (
+        <div style={{ display: 'grid', gap: '8px', marginTop: '8px', maxWidth: '320px' }}>
+          <small style={{ color: '#53675b', lineHeight: 1.45 }}>
+            Está demorando mais que o esperado. Confira sua conexão ou recarregue a interface.
+          </small>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'center' }}>
+            <button
+              type="button"
+              className="secondary-button"
+              style={{ minHeight: '44px', padding: '8px 14px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#fff', color: '#18203d', fontWeight: 600, cursor: 'pointer' }}
+              onClick={() => void clearShellAndNavigate()}
+            >
+              Recarregar interface
+            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                className="secondary-button"
+                style={{ minHeight: '44px', padding: '8px 14px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#fff', color: '#18203d', fontWeight: 600, cursor: 'pointer' }}
+                onClick={() => void clearShellAndNavigate('/admin/login')}
+              >
+                Ir para o login
+              </button>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
