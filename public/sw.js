@@ -1,9 +1,9 @@
-const CACHE_NAME = 'vendeweb-shell-v4';
-const RUNTIME_CACHE = 'vendeweb-runtime-v4';
+const CACHE_NAME = 'vendeweb-shell-v5';
+const RUNTIME_CACHE = 'vendeweb-runtime-v5';
 const VENDEWEB_ICON = '/assets/vendeweb-icon-192.png';
 const VENDEWEB_BADGE = '/assets/vendeweb-badge-96.png';
 const STATIC_ASSET = /^\/assets\/[^?#]+\.(?:js|css|woff2?|png|jpe?g|webp|avif|svg|ico)$/i;
-const MAX_RUNTIME_ENTRIES = 80;
+const MAX_RUNTIME_ENTRIES = 160;
 const DEFAULT_NOTIFICATION_PATH = '/admin/pedidos';
 
 // Cache Storage é opcional: indisponibilidade ou quota nunca invalida a rede.
@@ -18,7 +18,11 @@ const cacheResponse = async (cacheName, request, response) => {
     const cache = await caches.open(cacheName);
     await cache.put(request, response.clone());
     const requests = await cache.keys();
-    await Promise.all(requests.slice(0, Math.max(0, requests.length - MAX_RUNTIME_ENTRIES)).map(key => cache.delete(key)));
+    if (requests.length > MAX_RUNTIME_ENTRIES) {
+      const evictable = requests.filter(req => !new URL(req.url).pathname.endsWith('.css'));
+      const overflow = requests.length - MAX_RUNTIME_ENTRIES;
+      await Promise.all(evictable.slice(0, overflow).map(key => cache.delete(key)));
+    }
   } catch { /* modo privado, armazenamento cheio ou cache desativado */ }
 };
 
@@ -31,6 +35,14 @@ const fetchWithTimeout = async (request, timeoutMs = 15000) => {
 const offlineResponse = (navigation = false) => new Response(navigation
   ? '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VendeWeb · Sem conexão</title><main style="font-family:system-ui,sans-serif;padding:24px;max-width:480px;margin:auto"><h1>Você está sem conexão</h1><p>Conecte-se à internet e tente novamente. Pedidos e pagamentos precisam de conexão para serem confirmados.</p><a href="/admin">Tentar novamente</a></main></html>'
   : '', { status: 503, headers: { 'Content-Type': navigation ? 'text/html; charset=utf-8' : 'text/plain', 'Cache-Control': 'no-store' } });
+
+const missingAssetResponse = () => new Response('', {
+  status: 404,
+  statusText: 'Not Found',
+  headers: { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' },
+});
+
+const isHtmlResponse = response => Boolean(response?.headers?.get('content-type')?.toLowerCase().includes('text/html'));
 
 const notificationUrl = (value, fallback = DEFAULT_NOTIFICATION_PATH) => {
   try {
@@ -46,7 +58,7 @@ self.addEventListener('install', event => {
     // checkout, autenticação, APIs ou URLs com tokens como shell compartilhado.
     await Promise.allSettled(['/index.html', '/manifest.webmanifest', VENDEWEB_ICON, VENDEWEB_BADGE].map(async path => {
       const response = await fetchWithTimeout(new Request(new URL(path, self.location.origin), { cache: 'reload', credentials: 'omit' }));
-      if (path === '/index.html' && !response.headers.get('content-type')?.includes('text/html')) return;
+      if (path === '/index.html' && !isHtmlResponse(response)) return;
       await cacheResponse(CACHE_NAME, path, response);
     }));
     await self.skipWaiting();
@@ -113,10 +125,11 @@ self.addEventListener('fetch', event => {
     if (url.pathname.startsWith('/assets/build/') && !['reload', 'no-cache'].includes(request.cache)) {
       event.respondWith((async () => {
         const cached = await matchCache(RUNTIME_CACHE, request);
-        if (cached) return cached;
+        if (cached && !isHtmlResponse(cached)) return cached;
         try {
           const response = await fetch(request);
-          if (!response.headers.get('content-type')?.includes('text/html')) await cacheResponse(RUNTIME_CACHE, request, response);
+          if (isHtmlResponse(response)) return missingAssetResponse();
+          await cacheResponse(RUNTIME_CACHE, request, response);
           return response;
         } catch { return offlineResponse(); }
       })());
@@ -124,7 +137,8 @@ self.addEventListener('fetch', event => {
     }
     const refresh = fetch(request).then(async response => {
       // Evita gravar fallback HTML da SPA no lugar de um bundle ou imagem.
-      if (!response.headers.get('content-type')?.includes('text/html')) await cacheResponse(RUNTIME_CACHE, request, response);
+      if (isHtmlResponse(response)) return url.pathname.startsWith('/assets/build/') ? missingAssetResponse() : response;
+      await cacheResponse(RUNTIME_CACHE, request, response);
       return response;
     }).catch(() => undefined);
     event.waitUntil(refresh);

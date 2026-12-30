@@ -44,10 +44,17 @@
 }
 
 @media (max-width: 520px) {
+  .admin-topbar__actions {
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    min-width: 0;
+  }
   .admin-access-mode-toggle {
     min-height: 36px;
     padding: 0 9px;
     border-radius: 999px;
+    max-width: 100%;
   }
   .admin-access-mode-toggle__short { display: inline; }
 }

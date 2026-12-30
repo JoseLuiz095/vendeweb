@@ -160,18 +160,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let active = true;
 
     const hydrate = async () => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
       try {
-        const { data, error: sessionError } = await supabase.auth.getSession();
+        const timeout = new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('Tempo esgotado ao validar a sessão. Confira sua conexão.')), 15000);
+        });
+        const { data, error: sessionError } = await Promise.race([supabase.auth.getSession(), timeout]);
         if (sessionError) throw sessionError;
         if (!active) return;
         if (!data.session?.user) { clearAccess(); return; }
         const authUser = mapAuthUser(data.session.user);
         setUser(authUser);
-        const access = await loadAccess(authUser);
+        const access = await Promise.race([loadAccess(authUser), timeout]);
         if (!access.platformAdmin && !access.membership && active) setError('Usuário autenticado, mas sem acesso ativo à plataforma.');
       } catch (e) {
         if (active) { clearAccess(); setError(e instanceof Error ? e.message : 'Falha ao carregar acesso.'); }
       } finally {
+        if (timer !== undefined) clearTimeout(timer);
         if (active) setLoading(false);
       }
     };

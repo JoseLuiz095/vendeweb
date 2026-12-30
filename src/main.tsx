@@ -21,10 +21,56 @@ startInstallCapture();
 function recoverMissingStylesheets() {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   let retried = false;
-  const verify = () => {
-    const hasRootVars = Boolean(getComputedStyle(document.documentElement).getPropertyValue('--ink').trim());
-    if (hasRootVars || retried) return;
+  let fetchedFreshHtml = false;
+  let timerId: number | undefined;
+
+  const hasRootTokens = () => Boolean(getComputedStyle(document.documentElement).getPropertyValue('--ink').trim());
+
+  const recoverFromFreshHtml = async () => {
+    if (fetchedFreshHtml || hasRootTokens()) return;
+    fetchedFreshHtml = true;
+    try {
+      const response = await fetch('/index.html', { cache: 'no-store', credentials: 'omit' });
+      if (!response.ok || !response.headers.get('content-type')?.toLowerCase().includes('text/html')) {
+        window.dispatchEvent(new Event('vite:preloadError'));
+        return;
+      }
+      const html = await response.text();
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const freshHrefs = Array.from(doc.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"][href*="/assets/build/"]'))
+        .map((el) => el.getAttribute('href') || '')
+        .filter(Boolean);
+      const currentHrefs = new Set(
+        Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"][href*="/assets/build/"]'))
+          .map((el) => new URL(el.href, window.location.origin).pathname),
+      );
+      let injected = false;
+      for (const href of freshHrefs) {
+        const path = new URL(href, window.location.origin).pathname;
+        if (currentHrefs.has(path)) continue;
+        const freshLink = document.createElement('link');
+        freshLink.rel = 'stylesheet';
+        freshLink.href = href;
+        freshLink.crossOrigin = 'anonymous';
+        document.head.appendChild(freshLink);
+        injected = true;
+      }
+      if (!injected) {
+        window.dispatchEvent(new Event('vite:preloadError'));
+      }
+    } catch {
+      window.dispatchEvent(new Event('vite:preloadError'));
+    }
+  };
+
+  const verify = (force = false) => {
+    if (hasRootTokens()) return;
     const links = Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"][href*="/assets/build/"]'));
+    if (!force && document.readyState !== 'complete') return;
+    if (retried) {
+      void recoverFromFreshHtml();
+      return;
+    }
     let replaced = false;
     for (const link of links) {
       try {
@@ -39,19 +85,34 @@ function recoverMissingStylesheets() {
       retry.href = nextUrl.href;
       if (link.crossOrigin) retry.crossOrigin = link.crossOrigin;
       retry.onerror = () => {
-        window.dispatchEvent(new Event('vite:preloadError'));
+        void recoverFromFreshHtml();
       };
       link.replaceWith(retry);
       replaced = true;
     }
-    if (replaced) retried = true;
+    if (replaced) {
+      retried = true;
+      window.setTimeout(() => {
+        if (!hasRootTokens()) void recoverFromFreshHtml();
+      }, 3000);
+    }
   };
-  if (document.readyState === 'complete') verify();
-  else {
-    if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', verify, { once: true });
-    else verify();
-    window.setTimeout(verify, 1500);
-    window.addEventListener('load', verify, { once: true });
+
+  window.addEventListener('error', (event) => {
+    const target = event.target;
+    if (target instanceof HTMLLinkElement && target.rel === 'stylesheet' && target.href.includes('/assets/build/')) {
+      verify(true);
+    }
+  }, true);
+
+  if (document.readyState === 'complete') {
+    verify(true);
+  } else {
+    window.addEventListener('load', () => {
+      if (timerId !== undefined) window.clearTimeout(timerId);
+      verify(true);
+    }, { once: true });
+    timerId = window.setTimeout(() => verify(true), 4500);
   }
 }
 
@@ -59,7 +120,7 @@ if (import.meta.env.PROD) recoverMissingStylesheets();
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    void navigator.serviceWorker.register('/sw.js?v=20261230-pwa5', { scope: '/', updateViaCache: 'none' }).then((reg) => {
+    void navigator.serviceWorker.register('/sw.js?v=20261230-pwa6', { scope: '/', updateViaCache: 'none' }).then((reg) => {
       void reg.update().catch(() => {});
     }).catch(() => {
       // O app continua funcionando normalmente mesmo sem o modo instalável.

@@ -100,16 +100,24 @@ test('offline sem cache devolve Response 503 válido para navegação e assets',
 
 test('offline usa apenas o HTML público instalado e limpeza remove cache legado', async () => {
   const app = harness({ offline: true });
-  await (await app.caches.open('vendeweb-shell-v4')).put('/index.html', response('shell público'));
+  await (await app.caches.open('vendeweb-shell-v5')).put('/index.html', response('shell público'));
   await app.caches.open('foodweb-shell-v3');
+  await app.caches.open('vendeweb-shell-v4');
   await app.caches.open('vendeweb-shell-v3');
   await app.caches.open('vendeweb-shell-v2');
-  await app.caches.open('vendeweb-runtime-v1');
+  await app.caches.open('vendeweb-runtime-v4');
   const navigation = app.request('/admin');
   Object.defineProperty(navigation, 'mode', { value: 'navigate' });
   assert.equal(await (await app.dispatch('fetch', { request: navigation })).text(), 'shell público');
   await app.dispatch('activate');
-  assert.deepEqual(await app.caches.keys(), ['vendeweb-shell-v4']);
+  assert.deepEqual(await app.caches.keys(), ['vendeweb-shell-v5']);
+});
+
+test('fallback HTML em /assets/build/*.css retorna 404 e não engana o navegador', async () => {
+  const app = harness({ body: '<html>SPA fallback</html>', headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+  const css = await app.dispatch('fetch', { request: app.request('/assets/build/app-OLD123.css') });
+  assert.equal(css.status, 404);
+  assert.deepEqual(app.puts, []);
 });
 
 test('push e clique rejeitam URL externa, javascript e protocolo relativo', async () => {
