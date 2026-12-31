@@ -42,10 +42,21 @@ export const normalizeStoreVisualTheme = (value: unknown): StoreVisualTheme => {
 
 export const isStoreVisualColor = (value: string) => HEX_COLOR.test(value);
 
+// Escolhe a maior razão de contraste sobre a cor personalizada já normalizada.
+function foregroundFor(hex: string) {
+  const [r, g, b] = [1, 3, 5].map(offset => {
+    const channel = parseInt(hex.slice(offset, offset + 2), 16) / 255;
+    return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
+  });
+  const luminance = .2126 * r + .7152 * g + .0722 * b;
+  return (luminance + .05) ** 2 > .0525 ? '#000' : '#fff';
+}
+
 export const getStorefrontThemeStyle = (theme: StoreVisualTheme): CSSProperties => {
   const safe = normalizeStoreVisualTheme(theme);
   return {
     '--food-store-primary': safe.primaryColor,
+    '--food-store-on-primary': foregroundFor(safe.primaryColor),
     '--food-store-accent': safe.accentColor,
     '--food-store-highlight': safe.highlightColor,
     '--food-store-background': safe.backgroundColor,

@@ -97,7 +97,7 @@ export function AnimatedDrawer({
                 <Dialog.Content
                   asChild
                   id={id}
-                  aria-describedby={description ? undefined : undefined}
+                  {...(!description && { 'aria-describedby': undefined })}
                   onEscapeKeyDown={(event) => {
                     if (busy) event.preventDefault();
                   }}

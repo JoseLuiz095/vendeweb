@@ -42,10 +42,12 @@ export function usePickupAvailability(enabled = true) {
   const [availabilityPointId, setAvailabilityPointId] = useState('');
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
   const [availabilityError, setAvailabilityError] = useState('');
+  const [pointsAttempt, setPointsAttempt] = useState(0);
+  const [stockAttempt, setStockAttempt] = useState(0);
   const [invalidQr, setInvalidQr] = useState(false);
 
   useEffect(() => {
-    if (!enabled || !settings.id || dataMode === 'demo') { setPoints([]); setPointsLoading(false); return; }
+    if (!enabled || !settings.id || dataMode === 'demo') { setPoints([]); setPointsLoading(false); setPointsError(''); return; }
     let active = true;
     setPointsLoading(true);
     setPointsError('');
@@ -58,16 +60,17 @@ export function usePickupAvailability(enabled = true) {
       else if (pointCode) setPickupLocationId('');
       else if (pickupLocationId && !valid.some((point) => point.id === pickupLocationId)) setPickupLocationId('');
     }).catch(() => {
-      if (active) { setPoints([]); setPointsError('Não foi possível consultar os pontos de retirada. Tente recarregar a página.'); }
+      if (active) { setPoints([]); setPointsError('Não foi possível consultar os pontos de retirada.'); }
     }).finally(() => { if (active) setPointsLoading(false); });
     return () => { active = false; };
-  }, [enabled, settings.id, dataMode, pointCode]);
+  }, [enabled, settings.id, dataMode, pointCode, pointsAttempt]);
 
   useEffect(() => {
     if (!enabled || !settings.id || !pickupLocationId || !points.some((point) => point.id === pickupLocationId) || dataMode === 'demo') {
       setAvailability(null);
       setAvailabilityPointId('');
       setAvailabilityLoading(false);
+      setAvailabilityError('');
       return;
     }
     let active = true;
@@ -81,7 +84,7 @@ export function usePickupAvailability(enabled = true) {
       .catch(() => { if (active) setAvailabilityError('Não foi possível consultar o estoque deste ponto. A confirmação dependerá da validação no servidor.'); })
       .finally(() => { if (active) setAvailabilityLoading(false); });
     return () => { active = false; };
-  }, [enabled, settings.id, pickupLocationId, points, dataMode]);
+  }, [enabled, settings.id, pickupLocationId, points, dataMode, stockAttempt]);
 
   const revalidate = async (id: string) => {
     let currentPoints: PickupPoint[];
@@ -109,7 +112,11 @@ export function usePickupAvailability(enabled = true) {
 
   const selectPoint = (id: string) => { setInvalidQr(false); setPickupLocationId(id); if (id) saveFulfillmentPreference(settings.id, 'pickup'); };
   const selectedPoint = points.find((point) => point.id === pickupLocationId);
-  return { points, pointsLoading, pointsError, pickupLocationId, setPickupLocationId: selectPoint, selectedPoint, identifiedByQr: Boolean(pointCode && selectedPoint?.short_code === pointCode && !invalidQr), availability: availabilityPointId === pickupLocationId ? availability : null, availabilityLoading, availabilityError, invalidQr, revalidate };
+  const retry = () => {
+    if (pointsError && !pointsLoading) setPointsAttempt(n => n + 1);
+    else if (availabilityError && selectedPoint && !availabilityLoading) setStockAttempt(n => n + 1);
+  };
+  return { points, pointsLoading, pointsError, pickupLocationId, setPickupLocationId: selectPoint, selectedPoint, identifiedByQr: Boolean(pointCode && selectedPoint?.short_code === pointCode && !invalidQr), availability: availabilityPointId === pickupLocationId ? availability : null, availabilityLoading, availabilityError: availabilityPointId === pickupLocationId ? availabilityError : '', invalidQr, revalidate, retry };
 }
 
 export const pointStock = (rows: PointAvailability[] | null, productId: string): PointAvailability | undefined =>

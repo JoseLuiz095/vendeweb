@@ -91,7 +91,7 @@ function StoreAIConversation({storeId}:{storeId:string}) {
   }
   function onKeyDown(event:KeyboardEvent<HTMLTextAreaElement>){if(event.key==='Enter'&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();event.currentTarget.form?.requestSubmit();}}
   return <div className="store-ai">
-    <header className="store-ai__header"><div className="store-ai__brand"><span className="store-ai__brand-icon"><Sparkles size={19}/></span><div><h1>Central de IA</h1><p>Seu assistente para o dia a dia</p></div></div><button type="button" className="store-ai__new" disabled={busy} onClick={reset}><MessageSquarePlus size={17}/><span>Nova conversa</span></button></header>
+    <header className="store-ai__header"><div className="store-ai__brand"><span className="store-ai__brand-icon"><Sparkles size={19}/></span><div><h1>Central de IA</h1><p>Seu assistente para o dia a dia</p></div></div><button type="button" className="store-ai__new" aria-label="Nova conversa" disabled={busy} onClick={reset}><MessageSquarePlus size={17}/><span>Nova conversa</span></button></header>
     <SmoothCollapse className="store-ai__history" variant="bare" title={`Histórico de conversas ${historyLoading?'· carregando':`· ${conversations.length}`}`}>{!historyLoading&&!conversations.length&&<p>Nenhuma conversa salva ainda.</p>}<div>{conversations.map(item=><button type="button" key={item.id} disabled={busy} aria-pressed={conversationId===item.id} onClick={()=>void openConversation(item.id)}>{item.title}</button>)}</div></SmoothCollapse>
     {historyError&&<p className="store-ai__error" role="alert">{historyError}</p>}
     <div className="store-ai__body"><section className={`store-ai__conversation ${messages.length?'has-messages':''}`} aria-label="Conversa">

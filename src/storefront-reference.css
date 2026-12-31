@@ -6,9 +6,13 @@
 .store-layout[data-business-segment="food"] .food-store-hero-v43{display:none}
 .store-layout[data-business-segment="food"] .food-store-profile-v43{width:min(1180px,100%);margin:0 auto;padding:20px 24px 30px;border:0;border-radius:0;background:var(--food-store-primary);box-shadow:none;grid-template-columns:82px minmax(0,1fr) auto;gap:18px}
 .store-layout[data-business-segment="food"] .food-store-profile-logo{width:82px;height:82px;border-radius:18px;background:#fff}
-.store-layout[data-business-segment="food"] .food-store-profile-title h1,.store-layout[data-business-segment="food"] .food-store-profile-main>p,.store-layout[data-business-segment="food"] .food-store-profile-location{color:#fff}
+.store-layout[data-business-segment="food"] .food-store-profile-title h1,.store-layout[data-business-segment="food"] .food-store-profile-main>p,.store-layout[data-business-segment="food"] .food-store-profile-location,
+.store-layout[data-business-segment="food"] .food-platform-bar .foodweb-wordmark,
+.store-layout[data-business-segment="food"] .food-platform-bar .foodweb-wordmark strong{color:var(--food-store-on-primary,#fff)}
 .store-layout[data-business-segment="food"] .food-store-profile-title h1{font-family:inherit;font-size:clamp(1.4rem,2.5vw,2rem)}
-.store-layout[data-business-segment="food"] .food-store-profile-more>summary{color:#fff}
+.store-layout[data-business-segment="food"] .food-store-profile-more .vw-collapse__trigger{color:var(--food-store-on-primary,#fff)}
+.store-layout[data-business-segment="food"] .food-store-profile-more .vw-collapse__chevron{color:currentColor}
+.store-layout[data-business-segment="food"] .food-store-profile-more .vw-collapse__trigger:focus-visible{outline-color:currentColor}
 .store-layout[data-business-segment="food"] .food-store-profile-more{border-color:#ffffff50}
 .store-layout[data-business-segment="food"] .food-marketplace-body{position:relative;margin-top:-14px;padding-top:28px;border-radius:24px 24px 0 0;background:var(--food-store-background)}
 .store-layout[data-business-segment="food"] .storefront-welcome{font-family:inherit;font-size:clamp(1.6rem,3vw,2.1rem);font-weight:800;letter-spacing:-.035em}

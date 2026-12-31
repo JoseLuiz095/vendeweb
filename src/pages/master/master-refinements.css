@@ -100,6 +100,10 @@
 .master-shell .master-advanced-options>.form-grid,
 .master-shell .master-advanced-options>.master-advanced-content,
 .master-shell .master-advanced-options .vw-collapse__inner>.master-advanced-content{padding:16px}
+@media(max-width:820px){
+  .master-shell .master-store-page-title{align-items:stretch}
+  .master-shell .master-store-page-title>div{flex:0 1 auto}
+}
 @media(max-width:600px){.master-shell .master-store-page-title>.primary-button{width:100%}}
 @media(max-width:1450px){
   .master-shell .master-store-table .master-store-card-note{display:block;margin:0;padding:10px 16px 0;color:var(--food-admin-muted);font-size:.72rem;line-height:1.45}

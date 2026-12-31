@@ -270,9 +270,8 @@ function CommerceProductDetail() {
         <h1 className="store-product-name">{formatProductName(product.name)}</h1>
         <p className="product-long-description">{product.description}</p>
         {!partyConfig && <p className="storefront-product-price"><strong>{currency.format(product.promotionalPrice ?? product.price)}</strong>{product.promotionalPrice != null && <del>{currency.format(product.price)}</del>}</p>}
-        {settings.pickupEnabled && <PickupPointSelector points={pickup.points} value={pickup.pickupLocationId} onChange={pickup.setPickupLocationId} loading={pickup.pointsLoading} error={pickup.pointsError} invalidQr={pickup.invalidQr} compact/>}
+        {settings.pickupEnabled && <PickupPointSelector points={pickup.points} value={pickup.pickupLocationId} onChange={pickup.setPickupLocationId} loading={pickup.pointsLoading} error={pickup.pointsError} stockError={pickup.availabilityError} onRetry={pickup.retry} invalidQr={pickup.invalidQr} compact/>}
         {pickup.selectedPoint && <PointStockNotice product={product} pointName={pickup.selectedPoint.name} row={localStock} quantity={quantity} eventMode={Boolean(partyConfig)}/>}
-        {pickup.selectedPoint && pickup.availabilityError && <p className="store-point-stock store-point-stock--warning" role="status">{pickup.availabilityError}</p>}
         {partyConfig && <section className="event-order-builder">
           <div className="event-order-heading"><Package size={22}/><div><strong>Monte sua encomenda</strong><small>Agende a data na finalização{partyConfig.leadTimeDays>0?` · antecedência de ${partyConfig.leadTimeDays} dia(s)`:''}.</small></div></div>
           <label>1. Peso de cada pacote (g)<input type="number" inputMode="numeric" min="1" max="10000" step="1" value={partyPackageWeightGrams} onChange={event=>setPartyPackageWeightGrams(Math.max(1, Math.min(10000, Math.trunc(Number(event.target.value)||partyConfig.packageWeightGrams))))}/><small>Padrão: {partyConfig.packageWeightGrams} g{partyConfig.pricePerGram>0?` · ${currency.format(roundMoney(partyConfig.pricePerGram*partyPackageWeightGrams))} por pacote`:''}</small></label>

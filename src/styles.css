@@ -1887,8 +1887,8 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .admin-topbar__actions{display:flex;align-items:center;gap:12px;min-width:0}
 .admin-notification-badge{display:inline-flex;align-items:center;gap:5px;border:1px solid #e6c879;background:#fff8e8;color:#7b5710;border-radius:999px;min-height:34px;padding:0 9px;font:inherit;font-size:.76rem;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(116,78,18,.08)}
 .admin-notification-badge:hover{border-color:#c9972e;background:#fff3d5;transform:translateY(-1px)}
-.admin-notification-badge span{min-width:16px;text-align:center}.admin-notification-badge>svg:last-child{opacity:.55}
-@media(max-width:560px){.admin-notification-badge{min-width:38px;width:38px;height:38px;padding:0;justify-content:center;border-radius:50%}.admin-notification-badge span{font-size:.68rem}.admin-notification-badge>svg:last-child{display:none}}
+.admin-notification-badge span{min-width:16px;text-align:center}
+@media(max-width:560px){.admin-notification-badge{min-width:38px;width:38px;height:38px;padding:0;justify-content:center;border-radius:50%}.admin-notification-badge span{font-size:.68rem}.admin-notification-badge>svg{flex-shrink:0}}
 .admin-topbar__store-actions{display:flex;align-items:center;gap:7px;min-width:0}.admin-topbar__store-link{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--food-admin-line);background:#fff;border-radius:10px;padding:8px 10px;font-size:.7rem;font-weight:780;color:var(--food-admin-accent);white-space:nowrap}
 .admin-topbar__store-link:hover{background:var(--food-admin-accent-soft);border-color:#efc9b8}
 .admin-user{display:flex;align-items:center;gap:9px;min-width:0;overflow:hidden}
@@ -3550,7 +3550,15 @@ body{overflow-x:hidden;-webkit-tap-highlight-color:transparent}
 }
 
 /* Alertas de validação precisam permanecer visíveis mesmo sobre modais. */
-.toast-stack{z-index:4000}
+.toast-stack{z-index:4000;max-height:45vh;max-height:45dvh;overflow-y:auto;overscroll-behavior:contain;grid-template-columns:minmax(0,1fr)}
+.toast-stack:empty{display:none}
+.toast-stack .toast{grid-template-columns:auto minmax(0,1fr) auto;align-items:center;padding:6px 6px 6px 12px;overflow-wrap:anywhere}
+.toast-stack .toast button{display:grid;place-items:center;width:44px;height:44px;border-radius:10px}
+.toast-stack .toast button:focus-visible{outline:2px solid currentColor;outline-offset:-4px}
+@media(prefers-reduced-motion:no-preference){
+  .toast-stack .toast{animation:toast-arrival .16s ease-out}
+  @keyframes toast-arrival{from{opacity:0;transform:translateY(-5px)}}
+}
 
 /* Pass premium final: feedback de toque e entrada suave somente na vitrine. */
 .food-storefront-theme .store-route-view{animation:food-route-enter .34s ease both}

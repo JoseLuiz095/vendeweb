@@ -250,6 +250,45 @@ test('Fitness timers: aviso funciona sem vibração e descanso cancelado não al
   await expect(page.getByText('✓ Descanso concluído',{exact:true})).toBeVisible();
 });
 
+test('registro de série orienta a correção sem perder os campos em telas estreitas', async ({page}, info) => {
+  await page.setViewportSize({width:320,height:760});
+  await mockStudent(page);
+  await page.goto(`/fitness/${store}/treinos#fitness-portal-workouts`);
+  await page.getByRole('button',{name:'Iniciar treino',exact:true}).click();
+  const load = page.getByLabel('Carga usada (kg, opcional)', {exact:true});
+  const reps = page.getByLabel('Repetições feitas', {exact:true});
+  const save = page.getByRole('button',{name:'Registrar série 1',exact:true});
+  await load.fill('12.5');
+  await reps.fill('12');
+  await expect(save).toBeEnabled();
+  for (const width of [320,360,390,430,768,1024,1366,1920]) {
+    await page.setViewportSize({width,height:760});
+    await load.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+    if (width===320 || width===1366) await page.screenshot({path:info.outputPath(`serie-${width}.png`),animations:'disabled'});
+    const fields = await page.locator('.fitness-record-fields input').evaluateAll(nodes => nodes.map(node=>node.getBoundingClientRect().bottom));
+    expect(fields[0]).toBe(fields[1]);
+    expect(await page.locator('.fp-timer-ring').evaluate(ring => {
+      const card = ring.closest('.fitness-timer-card')!.getBoundingClientRect();
+      const rect = ring.getBoundingClientRect();
+      return rect.left >= card.left && rect.right <= card.right;
+    })).toBeTruthy();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
+  }
+  await page.setViewportSize({width:320,height:760});
+  await reps.fill('1.5');
+  await expect(save).toBeDisabled();
+  await expect(reps).toHaveAttribute('aria-invalid','true');
+  await expect(reps).toHaveAccessibleDescription(/inteiro/);
+  await reps.fill('12');
+  await load.fill('2001');
+  await expect(load).toHaveAccessibleDescription(/2.000 kg/);
+  await expect(save).toBeDisabled();
+  await load.fill('12.5');
+  await expect(reps).toHaveValue('12');
+  await save.click();
+  await expect(page.getByText(/1 série confirmada/)).toBeVisible();
+});
+
 test('atalhos de meta e ajuste de descanso aceleram a execução do aluno em 390px', async ({page}) => {
   await page.setViewportSize({width:390,height:844});
   await mockStudent(page, '', [

@@ -12,13 +12,15 @@ type Props = {
   onChange: (id: string) => void;
   loading?: boolean;
   error?: string;
+  stockError?: string;
+  onRetry: () => void;
   invalidQr?: boolean;
   identifiedByQr?: boolean;
   compact?: boolean;
   showChange?: boolean;
 };
 
-export function PickupPointSelector({ points, value, onChange, loading, error, invalidQr, identifiedByQr, compact, showChange }: Props) {
+export function PickupPointSelector({ points, value, onChange, loading, error, stockError, onRetry, invalidQr, identifiedByQr, compact, showChange }: Props) {
   if (!loading && !error && !invalidQr && !points.length) return null;
   const selected = loading ? undefined : points.find((point) => point.id === value);
   const selection = <label><MapPin size={18} aria-hidden="true"/><span>Ponto de retirada</span>
@@ -33,7 +35,12 @@ export function PickupPointSelector({ points, value, onChange, loading, error, i
       {showChange ? <div className="store-point-change">{selection}<small>Ao trocar o ponto, a disponibilidade será consultada no novo local.</small></div> : <SmoothCollapse className="store-point-change" variant="bare" key={selected.id} title="Trocar ponto">{selection}</SmoothCollapse>}
     </> : !loading && !error && points.length ? selection : null}
     {loading && <small role="status">Consultando pontos de retirada…</small>}
-    {error && <small role="alert">{error}</small>}
+    {!loading && (error || stockError) && <div className="store-point-retry">
+      <small role="alert">{error || stockError}</small>
+      <button type="button" className="secondary-button" onClick={onRetry}>
+        {error ? 'Consultar pontos novamente' : 'Consultar estoque novamente'}
+      </button>
+    </div>}
     {invalidQr && <small role="alert">O QR Code deste ponto não está mais válido. Escolha um ponto da lista.</small>}
     {selected?.instructions && <small>{selected.instructions}</small>}
   </div>;

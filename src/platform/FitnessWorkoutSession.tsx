@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { fitnessFollowupApi, type SetResult, type TrainingSession } from '../services/fitnessFollowupApi';
 import { FitnessMuscles } from './FitnessMuscles';
 import { FitnessMovement } from './FitnessMovement';
@@ -17,6 +17,7 @@ import { SmoothCollapse } from '../components/ui/MotionPrimitives';
 /** Timers are local; authenticated student results are confirmed by the scoped server API. */
 export function FitnessWorkoutSession({ workout, store, token, studentUserId }: { workout: FitnessWorkout; store?:string; token?:string; studentUserId?:string }) {
   const exerciseHeading = useRef<HTMLHeadingElement>(null);
+  const fieldId = useId();
   const [historicalLoads, setHistoricalLoads] = useState<Record<string, number>>({});
   const [current, setCurrent] = useState(0);
   const [completed, setCompleted] = useState<Record<string, number>>({});
@@ -254,7 +255,20 @@ export function FitnessWorkoutSession({ workout, store, token, studentUserId }: 
       <div className="fitness-series-dots" aria-label={`${done} de ${exercise.sets} séries concluídas`}>{Array.from({ length: exercise.sets }, (_, i) => <span key={i} className={(persistent ? occupied.has(i + 1) : i < done) ? 'is-done' : ''} aria-hidden="true">{(persistent ? occupied.has(i + 1) : i < done) ? '✓' : i + 1}</span>)}</div>
       {done < exercise.sets && (!persistent || saved?.status === 'active') && <button type="button" className="primary-button fitness-one-tap-cta" disabled={blockRecord} onClick={() => recordSet(true)}><Check size={20} aria-hidden="true"/>{`Fiz a série ${displayedSet} de ${exercise.sets} (1 toque)`}</button>}
       {persistent&&<><div className="fitness-perception-pills" role="group" aria-label="Como sentiu este exercício">{([['easy','😊 Fácil'],['expected','👍 Como esperado'],['hard','Difícil'],['guidance','Pedir ajuda nesta série']] as const).map(([val,label])=><button key={val} type="button" className="fitness-perception-pill" aria-pressed={perception===val} disabled={syncing||saved?.status==='completed'} onClick={()=>setPerception(val)}>{label}</button>)}</div>
-      <div className="fitness-record-fields"><label>Carga usada (kg, opcional)<input type="number" min="0" max="2000" step="0.5" value={load} onChange={e=>setLoad(e.target.value)} disabled={syncing||saved?.status==='completed'}/></label><label>Repetições feitas<input type="number" min="0" max="1000" required value={repetitions} onChange={e=>setRepetitions(e.target.value)} disabled={syncing||saved?.status==='completed'}/></label><label>Como foi?<select value={perception} onChange={e=>setPerception(e.target.value as SetResult['perception'])}><option value="expected">Como esperado</option><option value="easy">Mais fácil</option><option value="hard">Mais difícil</option><option value="guidance">Preciso de orientação</option></select></label></div>
+      <div className="fitness-record-fields">
+        <label>Carga usada (kg, opcional)
+          <input type="number" inputMode="decimal" min="0" max="2000" step="0.5" value={load}
+            aria-invalid={invalidLoad} aria-describedby={invalidLoad ? `${fieldId}-load` : undefined}
+            onChange={e=>setLoad(e.target.value)} disabled={syncing||saved?.status==='completed'}/>
+        </label>
+        <label>Repetições feitas
+          <input type="number" inputMode="numeric" min="0" max="1000" required value={repetitions}
+            aria-invalid={invalidRepetitions} aria-describedby={invalidRepetitions ? `${fieldId}-reps` : undefined}
+            onChange={e=>setRepetitions(e.target.value)} disabled={syncing||saved?.status==='completed'}/>
+        </label>
+        {invalidLoad && <p role="alert" id={`${fieldId}-load`}>Use uma carga de 0 a 2.000 kg ou deixe em branco.</p>}
+        {invalidRepetitions && <p role="alert" id={`${fieldId}-reps`}>Informe um número inteiro de 0 a 1.000 repetições.</p>}
+      </div>
       {perception === 'guidance' && <p role="status">O pedido de ajuda será registrado com esta série no histórico do professor.</p>}
       {saved?.status==='active'&&done<exercise.sets&&<div className="fitness-set-chips" aria-label="Atalhos de preenchimento da série">
         <button type="button" className="fitness-set-chip" disabled={syncing} onClick={()=>adjustLoad(-2.5)}>-2,5 kg</button>

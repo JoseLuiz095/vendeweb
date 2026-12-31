@@ -25,17 +25,22 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  /* A vitrine abre diretamente, sem carregar os tokens do painel administrativo. */
+  .vw-material-density .store-layout {
+    --purchase-transition: var(--vw-motion-enter, 180ms) var(--vw-motion-ease, cubic-bezier(.2, .75, .25, 1));
+  }
+
   .vw-material-density .store-layout :is(.checkout-flow-progress li.is-active > span, .vw-cart-quantity) {
-    animation: vw-purchase-confirm var(--vw-motion-enter) var(--vw-motion-ease);
+    animation: vw-purchase-confirm var(--purchase-transition);
   }
 
   .vw-material-density .store-layout .vw-checkout-step-label {
     display: inline-block;
-    animation: vw-checkout-label-in var(--vw-motion-enter) var(--vw-motion-ease);
+    animation: vw-checkout-label-in var(--purchase-transition);
   }
 
   .vw-material-density .store-layout .checkout-flow-progress li:not(:last-child)::after {
-    transition: background-color var(--vw-motion-enter) var(--vw-motion-ease);
+    transition: background-color var(--purchase-transition);
   }
 
   @keyframes vw-purchase-confirm {
@@ -74,7 +79,6 @@
   .store-layout :is(.product-card-add, .product-card-stepper > button, .product-card-buy, .category-strip button, .fulfillment-options button):active {
     transform: scale(.97);
   }
-  .store-layout .vw-cart-quantity,
   .store-layout .product-card-stepper > span {
     animation: vw-qty-pop 190ms cubic-bezier(.16, 1, .3, 1);
   }

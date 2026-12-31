@@ -21,6 +21,7 @@ export default function PrintingPartnership({
   items?: InventoryItem[];
   onChanged?: (data: PartnershipData) => void;
 }) {
+  const [simBoth, setSimBoth] = useState(false);
   const [data, setData] = useState<PartnershipData>();
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -35,8 +36,8 @@ export default function PrintingPartnership({
       setData(res);
       onChanged?.(res);
       setError('');
-    } catch (e) {
-      setError((e as Error).message);
+    } catch {
+      setError('Não foi possível consultar a sociedade desta loja. Confira sua conexão e seu acesso.');
     } finally {
       setLoading(false);
     }
@@ -47,7 +48,10 @@ export default function PrintingPartnership({
   }, [load]);
 
   if (loading && !data) return <p role="status">Carregando configuração de sociedade…</p>;
-  if (!data) return error ? <p role="alert" className="p3-error">{error}</p> : null;
+  if (!data) return <div role="alert" className="p3-panel">
+    <p className="p3-error">{error}</p>
+    <button type="button" className="secondary-button" onClick={() => void load()}>Tentar novamente</button>
+  </div>;
 
   const splitMode: PartnershipSplitMode = data.settings.split_mode || 'monthly_profit';
   const filamentAllowanceBps = data.settings.filament_allowance_bps ?? DEFAULT_ORDER_SPLIT_CONFIG.filament_allowance_bps;
@@ -271,7 +275,6 @@ export default function PrintingPartnership({
     }
   };
 
-  const [simBoth, setSimBoth] = useState(false);
   const simPartnerIds =
     simBoth && activePartners.length >= 2
       ? [activePartners[0].id, activePartners[1].id]

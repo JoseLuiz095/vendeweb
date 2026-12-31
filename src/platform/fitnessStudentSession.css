@@ -39,3 +39,35 @@
   box-shadow: 0 2px 12px #0003;
 }
 .fitness-session-focus h4, .fitness-timer-card h5 { scroll-margin-top: 6rem; }
+
+.fitness-session-app .fitness-perception-pills {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (min-width: 640px) {
+  .fitness-session-app .fitness-perception-pills { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .fitness-session-app .fitness-perception-pills,
+  .fitness-session-app .fitness-session-timers { margin-top: 10px; }
+}
+.fitness-session-app .fitness-perception-pill { overflow-wrap: anywhere; }
+.fitness-session-app .fitness-record-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  margin: 10px 0;
+}
+.fitness-session-app .fitness-record-fields label { min-width: 0; overflow-wrap: anywhere; }
+.fitness-session-app .fitness-record-fields label:last-child { grid-column: auto; }
+.fitness-session-app .fitness-record-fields input { min-width: 0; font-size: 1rem; }
+.fitness-session-app .fitness-record-fields [role=alert] {
+  grid-column: 1/-1;
+  margin: 0;
+  font-size: .875rem;
+  font-weight: 600;
+}
+.fitness-session-app .fitness-record-fields [aria-invalid=true] { border: 2px solid currentColor; }
+.fitness-session-app .fitness-set-chip { min-height: 44px; }
+.fitness-session-app .fitness-set-chips { margin-bottom: 8px; }
+@media (max-width: 440px) {
+  .fitness-student-workspace .fitness-session-app .fitness-session-timers { grid-template-columns: minmax(0, 1fr); }
+}
