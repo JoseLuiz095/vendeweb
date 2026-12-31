@@ -1,3 +1,4 @@
+import './cart-mobile.css';
 import CartOptionSummary from '../../components/CartOptionSummary';
 import { AlertCircle, ArrowLeft, ArrowRight, Plus, RotateCcw, ShoppingBag, Trash2 } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
@@ -82,8 +83,7 @@ export default function Cart() {
     <div className="container cart-layout">
       <section>
         <div className="page-title"><span className="eyebrow">SEU PEDIDO</span><h1>Revise os itens</h1><p>Confira tamanhos, escolhas, adicionais e remoções antes de avançar.</p></div>
-        {settings.pickupEnabled && <PickupPointSelector points={pickup.points} value={pickup.pickupLocationId} onChange={pickup.setPickupLocationId} loading={pickup.pointsLoading} error={pickup.pointsError} invalidQr={pickup.invalidQr} identifiedByQr={pickup.identifiedByQr}/>}
-        {pickup.selectedPoint && pickup.availabilityError && <p className="store-point-stock store-point-stock--warning" role="status">{pickup.availabilityError}</p>}
+        {settings.pickupEnabled && <PickupPointSelector points={pickup.points} value={pickup.pickupLocationId} onChange={pickup.setPickupLocationId} loading={pickup.pointsLoading} error={pickup.pointsError} stockError={pickup.availabilityError} onRetry={pickup.retry} invalidQr={pickup.invalidQr} identifiedByQr={pickup.identifiedByQr}/>}
         <div className="cart-list">{items.map((item) => <article key={item.id} className="cart-item">
           <ProductMedia src={item.imageUrl} emoji={item.visualEmoji} alt={formatProductName(item.productName)} emojiClassName="cart-item__emoji-v060"/>
           <div className="cart-item__main"><strong className="store-product-name">{formatProductName(item.productName)}</strong>{isEventLine(item)&&<small>Evento · {item.partyPackageWeightGrams} g por pacote</small>}
@@ -91,7 +91,7 @@ export default function Cart() {
             <b>{currency.format(cartItemUnitTotal(item))} / un.</b>
             {pickup.selectedPoint && products.find((product) => product.id === item.productId) && <PointStockNotice product={products.find((product) => product.id === item.productId)!} pointName={pickup.selectedPoint.name} row={pointStock(pickup.availability,item.productId)} eventMode={isEventLine(item)} quantity={items.filter((candidate) => candidate.productId === item.productId).reduce((sum, candidate) => sum + candidate.quantity, 0)}/>}
           </div>
-          <QuantityControl value={item.quantity} max={lineLimit(item.productId,item.id)} onChange={(value) => updateQuantity(item.id, value)}/>
+          <QuantityControl label={`Quantidade de ${formatProductName(item.productName)}`} value={item.quantity} max={lineLimit(item.productId,item.id)} onChange={(value) => updateQuantity(item.id, value)}/>
           <strong className="cart-item__total">{currency.format(cartItemUnitTotal(item) * item.quantity)}</strong>
           <button type="button" className="row-delete" onClick={() => removeItem(item.id)} aria-label={`Remover ${item.productName}`}><Trash2 size={18}/></button>
         </article>)}</div>
@@ -110,7 +110,7 @@ export default function Cart() {
         {settings.minimumOrder > 0 && <div className={`minimum-order ${minimumMissing > 0 ? 'warning' : ''}`}><span>Pedido mínimo: {currency.format(settings.minimumOrder)}</span>{minimumMissing > 0 && <strong>Faltam {currency.format(minimumMissing)}</strong>}</div>}
         {pickup.selectedPoint ? <p>Se escolher retirada em <strong>{pickup.selectedPoint.name}</strong>, não há taxa de entrega.{settings.deliveryEnabled && ' Para entrega, o valor será informado na finalização.'}</p> : settings.deliveryEnabled ? <p>Taxa de entrega calculada ao escolher a área de entrega.{settings.pickupEnabled && ' Retirada sem taxa.'}</p> : settings.pickupEnabled ? <p>Retirada sem taxa de entrega.</p> : <p>Consulte a loja sobre as opções disponíveis.</p>}
         {insufficient.length > 0 && <p className="store-point-stock store-point-stock--warning" role="alert">Há itens sem saldo suficiente no ponto escolhido. {settings.deliveryEnabled ? 'No checkout, escolha delivery ou altere o ponto de retirada.' : 'Ajuste as quantidades ou selecione outro ponto.'}</p>}
-        {minimumMissing > 0 || pickupOnlyShortage ? <button type="button" className="primary-button cart-continue-button" disabled><AlertCircle size={18}/>{pickupOnlyShortage ? 'Ajuste o estoque do ponto' : 'Complete o pedido'}</button> : <Link className="primary-button cart-continue-button" to={storefrontPath(storeBasePath, '/finalizar')}>{insufficient.length ? 'Escolher delivery' : 'Continuar'} <ArrowRight size={18}/></Link>}
+        {minimumMissing > 0 || pickupOnlyShortage ? <button type="button" className="primary-button cart-continue-button" disabled><AlertCircle size={18}/>{pickupOnlyShortage ? 'Revise os itens ou o ponto' : 'Complete o pedido'}</button> : <Link className="primary-button cart-continue-button" to={storefrontPath(storeBasePath, '/finalizar')}>{insufficient.length ? 'Escolher delivery' : 'Continuar'} <ArrowRight size={18}/></Link>}
       </aside>
     </div>
   </div>;

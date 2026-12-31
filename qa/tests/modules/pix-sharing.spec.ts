@@ -19,6 +19,7 @@ async function setup(page:Page){
   issued.push(r.request().postDataJSON());return r.fulfill({json:{token,expiresAt:new Date(Date.now()+3600000).toISOString()}});
  });
  await page.goto('/admin/pedidos');
+ await page.locator('.orders-payment-inbox').getByRole('button',{name:'Mais ações',exact:true}).click();
  await page.getByRole('button',{name:'Mostrar QR Code',exact:true}).click();
  return {escaped,writes,issued};
 }

@@ -34,10 +34,11 @@ test('Master prioriza pendências e abre a loja indicada pelo dashboard', async 
   await expect(page.getByRole('heading', { name: 'O que precisa de atenção agora' })).toBeVisible();
   // React StrictMode invokes mount effects twice in the Vite test environment.
   expect(directoryRequests).toHaveLength(2);
+  await expect(page.getByText('MRR estimado', { exact: true })).toBeVisible();
+  await page.locator('.vw-collapse__trigger', { hasText: 'Indicadores e relatórios comerciais' }).click();
   await expect(page.getByText('MRR estimado', { exact: true })).toBeHidden();
   await page.locator('.vw-collapse__trigger', { hasText: 'Indicadores e relatórios comerciais' }).click();
   await expect(page.getByText('MRR estimado', { exact: true })).toBeVisible();
-  await page.locator('.vw-collapse__trigger', { hasText: 'Indicadores e relatórios comerciais' }).click();
   await page.screenshot({ path: testInfo.outputPath('master-dashboard-depois.png'), fullPage: true });
   await page.locator('.vw-collapse__trigger', { hasText: 'Acompanhamento de lojas e vencimentos' }).click();
   await page.locator('.master-action-list').getByRole('link', { name: /Doce Lua/ }).first().click();
@@ -69,6 +70,7 @@ test('atualização rápida confirma no backend e preserva a lista durante a atu
   await expect(page.getByLabel(`Status de ${store.name}`)).toBeDisabled();
   await expect(page.getByText('Carregando lojas e assinaturas…', { exact: true })).toHaveCount(0);
   releaseRefresh();
+  await page.getByRole('button', { name: 'Desativadas 1' }).click();
   await expect(page.getByLabel(`Status de ${store.name}`)).toHaveValue('suspended');
   await expect(page.getByLabel(`Status de ${store.name}`)).toBeEnabled();
 });
@@ -77,6 +79,7 @@ test('menu do lojista preserva ferramentas e revela a seção ativa', async ({ p
   await mockBackend(page, { auth: true });
   await page.goto('/admin/produtos');
   const navigation = page.getByRole('navigation', { name: 'Navegação do negócio' });
+  await navigation.getByRole('button', { name: 'Loja e recebimentos' }).click();
   await expect(navigation.getByRole('link', { name: 'Plano e pagamentos VendeWeb', exact: true })).toBeVisible();
   await navigation.getByRole('link', { name: 'Plano e pagamentos VendeWeb', exact: true }).click();
   await page.reload();
@@ -121,13 +124,15 @@ test('Master encontra ferramentas por assunto sem expor todos os detalhes', asyn
   await page.goto('/admin-master');
   const finder = page.locator('.master-tool-finder');
   await expect(finder.getByRole('link', { name: /Encontrar uma loja/ })).toBeVisible();
-  await expect(finder.getByRole('link', { name: /Diagnóstico da plataforma/ })).toBeHidden();
+  await expect(finder.getByRole('link', { name: /Gerenciar planos/ })).toBeHidden();
   await finder.getByLabel('Buscar ferramenta').fill('falha');
-  await expect(finder.getByRole('link', { name: /Diagnóstico da plataforma/ })).toBeVisible();
+  await expect(finder.getByRole('link', { name: /Encontrar uma loja/ })).toBeHidden();
+  await expect(finder.getByRole('link', { name: /Incidentes e prompt de correção/ })).toBeVisible();
   await finder.getByLabel('Buscar ferramenta').fill('assunto inexistente');
   await expect(finder.getByRole('status')).toContainText('Nenhuma ferramenta encontrada');
   await finder.getByLabel('Buscar ferramenta').clear();
   await finder.getByText('Ver todas as ferramentas').click();
-  await finder.getByRole('link', { name: /Diagnóstico da plataforma/ }).click();
+  await expect(finder.getByRole('link', { name: /Gerenciar planos/ })).toBeVisible();
+  await finder.getByRole('link', { name: /Incidentes e prompt de correção/ }).click();
   await expect(page).toHaveURL(/admin-master\/diagnostico/);
 });

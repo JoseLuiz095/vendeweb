@@ -45,10 +45,18 @@ export default function Home(){
 }
 
 function StorefrontHome(){
-  const {products,categories,settings,loading,error,reloadPublic}=useStore();
+  const store = useStore();
+  const { settings } = store;
+  if (settings.id && getBusinessSegment(settings.visualTheme).id === 'rentals') {
+    return <Suspense fallback={<div className="page-center"><LoadingState label="Carregando catálogo..."/></div>}><EventsPage storeIdProp={settings.id} /></Suspense>;
+  }
+  return <StorefrontCatalog store={store}/>;
+}
+
+function StorefrontCatalog({ store }: { store: ReturnType<typeof useStore> }){
+  const {products,categories,settings,loading,error,reloadPublic}=store;
   const {items: cartItems}=useCart();
   const segment=getBusinessSegment(settings.visualTheme);
-  if (segment.id === 'rentals' && settings.id) return <Suspense fallback={<div className="page-center"><LoadingState label="Carregando catálogo..."/></div>}><EventsPage storeIdProp={settings.id} /></Suspense>;
   const traditionalPresentation=segment.id==='food'||settings.visualTheme.preset==='doce_lua';
   const confectionery = segment.id === 'confectionery' ||
     (segment.id === 'food' && settings.visualTheme.preset === 'doce_lua');
@@ -116,8 +124,7 @@ function StorefrontHome(){
   </>;
 
   const pointSelection = <>
-      {settings.pickupEnabled && <PickupPointSelector points={pickup.points} value={pickup.pickupLocationId} onChange={pickup.setPickupLocationId} loading={pickup.pointsLoading} error={pickup.pointsError} invalidQr={pickup.invalidQr}/>}
-      {pickup.selectedPoint && pickup.availabilityError && <p className="store-point-stock store-point-stock--warning" role="status">{pickup.availabilityError}</p>}
+      {settings.pickupEnabled && <PickupPointSelector points={pickup.points} value={pickup.pickupLocationId} onChange={pickup.setPickupLocationId} loading={pickup.pointsLoading} error={pickup.pointsError} stockError={pickup.availabilityError} onRetry={pickup.retry} invalidQr={pickup.invalidQr}/>}
   </>;
   const eventParams=new URLSearchParams(searchParams);
   eventParams.set('eventos','1');
@@ -171,6 +178,6 @@ function StorefrontHome(){
       {(catalogType==='all'||catalogType==='products'||traditionalPresentation)&&(selectedCategory==='all'&&!normalizedQuery&&(!enhanced||(!savedOnly&&sort==='recommended'))?grouped.map(({category,items})=><section className="food-category-section" key={category.id}><div className="food-section-title"><div><h2>{category.name}</h2>{category.description&&<p>{category.description}</p>}</div><button type="button" onClick={()=>setSelectedCategory(category.id)}>Ver categoria <ChevronRight size={16}/></button></div><div className={'product-grid food-product-grid'+(enhanced?' catalog-enhanced-grid':'')}>{items.map(product=>productCard(product,category))}</div></section>):<section className="food-category-section"><div className="food-section-title"><div><h2 key={selectedCategory} className="storefront-filter-heading">{selectedCategory==='all'?'Resultados':categories.find(c=>c.id===selectedCategory)?.name||(traditionalPresentation?'Cardápio':segment.catalogLabel)}</h2><p>{visible.length} {visible.length===1?'item encontrado':'itens encontrados'}</p></div></div>{visible.length?<div className={'product-grid food-product-grid'+(enhanced?' catalog-enhanced-grid':'')}>{visible.map(product=>productCard(product,categories.find(category=>category.id===product.categoryId)))}</div>:<div className="empty-state"><Search size={28}/><h3>Nenhum item encontrado</h3><p>Tente outra categoria ou termo de pesquisa.</p></div>}</section>)}
       {!confectionery&&eventCount>0&&<EventBudgetCTA count={eventCount} search={eventParams.toString()}/>}
     </section>
-    {traditionalPresentation && cartItems.length>0 && <section id="continuar-pedido" aria-label="Finalização do pedido"><Suspense fallback={<LoadingState label="Carregando finalização..."/>}><Checkout embedded /></Suspense></section>}
+    {traditionalPresentation && cartItems.length>0 && <section id="continuar-pedido" aria-label="Finalização do pedido"><Suspense fallback={<LoadingState label="Carregando finalização..."/>}><Checkout embedded sharedPickup={settings.pickupEnabled ? pickup : undefined} /></Suspense></section>}
   </>;
 }

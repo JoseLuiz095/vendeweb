@@ -35,6 +35,10 @@
   margin-block-end: var(--density-section);
 }
 
+.vw-material-density .admin-shell .manual-pix-result-modal .pix-copy-control button {
+  min-block-size: max(44px, var(--density-target));
+}
+
 .vw-material-density .admin-shell .admin-page-title h1 {
   margin-block: 2px;
   font-size: clamp(1.35rem, 1.1rem + 1.3vw, 1.8rem);

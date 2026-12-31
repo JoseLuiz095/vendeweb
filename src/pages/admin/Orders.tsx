@@ -204,6 +204,10 @@ export default function OrdersAdmin() {
   const [paymentPixQrCode, setPaymentPixQrCode] = useState('');
   const [paymentPixQrCodeError, setPaymentPixQrCodeError] = useState('');
   const [sharingPix, setSharingPix] = useState(false);
+  const manualPixRef = useRef<HTMLElement>(null);
+  const paymentPixRef = useRef<HTMLElement>(null);
+  useModalAccessibility(!!manualPixView, manualPixRef, () => setManualPixView(null), !sharingPix);
+  useModalAccessibility(!!paymentPixView, paymentPixRef, () => setPaymentPixView(null), !sharingPix);
   const [detailsOrderId, setDetailsOrderId] = useState<string | null>(null);
   const [detailsSaving, setDetailsSaving] = useState(false);
   const [manualPixPreviewQrCode, setManualPixPreviewQrCode] = useState('');
@@ -1184,7 +1188,7 @@ export default function OrdersAdmin() {
     {overdueOrders.length > 0 && <section className="orders-overdue-banner" role="alert" aria-live="assertive"><div className="orders-overdue-banner__title"><AlertTriangle size={19}/><strong>{overdueOrders.length} pedido{overdueOrders.length === 1 ? '' : 's'} atrasado{overdueOrders.length === 1 ? '' : 's'}</strong><span>Priorize a produção ou entre em contato com o cliente.</span></div><div className="orders-overdue-banner__list">{overdueOrders.slice(0, 4).map((order) => <button type="button" key={order.id} onClick={() => setDetailsOrderId(order.id)}><strong>#{formatOrderNumber(order.orderNumber)} · {order.customerName}</strong><span>Agendado para {formatDateTimeBR(order.scheduledFor!)}</span></button>)}{overdueOrders.length > 4 && <small>+ {overdueOrders.length - 4} pedido(s)</small>}</div></section>}
     {queue!=='kitchen'&&<section className="admin-card no-padding orders-workspace">
       <div className="table-toolbar orders-toolbar orders-toolbar--filters">
-        <div className="admin-search"><Search size={18}/><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar pedido, cliente ou telefone..."/></div>
+        <div className="admin-search"><Search size={18}/><input value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Buscar pedido, cliente ou telefone" placeholder="Pedido, cliente ou telefone"/></div>
         <SmoothCollapse
           className="orders-compact-filters"
           variant="bare"
@@ -1480,7 +1484,7 @@ export default function OrdersAdmin() {
     </AnimatePresence>
     <AnimatePresence>
       {manualPixView && <motion.div className="modal-overlay" role="presentation" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>
-        <motion.section className="master-modal manual-pix-result-modal" role="dialog" aria-modal="true" aria-labelledby="manual-pix-result-title" initial={{ opacity: 0, y: 10, scale: 0.985 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.985 }} transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}>
+        <motion.section ref={manualPixRef} tabIndex={-1} className="master-modal manual-pix-result-modal" role="dialog" aria-modal="true" aria-labelledby="manual-pix-result-title" initial={{ opacity: 0, y: 10, scale: 0.985 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.985 }} transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}>
           <button type="button" className="modal-close" aria-label="Fechar PIX do pedido avulso" onClick={() => setManualPixView(null)}><X/></button>
           <span className="eyebrow">PAGAMENTO DO PEDIDO AVULSO</span>
           <h2 id="manual-pix-result-title">PIX do pedido #{formatOrderNumber(manualPixView.orderNumber)}</h2>
@@ -1500,7 +1504,7 @@ export default function OrdersAdmin() {
     </AnimatePresence>
     <AnimatePresence>
       {paymentPixView && <motion.div className="modal-overlay" role="presentation" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>
-        <motion.section className="master-modal manual-pix-result-modal" role="dialog" aria-modal="true" aria-labelledby="payment-pix-result-title" initial={{ opacity: 0, y: 10, scale: 0.985 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.985 }} transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}>
+        <motion.section ref={paymentPixRef} tabIndex={-1} className="master-modal manual-pix-result-modal" role="dialog" aria-modal="true" aria-labelledby="payment-pix-result-title" initial={{ opacity: 0, y: 10, scale: 0.985 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.985 }} transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}>
           <button type="button" className="modal-close" aria-label="Fechar PIX do pedido" onClick={() => setPaymentPixView(null)}><X/></button>
           <span className="eyebrow">CONFERÊNCIA FINANCEIRA</span>
           <h2 id="payment-pix-result-title">PIX do pedido #{formatOrderNumber(paymentPixView.orderNumber)}</h2>

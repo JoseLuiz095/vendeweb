@@ -205,6 +205,25 @@ export default function PrintingOffice({
   const lowMaterialsCount = office.snapshot?.items.filter((i) => i.active && i.currentQuantity <= i.reorderPoint).length || 0;
   const requiresModule = ['quotes', 'production', 'materials', 'costs', 'partnership'].includes(section);
 
+  const navRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = navRef.current;
+    const current = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !current) return;
+    // Revela apenas a aba selecionada, sem deslocar o formulário na vertical.
+    const reveal = () => {
+      const bounds = nav.getBoundingClientRect();
+      const item = current.getBoundingClientRect();
+      if (item.left < bounds.left) nav.scrollLeft += item.left - bounds.left - 8;
+      else if (item.right > bounds.right) nav.scrollLeft += item.right - bounds.right + 8;
+    };
+    reveal();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(reveal) : null;
+    observer?.observe(nav);
+    observer?.observe(current);
+    return () => observer?.disconnect();
+  }, [section, accessMode]);
+
   const navBadge = (navSection: PrintingSection): number | null => {
     if (navSection === 'catalog') return products.length > 0 ? products.length : null;
     if (navSection === 'quotes') return waitingQuotes && waitingQuotes.length > 0 ? waitingQuotes.length : null;
@@ -258,7 +277,7 @@ export default function PrintingOffice({
         </div>
       </header>
 
-      <nav className="p3-section-nav" aria-label="Áreas da oficina 3D" data-tour="office-nav">
+      <nav ref={navRef} className="p3-section-nav" aria-label="Áreas da oficina 3D" data-tour="office-nav">
         {officeNavItems
           .filter(({ section: navSec }) =>
             isRouteVisibleInAccessMode(printingSections[navSec].path, accessMode, {
@@ -278,8 +297,8 @@ export default function PrintingOffice({
               aria-current={section === navSec ? 'page' : undefined}
               onClick={(e) => {
                 if (navSec === 'costs' && section === 'costs') {
+                  // Só a ação explícita de novo cálculo deve apagar o projeto.
                   e.preventDefault();
-                  resetCalculatorSession(true);
                 }
               }}
             >
@@ -799,7 +818,7 @@ export default function PrintingOffice({
             </PrintingMaterials>
           )}
           {section === 'partnership' && (
-            <PrintingPartnership storeId={settings.id} items={office.snapshot?.items || []} />
+            <PrintingPartnership key={settings.id} storeId={settings.id} items={office.snapshot?.items || []} />
           )}
         </>
       )}

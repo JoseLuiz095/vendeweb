@@ -200,14 +200,14 @@ export default function EventsPage({ storeIdProp }: { storeIdProp?: string } = {
     {error && <p role="alert" className="module-message module-error">{error}</p>}{loading && <p role="status">Carregando...</p>}
     {catalog && <>
       {holdActiveInCatalog && <p className="module-message">Aluguel: ao finalizar o agendamento, a data fica bloqueada para outros clientes aguardando a confirmação do pagamento pelo lojista.</p>}
-      <div className="rental-search-wrap">
-        <input className="rental-search" type="search" placeholder="Encontre o brinquedo ideal para sua festa..." value={search} onChange={e => setSearch(e.target.value)} />
+      {(catalog.offers.length > 0 || catalog.combos.length > 0) && <div className="rental-search-wrap">
+        <input className="rental-search" type="search" aria-label="Buscar brinquedos e combos" placeholder="Buscar brinquedos e combos" value={search} onChange={e => setSearch(e.target.value)} />
         <div className="rental-chips">
           {([['all','✨ Todos'],['trampoline','🏰 Pula-pula'],['ballpit','🔵 Piscina de Bolinhas'],['combos','⭐ Combos e Brinquedos']] as const).map(([id,label]) => (
-            <button key={id} type="button" className={`rental-chip ${categoryFilter===id?'is-active':''}`} onClick={() => setCategoryFilter(id)}>{label}</button>
+            <button key={id} type="button" aria-pressed={categoryFilter === id} className={`rental-chip ${categoryFilter===id?'is-active':''}`} onClick={() => setCategoryFilter(id)}>{label}</button>
           ))}
         </div>
-      </div>
+      </div>}
       {!catalog.offers.length && !catalog.combos.length ? <p>Esta loja ainda não disponibilizou ofertas para eventos.</p> : (() => {
         const selectedCombo = effectiveChoice.startsWith('combo:')
           ? catalog.combos.find(c => `combo:${c.id}` === effectiveChoice)
@@ -253,7 +253,10 @@ export default function EventsPage({ storeIdProp }: { storeIdProp?: string } = {
             <button type="button" className="button button-primary rental-card-cta" onClick={() => void checkComboAvailability(c)}>Consultar disponibilidade &gt;</button>
           </article>)}
         </div>
-        {!filteredOffers.length && !filteredCombos.length && <p>Nenhum item encontrado para o filtro atual.</p>}
+        {!filteredOffers.length && !filteredCombos.length && <div>
+          <p role="status">Nenhum item encontrado para o filtro atual.</p>
+          <button type="button" className="rental-chip" onClick={() => { setSearch(''); setCategoryFilter('all'); }}>Limpar filtros</button>
+        </div>}
         <div className="rental-trust-banner">
           <strong>Faça sua festa inesquecível!</strong>
           <span>Brinquedos seguros, atendimento ágil e agendamento direto no sistema.</span>

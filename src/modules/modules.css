@@ -237,6 +237,7 @@
   margin-top: 0.75rem;
 }
 .theme-rentals .rental-chip {
+  min-height: 44px;
   border-radius: 999px;
   border: 1px solid #ddd6fe;
   background: #ede9fe;

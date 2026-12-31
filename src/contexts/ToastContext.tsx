@@ -16,7 +16,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     window.setTimeout(()=>remove(id), 4200);
   }, [remove]);
   const value = useMemo(()=>({showToast}),[showToast]);
-  return <ToastContext.Provider value={value}>{children}<div className="toast-stack" aria-live="polite">{toasts.map((toast)=>{const Icon=toast.tone==='success'?CheckCircle2:toast.tone==='error'?CircleAlert:Info;return <div key={toast.id} className={`toast toast--${toast.tone}`}><Icon size={18}/><span>{toast.message}</span><button onClick={()=>remove(toast.id)} aria-label="Fechar aviso"><X size={16}/></button></div>})}</div></ToastContext.Provider>;
+  return <ToastContext.Provider value={value}>{children}<div className="toast-stack" aria-live="polite" aria-relevant="additions">{toasts.map((toast)=>{const Icon=toast.tone==='success'?CheckCircle2:toast.tone==='error'?CircleAlert:Info;return <div key={toast.id} className={`toast toast--${toast.tone}`}><Icon size={18}/><span>{toast.message}</span><button type="button" onClick={()=>remove(toast.id)} aria-label="Fechar aviso"><X size={16}/></button></div>})}</div></ToastContext.Provider>;
 }
 
 export const useToast = () => {

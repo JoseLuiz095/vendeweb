@@ -109,7 +109,7 @@ test('floricultura conserva destinatário e cartão após recarga no checkout', 
   await page.locator('.product-card').first().click();
   await page.getByRole('button', { name: 'Adicionar ao carrinho', exact: true }).click();
   await page.goto('/doce-lua/finalizar');
-  const gift = page.getByText('É um presente?', { exact: true });
+  const gift = page.getByRole('button', { name: 'É um presente?', exact: true });
   await gift.press('Enter');
   await page.getByLabel('Nome de quem recebe').fill('Destinatária Lia');
   await page.getByLabel('Mensagem do cartão').fill('Parabéns!');

@@ -15,6 +15,10 @@
 .business-journey__identity-label{font-size:8px;letter-spacing:.1em;color:var(--journey-muted)}
 .business-journey__steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:0 20px 12px}
 .business-journey__steps>button{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;border:0;background:#f5f6f0;color:var(--journey-muted);border-radius:6px;min-height:44px;padding:8px 14px 8px 8px;font:inherit;font-size:11px;cursor:pointer;transition:background 150ms,color 150ms}
+@media (max-width: 400px) {
+  .business-journey .business-journey__steps > button { flex-direction: column; gap: 3px; padding: 7px 3px; font-size: .75rem; }
+  .business-journey .business-journey__steps .business-journey__connector { display: none; }
+}
 .business-journey__steps>button[aria-pressed=true]{background:var(--preview-accent);color:#fff}
 .business-journey__steps>button:hover:not([aria-pressed=true]){background:#e7ecdf;color:var(--journey-ink)}
 .business-journey__connector{position:absolute;right:-8px;z-index:1;background:#fff;color:#607053;border-radius:50%;width:15px;height:15px;padding:2px}
