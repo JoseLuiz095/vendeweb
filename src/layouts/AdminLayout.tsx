@@ -77,6 +77,8 @@ import { useCounterSalesMode } from '../hooks/useCounterSalesMode';
 import {
   ADMIN_ACCESS_MODE_EVENT,
   ADMIN_ACCESS_MODE_KEY,
+  confirmAdminAccessMode,
+  isAdminAccessModeConfirmed,
   isRouteVisibleInAccessMode,
   prefetchSimplifiedRoutes,
   readAdminAccessMode,
@@ -219,6 +221,28 @@ export default function AdminLayout() {
   const { triggerRef, sidebarRef } = useAdminMobileNavigation(open, setOpen);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [accessMode, setAccessMode] = useState<AdminAccessMode>(() => readAdminAccessMode());
+  const modeScope = user?.id || '1';
+  const [modeConfirmed, setModeConfirmed] = useState<boolean>(() => isAdminAccessModeConfirmed(modeScope));
+  const [isMobileOrStandalone, setIsMobileOrStandalone] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return window.innerWidth <= 820 || Boolean(window.matchMedia?.('(display-mode: standalone)')?.matches);
+  });
+  useEffect(() => {
+    setModeConfirmed(isAdminAccessModeConfirmed(modeScope));
+  }, [modeScope]);
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const standalone = Boolean(window.matchMedia?.('(display-mode: standalone)')?.matches)
+      || Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
+    if (standalone) {
+      try { window.localStorage.setItem('vendeweb:admin-pwa-active:v1', '1'); } catch { /* opcional */ }
+    }
+    const syncViewport = () => {
+      setIsMobileOrStandalone(window.innerWidth <= 820 || Boolean(window.matchMedia?.('(display-mode: standalone)')?.matches));
+    };
+    window.addEventListener('resize', syncViewport);
+    return () => window.removeEventListener('resize', syncViewport);
+  }, []);
   const [billingOverview, setBillingOverview] = useState<StoreBillingOverview | null>(null);
   const installPrompt = useSyncExternalStore(subscribeInstallPrompt, getInstallPrompt, () => null);
   const segment = getBusinessSegment(business?.profile?.primary_segment || settings.visualTheme);
@@ -295,10 +319,15 @@ export default function AdminLayout() {
     shortcutAccess.limited,
   ]);
 
-  const handleToggleAccessMode = () => {
-    const next = toggleAdminAccessMode(accessMode);
+  const handleSelectAccessMode = (next: AdminAccessMode) => {
     writeAdminAccessMode(next);
+    confirmAdminAccessMode(modeScope);
     setAccessMode(next);
+    setModeConfirmed(true);
+  };
+
+  const handleToggleAccessMode = () => {
+    handleSelectAccessMode(toggleAdminAccessMode(accessMode));
   };
 
   useEffect(() => {
@@ -312,8 +341,9 @@ export default function AdminLayout() {
   const installAdminApp = async () => { await installPwa(); };
 
   const logout = async () => {
+    try { window.sessionStorage.setItem('vendeweb:admin-explicit-logout', '1'); } catch { /* opcional */ }
+    navigate('/admin/login', { replace: true, state: { loggedOut: true } });
     await signOut();
-    navigate('/admin/login', { replace: true, state: null });
   };
 
   useEffect(() => {
@@ -372,10 +402,7 @@ export default function AdminLayout() {
               type="button"
               aria-pressed={accessMode === 'simplified'}
               className={accessMode === 'simplified' ? 'is-active' : ''}
-              onClick={() => {
-                writeAdminAccessMode('simplified');
-                setAccessMode('simplified');
-              }}
+              onClick={() => handleSelectAccessMode('simplified')}
             >
               <Layers3 size={15} aria-hidden="true" />
               <span>Simplificado</span>
@@ -384,10 +411,7 @@ export default function AdminLayout() {
               type="button"
               aria-pressed={accessMode === 'detailed'}
               className={accessMode === 'detailed' ? 'is-active' : ''}
-              onClick={() => {
-                writeAdminAccessMode('detailed');
-                setAccessMode('detailed');
-              }}
+              onClick={() => handleSelectAccessMode('detailed')}
             >
               <LayoutGrid size={15} aria-hidden="true" />
               <span>Detalhado</span>
@@ -467,7 +491,7 @@ export default function AdminLayout() {
             >
               {accessMode === 'simplified' ? <Layers3 size={15} aria-hidden="true" /> : <LayoutGrid size={15} aria-hidden="true" />}
               <span className="admin-access-mode-toggle__full">{accessMode === 'simplified' ? 'Modo Simplificado' : 'Modo Detalhado'}</span>
-              <span className="admin-access-mode-toggle__short" aria-hidden="true">{accessMode === 'simplified' ? 'Modo: Simplificado' : 'Modo: Detalhado'}</span>
+              <span className="admin-access-mode-toggle__short" aria-hidden="true">{accessMode === 'simplified' ? 'Simplificado' : 'Detalhado'}</span>
             </button>
             <AdminNotifications />
             {!isComplimentaryPlan && billingStatus.visible && (
@@ -540,7 +564,55 @@ export default function AdminLayout() {
           </div>
         </header>
         {membership?.approvalStatus === 'pending' && <div className={`self-service-approval-banner ${membership.limitedAccess?'is-limited':'is-trial'}`}><ShieldCheck size={18}/><div><strong>{membership.limitedAccess?'Cadastro em preparação':'Cadastro em análise'}</strong><span>{membership.limitedAccess?'Você pode configurar cardápio, identidade, entregas e configurações. Pedidos, Analytics, Financeiro, cobrança e a vitrine ficam bloqueados até a aprovação do Admin Master.':'Seu Demo está disponível enquanto o Admin Master revisa o cadastro.'}</span></div></div>}
-        <main id="admin-main" tabIndex={-1} className="admin-page"><div hidden={fitnessOffice}><PwaAccessCard role="admin" scope={`${user?.id||''}:${membership?.storeId||''}`} name={settings.name||'VendeWeb Admin'} notifications={settings.notificationsDesktopEnabled}/></div>{!businessLoading && (fitnessOffice || isPrintingOffice || ['food','confectionery','beauty'].includes(segment.id)) && settings.id===membership?.storeId && location.pathname==='/admin' && !membership?.limitedAccess && shortcuts.length>0 &&
+        <main id="admin-main" tabIndex={-1} className="admin-page">
+          {location.pathname === '/admin' && !membership?.limitedAccess && !modeConfirmed && isMobileOrStandalone && (
+            <section className="admin-mode-quick-prompt" role="region" aria-label="Escolha de visualização do painel">
+              <div className="admin-mode-quick-prompt__header">
+                <div>
+                  <strong>Como prefere usar o painel agora?</strong>
+                  <span>Você pode mudar a qualquer momento no topo ou no menu.</span>
+                </div>
+                <button
+                  type="button"
+                  className="admin-mode-quick-prompt__close"
+                  aria-label="Fechar escolha de visualização"
+                  onClick={() => {
+                    confirmAdminAccessMode(modeScope);
+                    setModeConfirmed(true);
+                  }}
+                >
+                  <X size={16} aria-hidden="true" />
+                </button>
+              </div>
+              <div className="admin-mode-quick-prompt__actions">
+                <button
+                  type="button"
+                  className={accessMode === 'simplified' ? 'is-active' : ''}
+                  aria-pressed={accessMode === 'simplified'}
+                  onClick={() => handleSelectAccessMode('simplified')}
+                >
+                  <Layers3 size={17} aria-hidden="true" />
+                  <span>
+                    <strong>Modo Simplificado</strong>
+                    <small>Principais telas da rotina</small>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className={accessMode === 'detailed' ? 'is-active' : ''}
+                  aria-pressed={accessMode === 'detailed'}
+                  onClick={() => handleSelectAccessMode('detailed')}
+                >
+                  <LayoutGrid size={17} aria-hidden="true" />
+                  <span>
+                    <strong>Modo Detalhado</strong>
+                    <small>Todas as telas e recursos</small>
+                  </span>
+                </button>
+              </div>
+            </section>
+          )}
+          <div hidden={fitnessOffice}><PwaAccessCard role="admin" scope={`${user?.id||''}:${membership?.storeId||''}`} name={settings.name||'VendeWeb Admin'} notifications={settings.notificationsDesktopEnabled}/></div>{!businessLoading && (fitnessOffice || isPrintingOffice || ['food','confectionery','beauty'].includes(segment.id)) && settings.id===membership?.storeId && location.pathname==='/admin' && !membership?.limitedAccess && shortcuts.length>0 &&
           <RoutineLinks key={String(user?.id)+':'+membership?.storeId+':'+segment.id}
             scope={String(user?.id)+':'+membership?.storeId+':'+segment.id} items={shortcuts} />}
           <FitnessOfficeGate business={business} loading={businessLoading}><div className="vw-workspace-view" key={`${location.pathname}:${membership?.storeId || 'none'}`}><Outlet context={shortcutAccess} /></div></FitnessOfficeGate></main>

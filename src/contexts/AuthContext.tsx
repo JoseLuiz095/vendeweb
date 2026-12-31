@@ -4,6 +4,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { isDemoMode } from '../lib/config';
 import { getSupabaseClient, supabaseClientOrNull } from '../lib/supabase';
 import { restFetch, updateAuthenticatedPassword } from '../lib/supabaseRest';
+import { storeApi } from '../services/storeApi';
+import { clearAdminAccessModeConfirmation } from '../utils/adminAccessMode';
 import type { AuthUser, PlatformAdmin, Role } from '../types';
 
 const DEMO_AUTH_KEY = 'foodservice_demo_auth_v1';
@@ -241,6 +243,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (isDemoMode) localStorage.removeItem(DEMO_AUTH_KEY);
       else await getSupabaseClient().auth.signOut({ scope: 'local' });
     } finally {
+      clearAdminAccessModeConfirmation();
+      storeApi.invalidateAdminCache();
       clearAccess();
       setError('');
     }

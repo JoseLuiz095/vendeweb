@@ -260,8 +260,8 @@
   .admin-user.user-profile-trigger {
     padding: 3px;
     gap: 0;
-    min-width: 40px;
-    min-height: 40px;
+    min-width: 44px;
+    min-height: 44px;
     justify-content: center;
     position: relative;
     z-index: 2;
