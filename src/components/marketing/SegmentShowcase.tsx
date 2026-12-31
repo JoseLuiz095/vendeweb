@@ -32,7 +32,7 @@ const profiles: Record<BusinessSegment, DemoProfile> = {
     { id: 'caneca', name: 'Caneca do dia', category: 'Casa', description: 'Cerâmica artesanal para o seu ritual.', price: 49, stock: 3 },
     { id: 'bolsa', name: 'Bolsa Essencial', category: 'Acessórios', description: 'Leve, prática e feita para acompanhar.', price: 79, stock: 2 },
   ] },
-  rentals: { id: 'rentals', label: 'Serviços e locações', company: 'Festa Nuvem', tagline: 'Uma boa festa começa com tranquilidade.', headline: 'Disponibilidade clara. Combinados organizados.', description: 'Apresente serviços e equipamentos, selecione uma data e organize reservas. Uma demonstração que respeita horários já ocupados.', color: '#80601C', pale: '#F8F0DA', icon: CalendarDays, mode: 'booking', features: ['Serviços e equipamentos', 'Data e disponibilidade', 'Reservas sem conflito'], items: [
+  rentals: { id: 'rentals', label: 'Aluguel e eventos', company: 'Festa Nuvem', tagline: 'Uma boa festa começa com tranquilidade.', headline: 'Disponibilidade clara. Combinados organizados.', description: 'Apresente serviços e equipamentos, selecione uma data e organize reservas. Uma demonstração que respeita horários já ocupados.', color: '#80601C', pale: '#F8F0DA', icon: CalendarDays, mode: 'booking', features: ['Serviços e equipamentos', 'Data e disponibilidade', 'Reservas sem conflito'], items: [
     { id: 'pula', name: 'Pula-pula para festa', category: 'Brinquedos', description: 'Montagem e retirada combinadas com a equipe.', price: 280, duration: '4 horas' },
     { id: 'decoracao', name: 'Decoração de mesa', category: 'Serviços', description: 'Detalhes para deixar o encontro especial.', price: 180, duration: '2 horas' },
   ] },

@@ -18,6 +18,7 @@ import {
   FileCheck2,
   Layers3,
   LayoutDashboard,
+  LayoutGrid,
   Printer,
   RefreshCw,
   RotateCcw,
@@ -50,6 +51,14 @@ import { printingSections, type PrintingSection } from './officeModel';
 import { printingTourSteps } from './officeTourSteps';
 import { currency } from '../utils/format';
 import { publicStorefrontPath } from '../utils/storefrontRoute';
+import {
+  ADMIN_ACCESS_MODE_EVENT,
+  ADMIN_ACCESS_MODE_KEY,
+  isRouteVisibleInAccessMode,
+  readAdminAccessMode,
+  writeAdminAccessMode,
+  type AdminAccessMode,
+} from '../utils/adminAccessMode';
 import '../modules/modules.css';
 import './printing-office.css';
 
@@ -79,6 +88,22 @@ export default function PrintingOffice({
   business: BusinessStatus;
 }) {
   const { settings, orders, products, reloadAdmin, loading: storeLoading, error: storeError } = useStore();
+  const [accessMode, setAccessMode] = useState<AdminAccessMode>(() => readAdminAccessMode());
+  useEffect(() => {
+    const onModeEvent = (event: Event) => {
+      const detail = (event as CustomEvent<AdminAccessMode>).detail;
+      setAccessMode(detail === 'simplified' ? 'simplified' : 'detailed');
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === ADMIN_ACCESS_MODE_KEY) setAccessMode(readAdminAccessMode());
+    };
+    window.addEventListener(ADMIN_ACCESS_MODE_EVENT, onModeEvent);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(ADMIN_ACCESS_MODE_EVENT, onModeEvent);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const initialMaterialId = section === 'costs' ? searchParams.get('material') || '' : '';
@@ -234,7 +259,15 @@ export default function PrintingOffice({
       </header>
 
       <nav className="p3-section-nav" aria-label="Áreas da oficina 3D" data-tour="office-nav">
-        {officeNavItems.map(({ section: navSec, label, icon: Icon }) => {
+        {officeNavItems
+          .filter(({ section: navSec }) =>
+            isRouteVisibleInAccessMode(printingSections[navSec].path, accessMode, {
+              segment: 'printing3d',
+              limited: false,
+              printingOffice: true,
+            }) || section === navSec,
+          )
+          .map(({ section: navSec, label, icon: Icon }) => {
           const itemMeta = printingSections[navSec];
           const count = navBadge(navSec);
           const isAlertBadge = navSec === 'materials' || navSec === 'quotes';
@@ -485,7 +518,15 @@ export default function PrintingOffice({
                     text: 'Entradas confirmadas, despesas da oficina e lucro realizado do mês.',
                     path: printingSections.finance.path,
                   },
-                ].map(({ icon: Icon, title, text, path }) => (
+                ]
+                  .filter((card) =>
+                    isRouteVisibleInAccessMode(card.path, accessMode, {
+                      segment: 'printing3d',
+                      limited: false,
+                      printingOffice: true,
+                    }),
+                  )
+                  .map(({ icon: Icon, title, text, path }) => (
                   <Link className="p3-panel" to={path} key={title}>
                     <Icon size={24} aria-hidden="true" />
                     <h2>{title}</h2>
@@ -497,48 +538,63 @@ export default function PrintingOffice({
                 ))}
               </section>
 
-              <SalesNextSteps business={business} />
-              <SmoothCollapse className="p3-overview-details" variant="bare" title="Entenda cada área da oficina em 10 segundos">
-                <div className="p3-flow p3-today-guide" aria-label="Fluxo de trabalho da oficina">
-                  <Link to={printingSections.costs.path}>
-                    <Calculator aria-hidden="true" />
-                    <span>1. Calcular e criar</span>
-                  </Link>
-                  <ArrowRight aria-hidden="true" />
-                  <Link to={printingSections.quotes.path}>
-                    <ClipboardList aria-hidden="true" />
-                    <span>2. Orçar projeto</span>
-                  </Link>
-                  <ArrowRight aria-hidden="true" />
-                  <Link to={printingSections.production.path}>
-                    <Printer aria-hidden="true" />
-                    <span>3. Fila 3D</span>
-                  </Link>
-                  <ArrowRight aria-hidden="true" />
-                  <Link to={printingSections.orders.path}>
-                    <Boxes aria-hidden="true" />
-                    <span>4. Entregar</span>
-                  </Link>
+              {accessMode === 'detailed' ? (
+                <>
+                  <SalesNextSteps business={business} />
+                  <SmoothCollapse className="p3-overview-details" variant="bare" title="Entenda cada área da oficina em 10 segundos">
+                    <div className="p3-flow p3-today-guide" aria-label="Fluxo de trabalho da oficina">
+                      <Link to={printingSections.costs.path}>
+                        <Calculator aria-hidden="true" />
+                        <span>1. Calcular e criar</span>
+                      </Link>
+                      <ArrowRight aria-hidden="true" />
+                      <Link to={printingSections.quotes.path}>
+                        <ClipboardList aria-hidden="true" />
+                        <span>2. Orçar projeto</span>
+                      </Link>
+                      <ArrowRight aria-hidden="true" />
+                      <Link to={printingSections.production.path}>
+                        <Printer aria-hidden="true" />
+                        <span>3. Fila 3D</span>
+                      </Link>
+                      <ArrowRight aria-hidden="true" />
+                      <Link to={printingSections.orders.path}>
+                        <Boxes aria-hidden="true" />
+                        <span>4. Entregar</span>
+                      </Link>
+                    </div>
+                    <div className="p3-panel p3-guide-grid">
+                      <div>
+                        <strong>1. Precificação → Catálogo</strong>
+                        <p>Use a Calculadora com presets de impressora/material ou arquivo .3mf/.gcode e gere o produto já com o valor declarado.</p>
+                      </div>
+                      <div>
+                        <strong>2. MakerWorld sem risco jurídico</strong>
+                        <p>Ao trazer um modelo de terceiro, o Escudo Anti-Copyright lê a licença do .3mf, exige crédito ao autor e bloqueia publicação sem foto real tirada por você.</p>
+                      </div>
+                      <div>
+                        <strong>3. Produção e Filamentos</strong>
+                        <p>O estoque só baixa quando você registra o consumo real do lote impresso (incluindo falhas, suportes e purga).</p>
+                      </div>
+                      <div>
+                        <strong>4. Pedidos e Caixa</strong>
+                        <p>Avançar produção não confirma Pix automaticamente: confira recebimentos na coluna de pagamentos para manter o caixa confiável.</p>
+                      </div>
+                    </div>
+                  </SmoothCollapse>
+                </>
+              ) : (
+                <div className="admin-card dashboard-simplified-note">
+                  <div>
+                    <strong>Modo Simplificado ativo</strong>
+                    <span>Exibindo apenas a rotina principal da oficina 3D.</span>
+                  </div>
+                  <button type="button" className="secondary-button compact-button" onClick={() => writeAdminAccessMode('detailed')}>
+                    <LayoutGrid size={15} aria-hidden="true" />
+                    <span>Ver todas as telas</span>
+                  </button>
                 </div>
-                <div className="p3-panel p3-guide-grid">
-                  <div>
-                    <strong>1. Precificação → Catálogo</strong>
-                    <p>Use a Calculadora com presets de impressora/material ou arquivo .3mf/.gcode e gere o produto já com o valor declarado.</p>
-                  </div>
-                  <div>
-                    <strong>2. MakerWorld sem risco jurídico</strong>
-                    <p>Ao trazer um modelo de terceiro, o Escudo Anti-Copyright lê a licença do .3mf, exige crédito ao autor e bloqueia publicação sem foto real tirada por você.</p>
-                  </div>
-                  <div>
-                    <strong>3. Produção e Filamentos</strong>
-                    <p>O estoque só baixa quando você registra o consumo real do lote impresso (incluindo falhas, suportes e purga).</p>
-                  </div>
-                  <div>
-                    <strong>4. Pedidos e Caixa</strong>
-                    <p>Avançar produção não confirma Pix automaticamente: confira recebimentos na coluna de pagamentos para manter o caixa confiável.</p>
-                  </div>
-                </div>
-              </SmoothCollapse>
+              )}
             </>
           )}
 

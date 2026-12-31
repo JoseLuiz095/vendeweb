@@ -1,5 +1,5 @@
-const CACHE_NAME = 'vendeweb-shell-v5';
-const RUNTIME_CACHE = 'vendeweb-runtime-v5';
+const CACHE_NAME = 'vendeweb-shell-v6';
+const RUNTIME_CACHE = 'vendeweb-runtime-v6';
 const VENDEWEB_ICON = '/assets/vendeweb-icon-192.png';
 const VENDEWEB_BADGE = '/assets/vendeweb-badge-96.png';
 const STATIC_ASSET = /^\/assets\/[^?#]+\.(?:js|css|woff2?|png|jpe?g|webp|avif|svg|ico)$/i;
@@ -43,6 +43,14 @@ const missingAssetResponse = () => new Response('', {
 });
 
 const isHtmlResponse = response => Boolean(response?.headers?.get('content-type')?.toLowerCase().includes('text/html'));
+
+const fetchBuildAsset = async request => {
+  let response = await fetch(request);
+  if (!response?.ok || isHtmlResponse(response)) {
+    response = await fetch(new Request(request.url, { cache: 'reload', credentials: 'same-origin' }));
+  }
+  return isHtmlResponse(response) ? missingAssetResponse() : response;
+};
 
 const notificationUrl = (value, fallback = DEFAULT_NOTIFICATION_PATH) => {
   try {
@@ -127,18 +135,17 @@ self.addEventListener('fetch', event => {
         const cached = await matchCache(RUNTIME_CACHE, request);
         if (cached && !isHtmlResponse(cached)) return cached;
         try {
-          const response = await fetch(request);
-          if (isHtmlResponse(response)) return missingAssetResponse();
-          await cacheResponse(RUNTIME_CACHE, request, response);
+          const response = await fetchBuildAsset(request);
+          if (response.ok && !isHtmlResponse(response)) await cacheResponse(RUNTIME_CACHE, request, response);
           return response;
         } catch { return offlineResponse(); }
       })());
       return;
     }
-    const refresh = fetch(request).then(async response => {
+    const refresh = (url.pathname.startsWith('/assets/build/') ? fetchBuildAsset(request) : fetch(request)).then(async response => {
       // Evita gravar fallback HTML da SPA no lugar de um bundle ou imagem.
       if (isHtmlResponse(response)) return url.pathname.startsWith('/assets/build/') ? missingAssetResponse() : response;
-      await cacheResponse(RUNTIME_CACHE, request, response);
+      if (response.ok) await cacheResponse(RUNTIME_CACHE, request, response);
       return response;
     }).catch(() => undefined);
     event.waitUntil(refresh);

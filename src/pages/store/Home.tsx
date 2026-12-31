@@ -3,7 +3,7 @@ import '../../discovery/catalog-discovery.css';
 import { ChevronRight, Search, Sparkles, Truck } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useCart } from '../../contexts/CartContext';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { normalizeText } from '../../utils/text';
 import { ProductCard } from '../../components/ProductCard';
 import { StoreHeader } from '../../components/StoreHeader';
@@ -32,7 +32,15 @@ const BeautyBooking=lazy(()=>import('../../beauty/BeautyBooking'));
 const PrintCustomRequest=lazy(()=>import('../../modules/components/PrintCustomRequest'));
 
 export default function Home(){
-  if (typeof window !== 'undefined' && isFoodWebMarketingRoot(window.location.pathname, window.location.hostname)) return <Suspense fallback={<div className="page-center"><LoadingState label="Carregando..."/></div>}><Landing/></Suspense>;
+  if (typeof window !== 'undefined' && isFoodWebMarketingRoot(window.location.pathname, window.location.hostname)) {
+    const isStandalone = Boolean(window.matchMedia?.('(display-mode: standalone)')?.matches)
+      || Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
+    const adminPwa = (() => {
+      try { return window.localStorage?.getItem('vendeweb:admin-pwa-active:v1') === '1'; } catch { return false; }
+    })();
+    if (isStandalone && adminPwa) return <Navigate to="/admin" replace />;
+    return <Suspense fallback={<div className="page-center"><LoadingState label="Carregando..."/></div>}><Landing/></Suspense>;
+  }
   return <StorefrontHome/>;
 }
 
@@ -140,7 +148,7 @@ function StorefrontHome(){
         </div>
       )}
       {traditionalPresentation&&<h2 className="storefront-welcome">Escolha seu favorito</h2>}
-      {!traditionalPresentation&&<div className="fitness-discovery" role="search"><label className="fitness-catalog-search"><Search size={19}/><span className="sr-only">Buscar no catálogo</span><input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Buscar produtos, serviços e conteúdos"/></label><label className="fitness-type-select">Tipo<select value={catalogType} onChange={event=>setCatalogType(event.target.value as typeof catalogType)}><option value="all">Tudo</option><option value="products">Produtos</option><option value="services">Serviços</option><option value="consultations">Consultas</option><option value="content">Conteúdos</option></select></label></div>}
+      {!traditionalPresentation&&<div className="fitness-discovery" role="search"><label className="fitness-catalog-search"><Search size={19}/><span className="sr-only">Buscar no catálogo</span><input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder={segment.id === 'printing3d' ? segment.searchPlaceholder : 'Buscar produtos, serviços e conteúdos'}/></label><label className="fitness-type-select">Tipo<select value={catalogType} onChange={event=>setCatalogType(event.target.value as typeof catalogType)}><option value="all">Tudo</option><option value="products">Produtos</option><option value="services">Serviços</option><option value="consultations">Consultas</option><option value="content">Conteúdos</option></select></label></div>}
       {enhanced&&(catalogType==='all'||catalogType==='products')&&<section className="catalog-discovery-tools" aria-label="Organizar produtos do catálogo"><label>Ordenar produtos<select aria-label="Ordenar produtos" value={sort} onChange={e=>setSort(e.target.value)}><option value="recommended">Sugestão da loja</option><option value="price-low">Menor preço</option><option value="name">Nome do produto</option></select></label><button type="button" aria-pressed={savedOnly} onClick={()=>{setSavedOnly(!savedOnly);setSelectedCategory('all');}}>Produtos salvos ({activeProducts.filter(p=>saved.includes(p.id)).length})</button><button type="button" onClick={()=>{setSavedOnly(false);setSort('recommended');setSelectedCategory('all');setQuery('');}}>Limpar filtros</button><p>{savedOnly?'Mostrando seus produtos salvos neste navegador.':'Toque no coração para guardar produtos e decidir com calma. A seleção fica separada por loja neste navegador.'}</p>{savedOnly&&visible.length===0&&!query&&<p role="status">Nenhum produto salvo disponível. Salve um produto no coração ou limpe os filtros para explorar o catálogo.</p>}</section>}
       {segment.id==='beauty' ? (catalogType!=='products'&&<Suspense fallback={<p>Carregando agenda…</p>}><BeautyBooking key={settings.id} store={settings.id} name={settings.name} whatsapp={settings.whatsapp}/></Suspense>) : !traditionalPresentation && <PublicBusinessOffers query={query} type={catalogType}/> }
       {!traditionalPresentation&&segment.id!=='beauty'&&<>{pointSelection}</>}

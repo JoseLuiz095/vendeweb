@@ -1,31 +1,22 @@
 import { lazy as reactLazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 
+import { refreshShell } from './lib/interfaceRecovery';
+
 const CHUNK_RELOAD_KEY = 'vendeweb_chunk_reload_at';
-async function clearShellCachesSafe() {
-  try {
-    if ('caches' in window) {
-      const keys = await window.caches.keys();
-      await Promise.all(keys.filter((key) => /^(?:foodweb|vendeweb)-/.test(key)).map((key) => window.caches.delete(key)));
-    }
-    if ('serviceWorker' in navigator) {
-      const regs = await navigator.serviceWorker.getRegistrations();
-      await Promise.all(regs.map((reg) => reg.update().catch(() => undefined)));
-    }
-  } catch { /* segue com recarregamento normal */ }
-}
 
 function lazy<T extends ComponentType<any>>(factory: () => Promise<{ default: T }>) {
   return reactLazy(() =>
     factory().catch(async (error: unknown) => {
       const message = error instanceof Error ? error.message : String(error);
       const isStaleChunk = /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i.test(message);
-      if (isStaleChunk && typeof window !== 'undefined') {
+      if (isStaleChunk && typeof window !== 'undefined' && navigator.onLine && !document.querySelector('form, [contenteditable="true"]')) {
         try {
           const last = Number(window.sessionStorage.getItem(CHUNK_RELOAD_KEY) || '0');
           if (!Number.isFinite(last) || Date.now() - last > 60_000) {
             window.sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
-            await clearShellCachesSafe();
+            await refreshShell();
+            if (!navigator.onLine) throw error;
             window.location.reload();
             return new Promise<{ default: T }>((_resolve, reject) => {
               window.setTimeout(() => reject(error), 4000);

@@ -1,7 +1,7 @@
 import { useSegmentPrices, segmentPrice } from '../../services/segmentPricingApi';
 import { storeNameValidation } from '../../utils/storeName';
 import { ArrowLeft, ArrowRight, Check, Clock3, Eye, EyeOff, ShieldCheck, Store, UserPlus } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { TurnstileWidget } from '../../components/ui/TurnstileWidget';
 import { SmoothCollapse } from '../../components/ui/MotionPrimitives';
@@ -62,8 +62,14 @@ export default function SelfSignup(){
   const isDemo=form.planCode==='DEMO';
   const setField=<K extends keyof SelfServiceSignupInput>(key:K,value:SelfServiceSignupInput[K])=>setForm((current)=>({...current,[key]:value}));
 
+  const signupForm = useRef<HTMLFormElement>(null);
   const advance=()=>{
-    if(!form.businessOffering?.trim() || !form.catalogCategories?.some(name=>name.trim())){setError('Informe o que será vendido e confira as categorias iniciais.');return;}
+    if(!form.businessOffering?.trim() || !form.catalogCategories?.some(name=>name.trim())){
+      const missingOffering = !form.businessOffering?.trim();
+      setError(missingOffering ? 'Informe o que pretende vender ou use os exemplos do ramo.' : 'Informe pelo menos uma categoria inicial.');
+      signupForm.current?.querySelector<HTMLElement>(missingOffering ? '.catalog-setup-fields textarea' : '.catalog-setup-fields input')?.focus();
+      return;
+    }
     if(storeNameValidation(form.storeName)){setError(storeNameValidation(form.storeName));return;}
     if(form.ownerName.trim().length<2){setError('Informe o nome do responsável.');return;}
     if(!/^\S+@\S+\.\S+$/.test(form.email.trim())){setError('Informe um e-mail válido.');return;}
@@ -132,7 +138,7 @@ export default function SelfSignup(){
           <button type="button" aria-pressed={mode==='new'} className={mode==='new'?'active':''} onClick={()=>{setMode('new');setError('')}}>Criar nova conta</button>
           <button type="button" aria-pressed={mode==='existing'} className={mode==='existing'?'active':''} onClick={()=>{setMode('existing');setError('')}}>Já tenho conta</button>
         </div>
-        <form onSubmit={submit}>
+        <form ref={signupForm} onSubmit={submit}>
           <div className="self-signup-heading"><UserPlus size={22}/><div><h2>{mode==='new'?'Novo cadastro':'Usar uma conta existente'}</h2><p>{mode==='new'?'Após a verificação de segurança, sua conta é criada. Você prepara a loja e aguarda a revisão do Admin Master antes da publicação.':`Entre com seu usuário Supabase e solicite um novo acesso à ${PLATFORM_BRAND}.`}</p></div></div>
           <ol className="self-signup-progress" aria-label="Etapas até a publicação"><li><Store size={14} aria-hidden="true"/>Prepare sua loja</li><li><ShieldCheck size={14} aria-hidden="true"/>Aguarde a revisão</li><li><Check size={14} aria-hidden="true"/>Comece após a liberação</li></ol>
 
@@ -140,7 +146,10 @@ export default function SelfSignup(){
             <label>Nome do estabelecimento<input required maxLength={120} value={form.storeName} onChange={e=>setField('storeName',e.target.value)} placeholder="Ex.: Sua loja ou ateliê"/></label>
             <BusinessSegmentPicker value={form.businessSegment || 'food'} onChange={segment=>setField('businessSegment',segment)}/>
             <CatalogSetupFields segment={form.businessSegment || 'food'} offering={form.businessOffering || ''} categories={form.catalogCategories || []}
-              onChange={(businessOffering,catalogCategories)=>setForm(current=>({...current,businessOffering,catalogCategories}))}/>
+              onChange={(businessOffering,catalogCategories)=>{
+                setError('');
+                setForm(current=>({...current,businessOffering,catalogCategories}));
+              }}/>
             {mode==='existing'&&<p className="business-picker__note">Se sua conta já tem uma loja, os dados atuais serão preservados.</p>}
             <div className="self-signup-grid"><label>Responsável<input required value={form.ownerName} onChange={e=>setField('ownerName',e.target.value)} placeholder="Seu nome"/></label><label>E-mail<input required type="email" autoComplete="email" value={form.email} onChange={e=>setField('email',e.target.value)} placeholder="voce@empresa.com"/></label></div>
             <label>WhatsApp comercial<input required inputMode="tel" value={form.contactPhone} onChange={e=>setField('contactPhone',e.target.value)} placeholder="(27) 99999-9999"/></label>

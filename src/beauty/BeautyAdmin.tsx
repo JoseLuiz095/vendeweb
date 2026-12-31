@@ -9,6 +9,13 @@ import {admin,beautyApi,dayLocal,dateTime,timeLocal,localToIso,money,statusLabel
 import {WaitlistOffers} from './WaitlistOffers';
 import {WeeklyAgenda,changeDate} from './WeeklyAgenda';
 import {BookingForm} from './BookingForm';
+import {
+  ADMIN_ACCESS_MODE_EVENT,
+  ADMIN_ACCESS_MODE_KEY,
+  isRouteVisibleInAccessMode,
+  readAdminAccessMode,
+  type AdminAccessMode,
+} from '../utils/adminAccessMode';
 import './beauty.css';
 
 const tabs=[['agenda','Agenda',CalendarDays],['servicos','Serviços',Scissors],['equipe','Equipe',Users],['clientes','Clientes',Users],['caixa','Caixa',Wallet],['insumos','Insumos',Package],['politicas','Políticas',Settings2],['solicitacoes','Solicitações',MessageCircle]] as const;
@@ -52,6 +59,15 @@ type BeautyDrawerState =
  | { kind: 'lead' }
  | null;
 function Workspace({store,slug,home}:{store:string;slug:string;home:boolean}){const [params]=useSearchParams(),tab=(tabs.some(x=>x[0]===params.get('tab'))?params.get('tab'):'agenda') as Tab;
+ const [accessMode,setAccessMode]=useState<AdminAccessMode>(()=>readAdminAccessMode());
+ useEffect(()=>{
+  const onMode=(event:Event)=>{const detail=(event as CustomEvent<AdminAccessMode>).detail;setAccessMode(detail==='simplified'?'simplified':'detailed');};
+  const onStorage=(event:StorageEvent)=>{if(event.key===ADMIN_ACCESS_MODE_KEY)setAccessMode(readAdminAccessMode());};
+  window.addEventListener(ADMIN_ACCESS_MODE_EVENT,onMode);
+  window.addEventListener('storage',onStorage);
+  return()=>{window.removeEventListener(ADMIN_ACCESS_MODE_EVENT,onMode);window.removeEventListener('storage',onStorage);};
+ },[]);
+ const visibleTabs=tabs.filter(([code])=>isRouteVisibleInAccessMode('/admin/beleza?tab='+code,accessMode,{segment:'beauty',limited:false,printingOffice:false})||tab===code);
  const [day,setDay]=useState(dayLocal()),[snapshot,setSnapshot]=useState<Snapshot|null>(null),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[filter,setFilter]=useState(''),[provider,setProvider]=useState(''),[weekly,setWeekly]=useState(false),[loadedDay,setLoadedDay]=useState(''),[drawer,setDrawer]=useState<BeautyDrawerState>(null);
  const mounted=useRef(true),lock=useRef(false),version=useRef(0),dayRef=useRef(day);dayRef.current=day;
  const load=async()=>{const n=++version.current,requestedDay=dayRef.current;setLoading(true);try{const data=await beautyApi.snapshot(store,requestedDay);if(mounted.current&&n===version.current){setSnapshot(data);setLoadedDay(requestedDay);setError('')}}catch(e){if(mounted.current&&n===version.current){setSnapshot(null);setError((e as Error).message)}}finally{if(mounted.current&&n===version.current)setLoading(false)}};
@@ -62,7 +78,7 @@ function Workspace({store,slug,home}:{store:string;slug:string;home:boolean}){co
  const data=snapshot;const rows=data.appointments.filter(a=>!provider||provider===a.staff_id);const services=data.services.filter(s=>s.active).map(s=>({...s,variants:data.variants.filter(v=>v.service_id===s.id&&v.active)}));
  const staff=data.staff.filter(s=>s.active);const signals=rows.filter(a=>a.status==='awaiting_deposit').length;const total=rows.reduce((n,a)=>n+a.paid_cents,0);
  return <div className="beauty-shell beauty-compact"><header className="beauty-row"><div><span className="eyebrow">VENDEWEB · BELEZA E ESTÉTICA</span><h1>{home?'Meu salão':tabs.find(x=>x[0]===tab)?.[1]}</h1></div><button className="secondary-button" disabled={loading||busy} onClick={()=>void load()}>Atualizar</button></header>
- <nav className="beauty-tabs" aria-label="Ferramentas do salão">{tabs.map(([code,label,Icon])=><Link key={code} to={'/admin/beleza?tab='+code} aria-current={tab===code?'page':undefined}><Icon size={16}/> {label}</Link>)}</nav>
+ <nav className="beauty-tabs" aria-label="Ferramentas do salão">{visibleTabs.map(([code,label,Icon])=><Link key={code} to={'/admin/beleza?tab='+code} aria-current={tab===code?'page':undefined}><Icon size={16}/> {label}</Link>)}</nav>
  {error&&<p role="alert" className="form-error">{error}</p>}{notice&&<p role="status" className="beauty-alert">{notice}</p>}{loading&&<p role="status">Atualizando dados…</p>}
  {!data.services.length||!staff.length?<div className="beauty-alert"><strong>Comece por aqui</strong><p>Cadastre o primeiro serviço, suas variações e um profissional. Depois abra a agenda online nas políticas.</p><div className="beauty-row"><Link to="/admin/beleza?tab=servicos">Cadastrar serviços</Link><Link to="/admin/beleza?tab=equipe">Cadastrar profissional</Link></div></div>:null}
  <AnimatedReveal key={tab}>

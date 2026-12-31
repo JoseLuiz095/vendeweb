@@ -4013,9 +4013,10 @@ body{overflow-x:hidden;-webkit-tap-highlight-color:transparent}
    sem sobreposição em telas estreitas. */
 @media(max-width:760px){
   .admin-topbar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;padding-left:60px!important;padding-right:10px!important}
+  .admin-shell[data-printing-office="true"] .admin-topbar{padding-left:14px!important}
   .admin-topbar__actions{width:auto!important;max-width:100%!important;min-width:0;flex:0 0 auto!important;flex-wrap:nowrap!important;justify-content:flex-end;gap:4px}
-  .admin-topbar__actions>.admin-share-store-button{display:inline-flex!important;width:38px;height:38px;min-height:38px;padding:0;justify-content:center;border-radius:50%}
-  .admin-topbar__actions>.admin-share-store-button span{display:none}
+  .admin-topbar__actions .admin-share-store-button{display:inline-flex!important;width:38px;height:38px;min-height:38px;padding:0;justify-content:center;border-radius:50%}
+  .admin-topbar__actions .admin-share-store-button span{display:none}
   .admin-topbar__actions>.admin-notification-center,.admin-topbar__actions>.admin-user,.admin-topbar__actions>.user-profile-menu{flex:0 0 auto}
 }
 .store-share-card__actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}.store-share-card__native,.store-share-card__download{width:100%;justify-content:center}@media(max-width:520px){.store-share-card__actions{grid-template-columns:1fr}}
@@ -4065,3 +4066,5 @@ body{overflow-x:hidden;-webkit-tap-highlight-color:transparent}
   .category-strip::-webkit-scrollbar{display:none}
   .category-strip button{flex:0 0 auto;min-height:40px;white-space:nowrap}
 }
+
+:root{--vw-core-styles-ready:1}

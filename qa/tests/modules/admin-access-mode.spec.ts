@@ -115,3 +115,33 @@ for (const seg of SEGMENTS) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   });
 }
+
+test('escolha rápida no mobile e filtro interno de abas da Oficina 3D no Modo Simplificado', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockBackend(page, { auth: true });
+  await page.route('**/rpc/food_business_status', (route) => route.fulfill({
+    json: {
+      profile: { store_id: STORE, primary_segment: 'printing3d' },
+      legacy: false,
+      can_initialize: false,
+      modules: [{ code: 'custom', effective: true }],
+    },
+  }));
+
+  await page.goto('/admin');
+  const prompt = page.locator('.admin-mode-quick-prompt');
+  await expect(prompt).toBeVisible();
+  await prompt.getByRole('button', { name: /Modo Simplificado/ }).click();
+  await expect(prompt).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('vendeweb:admin-access-mode:v1'))).toBe('simplified');
+
+  const officeNav = page.locator('.p3-section-nav');
+  await expect(officeNav.getByRole('link')).toHaveCount(6);
+  for (const visible of ['Mesa de trabalho', 'Calculadora', 'Catálogo', 'Orçamentos', 'Fila 3D', 'Pedidos']) {
+    await expect(officeNav.getByRole('link', { name: new RegExp(visible) })).toBeVisible();
+  }
+  for (const hidden of ['Filamentos', 'Caixa', 'Sociedade']) {
+    await expect(officeNav.getByRole('link', { name: new RegExp(hidden) })).toHaveCount(0);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+});
