@@ -3550,7 +3550,8 @@ body{overflow-x:hidden;-webkit-tap-highlight-color:transparent}
 }
 
 /* Alertas de validação precisam permanecer visíveis mesmo sobre modais. */
-.toast-stack{z-index:4000;max-height:45vh;max-height:45dvh;overflow-y:auto;overscroll-behavior:contain;grid-template-columns:minmax(0,1fr)}
+.toast-stack{z-index:4000}
+.toast-stack{max-height:45vh;max-height:45dvh;overflow-y:auto;overscroll-behavior:contain;grid-template-columns:minmax(0,1fr)}
 .toast-stack:empty{display:none}
 .toast-stack .toast{grid-template-columns:auto minmax(0,1fr) auto;align-items:center;padding:6px 6px 6px 12px;overflow-wrap:anywhere}
 .toast-stack .toast button{display:grid;place-items:center;width:44px;height:44px;border-radius:10px}

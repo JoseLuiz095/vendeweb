@@ -122,7 +122,7 @@ for (const width of [320, 1366]) {
   if (width===1366) expect(metricsBox!.x).toBeGreaterThan(routineBox!.x);
   else expect(metricsBox!.y).toBeGreaterThan(routineBox!.y);
   await expect(routine.getByLabel('Buscar ferramenta')).toBeHidden();
-  const production=page.locator('.dashboard-home__disclosure').filter({has:page.locator('.vw-collapse__trigger').getByText('Produção e entregas',{exact:true})});
+  const production=page.locator('.dashboard-home__disclosure').filter({has:page.locator('.vw-collapse__trigger').getByText(/^Produção e entregas\b/)});
   const productionTrigger=production.locator(':scope > .vw-collapse__trigger');
   await expect(productionTrigger).toHaveAttribute('aria-expanded','false');
   await productionTrigger.click();

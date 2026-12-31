@@ -88,6 +88,7 @@ for (const width of [390, 1366]) {
     await expect(page.getByRole('button', { name: 'Adicionar grupo', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Salvar produto', exact: true }).click();
     await expect(descriptionTrigger).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByLabel('Preço promocional', { exact: true })).toBeFocused();
     await expect(page.getByLabel('Descrição (opcional)', { exact: true })).toHaveValue('Descrição fictícia preservada');
     await expect(page.getByLabel('Tempo adicional de preparo (min)', { exact: true })).toHaveValue('25');
     expect(writes.filter(w => /food_products$/.test(w.url))).toEqual([]);

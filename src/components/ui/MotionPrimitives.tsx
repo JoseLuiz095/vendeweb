@@ -306,7 +306,25 @@ export function SmoothCollapse({
   ].filter(Boolean).join(' ');
 
   return (
-    <div id={id} className={containerClass}>
+    <div
+      id={id}
+      className={containerClass}
+      onInvalidCapture={event => {
+        if (isOpen || !keepMounted) return;
+        const field = event.target;
+        if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement || field instanceof HTMLSelectElement)) return;
+        // O navegador não consegue indicar o erro enquanto o grupo está inerte.
+        setOpen(true);
+        event.preventDefault();
+        const first = field.form?.querySelector('input:invalid, select:invalid, textarea:invalid');
+        if (first && first !== field) return;
+        requestAnimationFrame(() => {
+          if (!field.isConnected || field.closest('[inert]') || field.validity.valid) return;
+          field.focus();
+          field.reportValidity();
+        });
+      }}
+    >
       {heading !== undefined && (
         <button
           type="button"
