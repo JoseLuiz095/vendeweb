@@ -74,6 +74,23 @@ test('Master mantém Nova loja junto ao título inclusive em paisagem', async ({
   }
 });
 
+test('vitrine aguarda a identificação de locações sem desmontar a rota por erro', async ({ page }) => {
+  await mockBackend(page);
+  let release!: () => void;
+  const ready = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/rpc/food_get_public_storefront_v1', async route => {
+    await ready;
+    await route.fulfill({ json: {
+      ...snapshot, store: { ...store, visual_theme: { businessSegment: 'rentals', preset: 'foodweb' } },
+    } });
+  });
+  await page.goto('/doce-lua');
+  await expect(page.getByText(/Carregando (cardápio|catálogo)/).first()).toBeVisible();
+  release();
+  await expect(page.getByText(/ainda não disponibilizou ofertas para eventos/)).toBeVisible();
+  await expect(page.locator('.interface-recovery')).toHaveCount(0);
+});
+
 test('locações permite desfazer busca e categoria em uma ação', async ({ page }) => {
   await mockBackend(page, { enabled: true });
   await page.goto('/modulos/eventos/' + STORE);

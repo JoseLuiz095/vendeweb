@@ -45,10 +45,18 @@ export default function Home(){
 }
 
 function StorefrontHome(){
-  const {products,categories,settings,loading,error,reloadPublic}=useStore();
+  const store = useStore();
+  const { settings } = store;
+  if (settings.id && getBusinessSegment(settings.visualTheme).id === 'rentals') {
+    return <Suspense fallback={<div className="page-center"><LoadingState label="Carregando catálogo..."/></div>}><EventsPage storeIdProp={settings.id} /></Suspense>;
+  }
+  return <StorefrontCatalog store={store}/>;
+}
+
+function StorefrontCatalog({ store }: { store: ReturnType<typeof useStore> }){
+  const {products,categories,settings,loading,error,reloadPublic}=store;
   const {items: cartItems}=useCart();
   const segment=getBusinessSegment(settings.visualTheme);
-  if (segment.id === 'rentals' && settings.id) return <Suspense fallback={<div className="page-center"><LoadingState label="Carregando catálogo..."/></div>}><EventsPage storeIdProp={settings.id} /></Suspense>;
   const traditionalPresentation=segment.id==='food'||settings.visualTheme.preset==='doce_lua';
   const confectionery = segment.id === 'confectionery' ||
     (segment.id === 'food' && settings.visualTheme.preset === 'doce_lua');
