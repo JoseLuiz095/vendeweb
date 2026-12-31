@@ -38,14 +38,15 @@ for(const [route,icon] of [
 const {CompactActions}=load('src/components/admin/CompactActions.tsx');
 const markup=renderToStaticMarkup(React.createElement(CompactActions,{label:'Mais opções de produto'},React.createElement('button',null,'Excluir')));
 assert.match(markup,/<div class="vw-compact-actions">/);
-assert.match(markup,/<button[^>]+aria-expanded="false"[^>]+aria-label="Mais opções de produto"/);
-assert.match(markup,/<button>Excluir<\/button>/);
-assert.doesNotMatch(markup,/is-open/);
+const trigger=markup.match(/<button\b[^>]*>/)?.[0] || '';
+assert.match(trigger,/aria-expanded="false"/);
+assert.match(trigger,/aria-label="Mais opções de produto"/);
+assert.doesNotMatch(markup,/<button>Excluir<\/button>|\bis-open\b/);
 
 for(const layout of ['AdminLayout','MasterLayout']){
   const content=source('src/layouts/'+layout+'.tsx');
   assert.ok(content.includes('vw-rapid-admin'),layout);
   assert.ok(content.includes('admin-mobile-rapid.css'),layout);
 }
-console.log('OK: �cones operacionais, detalhes acess�veis e escopo dos layouts administrativos.');
+console.log('OK: ícones operacionais, detalhes acessíveis e escopo dos layouts administrativos.');
 
