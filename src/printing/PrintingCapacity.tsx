@@ -12,15 +12,18 @@ type Day = {
 };
 
 // Falha de consulta não pode derrubar a fila nem sugerir capacidade inexistente.
-function validateDay(value: Day): Day {
+function validateDay(value: Day, day: string, byPrinter: boolean): Day {
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
-      typeof value.day !== 'string' || !Array.isArray(value.slots) ||
+      value.day !== day || !Array.isArray(value.slots) ||
+      value.slots.some(slot => !slot || typeof slot.job_id !== 'string' || !Number.isFinite(slot.booked_hours)) ||
       (value.hours !== null && !Number.isFinite(value.hours)) ||
       !Number.isFinite(value.used_hours) ||
-      (value.printers !== undefined && !Array.isArray(value.printers))) {
+      (byPrinter && (!Array.isArray(value.printers) || value.printers.some(machine =>
+        !machine || typeof machine.key !== 'string' || typeof machine.name !== 'string' ||
+        !Number.isFinite(machine.hours) || !Number.isFinite(machine.used_hours))))) {
     throw new Error('Não foi possível consultar a capacidade deste dia. Tente novamente.');
   }
-  return value;
+  return byPrinter ? value : { ...value, printers: undefined };
 }
 
 export default function PrintingCapacity({ store, jobs }: { store: string; jobs: PrintJob[] }) {
@@ -38,27 +41,29 @@ export default function PrintingCapacity({ store, jobs }: { store: string; jobs:
   const scope = useRef('');
   scope.current = store + ':' + day;
 
-  const isMissingV2 = (err: unknown) => err instanceof SupabaseHttpError && err.status === 404 && err.details === 'PGRST202';
+  const isMissingV2 = (err: unknown) => err instanceof SupabaseHttpError && err.status === 404 && (err.code ?? err.details) === 'PGRST202';
 
   const call = (version: 'v1' | 'v2', action: string, extra: object = {}, ignoreV2Fallback = false) =>
     restFetch<Day>(`rpc/food_print_capacity_${version}`, {
       method: 'POST',
       body: { p_store: store, p_action: action, p_day: day, ...extra },
       ignoreDiagnostics: ignoreV2Fallback ? isMissingV2 : undefined,
-    }).then(validateDay);
+    }).then(value => validateDay(value, day, version === 'v2'));
 
   useEffect(() => {
     let live = true;
     setData(undefined);
+    setHours('');
     setError('');
     setNotice('');
     setJob('');
     setPrinter('');
     setPrinterName('');
     setPrinterHours('');
+    if (!day) return;
     void call('v2', 'get', {}, true)
       .catch((error: unknown) => {
-        if (isMissingV2(error)) return call('v1', 'get');
+        if (live && isMissingV2(error)) return call('v1', 'get');
         throw error;
       })
       .then((value) => {
@@ -68,7 +73,10 @@ export default function PrintingCapacity({ store, jobs }: { store: string; jobs:
         }
       })
       .catch((e) => {
-        if (live) setError(e.message);
+        if (!live) return;
+        setError(e instanceof SupabaseHttpError && [401, 403].includes(e.status)
+          ? 'Seu acesso não permite consultar a capacidade. Confira a conta e a loja selecionadas.'
+          : 'Não foi possível consultar a capacidade deste dia. Tente novamente.');
       });
     return () => {
       live = false;
@@ -76,19 +84,20 @@ export default function PrintingCapacity({ store, jobs }: { store: string; jobs:
   }, [store, day, jobs, attempt]);
 
   const act = async (action: string, extra: object) => {
-    if (busy) return;
+    if (busy || !data || data.day !== day) return;
     const key = scope.current;
     setBusy(true);
     setError('');
     setNotice('');
     try {
-      const value = await call(data?.printers ? 'v2' : 'v1', action, extra);
+      const value = await call(data.printers ? 'v2' : 'v1', action, extra);
       if (scope.current === key) {
         setData(value);
         setNotice('Planejamento salvo.');
       }
     } catch (e) {
-      if (scope.current === key) setError((e as Error).message);
+      if (scope.current === key) setError(e instanceof SupabaseHttpError && e.code === 'P0001'
+        ? e.message : 'Não foi possível confirmar a gravação. Consulte o dia antes de tentar de novo.');
     } finally {
       setBusy(false);
     }
@@ -100,43 +109,44 @@ export default function PrintingCapacity({ store, jobs }: { store: string; jobs:
   return (
     <SmoothCollapse className="p3-panel" variant="bare" title={<strong>Conferir capacidade e planejar o dia</strong>}>
       <p>
-        Informe as horas de máquina disponíveis da oficina e encaixe os lotes existentes. É uma previsão para revisão, sem garantir prazo,
-        alterar preço ou registrar consumo automaticamente.
+        Planeje os lotes sem alterar preço, prazo ou consumo.
       </p>
       <label>
         Dia da produção
         <input type="date" required value={day} disabled={busy} onChange={(e) => setDay(e.target.value)} />
       </label>
+      {!day && <p role="status">Escolha o dia da produção.</p>}
+      {day && !data && !error && <p role="status">Consultando capacidade…</p>}
       {error && <div role="alert"><p>{error}</p><button type="button" className="secondary-button" disabled={busy} onClick={()=>setAttempt(value=>value+1)}>Tentar consultar novamente</button></div>}
       {notice && <p role="status">{notice}</p>}
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void act('set_capacity', { p_hours: Number(hours) });
-        }}
-      >
-        <label>
-          Horas de máquina disponíveis neste dia
-          <input required type="number" min="0" max="2400" step=".01" value={hours} onChange={(e) => setHours(e.target.value)} />
-        </label>
-        <button className="secondary-button" disabled={busy}>
-          Salvar capacidade do dia
-        </button>
-      </form>
-      {data && (
-        <>
-          <p>
-            <strong>
-              {data.hours == null
-                ? 'Capacidade ainda não definida'
-                : `${data.used_hours} h comprometidas de ${data.hours} h (${occupancyPct}%)`}
-            </strong>
-          </p>
+      {data && <>
+          <div className="p3-task">
+            <div>
+              <strong>{data.hours == null ? 'Capacidade ainda não definida'
+                : `${Math.round((data.hours - data.used_hours) * 100) / 100} h livres na oficina`}</strong>
+              {data.hours != null && <p>{data.used_hours} h comprometidas de {data.hours} h ({occupancyPct}%)</p>}
+              {!data.printers && <p>Planejamento pelo total da oficina. A divisão por impressora está indisponível.</p>}
+            </div>
+          </div>
           {data.hours != null && data.hours > 0 && (
-            <div className="p3-meter" aria-label={`Ocupação da capacidade do dia: ${occupancyPct}%`}>
+            <div className="p3-meter" role="meter" aria-label="Ocupação da capacidade do dia" aria-valuenow={occupancyPct} aria-valuemin={0} aria-valuemax={100}>
               <span className={occupancyPct >= 85 ? 'is-warn' : 'is-ok'} style={{ width: `${occupancyPct}%` }} />
             </div>
           )}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void act('set_capacity', { p_hours: Number(hours) });
+            }}
+          >
+            <label>
+              Horas de máquina disponíveis neste dia
+              <input required type="number" min="0" max="2400" step=".01" disabled={busy} value={hours} onChange={(e) => setHours(e.target.value)} />
+            </label>
+            <button className="secondary-button" disabled={busy}>
+              Salvar capacidade do dia
+            </button>
+          </form>
           {data.printers && data.hours != null && (
             <section aria-label="Impressoras deste dia">
               <h3>Impressoras deste dia</h3>
@@ -224,8 +234,7 @@ export default function PrintingCapacity({ store, jobs }: { store: string; jobs:
               )}
             </article>
           ))}
-        </>
-      )}
+      </>}
     </SmoothCollapse>
   );
 }

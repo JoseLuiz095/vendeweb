@@ -6,8 +6,13 @@ const safeRoute = (value: string) => {
   return '/' + parts.slice(0,5).map(part => knownRouteParts.has(part) ? part : ':param').join('/');
 };
 const safeAction = (value: string) => /^(?:window_error|unhandled_promise_rejection|(?:order|checkout|store|subscription|product|inventory|stock|payment|master|admin|printing3d|catalog|module|finance|signup|auth|delivery|rental|fitness|beauty)_[a-z_]{1,70})$/.test(value || '') ? value : 'acao_nao_classificada';
-const safeCode = (value?: string) => /^(?:TypeError|ReferenceError|SyntaxError|RangeError|Error|AbortError|NetworkError|UNKNOWN_ERROR|WINDOW_ERROR|UNHANDLED_REJECTION|PGRST[0-9]{3}|NETWORK_ERROR|INTERFACE_LOAD_ERROR|INVALID_RESPONSE|[245][0-9]{2}|[0-9A-Z]{5})$/.test(value || '') ? value! : 'sem_codigo_padronizado';
+const safeCode = (value?: string) => /^(?:TypeError|ReferenceError|SyntaxError|RangeError|Error|AbortError|NetworkError|UNKNOWN_ERROR|WINDOW_ERROR|UNHANDLED_REJECTION|PGRST[0-9]{3}|NETWORK_ERROR|INTERFACE_(?:LOAD_ERROR|RENDER_ERROR|OFFLINE)|INVALID_RESPONSE|[245][0-9]{2}|[0-9A-Z]{5})$/.test(value || '') ? value! : 'sem_codigo_padronizado';
 const safeVersion = (value?: string) => /^v?\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test(value || '') ? value! : 'não informada';
+const interfaceCategories: Record<string, string> = {
+  INTERFACE_LOAD_ERROR: 'Carregamento da interface',
+  INTERFACE_RENDER_ERROR: 'Exibição da tela',
+  INTERFACE_OFFLINE: 'Navegador sem conexão',
+};
 const category = (message?: string) => {
   const s = String(message || '').toLowerCase();
   if (/timeout|timed out|tempo limite/.test(s)) return 'Tempo limite';
@@ -29,7 +34,8 @@ export function buildIncidentDigest(events: readonly PlatformEventLog[]) {
   const stores = new Set<string>();
   const entries = [...unique.values()];
   for (const e of entries) {
-    const action=safeAction(e.action), route=safeRoute(e.route), code=safeCode(e.errorCode), kind=code==='INVALID_RESPONSE'?'Contrato/resposta':/^(401|403|PGRST30[123])$/.test(code)?'Autorização/permissão':/^(PGRST20[024]|42703|42P01)$/.test(code)?'Contrato/schema':category(e.errorMessage);
+    const action=safeAction(e.action), route=safeRoute(e.route), code=safeCode(e.errorCode);
+    const kind=interfaceCategories[code] ?? (code==='INVALID_RESPONSE'?'Contrato/resposta':/^(401|403|PGRST30[123])$/.test(code)?'Autorização/permissão':/^(PGRST20[024]|42703|42P01)$/.test(code)?'Contrato/schema':category(e.errorMessage));
     const resource=action==='admin_request_failed'?diagnosticResource(e.errorMessage):'';
     const key=JSON.stringify([action,route,code,kind,resource]);
     const at=new Date(e.createdAt).toISOString(), day=at.slice(0,10);
